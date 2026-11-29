@@ -1151,6 +1151,21 @@ Das Plugin **Administration** (standardmäßig aktiv) bündelt auf einer Seite (
 - **Überwachte Instanz**: Nach der **Annahme** durch ihren Besitzer werden Konten, Rollen und Berechtigungen nur noch von der Hauptinstanz verwaltet; lokale Inhalte (Bibliothek, Drucker) bleiben privat, sofern der Besitzer bei der Annahme nichts anderes wählt; der Besitzer kann die **Überwachung jederzeit verlassen**.
 Eine überwachte Instanz kann keine anderen überwachen, und eine Hauptinstanz kann nicht überwacht werden. Alle übrigen Einstellungen bleiben lokal änderbar.
 
+## Eigenes Plugin veröffentlichen, Schritt für Schritt
+1. **Erstellen**: `python tools/plugin_new.py new mein-plugin` (mit `--kind page` für ein Plugin mit Seite). Der Ordner enthält `plugin.json`, `main.py` (oder eine `.html`-Seite), README, MIT-Lizenz und einen GitHub-Workflow.
+2. **Schreiben**: Ein Ereignis-Plugin erhält das Ereignis als JSON über die Standardeingabe, darf nur in `STELLIO_PLUGIN_DATA` schreiben und liest Einstellungen aus `STELLIO_PLUGIN_CONFIG`. Vollständiges Beispiel: `sdk/examples/accounting-export` (eine CSV-Zeile pro Druck für die Buchhaltung).
+3. **Testen**: `python tools/plugin_new.py pack mein-plugin` prüft das Manifest, erstellt das `.zip` (max. 2 MB, 100 Dateien) und zeigt den SHA-256; Archiv über Plugins › Katalog installieren.
+4. **Veröffentlichen**: Repository auf GitHub pushen, `version` ändern, Tag `v<version>` anlegen; der Workflow hängt das Archiv an die Release und zeigt den Katalogeintrag zum Kopieren.
+5. **Im Katalog einreichen**: Pull Request im Katalog-Repository mit dem Eintrag (Vorlage vorhanden). Eine automatische Prüfung kontrolliert Links, SHA-256 und Logo, danach prüft das Team den Code.
+
+## Föderation zwischen Instanzen
+- Die Föderation ist **standardmäßig aus**. Sie veröffentlicht einen **schreibgeschützten, signierten** (Ed25519) Feed der von Ihnen gewählten Modelle: Name, Typ, Größe, Datum, optional Vorschaubild. **Nie die Datei oder ihr Pfad.**
+- Plugins › Instanz-Föderation öffnen: Freigabe aktivieren, Instanz benennen, Dateien ankreuzen. Ihr Feed liegt unter `/api/federation/feed` (aus dem Internet nur erreichbar, wenn Sie Stellio freigeben).
+- Um einer anderen Instanz zu **folgen**, geben Sie ihre Adresse ein: Der Signaturschlüssel wird beim ersten Kontakt gemerkt; ändert er sich, wird der Feed abgelehnt, bis Sie das Abonnement löschen und neu anlegen.
+- **Entfernen**: Eine nicht mehr freigegebene Datei verschwindet beim nächsten Aktualisieren; ein Folgender speichert nichts (5 Minuten Speicher-Cache).
+- **Sicherheit**: lokale/private Adressen abgelehnt (`STELLIO_FEDERATION_ALLOW_PRIVATE=1` für ein Heimnetz), keine Weiterleitungen, max. 1 MB und 8 s. Fremde Vorschaubilder laufen über Ihren Server: die andere Instanz sieht Ihren Browser nie.
+- Vorerst keine ActivityPub-Kompatibilität.
+
 @@@ Contributing | Mitwirken
 # Mitwirken
 

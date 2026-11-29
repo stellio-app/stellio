@@ -1151,6 +1151,21 @@ The **Administration** plugin (on by default) groups in one page (Administration
 - **Supervised instance**: once its owner **accepts**, its accounts, roles and permissions can only be managed from the primary; local content (library, printers) stays private unless the owner chooses otherwise when accepting; the owner can **leave supervision** at any time.
 A supervised instance cannot supervise others, and a primary instance cannot be supervised. All other settings remain editable locally.
 
+## Publish your own plugin, step by step
+1. **Create**: `python tools/plugin_new.py new my-plugin` (add `--kind page` for a plugin with a page). The folder holds `plugin.json`, `main.py` (or an `.html` page), a README, an MIT license and a GitHub workflow.
+2. **Write**: an events plugin receives the event as JSON on standard input, can only write to `STELLIO_PLUGIN_DATA` and reads its settings from `STELLIO_PLUGIN_CONFIG`. Full example: `sdk/examples/accounting-export` (one CSV row per print, to import into accounting software).
+3. **Test**: `python tools/plugin_new.py pack my-plugin` checks the manifest, builds the `.zip` archive (2 MB, 100 files maximum) and prints its SHA-256; install the archive from Plugins › Catalog.
+4. **Release**: push the repository to GitHub, change `version`, create the tag `v<version>`; the workflow attaches the archive to the release and prints the catalog entry to copy.
+5. **Submit to the catalog**: open a Pull Request on the catalog repository with the entry (a template is provided). An automatic check verifies links, SHA-256 and logo, then the team reviews the code.
+
+## Federation between instances
+- Federation is **off by default**. It publishes a **read-only, signed** (Ed25519) feed of the models you choose: name, type, size, date and optionally a thumbnail. **Never the file or its path.**
+- Open Plugins › Instance federation: enable sharing, name your instance, tick the files to share. Your feed is at `/api/federation/feed` (reachable from the Internet only if you expose Stellio).
+- To **follow** another instance, enter its address: the signing key is remembered at first contact; if it changes, the feed is refused until you remove and re-add the follow.
+- **Removal**: unsharing a file makes it disappear at the next refresh; a follower keeps nothing (5-minute memory cache).
+- **Security**: local/private addresses refused (`STELLIO_FEDERATION_ALLOW_PRIVATE=1` for a home network), no redirects, 1 MB and 8 s maximum. Remote thumbnails go through your server: the other instance never sees your browser.
+- No ActivityPub compatibility for now.
+
 @@@ Contributing | Contributing
 # Contributing
 

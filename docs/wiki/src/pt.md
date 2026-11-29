@@ -1151,6 +1151,21 @@ O plugin **Administração** (ativo por predefinição) reúne numa página (Adm
 - **Instância supervisionada**: após a **aceitação** do seu proprietário, as contas, funções e permissões só se gerem a partir da principal; o conteúdo local (biblioteca, impressoras) permanece privado, salvo escolha em contrário na aceitação; o proprietário pode **sair da supervisão** a qualquer momento.
 Uma instância supervisionada não pode supervisionar outras e uma instância principal não pode ser supervisionada. As restantes definições continuam editáveis localmente.
 
+## Publicar o seu próprio plugin, passo a passo
+1. **Criar**: `python tools/plugin_new.py new meu-plugin` (acrescente `--kind page` para um plugin com página). A pasta contém `plugin.json`, `main.py` (ou uma página `.html`), um README, licença MIT e um workflow do GitHub.
+2. **Escrever**: um plugin de eventos recebe o evento em JSON na entrada padrão, só pode escrever em `STELLIO_PLUGIN_DATA` e lê as definições em `STELLIO_PLUGIN_CONFIG`. Exemplo completo: `sdk/examples/accounting-export` (uma linha CSV por impressão, para importar num programa de contabilidade).
+3. **Testar**: `python tools/plugin_new.py pack meu-plugin` verifica o manifesto, gera o `.zip` (máx. 2 MB e 100 ficheiros) e mostra o SHA-256; instale o arquivo em Plugins › Catálogo.
+4. **Publicar**: envie o repositório para o GitHub, altere `version`, crie a etiqueta `v<version>`; o workflow anexa o arquivo à release e mostra a entrada de catálogo para copiar.
+5. **Propor ao catálogo**: abra uma Pull Request no repositório do catálogo com a entrada (há um modelo). Uma verificação automática controla ligações, SHA-256 e logótipo, e depois a equipa revê o código.
+
+## Federação entre instâncias
+- A federação está **desativada por predefinição**. Publica um feed **só de leitura e assinado** (Ed25519) com os modelos que escolher: nome, tipo, tamanho, data e, opcionalmente, miniatura. **Nunca o ficheiro nem o seu caminho.**
+- Abra Plugins › Federação entre instâncias: ative a partilha, dê um nome à instância e marque os ficheiros. O seu feed está em `/api/federation/feed` (acessível pela Internet só se expuser o Stellio).
+- Para **seguir** outra instância, introduza o endereço: a chave de assinatura é memorizada no primeiro contacto; se mudar, o feed é recusado até remover e voltar a adicionar o seguimento.
+- **Retirada**: deixar de partilhar um ficheiro faz com que desapareça na próxima atualização; um seguidor não guarda nada (cache em memória de 5 minutos).
+- **Segurança**: endereços locais/privados recusados (`STELLIO_FEDERATION_ALLOW_PRIVATE=1` para uma rede doméstica), sem redirecionamentos, máx. 1 MB e 8 s. As miniaturas remotas passam pelo seu servidor: a outra instância não vê o seu navegador.
+- Sem compatibilidade ActivityPub por agora.
+
 @@@ Contributing | Contribuir
 # Contribuir
 

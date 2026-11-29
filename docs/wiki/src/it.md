@@ -1151,6 +1151,21 @@ Il plugin **Amministrazione** (attivo di default) riunisce in una pagina (Ammini
 - **Istanza supervisionata**: dopo l'**accettazione** del proprietario, account, ruoli e permessi si gestiscono solo dalla principale; il contenuto locale (libreria, stampanti) resta privato salvo diversa scelta del proprietario all'accettazione; il proprietario può **lasciare la supervisione** in qualsiasi momento.
 Un'istanza supervisionata non può supervisionarne altre e un'istanza principale non può essere supervisionata. Le altre impostazioni restano modificabili localmente.
 
+## Pubblicare il proprio plugin, passo per passo
+1. **Creare**: `python tools/plugin_new.py new mio-plugin` (aggiungi `--kind page` per un plugin con pagina). La cartella contiene `plugin.json`, `main.py` (o una pagina `.html`), un README, licenza MIT e un workflow GitHub.
+2. **Scrivere**: un plugin di eventi riceve l'evento in JSON sullo standard input, può scrivere solo in `STELLIO_PLUGIN_DATA` e legge le impostazioni da `STELLIO_PLUGIN_CONFIG`. Esempio completo: `sdk/examples/accounting-export` (una riga CSV per stampa, da importare in un software di contabilità).
+3. **Provare**: `python tools/plugin_new.py pack mio-plugin` controlla il manifesto, crea lo `.zip` (max 2 MB e 100 file) e mostra lo SHA-256; installa l'archivio da Plugin › Catalogo.
+4. **Pubblicare**: invia il repository su GitHub, cambia `version`, crea il tag `v<version>`; il workflow allega l'archivio alla release e mostra la voce di catalogo da copiare.
+5. **Proporre al catalogo**: apri una Pull Request sul repository del catalogo con la voce (c'è un modello). Un controllo automatico verifica link, SHA-256 e logo, poi il team rivede il codice.
+
+## Federazione tra istanze
+- La federazione è **disattivata di default**. Pubblica un feed **in sola lettura e firmato** (Ed25519) dei modelli che scegli: nome, tipo, dimensione, data e, facoltativamente, miniatura. **Mai il file né il suo percorso.**
+- Apri Plugin › Federazione tra istanze: attiva la condivisione, dai un nome all'istanza e spunta i file. Il tuo feed è su `/api/federation/feed` (raggiungibile da Internet solo se esponi Stellio).
+- Per **seguire** un'altra istanza, inserisci il suo indirizzo: la chiave di firma è memorizzata al primo contatto; se cambia, il feed viene rifiutato finché non rimuovi e riaggiungi il seguito.
+- **Rimozione**: togliere un file dalla condivisione lo fa sparire al prossimo aggiornamento; chi segue non conserva nulla (cache in memoria di 5 minuti).
+- **Sicurezza**: indirizzi locali/privati rifiutati (`STELLIO_FEDERATION_ALLOW_PRIVATE=1` per una rete domestica), nessun reindirizzamento, max 1 MB e 8 s. Le miniature remote passano dal tuo server: l'altra istanza non vede il tuo browser.
+- Nessuna compatibilità ActivityPub per ora.
+
 @@@ Contributing | Contribuire
 # Contribuire
 

@@ -660,7 +660,8 @@ TABS.plugins = { fb: 'Plugins', icon: 'puzzle-piece', async render(box) {
         `<details class="su-fold su-fold-in" id="su-plsrc"${op('su-plsrc')}><summary><h4><i class="fa-solid fa-link"></i> ${esc(tr('source_title', 'Source du catalogue'))}</h4></summary><p class="settings-hint">${esc(tr('source_hint', 'Par défaut, le catalogue officiel de Stellio. Vous pouvez lire un autre catalogue (adresse https d\'un fichier JSON), par exemple celui de votre équipe.'))}</p>` +
         field('su-plcu', tr('catalog_url', 'Adresse https du catalogue (JSON)'), 'https://…/catalog.json') +
         `<div class="su-actions">${btn('su-plcuse', tr('source_use', 'Utiliser cette source'), 'btn-secondary')}${btn('su-plcdef', tr('source_default', 'Catalogue officiel'), 'btn-ghost')}</div></details></div></details>` +
-        builtSection(d) + instSection(d);
+        builtSection(d) + instSection(d) +
+        (serverEdition() ? `<div class="su-card su-fold su-linkcard"><a href="/interface/federation.html" target="_blank" rel="noopener"><h4><i class="fa-solid fa-share-nodes"></i> ${esc(tr('federation_title', 'Fédération entre instances'))}</h4><i class="fa-solid fa-arrow-up-right-from-square"></i></a></div>` : '');
     if (!box._plToggle) { box._plToggle = true; box.addEventListener('toggle', (e) => { const el = e.target; if (el && el.tagName === 'DETAILS' && el.id) { if (el.open) plOpen.add(el.id); else plOpen.delete(el.id); } }, true); }
     if ($('su-plcu')) $('su-plcu').value = custom;
     if ($('su-plf')) $('su-plf').onchange = () => { $('su-plfn').textContent = Array.from($('su-plf').files).map(x => x.name).join(' + ') || tr('no_file', 'Aucun fichier sélectionné'); };

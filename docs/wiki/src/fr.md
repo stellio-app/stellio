@@ -1151,6 +1151,21 @@ Le plugin **Administration** (actif d'office) regroupe en une page (Administrati
 - **Instance supervisée** : après **acceptation** de son propriétaire, ses comptes, rôles et permissions ne se gèrent plus que depuis la principale ; le contenu local (bibliothèque, imprimantes) reste privé sauf choix contraire à l'acceptation ; le propriétaire peut **quitter la supervision** à tout moment.
 Une instance supervisée ne peut pas en superviser d'autres, et une instance principale ne peut pas être supervisée. Le reste des réglages reste modifiable localement.
 
+## Publier votre propre plugin, pas à pas
+1. **Créer** : `python tools/plugin_new.py new mon-plugin` (ajoutez `--kind page` pour un plugin avec page). Le dossier contient `plugin.json`, `main.py` (ou une page `.html`), un README, une licence MIT et un workflow GitHub.
+2. **Écrire** : un plugin d'évènements reçoit l'évènement en JSON sur l'entrée standard, ne peut écrire que dans `STELLIO_PLUGIN_DATA` et lit ses réglages dans `STELLIO_PLUGIN_CONFIG`. Exemple complet : `sdk/examples/accounting-export` (une ligne CSV par impression, à importer dans un logiciel de comptabilité).
+3. **Tester** : `python tools/plugin_new.py pack mon-plugin` contrôle le manifeste, fabrique l'archive `.zip` (2 Mo, 100 fichiers maximum) et affiche son SHA-256 ; installez l'archive depuis Plugins › Catalogue.
+4. **Publier** : poussez le dépôt sur GitHub, changez `version`, créez le tag `v<version>` ; le workflow joint l'archive à la release et affiche l'entrée de catalogue à copier.
+5. **Proposer au catalogue** : ouvrez une Pull Request sur le dépôt du catalogue avec l'entrée (modèle de demande fourni). Un contrôle automatique vérifie liens, SHA-256 et logo, puis l'équipe relit le code.
+
+## Fédération entre instances
+- La fédération est **désactivée par défaut**. Elle permet de publier un flux **en lecture seule et signé** (Ed25519) des modèles que vous choisissez : nom, type, taille, date et, en option, miniature. **Jamais le fichier ni son chemin.**
+- Ouvrez Plugins › Fédération entre instances : activez le partage, nommez votre instance, cochez les fichiers à partager. Votre flux est à l'adresse `/api/federation/feed` (accessible depuis Internet seulement si vous exposez Stellio).
+- Pour **suivre** une autre instance, saisissez son adresse : la clé de signature est mémorisée au premier contact ; si elle change, le flux est refusé jusqu'à ce que vous supprimiez puis rajoutiez le suivi.
+- **Retrait** : retirer un fichier du partage le fait disparaître au prochain rafraîchissement ; un suiveur ne conserve rien (cache mémoire de 5 minutes).
+- **Sécurité** : adresses locales/privées refusées (`STELLIO_FEDERATION_ALLOW_PRIVATE=1` pour un réseau domestique), pas de redirection, 1 Mo et 8 s maximum. Les miniatures distantes transitent par votre serveur : l'autre instance ne voit pas votre navigateur.
+- Pas de compatibilité ActivityPub pour l'instant.
+
 @@@ Contributing | Contribuer
 # Contribuer
 

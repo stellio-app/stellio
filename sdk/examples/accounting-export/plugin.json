@@ -1,0 +1,20 @@
+{
+  "id": "accounting-export",
+  "name": "Export comptable CSV",
+  "version": "1.0.0",
+  "api": 1,
+  "description": {
+    "fr": "Ajoute chaque impression terminée ou échouée à un fichier CSV (date, imprimante, fichier, durée, coût machine) à importer dans un logiciel de comptabilité ou un tableur.",
+    "en": "Appends every finished or failed print to a CSV file (date, printer, file, duration, machine cost) to import into accounting software or a spreadsheet.",
+    "de": "Fügt jeden beendeten oder fehlgeschlagenen Druck einer CSV-Datei hinzu (Datum, Drucker, Datei, Dauer, Maschinenkosten) für Buchhaltungssoftware oder Tabellenkalkulation.",
+    "es": "Añade cada impresión terminada o fallida a un CSV (fecha, impresora, archivo, duración, coste de máquina) para importar en un programa de contabilidad o una hoja de cálculo.",
+    "pt": "Adiciona cada impressão terminada ou falhada a um CSV (data, impressora, ficheiro, duração, custo da máquina) para importar num programa de contabilidade ou folha de cálculo.",
+    "it": "Aggiunge ogni stampa terminata o fallita a un CSV (data, stampante, file, durata, costo macchina) da importare in un software di contabilità o in un foglio di calcolo.",
+    "zh": "将每次完成或失败的打印追加到 CSV 文件（日期、打印机、文件、时长、机器成本），可导入会计软件或电子表格。",
+    "ja": "完了または失敗した印刷ごとに CSV へ追記します（日付・プリンター・ファイル・所要時間・機械コスト）。会計ソフトや表計算にインポートできます。"
+  },
+  "author": "Stellio",
+  "entry": "main.py",
+  "events": ["print.finished", "print.failed"],
+  "permissions": ["events"]
+}

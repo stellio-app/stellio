@@ -80,3 +80,12 @@ Plusieurs fonctions de Stellio sont livrées comme **plugins intégrés** (dossi
 * Ils s'exécutent **dans le processus de Stellio** (contrairement aux plugins tiers, isolés) : seuls ceux livrés avec l'application sont admis. Un manifeste d'archive qui déclare `host`, ou qui reprend l'identifiant d'un plugin intégré, est refusé.
 * Manifeste : `"host": {"modules": [...], "migrate": {...}}` ; chaque module expose `init(globals())` et, facultativement, `autostart()` (tâches de fond). Variable d'environnement `STELLIO_ENABLE_PLUGINS` (`all` ou une liste d'identifiants) : active des plugins pour les tests et la démo.
 * L'interface masque les menus et sections d'un plugin désactivé (attribut `data-host-plugin="<id>"`).
+
+
+## Créer et publier un plugin (v1.2.4)
+1. `python tools/plugin_new.py new mon-plugin` (ou `--kind page`) — squelette avec README, licence MIT et workflow de release.
+2. Développez, puis `python tools/plugin_new.py pack mon-plugin` : manifeste contrôlé, archive `.zip` (≤ 2 Mo, ≤ 100 fichiers), SHA-256, entrée de catalogue.
+3. Installez l'archive depuis Plugins › Catalogue pour la tester.
+4. Poussez sur GitHub et créez le tag `v<version>` : le workflow publie l'archive.
+5. Ouvrez une Pull Request sur le catalogue (voir `sdk/plugins-registry/README.md`).
+Exemple de connecteur comptable : `sdk/examples/accounting-export`.

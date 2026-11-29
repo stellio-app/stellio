@@ -314,6 +314,22 @@ pct exec <CTID> -- journalctl -u stellio -f       # 实时查看日志
 
 🌍 **语言**：脚本文字跟随 Proxmox 语言（fr、en、de、es、pt、it、zh、ja）；可用 `var_lang=zh` 强制指定（默认英语）。
 
+### 🐳 Docker / Docker Compose
+
+仓库附带 `Dockerfile` 和 `docker-compose.yml`：无需安装 Python，即可在任何 Docker 设备（PC、NAS、VPS、64 位树莓派）上以**服务器模式**运行 Stellio。
+
+```bash
+git clone https://github.com/stellio-app/stellio.git && cd stellio
+docker compose up -d            # 打开 http://localhost:5000
+docker compose logs -f          # 日志
+docker compose up -d --build    # git pull 之后更新
+```
+
+- **数据**（数据库、缩略图、设置）：卷 `stellio-data`（`/data`）——需要备份的就是它。
+- **您的 3D 文件**：`./library` 文件夹挂载到 `/library`，在 Stellio 中将 `/library` 添加为来源。宿主机上已挂载的网络共享（SMB/NFS）也以同样方式挂载，例如 `- /mnt/nas/models:/nas`。
+- **健康检查**位于 `/api/ping`：Stellio 响应后，`docker ps` 显示 `healthy`。
+- 端口：用 `STELLIO_PORT`（以及 `ports:` 行）修改。容器不以 root 运行。
+
 ### 🧰 服务器版专属（树莓派 / Linux）
 
 > Windows 版不受影响：这些功能只会出现在树莓派、虚拟机、LXC、Docker 和 Linux 上。
@@ -422,6 +438,7 @@ stellio/
 ├── docs/               # 文档、隐私政策、多语言 README
 ├── requirements.txt    # Python 依赖项
 ├── install-pi.sh       # Raspberry Pi / Linux 安装脚本（systemd 服务）
+├── Dockerfile, docker-compose.yml # Docker 镜像与 Compose 文件（服务器模式）
 └── stellio-lxc.sh      # Proxmox VE 的 LXC 安装脚本
 ```
 

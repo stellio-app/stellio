@@ -26,3 +26,9 @@ Ce dossier est le **modèle du dépôt `stellio-app/stellio-plugins`** : `catalo
 Un plugin n'est pas isolé (voir `docs/plugins.md`) : la relecture réduit le risque, elle ne le supprime pas.
 
 `template/` contient un plugin minimal à copier.
+
+
+## Outils pour les auteurs (v1.2.4)
+- `python tools/plugin_new.py new <id>` (dépôt Stellio) crée un plugin prêt à publier ; `python tools/plugin_new.py pack <dossier>` contrôle le manifeste, fabrique l'archive et affiche son SHA-256 et l'entrée à proposer ici.
+- Le dépôt généré contient un workflow GitHub : un tag `v<version>` crée la release, joint l'archive et affiche l'entrée de catalogue.
+- Ouvrez votre Pull Request avec le modèle `PULL_REQUEST_TEMPLATE.md` (copiez-le dans `.github/` du dépôt du catalogue) ; exemple de connecteur : `sdk/examples/accounting-export`.

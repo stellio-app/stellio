@@ -315,6 +315,22 @@ Mode sans menu : toutes les options se règlent par variables d'environnement, p
 
 🌍 **Langue** : les textes du script suivent la langue de Proxmox (fr, en, de, es, pt, it, zh, ja) ; forcez-en une avec `var_lang=fr` (anglais par défaut).
 
+### 🐳 Docker / Docker Compose
+
+Le dépôt fournit un `Dockerfile` et un `docker-compose.yml` : Stellio tourne en **mode serveur** sur n'importe quelle machine Docker (PC, NAS, VPS, Raspberry Pi 64 bits), sans installer Python.
+
+```bash
+git clone https://github.com/stellio-app/stellio.git && cd stellio
+docker compose up -d            # ouvrir http://localhost:5000
+docker compose logs -f          # journaux
+docker compose up -d --build    # mettre à jour après un git pull
+```
+
+- **Données** (base, miniatures, réglages) : volume `stellio-data` (`/data`) — c'est ce qu'il faut sauvegarder.
+- **Vos fichiers 3D** : le dossier `./library` est monté sur `/library` ; ajoutez `/library` comme source dans Stellio. Un partage réseau déjà monté sur l'hôte (SMB/NFS) se monte de la même façon, p. ex. `- /mnt/nas/modeles:/nas`.
+- **Contrôle de santé** sur `/api/ping` : `docker ps` affiche `healthy` quand Stellio répond.
+- Port : changez-le avec `STELLIO_PORT` (et la ligne `ports:`). Le conteneur ne tourne pas en root.
+
 ### 🧰 Spécifique à l'édition serveur (Raspberry Pi / Linux)
 
 > La version Windows n'est pas concernée : ces fonctions n'apparaissent que sur Raspberry Pi, VM, LXC, Docker et Linux.
@@ -423,6 +439,7 @@ stellio/
 ├── docs/               # Documentation, politique de confidentialité, READMEs traduits
 ├── requirements.txt    # Dépendances Python
 ├── install-pi.sh       # Script d'installation Raspberry Pi / Linux (service systemd)
+├── Dockerfile, docker-compose.yml # Image Docker et fichier Compose (mode serveur)
 └── stellio-lxc.sh      # Script d'installation LXC pour Proxmox VE
 ```
 

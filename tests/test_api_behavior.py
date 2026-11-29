@@ -7,7 +7,7 @@ import pytest
 # Routes volontairement publiques (réponse autre que 401/403 sans connexion).
 PUBLIC_ROUTES = {
     ('GET', '/api/auth/first-launch'), ('GET', '/api/network-info'), ('GET', '/api/peer/identify'),
-    ('GET', '/api/ping'), ('GET', '/api/update/version'), ('POST', '/api/auth/logout'),
+    ('GET', '/api/ping'), ('GET', '/api/federation/feed'), ('GET', '/api/federation/thumb/<tid>'), ('GET', '/api/update/version'), ('POST', '/api/auth/logout'),
     ('POST', '/api/auth/register'), ('POST', '/api/auth/reset-with-recovery'),
     ('GET', '/api/auth/security-question'), ('GET', '/api/slicer-fetch/<token>/<path:fname>'),
     ('GET', '/api/v1/docs'), ('GET', '/api/v1/openapi.json'),     # v1.1.8 : documentation publique de l'API (les routes /api/v1/* elles-mêmes exigent un jeton)

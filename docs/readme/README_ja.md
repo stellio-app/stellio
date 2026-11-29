@@ -314,6 +314,22 @@ pct exec <CTID> -- journalctl -u stellio -f       # ログをリアルタイム�
 
 🌍 **言語**：スクリプトの文言は Proxmox の言語に従います（fr, en, de, es, pt, it, zh, ja）。`var_lang=ja` で強制できます（既定は英語）。
 
+### 🐳 Docker / Docker Compose
+
+リポジトリには `Dockerfile` と `docker-compose.yml` が含まれています。Python をインストールせずに、Docker が動く任意のマシン（PC、NAS、VPS、64 ビット Raspberry Pi）で Stellio を**サーバーモード**で実行できます。
+
+```bash
+git clone https://github.com/stellio-app/stellio.git && cd stellio
+docker compose up -d            # 開く http://localhost:5000
+docker compose logs -f          # ログ
+docker compose up -d --build    # git pull 後に更新
+```
+
+- **データ**（データベース、サムネイル、設定）：ボリューム `stellio-data`（`/data`）— バックアップ対象です。
+- **3D ファイル**：`./library` フォルダーが `/library` にマウントされます。Stellio でソースとして `/library` を追加してください。ホストでマウント済みのネットワーク共有（SMB/NFS）も同様にマウントできます（例：`- /mnt/nas/models:/nas`）。
+- **ヘルスチェック**は `/api/ping`：Stellio が応答すると `docker ps` に `healthy` と表示されます。
+- ポート：`STELLIO_PORT`（と `ports:` 行）で変更します。コンテナは root で動作しません。
+
 ### 🧰 サーバー版（Raspberry Pi / Linux）専用
 
 > Windows 版には影響しません。これらの機能は Raspberry Pi、VM、LXC、Docker、Linux でのみ表示されます。
@@ -422,6 +438,7 @@ stellio/
 ├── docs/               # ドキュメント、プライバシーポリシー、翻訳版README
 ├── requirements.txt    # Python依存関係
 ├── install-pi.sh       # Raspberry Pi / Linux用インストールスクリプト（systemdサービス）
+├── Dockerfile, docker-compose.yml # Docker イメージと Compose ファイル（サーバーモード）
 └── stellio-lxc.sh      # Proxmox VE 用 LXC インストールスクリプト
 ```
 

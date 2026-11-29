@@ -20460,7 +20460,7 @@ from packaging import version
 
 GITHUB_REPO = "stellio-app/stellio"
 GITHUB_API_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
-CURRENT_VERSION = "1.2.3"
+CURRENT_VERSION = "1.2.4"
 
 CHANGELOG_FILE = os.path.join(BASE_DIR, 'languages', 'changelog.json')
 
@@ -28167,6 +28167,8 @@ from modules import print_traceability   # modèle → version → profil → r�
 print_traceability.init(globals())
 from modules import public_api   # API publique (jetons, /api/v1, OpenAPI, journal)
 public_api.init(globals())
+from modules import federation   # fédération minimale (flux public signé en lecture seule, suivi d'instances)
+federation.init(globals())
 
 globals().update(backup_restore.init(globals()))
 
@@ -28251,6 +28253,13 @@ if __name__ in ('__main__', 'stellio_main'):
     SERVER_URL = os.environ.get('STELLIO_SERVER_URL', f'http://127.0.0.1:{SERVER_PORT}')
     if SERVER_PORT != 5000 and not os.environ.get('STELLIO_PORT'):
         app_logger.warning(f"[PORT] Le port 5000 est déjà utilisé par une autre application (sous macOS : « Récepteur AirPlay ») — Stellio utilise le port {SERVER_PORT}.")
+        try:
+            print(f"\n[Stellio] Port 5000 occupé (sur macOS : Réglages Système › Général › AirDrop et Handoff › Récepteur AirPlay). "
+                  f"Stellio utilise automatiquement http://127.0.0.1:{SERVER_PORT}\n"
+                  f"[Stellio] Port 5000 busy (macOS: System Settings › General › AirDrop & Handoff › AirPlay Receiver). "
+                  f"Stellio automatically uses http://127.0.0.1:{SERVER_PORT}\n", flush=True)
+        except Exception:
+            pass
     app_logger.info("[*] Démarrage Stellio...")
 
     def ensure_ollama_running():

@@ -733,6 +733,13 @@ def _fresh(url):
     return url
 
 
+def _fresh_asset(url):
+    """Archive d'une release GitHub : un paramètre unique contourne un cache qui servirait encore l'ancienne version juste après un remplacement."""
+    if url.startswith('https://github.com/') and '/releases/download/' in url and '?' not in url:
+        return '%s?t=%d' % (url, int(time.time() * 1000))
+    return url
+
+
 def _fetch_catalog_live(url):
     """Catalogue validé. Signé (`<url>.sig`, Ed25519 sur les octets exacts du fichier) : si des clés de confiance existent, une signature invalide est
     toujours refusée et le catalogue officiel doit être signé ; sans clé configurée, aucune exigence (l'écran indique « non vérifié »).
@@ -886,8 +893,21 @@ def api_plugins_catalog_install():
         if not entry:
             return jsonify({'error': 'Plugin absent du catalogue.'}), 404
         data = http_get(entry['url'], MAX_ZIP_BYTES)
+        for _retry in range(2):
+            if hashlib.sha256(data).hexdigest() == entry['sha256']:
+                break
+            # Juste après une publication, le catalogue et l'archive peuvent venir de deux versions (caches de GitHub) :
+            # on attend un peu, on relit le catalogue en direct et on retélécharge en contournant le cache avant de refuser.
+            time.sleep(_SIG_RETRY_DELAY)
+            try:
+                fresh = next((e for e in _fetch_catalog_live(str(d.get('url') or '').strip() or default_catalog_url()) if e['id'] == d.get('id')), None)
+            except (ValueError, TypeError, OSError):
+                fresh = None
+            if fresh:
+                entry = fresh
+            data = http_get(_fresh_asset(entry['url']), MAX_ZIP_BYTES)
         if hashlib.sha256(data).hexdigest() != entry['sha256']:
-            return jsonify({'error': "Empreinte SHA-256 différente de celle du catalogue : installation refusée.", 'code': 'sha_mismatch'}), 400
+            return jsonify({'error': "Empreinte SHA-256 différente de celle du catalogue : installation refusée. Si le plugin vient d'être publié, attendez une minute, cliquez sur « Actualiser » puis réessayez.", 'code': 'sha_mismatch'}), 400
         res = _after_install(install_bytes(data, bool(d.get('allow_downgrade')), 'official' if is_official(entry['url']) else 'community',
                                            entry.get('signature') or '', bool(d.get('accept_risk')), bool(d.get('accept_key_change'))))
     except PluginRefused as e:

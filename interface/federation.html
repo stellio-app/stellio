@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stellio · Federation</title>
+<style>
+:root{color-scheme:dark light;--bg:#14161a;--card:#1d2026;--fg:#e8eaed;--mut:#9aa0a6;--ac:#4f8cff;--bd:#2c3038}
+@media (prefers-color-scheme:light){:root{--bg:#f4f5f7;--card:#fff;--fg:#1c1e21;--mut:#5f6368;--bd:#dadce0}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px system-ui,sans-serif;padding:16px;max-width:900px;margin-inline:auto}
+h1{font-size:20px;margin:8px 0}h2{font-size:15px;margin:0 0 8px}.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px;margin:12px 0}
+p,.mut{color:var(--mut);margin:6px 0}label{display:flex;gap:8px;align-items:center;margin:8px 0}input[type=text],input:not([type]){background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:6px;padding:7px 9px;width:100%}
+button{background:var(--ac);color:#fff;border:0;border-radius:6px;padding:7px 12px;cursor:pointer}button.sec{background:transparent;color:var(--fg);border:1px solid var(--bd)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>input{flex:1;min-width:180px}code{word-break:break-all;font-size:12px}
+.list{max-height:260px;overflow:auto;border:1px solid var(--bd);border-radius:6px;padding:4px 8px;margin-top:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:10px}.it{border:1px solid var(--bd);border-radius:8px;padding:6px;overflow:hidden;min-width:0}
+.it img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px;background:var(--bg)}.it b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px}
+#msg{min-height:18px;color:var(--ac)}a{color:var(--ac)}
+</style></head><body>
+<a id="home" href="/">←</a>
+<h1 id="t"></h1><p id="intro"></p><p id="notice" class="mut"></p><div id="msg"></div>
+<div class="card"><label><input type="checkbox" id="en"><span data-k="enable"></span></label>
+<label><input type="checkbox" id="th"><span data-k="thumbs"></span></label>
+<p class="mut" data-k="name"></p><input id="nm" maxlength="60">
+<p class="mut"><span data-k="feedurl"></span> : <code id="feed"></code></p><p class="mut"><span data-k="pub"></span> : <code id="pk">—</code></p>
+<div class="row" style="margin-top:8px"><button id="save" data-k="save"></button></div></div>
+<div class="card"><h2 data-k="choose"></h2><input id="q" data-ph="search"><div class="list" id="files"></div></div>
+<div class="card"><h2 data-k="follow"></h2><div class="row"><input id="u" data-ph="followph"><button id="add" data-k="add"></button></div>
+<div id="fl"></div><div class="grid" id="grid"></div></div>
+<script>
+var T={},$=function(i){return document.getElementById(i)};
+function tt(k){return T['fed.'+k]||k}
+function esc(s){var d=document.createElement('div');d.textContent=s;return d.innerHTML}
+function api(u,o){o=o||{};if(o.body&&typeof o.body!=='string'){o.body=JSON.stringify(o.body);o.headers={'Content-Type':'application/json'}}
+ return fetch(u,o).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||r.status);return j})})}
+function say(m){$('msg').textContent=m}
+function fail(e){say(tt('err')+' : '+e.message)}
+var shared={};
+function loadFiles(){api('/api/federation/shareable?q='+encodeURIComponent($('q').value)).then(function(j){
+  $('files').innerHTML=j.files.length?j.files.map(function(f){return '<label><input type="checkbox" data-p="'+esc(f.path).replace(/"/g,'&quot;')+'"'+(shared[f.path]?' checked':'')+'><span>'+esc(f.name)+'</span></label>'}).join(''):'<p>'+tt('empty')+'</p>';
+ Array.prototype.forEach.call($('files').querySelectorAll('input'),function(c){c.onchange=function(){if(c.checked)shared[c.dataset.p]=1;else delete shared[c.dataset.p]}})}).catch(fail)}
+function loadSettings(){api('/api/federation/settings').then(function(s){s.shared.forEach(function(p){shared[p]=1});$('en').checked=s.enabled;$('th').checked=s.share_thumbs;$('nm').value=s.name;
+ $('pk').textContent=s.pubkey?s.pubkey.slice(0,24)+'…':'—';$('feed').textContent=location.origin+'/api/federation/feed';
+ $('fl').innerHTML=s.follows.length?s.follows.map(function(f,i){return '<div class="row" style="margin:6px 0"><b>'+esc(f.name||f.url)+'</b><span class="mut">'+esc(f.url)+'</span><button class="sec" data-b="'+i+'">'+tt('browse')+'</button><button class="sec" data-r="'+i+'">'+tt('remove')+'</button></div>'}).join(''):'<p>'+tt('none')+'</p>';
+ Array.prototype.forEach.call($('fl').querySelectorAll('button'),function(b){var f=s.follows[b.dataset.b||b.dataset.r];
+  b.onclick=b.dataset.b!==undefined?function(){browse(f.url)}:function(){api('/api/federation/follow',{method:'DELETE',body:{url:f.url}}).then(function(){$('grid').innerHTML='';loadSettings()}).catch(fail)}})}).catch(fail)}
+function browse(url){api('/api/federation/remote?url='+encodeURIComponent(url)).then(function(j){
+ $('grid').innerHTML=j.items.length?j.items.map(function(i){return '<div class="it">'+(i.thumb_url?'<img loading="lazy" alt="" src="'+esc(i.thumb_url)+'">':'<div style="aspect-ratio:1"></div>')+'<b title="'+esc(i.name)+'">'+esc(i.name)+'</b><span class="mut">'+esc(i.type)+'</span></div>'}).join(''):'<p>'+tt('empty')+'</p>'}).catch(fail)}
+$('save').onclick=function(){api('/api/federation/settings',{method:'POST',body:{enabled:$('en').checked,share_thumbs:$('th').checked,name:$('nm').value,shared:Object.keys(shared)}}).then(function(){say(tt('saved'));loadSettings()}).catch(fail)};
+$('add').onclick=function(){api('/api/federation/follow',{method:'POST',body:{url:$('u').value}}).then(function(){$('u').value='';loadSettings()}).catch(fail)};
+$('q').oninput=function(){loadFiles()};
+function lang(){try{return localStorage.getItem('stellio-lang')||''}catch(e){}return ''}
+var L=(lang()||navigator.language||'fr').slice(0,2);if('fr en de es pt it zh ja'.split(' ').indexOf(L)<0)L='en';
+fetch('/languages/'+L+'.json').then(function(r){return r.json()}).catch(function(){return {}}).then(function(d){T=d;document.documentElement.lang=L;
+ document.title='Stellio · '+tt('title');$('t').textContent=tt('title');$('intro').textContent=tt('intro');$('notice').textContent=tt('notice');$('home').textContent='← '+tt('home');
+ Array.prototype.forEach.call(document.querySelectorAll('[data-k]'),function(e){e.textContent=tt(e.dataset.k)});
+ Array.prototype.forEach.call(document.querySelectorAll('[data-ph]'),function(e){e.placeholder=tt(e.dataset.ph)});
+ loadSettings();loadFiles()});
+</script></body></html>

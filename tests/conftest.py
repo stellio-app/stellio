@@ -6,6 +6,7 @@ import pytest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.environ.setdefault('STELLIO_ENABLE_PLUGINS', 'all')   # les tests exercent les routes des plugins intégrés (activés d'office ici)
 os.environ.setdefault('STELLIO_THUMB_ISOLATE', '0')   # les tests de rendu appellent le rendu intégré ; l'isolation a ses propres tests
+os.environ.setdefault('STELLIO_PLUGIN_NO_BUILTIN_KEY', '1')   # la clé de l'éditeur est intégrée : les tests partent d'un état sans clé (ils posent leurs propres clés)
 MAIN = os.path.join(ROOT, 'main.py')
 
 

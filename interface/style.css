@@ -11306,6 +11306,10 @@ html:not([data-net-ok]) [data-admin-net] { display: none !important; }
 .su-chip-upd i { font-size: 10px; margin-right: 4px; }
 details.su-fold > summary h4 .su-refresh { margin-left: auto; }
 details.su-fold > summary h4 { flex: 1; min-width: 0; }
+.su-linkcard > a { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: inherit; text-decoration: none; }
+.su-linkcard > a h4 { margin: 0; flex: 1; min-width: 0; }
+.su-linkcard > a > i { font-size: 11px; color: var(--text-muted); }
+.su-linkcard > a:hover h4 { color: var(--accent, inherit); }
 .su-chip[hidden], .su-chip-upd[hidden] { display: none !important; }
 
 /* bandeau « Calcul en cours… » : flottant en bas de page, il ne décale plus le contenu (pas de saut de mise en page) */
