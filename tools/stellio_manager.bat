@@ -8,8 +8,23 @@ if not defined STELLIO_MANAGER_RELAUNCHED (
 )
 
 chcp 65001 >nul
-cd /d "%~dp0.."
-for %%I in ("%CD%") do set "ROOT=%%~fI\"
+rem Racine du projet = le dossier qui contient main.py (dossier du script, parent, grand-parent, ou un sous-dossier de ceux-ci)
+set "ROOT="
+for %%P in ("%~dp0." "%~dp0.." "%~dp0..\..") do (
+    if not defined ROOT if exist "%%~fP\main.py" set "ROOT=%%~fP\"
+)
+if not defined ROOT (
+    for %%P in ("%~dp0." "%~dp0.." "%~dp0..\..") do (
+        for /d %%D in ("%%~fP\*") do (
+            if not defined ROOT if exist "%%D\main.py" set "ROOT=%%D\"
+        )
+    )
+)
+if not defined ROOT (
+    cd /d "%~dp0.."
+    for %%I in ("%CD%") do set "ROOT=%%~fI\"
+)
+cd /d "!ROOT!"
 
 
 cls
@@ -24,7 +39,7 @@ set "OUT_NAME=Stellio"
 set "VERSION="
 
 if exist "!SRC_DIR!\main.py" (
-    for /f "tokens=2 delims==" %%a in ('findstr /R "^CURRENT_VERSION *" "!SRC_DIR!\main.py"') do (
+    for /f "tokens=2 delims==" %%a in ('findstr /B /C:"CURRENT_VERSION = " "!SRC_DIR!\main.py"') do (
         if not defined VERSION (
             set "VERSION=%%a"
             set "VERSION=!VERSION:"=!"

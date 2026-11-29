@@ -164,6 +164,32 @@ A barra da esquerda é um **trilho estreito**: Início, Biblioteca, Impressão, 
 - **Widget flutuante** com o progresso da impressão em curso, visível em todas as páginas.
 - **Atalhos de teclado**: ver [Definições e dados](pt-Settings-and-Data).
 
+## Perfis de utilização
+No primeiro arranque o Stellio propõe um **perfil** para manter a interface simples. Pode ser mudado a qualquer momento em **Definições › Perfil de utilização**; ajusta de uma vez a barra lateral e os widgets do início.
+
+- **Maker**: o essencial (biblioteca, impressão, materiais); as ferramentas avançadas e os widgets de oficina ficam ocultos.
+- **Oficina**: acompanhamento completo (fila de impressão, câmaras, MQTT, stock, orçamentos).
+- **Tudo**: todas as entradas e todos os widgets.
+
+Depois afina à mão em **Definições › Elementos de navegação** e com o botão **Personalizar** do início. Os widgets do início são recolhíveis (seta no cabeçalho, recolhidos por omissão).
+
+## Casos de utilização
+
+### Maker principiante: arrumar ficheiros
+Escolhe o perfil **Maker**, adiciona a tua pasta de modelos como fonte e organiza com etiquetas e coleções. Envia um ficheiro ao slicer pelo menu de ações; «Não enviado ao slicer» remove o envio.
+
+### Acompanhar impressões e bobinas
+Adiciona a impressora, regista o resultado (sucesso / falhou) em «Já impresso» e indica a bobina usada: o inventário de filamento e as estatísticas atualizam-se.
+
+### Oficina: orçamentos e encomendas
+Perfil **Oficina**: fila de impressão, widgets de câmaras e MQTT e o ecrã **Gestão** para orçamentos de clientes (custo de material, máquina e tempo).
+
+### Quinta de impressão
+Adiciona várias impressoras, ativa MQTT/câmaras, usa a fila e os alertas; instala o Stellio com **Docker** ou **Proxmox LXC** para correr sempre.
+
+### Descarregar do MakerWorld / Thingiverse
+Liga as tuas contas externas (Definições), pesquisa em **Transferência** e deixa o Stellio arrumar o ficheiro na fonte escolhida.
+
 @@@ How-To | Guia passo a passo
 # Guia passo a passo
 
@@ -782,6 +808,21 @@ sudo systemctl restart stellio
 sudo journalctl -u stellio -f
 ```
 Pouca RAM? Aumente o swap se a instalação das dependências Python falhar e volte a executar o script.
+
+## Docker
+A imagem (`Dockerfile` e `docker-compose.yml` na raiz do repositório) executa o Stellio em modo servidor em qualquer máquina com Docker (PC, NAS, VPS, Raspberry Pi de 64 bits).
+
+- Os **dados** (base de dados, miniaturas, definições) ficam no volume `stellio-data` (`/data`): é esse que se deve guardar em cópia de segurança.
+- Os teus **ficheiros 3D**: monta uma pasta em `/library` (por omissão `./library`) e adiciona-a como fonte no Stellio. Uma pasta de rede já montada no anfitrião (SMB/NFS) monta-se da mesma forma.
+- O contentor tem uma **verificação de estado** (`/api/ping`): `docker ps` mostra `healthy` quando o Stellio responde.
+- A porta altera-se com `STELLIO_PORT`. O contentor corre sem privilégios de root.
+
+```bash
+git clone https://github.com/stellio-app/stellio.git && cd stellio
+docker compose up -d          # http://localhost:5000
+docker compose logs -f        # logs
+docker compose up -d --build  # update after a git pull
+```
 
 ## Proxmox VE (contentor LXC)
 O script `stellio-lxc.sh` propõe definições **predefinidas** ou **avançadas** (CTID, núcleos, RAM, disco, bridge, VLAN, DHCP ou IP fixo, armazenamento, pasta do anfitrião a montar) e depois:

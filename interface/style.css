@@ -11328,3 +11328,24 @@ details.su-fold > summary h4 { flex: 1; min-width: 0; }
 .dashboard-grid { grid-auto-rows: 8px; row-gap: 0; column-gap: 16px; grid-auto-flow: row dense; }
 .dashboard-widget { grid-row: span 42; height: calc(100% - 16px); }
 .dashboard-widget.dashboard-widget-collapsed { grid-row: span var(--cspan, 9); height: auto; align-self: start; }
+
+/* 1.2.3 : « Voir tout » n'apparaît que sur les widgets dépliés */
+.dashboard-widget.dashboard-widget-collapsed .dashboard-widget-seeall { display: none !important; }
+
+/* 1.2.3 : titre de widget sur une seule ligne, tronqué par « … » s'il est trop long */
+.dashboard-widget-header h3 { min-width: 0; flex: 0 1 auto; white-space: nowrap; }
+.dashboard-widget-header h3 > i { flex: none; }
+.dashboard-widget-header h3 > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dashboard-widget-header > a, .dashboard-widget-header > button, .dashboard-widget-header > i { flex: none; white-space: nowrap; }
+
+/* Profils d'usage (1.2.3) */
+.usage-profile-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+.usage-profile-card { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; text-align: left; padding: 12px; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius, 10px); color: var(--text-primary); cursor: pointer; }
+.usage-profile-card i { color: var(--accent); font-size: 1.2rem; }
+.usage-profile-card small { color: var(--text-muted); line-height: 1.35; }
+.usage-profile-card:hover { border-color: var(--accent); }
+.usage-profile-card.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.usage-profile-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 16px; padding: 12px 16px; background: var(--bg-card); border: 1px solid var(--accent); border-radius: var(--radius, 10px); }
+.usage-profile-banner-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 260px; }
+.usage-profile-banner-text span { color: var(--text-muted); }
+.usage-profile-banner-actions { display: flex; flex-wrap: wrap; gap: 8px; }

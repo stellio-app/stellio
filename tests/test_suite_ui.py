@@ -274,3 +274,50 @@ def test_widgets_de_l_accueil_repliables():
     for l in ('fr', 'en', 'de', 'es', 'it', 'pt', 'zh', 'ja'):
         d = json.load(open(os.path.join(ROOT, 'languages', l + '.json'), encoding='utf-8'))
         assert d.get('dashboard.collapse_widget') and d.get('dashboard.expand_widget'), l
+
+
+def test_accorder_les_couleurs_a_l_image_de_fond():
+    """1.2.3 : bouton « Accorder les couleurs à l'image de fond » dans Apparence › Palettes de couleurs."""
+    import json
+    js = open(os.path.join(ROOT, 'interface', 'script.js'), encoding='utf-8').read()
+    assert 'id="palette-match-bg"' in js and 'function _paletteFromPixels' in js and 'function _matchColorsToBackground' in js
+    for l in ('fr', 'en', 'de', 'es', 'it', 'pt', 'zh', 'ja'):
+        d = json.load(open(os.path.join(ROOT, 'languages', l + '.json'), encoding='utf-8'))
+        for k in ('settings.palette_match_bg', 'settings.palette_matched', 'toast.palette_match_done', 'toast.palette_match_none', 'toast.palette_match_fail'):
+            assert d.get(k), (l, k)
+
+
+def test_profils_d_usage_maker_atelier_tout():
+    """1.2.3 : profils d'usage (Paramètres › Profil d'usage + proposition au premier lancement), libellés en 8 langues."""
+    import json
+    js = open(os.path.join(ROOT, 'interface', 'script.js'), encoding='utf-8').read()
+    html = open(os.path.join(ROOT, 'interface', 'index.html'), encoding='utf-8').read()
+    assert 'const USAGE_PROFILES' in js and 'function applyUsageProfile' in js and 'usage-profile-banner' in js
+    for p in ('maker', 'workshop', 'all'):
+        assert f'data-usage-profile="{p}"' in html
+    # un profil ne peut masquer que des entrées / widgets qui existent
+    import re
+    nav_ids = set(re.findall(r'nav-toggle-row" draggable="true" data-nav-id="([^"]+)"', html))
+    widgets = set(re.findall(r"'([a-z_]+)'", re.search(r"const DASHBOARD_WIDGET_IDS = \[(.*?)\]", js, re.S).group(1)))
+    block = js[js.index('const USAGE_PROFILES'):js.index('function _getUsageProfile')]
+    for kind, known in (('navHidden', nav_ids), ('widgetsHidden', widgets)):
+        for arr in re.findall(kind + r": \[(.*?)\]", block, re.S):
+            for k in re.findall(r"'([^']+)'", arr):
+                assert k in known, (kind, k)
+    for l in ('fr', 'en', 'de', 'es', 'it', 'pt', 'zh', 'ja'):
+        d = json.load(open(os.path.join(ROOT, 'languages', l + '.json'), encoding='utf-8'))
+        for k in ('settings.profile_title', 'settings.profile_hint', 'settings.profile_maker', 'settings.profile_maker_desc', 'settings.profile_workshop',
+                  'settings.profile_workshop_desc', 'settings.profile_all', 'settings.profile_all_desc', 'toast.profile_applied', 'profile.banner_title', 'profile.banner_text'):
+            assert d.get(k), (l, k)
+
+
+def test_docker_et_documentation_des_cas_d_usage():
+    """1.2.3 : image Docker (Dockerfile, compose, healthcheck) et pages Docker / profils / cas d'usage dans les 8 langues."""
+    df = open(os.path.join(ROOT, 'Dockerfile'), encoding='utf-8').read()
+    assert 'STELLIO_HEADLESS=1' in df and 'HEALTHCHECK' in df and '/api/ping' in df and 'USER stellio' in df
+    dc = open(os.path.join(ROOT, 'docker-compose.yml'), encoding='utf-8').read()
+    assert 'stellio-data:/data' in dc and '5000:5000' in dc and 'healthcheck' in dc
+    assert os.path.exists(os.path.join(ROOT, '.dockerignore'))
+    for l in ('fr', 'en', 'de', 'es', 'it', 'pt', 'zh', 'ja'):
+        md = open(os.path.join(ROOT, 'docs', 'wiki', 'src', l + '.md'), encoding='utf-8').read()
+        assert '\n## Docker\n' in md and 'docker compose up -d' in md and md.count('### ') > 5

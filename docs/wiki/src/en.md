@@ -164,6 +164,32 @@ The left bar is a **narrow rail**: Home, Library, Printing, Filament, Tools and 
 - **Floating widget** showing the current print's progress, visible on every page.
 - **Keyboard shortcuts**: see [Settings and data](en-Settings-and-Data).
 
+## Usage profiles
+On first launch Stellio offers a **profile** to keep the interface simple. You can change it any time in **Settings › Usage profile**; it sets the sidebar and the home widgets in one go.
+
+- **Maker**: the essentials (library, printing, materials); advanced tools and workshop widgets are hidden.
+- **Workshop**: full monitoring (print queue, cameras, MQTT, stock, quotes).
+- **Everything**: every entry and every widget.
+
+Then fine-tune by hand in **Settings › Navigation items** and with the **Customize** button on the home page. Home widgets are collapsible (chevron in the header, collapsed by default).
+
+## Use cases
+
+### Beginner maker: tidy your files
+Pick the **Maker** profile, add your models folder as a source, then organize with tags and collections. Send a file to the slicer from its actions menu; “Not sent to slicer” clears the send.
+
+### Track prints and spools
+Add your printer, record the result (success / failed) in “Already printed” and enter the spool used: the filament inventory and statistics update.
+
+### Workshop: quotes and order tracking
+**Workshop** profile: print queue, camera and MQTT widgets, then the **Management** screen for client quotes (material, machine, time cost).
+
+### Print farm
+Add several printers, enable MQTT/cameras, use the print queue and alerts; deploy Stellio with **Docker** or **Proxmox LXC** so it runs around the clock.
+
+### Download from MakerWorld / Thingiverse
+Connect your external accounts (Settings), search in **Download**, then let Stellio file the result in the chosen source.
+
 @@@ How-To | Step-by-step guide
 # Step-by-step guide
 
@@ -782,6 +808,21 @@ sudo systemctl restart stellio
 sudo journalctl -u stellio -f
 ```
 Low on RAM? Increase swap if installing the Python dependencies fails, then rerun the script.
+
+## Docker
+The image (`Dockerfile` and `docker-compose.yml` at the repository root) runs Stellio in server mode on any Docker machine (PC, NAS, VPS, 64-bit Raspberry Pi).
+
+- The **data** (database, thumbnails, settings) lives in the `stellio-data` volume (`/data`): that is what to back up.
+- Your **3D files**: mount a folder on `/library` (default `./library`), then add it as a source in Stellio. A network share already mounted on the host (SMB/NFS) is mounted the same way.
+- The container has a **health check** (`/api/ping`): `docker ps` shows `healthy` when Stellio answers.
+- Change the port with `STELLIO_PORT`. The container runs without root rights.
+
+```bash
+git clone https://github.com/stellio-app/stellio.git && cd stellio
+docker compose up -d          # http://localhost:5000
+docker compose logs -f        # logs
+docker compose up -d --build  # update after a git pull
+```
 
 ## Proxmox VE (LXC container)
 The `stellio-lxc.sh` script offers **default** or **advanced** settings (CTID, cores, RAM, disk, bridge, VLAN, DHCP or static IP, storage, host folder to mount), then:

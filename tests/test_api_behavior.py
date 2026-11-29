@@ -215,3 +215,16 @@ def test_dossiers_bigprint_masques_de_la_liste_de_la_bibliotheque(stellio_app, l
         assert [f['name'] for f in r.get_json()] == ['p1.stl']
     finally:
         g['_read_cache_json_safe'] = old
+
+
+def test_non_envoye_au_slicer_ne_retire_que_les_envois_sans_resultat(stellio_app, logged):
+    g = stellio_app.view_functions['api_print_history_delete_by_file'].__globals__
+    conn = g['get_db']()
+    uid = conn.execute("SELECT id FROM users WHERE username=?", (USER['username'],)).fetchone()['id']
+    for res in ('', 'success'):
+        conn.execute("INSERT INTO print_history (user_id, file_path, file_name, result) VALUES (?,?,?,?)", (uid, '/x/envoi.stl', 'envoi.stl', res))
+    conn.commit(); conn.close()
+    r = logged.delete('/api/print-history/by-file?sent_only=1&path=/x/envoi.stl', headers=_csrf(logged))
+    assert r.status_code == 200 and r.get_json()['removed'] == 1
+    left = logged.get('/api/print-history/by-file', query_string={'path': '/x/envoi.stl'}).get_json()['history']
+    assert len(left) == 1 and left[0]['result'] == 'success'

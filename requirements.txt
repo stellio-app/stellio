@@ -38,7 +38,7 @@ packaging
 qrcode
 telethon
 websocket-client
-flashforge-python-api
+flashforge-python-api<3
 reportlab
 pyaes
 openpyxl

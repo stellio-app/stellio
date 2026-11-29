@@ -12080,6 +12080,122 @@ function applyPalette(id) {
     applyTheme(localStorage.getItem('stellio-theme') || 'auto');
     _syncThemeColorMeta();
 }
+// ---- « Accorder les couleurs à l'image de fond » (1.2.3) : l'accent, le fond, le texte et les bordures reprennent les couleurs dominantes de l'image
+function _rgb2hsl(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+    let h = 0, sat = 0;
+    if (d) {
+        sat = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+        h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+        h *= 60;
+    }
+    return [h, sat, l];
+}
+function _hsl2hex(h, s, l) {
+    h = ((h % 360) + 360) % 360; s = Math.max(0, Math.min(1, s)); l = Math.max(0, Math.min(1, l));
+    const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+    const f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+    return '#' + [f(0), f(8), f(4)].map(x => Math.round(x * 255).toString(16).padStart(2, '0')).join('');
+}
+// Palette dérivée d'une liste de pixels [r,g,b] : { accent, colors } ou null si l'image est inexploitable
+function _paletteFromPixels(px, dark) {
+    const BINS = 24, bins = Array.from({ length: BINS }, () => ({ w: 0, s: 0, l: 0, h: 0, n: 0 }));
+    let total = 0, gray = [0, 0, 0, 0];
+    px.forEach(([r, g, b]) => {
+        const [h, s, l] = _rgb2hsl(r, g, b); total++;
+        gray[0] += r; gray[1] += g; gray[2] += b; gray[3]++;
+        if (s < 0.25 || l < 0.12 || l > 0.9) return;                      // ni gris, ni noir, ni blanc : seules les vraies couleurs comptent
+        const w = s * (1 - Math.abs(2 * l - 1)) + 0.05, i = Math.floor(h / (360 / BINS)) % BINS, B = bins[i];
+        B.w += w; B.s += s * w; B.l += l * w; B.n++;
+        B.h += h * w;
+    });
+    const sorted = bins.map((b, i) => ({ ...b, i })).filter(b => b.w > 0).sort((a, b) => b.w - a.w);
+    const sumW = sorted.reduce((a, b) => a + b.w, 0);
+    let main = sorted[0], second = null;
+    if (!main || main.n < Math.max(8, total * 0.01)) {                      // image grise : teinte neutre tirée de la moyenne
+        if (!gray[3]) return null;
+        const [h, s] = _rgb2hsl(gray[0] / gray[3], gray[1] / gray[3], gray[2] / gray[3]);
+        return _buildPalette(h, Math.min(s, 0.12), h, 0.1, dark, '#9aa3b5');
+    }
+    const hueOf = b => b.h / b.w, dist = (a, b) => { const d = Math.abs(a - b) % 360; return Math.min(d, 360 - d); };
+    for (const c of sorted.slice(1)) { if (dist(hueOf(c), hueOf(main)) >= 40 && c.w >= main.w * 0.35) { second = c; break; } }
+    const hMain = hueOf(main), sMain = main.s / main.w;
+    const pick = second || main, hAcc = hueOf(pick), sAcc = Math.max(0.55, Math.min(0.9, pick.s / pick.w));
+    return _buildPalette(hMain, Math.min(0.6, sMain), hAcc, sAcc, dark, null);
+}
+function _buildPalette(hBg, sBg, hAcc, sAcc, dark, accentHex) {
+    const bg = (s, l) => _hsl2hex(hBg, Math.min(sBg, s), l);
+    const tx = (s, l) => _hsl2hex(hBg, Math.min(sBg, s), l);
+    const accent = accentHex || _hsl2hex(hAcc, sAcc, dark ? 0.58 : 0.46);
+    const colors = dark ? {
+        '--bg-primary': bg(0.45, 0.08), '--bg-secondary': bg(0.4, 0.12), '--bg-tertiary': bg(0.38, 0.16), '--bg-card': bg(0.38, 0.14),
+        '--bg-hover': bg(0.36, 0.19), '--bg-input': bg(0.42, 0.10),
+        '--text-primary': tx(0.2, 0.94), '--text-secondary': tx(0.16, 0.78), '--text-muted': tx(0.12, 0.62),
+        '--border': bg(0.3, 0.24), '--border-light': bg(0.28, 0.3)
+    } : {
+        '--bg-primary': bg(0.5, 0.96), '--bg-secondary': bg(0.35, 0.99), '--bg-tertiary': bg(0.4, 0.93), '--bg-card': bg(0.3, 1),
+        '--bg-hover': bg(0.45, 0.91), '--bg-input': bg(0.3, 1),
+        '--text-primary': tx(0.35, 0.12), '--text-secondary': tx(0.22, 0.28), '--text-muted': tx(0.14, 0.42),
+        '--border': bg(0.3, 0.84), '--border-light': bg(0.3, 0.9)
+    };
+    return { accent, colors };
+}
+const PAL_MATCH_KEY = 'stellio-palette-matched';
+function _getMatchedPalette() {
+    try {
+        const o = JSON.parse(localStorage.getItem(PAL_MATCH_KEY) || 'null');
+        if (o && _HEX_RE.test(o.accent || '') && o.colors && _HEX_RE.test(o.colors['--bg-primary'] || '')) return o;
+    } catch (_) {}
+    return null;
+}
+function _isMatchedActive() {
+    const m = _getMatchedPalette(); if (!m) return false;
+    let acc = null; try { acc = localStorage.getItem('stellio-custom-accent'); } catch (_) {}
+    return _getCustomColors()['--bg-primary'] === m.colors['--bg-primary'] && acc === m.accent;
+}
+function _applyMatchedPalette(m) {
+    _saveCustomColors(m.colors); applyCustomColors(m.colors);
+    try { localStorage.setItem('stellio-custom-accent', m.accent); } catch (_) {}
+    applyCustomAccent(m.accent);
+    const ap = document.getElementById('custom-accent-picker'); if (ap) ap.value = m.accent;
+    _syncThemeColorMeta(); refreshThemeEditor(); _followThumbColor(); _syncSplashTheme();
+}
+// Carte « Accordée au fond » : une palette à part (créée par le bouton), les palettes d'origine ne sont pas modifiées
+function _syncMatchedCard() {
+    const grid = document.getElementById('palette-grid'); if (!grid) return;
+    grid.querySelector('.palette-card[data-palette-id="__matched"]')?.remove();
+    const m = _getMatchedPalette(); if (!m) return;
+    const c = m.colors, sw = [c['--bg-primary'], c['--bg-card'], m.accent].map(x => `<span style="background:${x}"></span>`).join('');
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'palette-card'; btn.dataset.paletteId = '__matched';
+    btn.innerHTML = `<div class="palette-swatch">${sw}</div><strong>${I18N.t('settings.palette_matched')}</strong><small>${I18N.t(m.dark === false ? 'settings.palette_mode_light' : 'settings.palette_mode_dark')}</small>`;
+    btn.addEventListener('click', () => { _applyMatchedPalette(m); });
+    grid.insertBefore(btn, grid.firstChild);
+}
+function _matchColorsToBackground() {
+    return new Promise((resolve) => {
+        const url = _currentBgUrl();
+        if (!url) return resolve({ error: 'none' });
+        const img = new Image();
+        img.onload = () => {
+            try {
+                const W = 96, H = Math.max(1, Math.round(96 * (img.naturalHeight || 1) / (img.naturalWidth || 1)));
+                const cv = document.createElement('canvas'); cv.width = W; cv.height = Math.min(H, 160);
+                const cx = cv.getContext('2d', { willReadFrequently: true });
+                cx.drawImage(img, 0, 0, cv.width, cv.height);
+                const d = cx.getImageData(0, 0, cv.width, cv.height).data, px = [];
+                for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) px.push([d[i], d[i + 1], d[i + 2]]);
+                const dark = document.documentElement.getAttribute('data-theme') !== 'light';
+                const pal = _paletteFromPixels(px, dark);
+                resolve(pal ? { ...pal, dark } : { error: 'unusable' });
+            } catch (e) { resolve({ error: 'unusable' }); }
+        };
+        img.onerror = () => resolve({ error: 'unusable' });
+        img.src = url;
+    });
+}
+
 function _cssColorToHex(val) {
     val = (val || '').trim();
     if (_HEX_RE.test(val)) return val.toLowerCase();
@@ -12226,6 +12342,7 @@ function buildThemeEditor() {
             <summary data-i18n="settings.palette_title">Palettes de couleurs</summary>
             <p class="settings-hint" style="margin-top:6px;" data-i18n="settings.palette_hint">Choisir une palette remplace le fond, le texte et les bordures (et l'accent, sauf si une couleur de marque est sélectionnée ci-dessus). Elle impose son mode clair ou sombre.</p>
             <div class="palette-grid" id="palette-grid"></div>
+            <button type="button" class="btn btn-ghost btn-sm" id="palette-match-bg" style="margin-top:10px;"><i class="fa-solid fa-wand-magic-sparkles"></i> <span data-i18n="settings.palette_match_bg">Accorder les couleurs à l'image de fond</span></button>
         </details>
         <div class="settings-row" style="flex-direction:column; align-items:stretch;">
             <label data-i18n="settings.bg_title">Image de fond</label>
@@ -12275,6 +12392,7 @@ function buildThemeEditor() {
     grid.querySelectorAll('.palette-card').forEach(card => card.addEventListener('click', () => {
         const id = card.dataset.paletteId;
         try { if (id === 'default') localStorage.removeItem('stellio-palette'); else localStorage.setItem('stellio-palette', id); } catch (_) {}
+        if (_isMatchedActive()) { try { localStorage.removeItem('stellio-custom-accent'); } catch (_) {} clearCustomAccent(); }   // quitte la palette accordée
         _saveCustomColors({});           // une nouvelle palette repart de ses propres couleurs
         applyCustomColors({});
         applyPalette(id);
@@ -12282,6 +12400,15 @@ function buildThemeEditor() {
         _followThumbColor();
         _syncSplashTheme();
     }));
+    document.getElementById('palette-match-bg')?.addEventListener('click', async () => {
+        const r = await _matchColorsToBackground();
+        if (r.error) { showToast(I18N.t(r.error === 'none' ? 'toast.palette_match_none' : 'toast.palette_match_fail'), 'error'); return; }
+        const m = { colors: r.colors, accent: r.accent, dark: r.dark };
+        try { localStorage.setItem(PAL_MATCH_KEY, JSON.stringify(m)); } catch (_) {}
+        _syncMatchedCard(); _applyMatchedPalette(m);
+        showToast(I18N.t('toast.palette_match_done'), 'success');
+    });
+    _syncMatchedCard();
     const ed = document.getElementById('color-editor');
     ed.innerHTML = THEME_COLOR_GROUPS.map(g => `<div class="color-editor-group" data-i18n="${g.key}"></div>` + g.vars.map(([v, lk]) => `
         <div class="color-editor-row" data-var="${v}"><label data-i18n="${lk}"></label><span class="color-hex"></span>
@@ -12332,7 +12459,8 @@ function buildThemeEditor() {
 
 function refreshThemeEditor() {
     const id = _getPaletteId(), custom = _getCustomColors();
-    document.querySelectorAll('#palette-grid .palette-card').forEach(c => c.classList.toggle('active', c.dataset.paletteId === id));
+    const _mAct = _isMatchedActive();
+    document.querySelectorAll('#palette-grid .palette-card').forEach(c => c.classList.toggle('active', _mAct ? c.dataset.paletteId === '__matched' : c.dataset.paletteId === id));
     const cs = getComputedStyle(document.documentElement);
     document.querySelectorAll('#color-editor .color-editor-row').forEach(row => {
         const v = row.dataset.var, hex = custom[v] || _cssColorToHex(cs.getPropertyValue(v));
@@ -22844,6 +22972,15 @@ startThumbAutoRefresh();
                 : (I18N.t('queue.add_action') || 'Ajouter à imprimer bientôt');
         }
 
+        // fichier déjà envoyé au slicer (halo) : l'entrée devient « Non envoyé au slicer » et retire l'état envoyé
+        const _sl = document.getElementById('ctx-slicer-label');
+        if (_sl) {
+            const _sf = (typeof allFiles !== 'undefined') ? allFiles.find(x => x.path === filePath) : null;
+            const _sent = !!_sf && _sf.print_status === 'printed';
+            _sl.dataset.unsend = _sent ? '1' : '';
+            _sl.textContent = _sent ? I18N.t('actions.unsend_from_slicer') : I18N.t('actions.send_to_slicer');
+        }
+
         const isVirtualEntry = filePath.includes('::');
         ['ctx-rename-btn', 'ctx-move-btn', 'ctx-share-btn', 'ctx-regen-btn', 'ctx-repair-btn', 'ctx-openwith-btn', 'ctx-send-instance-btn'].forEach(id => {
             const el = document.getElementById(id);
@@ -22886,8 +23023,22 @@ startThumbAutoRefresh();
             closeModal('modal-file-actions');
             openFileMetadataModal(_ctxPath, _ctxName);
         });
-        document.getElementById('ctx-slicer-btn')?.addEventListener('click', () => {
+        document.getElementById('ctx-slicer-btn')?.addEventListener('click', async () => {
             closeModal('modal-file-actions');
+            if (document.getElementById('ctx-slicer-label')?.dataset.unsend === '1') {
+                const path = _ctxPath;
+                try {
+                    const r = await fetch(`${API}/api/print-history/by-file?sent_only=1&path=${encodeURIComponent(path)}`, { method: 'DELETE' });
+                    if (!r.ok) throw new Error('http ' + r.status);
+                    const f = (typeof allFiles !== 'undefined' ? allFiles : []).find(x => x.path === path);
+                    if (f && f.print_status === 'printed') f.print_status = 'never';
+                    document.querySelectorAll('.file-card').forEach(card => { if (card.dataset.path === path) card.classList.remove('ps-sent'); });
+                    if (typeof renderSmartCollections === 'function') renderSmartCollections();
+                    if (typeof activeSmartCollection !== 'undefined' && activeSmartCollection && typeof applyFilters === 'function') applyFilters();
+                    showToast(I18N.t('toast.unsent_from_slicer'), 'success');
+                } catch (err) { showToast(String(err.message || err), 'error'); }
+                return;
+            }
             sendToSlicer(_ctxPath, _ctxName);
         });
         document.getElementById('ctx-openwith-btn')?.addEventListener('click', () => {
@@ -28507,11 +28658,14 @@ function _initLicenseBadge() {
     // Chaque widget reste dans sa colonne (ordre de lecture : 1,2,3… puis on recommence) ; replié, ceux du dessous remontent.
     const layout = () => {
         const grid = document.getElementById('dashboard-grid'); if (!grid) return;
-        const n = Math.max(1, getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length);
+        const cols = getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean);
+        // grille non affichée (page masquée) : la valeur n'est pas encore résolue en pixels → on ne force rien
+        const ready = grid.offsetWidth > 0 && cols.length && cols.every(c => /^[\d.]+px$/.test(c));
+        const n = ready ? cols.length : 0;
         let i = 0;
         grid.querySelectorAll(':scope > .dashboard-widget').forEach(w => {
-            if (getComputedStyle(w).display === 'none') return;
-            const c = String((i++ % n) + 1);
+            let c = '';
+            if (n > 1 && getComputedStyle(w).display !== 'none') c = String((i++ % n) + 1);
             if (w.style.gridColumnStart !== c) w.style.gridColumnStart = c;
         });
     };
@@ -28535,8 +28689,59 @@ function _initLicenseBadge() {
             save(s); paint(w, now);
         });
         window.addEventListener('resize', () => { layout(); grid.querySelectorAll('.dashboard-widget-collapsed').forEach(fit); });
+        if (window.ResizeObserver) new ResizeObserver(() => { layout(); grid.querySelectorAll('.dashboard-widget-collapsed').forEach(fit); }).observe(grid);
         new MutationObserver(layout).observe(grid, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
         layout();
     }
     document.addEventListener('DOMContentLoaded', () => { init(); setTimeout(() => { document.querySelectorAll('#dashboard-grid .dashboard-widget').forEach(w => paint(w, w.classList.contains('dashboard-widget-collapsed'))); }, 800); });
 })();
+
+// ---- Profils d'usage (1.2.3) : Maker / Atelier / Tout — préréglages de la barre latérale et de l'accueil
+const USAGE_PROFILES = {
+    maker: {
+        navHidden: ['duplicates', 'suite-diff', 'suite-similar', 'suite-licenses', 'suite-part', 'suite-compat', 'suite-check', 'suite-plate', 'suite-sync', 'suite-jobs', 'suite-db', 'suite-admin', 'timelapses', 'print-queue', 'resin', 'spoolman', 'repair', 'converter', 'filters'],
+        widgetsHidden: ['cameras', 'restock', 'mqtt', 'quotes', 'instances', 'accounts', 'queue', 'issues', 'health', 'trash', 'backups', 'gcodes', 'suggestions', 'changelog', 'timelapses', 'projects_done', 'printed']
+    },
+    workshop: {
+        navHidden: [],
+        widgetsHidden: ['favorites', 'gallery', 'sos', 'suggestions', 'changelog']
+    },
+    all: { navHidden: [], widgetsHidden: [] }
+};
+function _getUsageProfile() { try { return localStorage.getItem('stellio-usage-profile') || ''; } catch (_) { return ''; } }
+function applyUsageProfile(id) {
+    const prof = USAGE_PROFILES[id]; if (!prof) return;
+    // barre latérale : on réutilise les mêmes réglages que « Éléments de navigation »
+    const ids = [...document.querySelectorAll('#nav-toggle-list .nav-toggle-row')].map(r => r.dataset.navId);
+    ids.forEach(nav => toggleNavItem(nav, !prof.navHidden.includes(nav)));
+    document.querySelectorAll('.nav-visibility-toggle').forEach(cb => { cb.checked = !prof.navHidden.includes(cb.dataset.navId); });
+    // accueil : widgets masqués / affichés (l'ordre choisi est conservé)
+    const cfg = _normalizeDashboardConfig({ order: _getCurrentDashboardOrder(), hidden: prof.widgetsHidden });
+    _dashboardConfigCache = cfg; _paintDashboardConfig(cfg); _saveDashboardConfig();
+    try { localStorage.setItem('stellio-usage-profile', id); } catch (_) {}
+    document.querySelectorAll('[data-usage-profile]').forEach(b => b.classList.toggle('active', b.dataset.usageProfile === id));
+    document.getElementById('usage-profile-banner')?.remove();
+    showToast(I18N.t('toast.profile_applied'), 'success');
+}
+window.applyUsageProfile = applyUsageProfile;
+document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-usage-profile]'); if (b) applyUsageProfile(b.dataset.usageProfile);
+});
+// Premier lancement : proposition de profil en haut de l'accueil (une seule fois, ignorable)
+document.addEventListener('DOMContentLoaded', () => {
+    setTimeout(() => {
+        try {
+            if (_getUsageProfile() || localStorage.getItem('stellio-nav-prefs') || localStorage.getItem('stellio-dashboard-config')) return;
+            const grid = document.getElementById('dashboard-grid'); if (!grid || document.getElementById('usage-profile-banner')) return;
+            const box = document.createElement('div'); box.id = 'usage-profile-banner'; box.className = 'usage-profile-banner';
+            box.innerHTML = `<div class="usage-profile-banner-text"><strong>${I18N.t('profile.banner_title')}</strong><span>${I18N.t('profile.banner_text')}</span></div>
+                <div class="usage-profile-banner-actions">
+                    <button type="button" class="btn btn-sm" data-usage-profile="maker"><i class="fa-solid fa-user"></i> ${I18N.t('settings.profile_maker')}</button>
+                    <button type="button" class="btn btn-sm" data-usage-profile="workshop"><i class="fa-solid fa-industry"></i> ${I18N.t('settings.profile_workshop')}</button>
+                    <button type="button" class="btn btn-ghost btn-sm" data-usage-profile="all"><i class="fa-solid fa-border-all"></i> ${I18N.t('settings.profile_all')}</button>
+                </div>`;
+            grid.parentNode.insertBefore(box, grid);
+        } catch (_) {}
+    }, 1500);
+});
+document.addEventListener('DOMContentLoaded', () => { setTimeout(() => { const id = _getUsageProfile(); document.querySelectorAll('[data-usage-profile]').forEach(b => b.classList.toggle('active', b.dataset.usageProfile === id)); }, 800); });

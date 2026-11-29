@@ -2153,6 +2153,21 @@
 
                         <div class="accord-section">
                             <div class="accord-header" onclick="toggleAccord(this)">
+                                <span><i class="fa-solid fa-user-gear"></i> <span data-i18n="settings.profile_title">Profil d'usage</span></span>
+                                <i class="fa-solid fa-chevron-down accord-arrow"></i>
+                            </div>
+                            <div class="accord-body">
+                                <p class="settings-hint" style="margin-bottom:12px;" data-i18n="settings.profile_hint">Un profil règle d'un coup la barre latérale et les widgets de l'accueil. Tu peux ensuite tout ajuster à la main ci-dessous.</p>
+                                <div class="usage-profile-grid">
+                                    <button type="button" class="usage-profile-card" data-usage-profile="maker"><i class="fa-solid fa-user"></i><strong data-i18n="settings.profile_maker">Maker</strong><small data-i18n="settings.profile_maker_desc">L'essentiel : bibliothèque, impression, matières. Interface épurée.</small></button>
+                                    <button type="button" class="usage-profile-card" data-usage-profile="workshop"><i class="fa-solid fa-industry"></i><strong data-i18n="settings.profile_workshop">Atelier</strong><small data-i18n="settings.profile_workshop_desc">Tout le suivi : file d'impression, caméras, MQTT, stock, devis.</small></button>
+                                    <button type="button" class="usage-profile-card" data-usage-profile="all"><i class="fa-solid fa-border-all"></i><strong data-i18n="settings.profile_all">Tout</strong><small data-i18n="settings.profile_all_desc">Affiche toutes les entrées et tous les widgets.</small></button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="accord-section">
+                            <div class="accord-header" onclick="toggleAccord(this)">
                                 <span><i class="fa-solid fa-bars"></i> <span data-i18n="settings.nav_items">Éléments de navigation</span></span>
                                 <i class="fa-solid fa-chevron-down accord-arrow"></i>
                             </div>
@@ -5211,7 +5226,7 @@
                 </button>
                 <button class="file-action-row" id="ctx-slicer-btn">
                     <span class="file-action-icon"><i class="fa-solid fa-scissors"></i></span>
-                    <span class="file-action-label" data-i18n="actions.send_to_slicer">Envoyer au slicer</span>
+                    <span class="file-action-label" id="ctx-slicer-label" data-i18n="actions.send_to_slicer">Envoyer au slicer</span>
                     <i class="fa-solid fa-chevron-right file-action-arrow"></i>
                 </button>
                 <button class="file-action-row" id="ctx-openwith-btn">

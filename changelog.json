@@ -1,5 +1,74 @@
 [
   {
+    "version": "1.2.3",
+    "items": {
+      "fr": [
+        "Accueil : les widgets sont repliables (chevron dans l'en-tête, repliés par défaut, état mémorisé) ; ceux d'une même colonne remontent quand l'un se replie ; une seule colonne sur téléphone",
+        "Accueil : le lien « Voir tout » des widgets n'apparaît que lorsque le widget est déplié ; titre des widgets sur une seule ligne (« … » s'il est trop long)",
+        "fichier envoyé au slicer : l'action devient « Non envoyé au slicer » et retire l'état envoyé (lueur)",
+        "Apparence › Palettes de couleurs : bouton « Accorder les couleurs à l'image de fond » — crée une palette « Accordée au fond » (carte à part, les autres palettes ne changent pas) dont l'accent, le fond, le texte et les bordures reprennent les couleurs de l'image",
+        "Dépendances : flashforge-python-api limité à la version <3 (la 3.0 a supprimé FlashForgeClient) ; la vérification des modules ne plante plus et réinstalle la bonne version ; le script de lancement lit correctement la version",
+        "Profils d'usage : Maker / Atelier / Tout (Paramètres › Profil d'usage, proposé au premier lancement) qui règlent d'un coup la barre latérale et les widgets de l'accueil ; image Docker (Dockerfile, docker-compose, contrôle de santé) ; documentation : section Docker, profils d'usage et cas d'usage"
+      ],
+      "en": [
+        "Home: widgets are collapsible (chevron in the header, collapsed by default, state remembered); widgets in the same column move up when one collapses; single column on phones",
+        "Home: the “See all” link on widgets only shows when the widget is expanded ; widget titles stay on one line (“…” when too long)",
+        "file sent to the slicer: the action becomes “Not sent to slicer” and clears the sent state (glow)",
+        "Appearance › Color palettes: “Match colors to the background image” button — creates a separate “Matched to background” palette card (other palettes are untouched) with accent, background, text and borders taken from the image",
+        "Dependencies: flashforge-python-api limited to <3 (3.0 removed FlashForgeClient); module check no longer crashes and reinstalls the right version; the launcher script reads the version correctly",
+        "Usage profiles: Maker / Workshop / Everything (Settings › Usage profile, offered on first launch) set the sidebar and home widgets in one go; Docker image (Dockerfile, docker-compose, health check); documentation: Docker section, usage profiles and use cases"
+      ],
+      "de": [
+        "Startseite: Widgets lassen sich einklappen (Pfeil in der Kopfzeile, standardmäßig eingeklappt, Zustand wird gemerkt); Widgets derselben Spalte rücken nach oben; auf dem Handy eine Spalte",
+        "Startseite: der Link „Alle anzeigen“ erscheint nur bei ausgeklapptem Widget ; Widget-Titel bleiben einzeilig („…“ bei zu langen Titeln)",
+        "an den Slicer gesendete Datei: die Aktion wird zu „Nicht an Slicer gesendet“ und entfernt den Status (Leuchten)",
+        "Darstellung › Farbpaletten: Schaltfläche „Farben an das Hintergrundbild anpassen“ — erstellt eine eigene Palette „An Hintergrund angepasst“ (andere Paletten bleiben unverändert) mit Akzent, Hintergrund, Text und Rahmen aus dem Bild",
+        "Abhängigkeiten: flashforge-python-api auf <3 begrenzt (3.0 entfernt FlashForgeClient); die Modulprüfung stürzt nicht mehr ab und installiert die passende Version; das Startskript liest die Version korrekt",
+        "Nutzungsprofile: Maker / Werkstatt / Alles (Einstellungen › Nutzungsprofil, beim ersten Start angeboten) stellen Seitenleiste und Startseiten-Widgets auf einmal ein; Docker-Image (Dockerfile, docker-compose, Health-Check); Dokumentation: Docker-Abschnitt, Nutzungsprofile und Anwendungsfälle"
+      ],
+      "es": [
+        "Inicio: los widgets se pueden contraer (flecha en la cabecera, contraídos por defecto, estado memorizado); los de la misma columna suben al contraerse uno; una sola columna en el móvil",
+        "Inicio: el enlace «Ver todo» de los widgets solo aparece con el widget desplegado ; el título de los widgets queda en una línea («…» si es demasiado largo)",
+        "archivo enviado al slicer: la acción pasa a «No enviado al slicer» y quita el estado (resplandor)",
+        "Apariencia › Paletas de colores: botón «Ajustar los colores a la imagen de fondo» — crea una paleta aparte «Ajustada al fondo» (las demás no cambian) con acento, fondo, texto y bordes tomados de la imagen",
+        "Dependencias: flashforge-python-api limitado a <3 (la 3.0 eliminó FlashForgeClient); la comprobación de módulos ya no falla y reinstala la versión correcta; el script de inicio lee bien la versión",
+        "Perfiles de uso: Maker / Taller / Todo (Ajustes › Perfil de uso, propuesto al primer inicio) ajustan de golpe la barra lateral y los widgets del inicio; imagen Docker (Dockerfile, docker-compose, comprobación de estado); documentación: sección Docker, perfiles de uso y casos de uso"
+      ],
+      "pt": [
+        "Início: os widgets podem ser recolhidos (seta no cabeçalho, recolhidos por padrão, estado memorizado); os da mesma coluna sobem quando um é recolhido; uma coluna no telemóvel",
+        "Início: a ligação «Ver tudo» dos widgets só aparece com o widget expandido ; o título dos widgets fica numa só linha («…» se for demasiado longo)",
+        "ficheiro enviado ao slicer: a ação passa a «Não enviado ao slicer» e remove o estado (brilho)",
+        "Aparência › Paletas de cores: botão «Ajustar as cores à imagem de fundo» — cria uma paleta à parte «Ajustada ao fundo» (as outras não mudam) com destaque, fundo, texto e bordas da imagem",
+        "Dependências: flashforge-python-api limitado a <3 (a 3.0 removeu FlashForgeClient); a verificação de módulos já não falha e reinstala a versão certa; o script de arranque lê bem a versão",
+        "Perfis de utilização: Maker / Oficina / Tudo (Definições › Perfil de utilização, proposto no primeiro arranque) ajustam de uma vez a barra lateral e os widgets do início; imagem Docker (Dockerfile, docker-compose, verificação de estado); documentação: secção Docker, perfis e casos de utilização"
+      ],
+      "it": [
+        "Home: i widget si possono comprimere (freccia nell'intestazione, compressi di default, stato memorizzato); quelli della stessa colonna salgono quando uno si comprime; una sola colonna su telefono",
+        "Home: il link «Vedi tutto» dei widget compare solo a widget espanso ; il titolo dei widget resta su una riga («…» se troppo lungo)",
+        "file inviato allo slicer: l'azione diventa «Non inviato allo slicer» e rimuove lo stato (alone)",
+        "Aspetto › Palette di colori: pulsante «Abbina i colori all'immagine di sfondo» — crea una palette a parte «Abbinata allo sfondo» (le altre non cambiano) con accento, sfondo, testo e bordi dell'immagine",
+        "Dipendenze: flashforge-python-api limitato a <3 (la 3.0 ha rimosso FlashForgeClient); il controllo dei moduli non si blocca più e reinstalla la versione giusta; lo script di avvio legge correttamente la versione",
+        "Profili d'uso: Maker / Laboratorio / Tutto (Impostazioni › Profilo d'uso, proposto al primo avvio) impostano in un colpo barra laterale e widget della home; immagine Docker (Dockerfile, docker-compose, controllo di stato); documentazione: sezione Docker, profili d'uso e casi d'uso"
+      ],
+      "zh": [
+        "首页：小组件可折叠（标题栏箭头，默认折叠，状态会被记住）；同一列的小组件在上方折叠时自动上移；手机上为单列",
+        "首页：仅在小组件展开时显示“查看全部”链接 ; 小组件标题保持单行（过长时显示“…”）",
+        "文件已发送到切片软件：操作变为“未发送到切片软件”，并清除已发送状态（光晕）",
+        "外观 › 调色板：“让颜色匹配背景图片”按钮会创建独立的“匹配背景”调色板（其他调色板不变），强调色、背景、文字和边框取自图片",
+        "依赖：flashforge-python-api 限制为 <3（3.0 移除了 FlashForgeClient）；模块检查不再崩溃并会重装正确版本；启动脚本能正确读取版本号",
+        "使用配置：创客 / 工坊 / 全部（设置 › 使用配置，首次启动时提示），一次性设置侧边栏和首页小组件；Docker 镜像（Dockerfile、docker-compose、健康检查）；文档：新增 Docker、使用配置和使用场景章节"
+      ],
+      "ja": [
+        "ホーム：ウィジェットを折りたためます（ヘッダーの矢印、初期状態は折りたたみ、状態を記憶）。同じ列のウィジェットは上が折りたたまれると上に詰まります。スマホでは1列表示",
+        "ホーム：「すべて表示」リンクはウィジェットを展開したときだけ表示 ; ウィジェットのタイトルは1行表示（長い場合は「…」）",
+        "スライサーに送信済みのファイル：操作が「スライサーに未送信」に変わり、送信済み表示（光）を解除",
+        "外観 › カラーパレット：「背景画像に色を合わせる」ボタンで専用の「背景に合わせた配色」パレットを作成（他のパレットは変更なし）。アクセント・背景・文字・枠線を画像から取得",
+        "依存関係：flashforge-python-api を <3 に制限（3.0 で FlashForgeClient が削除）。モジュール確認がクラッシュせず正しいバージョンを再インストール。起動スクリプトがバージョンを正しく取得",
+        "利用プロファイル：メイカー / 工房 / すべて（設定 › 利用プロファイル、初回起動時に提案）でサイドバーとホームのウィジェットを一括設定。Docker イメージ（Dockerfile、docker-compose、ヘルスチェック）。ドキュメント：Docker、利用プロファイル、活用例を追加"
+      ]
+    }
+  },
+  {
     "version": "1.2.2",
     "items": {
       "fr": [
@@ -57,8 +126,7 @@
         "BigPrint : les projets sont désormais rangés dans un dossier « BigPrint », avec un sous-dossier au nom du modèle (« …_bigprint »), retrouvés dans Bibliothèque › BigPrint",
         "BigPrint : les fichiers des projets (dossiers « …_bigprint », sur n'importe quelle source) ne s'affichent plus dans la bibliothèque, seulement dans Bibliothèque › BigPrint",
         "BigPrint : les projets enregistrés sur une source n'apparaissent plus dans la bibliothèque, seulement dans Bibliothèque › BigPrint",
-        "BigPrint : le dossier d'enregistrement par défaut est maintenant à côté du fichier source de la bibliothèque (dossier « BigPrint »)",
-        "Accueil : les widgets sont repliables (chevron dans l'en-tête, état mémorisé)"
+        "BigPrint : le dossier d'enregistrement par défaut est maintenant à côté du fichier source de la bibliothèque (dossier « BigPrint »)"
       ],
       "en": [
         "Plugins: a non-signed .zip can be installed directly after an explicit warning (user's responsibility, never for the catalog); a signed catalog plugin now only receives the services it declares (never secrets, passwords or tokens) and can no longer replace the application's services",
@@ -70,8 +138,7 @@
         "BigPrint: projects are now stored in a “BigPrint” folder, with a subfolder named after the model (“…_bigprint”), found in Library › BigPrint",
         "BigPrint: project files (“…_bigprint” folders, on any source) no longer appear in the library, only in Library › BigPrint",
         "BigPrint: projects saved on a source no longer show in the library, only in Library › BigPrint",
-        "BigPrint: the default save folder is now next to the library source file (“BigPrint” folder)",
-        "Home: dashboard widgets can be collapsed (chevron in the header, state remembered)"
+        "BigPrint: the default save folder is now next to the library source file (“BigPrint” folder)"
       ],
       "de": [
         "Plugins: eine nicht signierte .zip kann nach ausdrücklicher Warnung direkt installiert werden (Verantwortung des Nutzers, nie für den Katalog); ein signiertes Katalog-Plugin erhält nur noch die Dienste, die es deklariert (nie Geheimnisse, Passwörter oder Token) und kann Dienste der Anwendung nicht mehr ersetzen",
@@ -83,8 +150,7 @@
         "BigPrint: Projekte werden jetzt in einem Ordner „BigPrint“ mit einem nach dem Modell benannten Unterordner („…_bigprint“) abgelegt und unter Bibliothek › BigPrint gefunden",
         "BigPrint: Projektdateien („…_bigprint“-Ordner, auf jeder Quelle) erscheinen nicht mehr in der Bibliothek, nur unter Bibliothek › BigPrint",
         "BigPrint: Auf einer Quelle gespeicherte Projekte erscheinen nicht mehr in der Bibliothek, sondern nur unter Bibliothek › BigPrint",
-        "BigPrint: Der Standard-Speicherordner liegt jetzt neben der Quelldatei der Bibliothek (Ordner „BigPrint“)",
-        "Startseite: Widgets lassen sich einklappen (Pfeil in der Kopfzeile, Zustand wird gemerkt)"
+        "BigPrint: Der Standard-Speicherordner liegt jetzt neben der Quelldatei der Bibliothek (Ordner „BigPrint“)"
       ],
       "es": [
         "Plugins: se puede instalar directamente un .zip sin firma tras una advertencia explícita (responsabilidad del usuario, nunca para el catálogo); un plugin firmado del catálogo solo recibe los servicios que declara (nunca secretos, contraseñas ni tokens) y ya no puede reemplazar los de la aplicación",
@@ -96,8 +162,7 @@
         "BigPrint: los proyectos se guardan ahora en una carpeta «BigPrint», con una subcarpeta con el nombre del modelo («…_bigprint»), y se encuentran en Biblioteca › BigPrint",
         "BigPrint: los archivos de los proyectos (carpetas «…_bigprint», en cualquier fuente) ya no aparecen en la biblioteca, solo en Biblioteca › BigPrint",
         "BigPrint: los proyectos guardados en una fuente ya no aparecen en la biblioteca, solo en Biblioteca › BigPrint",
-        "BigPrint: la carpeta de guardado por defecto está ahora junto al archivo de origen de la biblioteca (carpeta «BigPrint»)",
-        "Inicio: los widgets se pueden contraer (flecha en la cabecera, estado recordado)"
+        "BigPrint: la carpeta de guardado por defecto está ahora junto al archivo de origen de la biblioteca (carpeta «BigPrint»)"
       ],
       "pt": [
         "Plugins: é possível instalar diretamente um .zip não assinado após um aviso explícito (responsabilidade do utilizador, nunca para o catálogo); um plugin assinado do catálogo só recebe os serviços que declara (nunca segredos, palavras-passe ou tokens) e já não pode substituir os da aplicação",
@@ -109,8 +174,7 @@
         "BigPrint: os projetos são agora guardados numa pasta «BigPrint», com uma subpasta com o nome do modelo («…_bigprint»), e encontram-se em Biblioteca › BigPrint",
         "BigPrint: os ficheiros dos projetos (pastas «…_bigprint», em qualquer fonte) já não aparecem na biblioteca, apenas em Biblioteca › BigPrint",
         "BigPrint: os projetos guardados numa fonte já não aparecem na biblioteca, apenas em Biblioteca › BigPrint",
-        "BigPrint: a pasta de gravação predefinida fica agora junto ao ficheiro de origem da biblioteca (pasta «BigPrint»)",
-        "Início: os widgets podem ser recolhidos (seta no cabeçalho, estado memorizado)"
+        "BigPrint: a pasta de gravação predefinida fica agora junto ao ficheiro de origem da biblioteca (pasta «BigPrint»)"
       ],
       "it": [
         "Plugin: è possibile installare direttamente un .zip non firmato dopo un avviso esplicito (responsabilità dell'utente, mai per il catalogo); un plugin firmato del catalogo riceve solo i servizi che dichiara (mai segreti, password o token) e non può più sostituire quelli dell'applicazione",
@@ -122,8 +186,7 @@
         "BigPrint: i progetti vengono ora salvati in una cartella «BigPrint», con una sottocartella col nome del modello («…_bigprint»), e si trovano in Libreria › BigPrint",
         "BigPrint: i file dei progetti (cartelle «…_bigprint», su qualsiasi sorgente) non compaiono più nella libreria, solo in Libreria › BigPrint",
         "BigPrint: i progetti salvati su una sorgente non compaiono più nella libreria, solo in Libreria › BigPrint",
-        "BigPrint: la cartella di salvataggio predefinita è ora accanto al file sorgente della libreria (cartella «BigPrint»)",
-        "Home: i widget si possono comprimere (freccia nell'intestazione, stato memorizzato)"
+        "BigPrint: la cartella di salvataggio predefinita è ora accanto al file sorgente della libreria (cartella «BigPrint»)"
       ],
       "zh": [
         "插件：显示明确警告后可直接安装未签名的 .zip（由用户自行负责，目录插件永不适用）；目录中的已签名插件现在只会获得其声明的服务（绝不包含密钥、密码或令牌），也不能再替换应用的服务",
@@ -135,8 +198,7 @@
         "BigPrint：项目现在保存在“BigPrint”文件夹中，并以模型名称建立子文件夹（“…_bigprint”），可在 资料库 › BigPrint 中找到",
         "BigPrint：项目文件（任意来源中的“…_bigprint”文件夹）不再显示在资料库中，仅显示在 资料库 › BigPrint",
         "BigPrint：保存在来源中的项目不再显示在资料库中，仅显示在 资料库 › BigPrint",
-        "BigPrint：默认保存文件夹现在位于资料库源文件旁边（“BigPrint”文件夹）",
-        "首页：小组件可折叠（标题栏箭头，状态会被记住）"
+        "BigPrint：默认保存文件夹现在位于资料库源文件旁边（“BigPrint”文件夹）"
       ],
       "ja": [
         "プラグイン：明示的な警告の後、署名のない .zip を直接インストールできます（ユーザーの責任。カタログには適用されません）。カタログの署名付きプラグインは宣言したサービスのみを受け取り（秘密情報・パスワード・トークンは対象外）、アプリのサービスを置き換えられなくなりました",
@@ -148,8 +210,7 @@
         "BigPrint：プロジェクトは「BigPrint」フォルダ内にモデル名のサブフォルダ（「…_bigprint」）として保存され、ライブラリ › BigPrint で確認できます",
         "BigPrint：プロジェクトのファイル（任意のソース内の「…_bigprint」フォルダ）はライブラリには表示されず、ライブラリ › BigPrint にのみ表示されます",
         "BigPrint：ソースに保存されたプロジェクトはライブラリには表示されず、ライブラリ › BigPrint にのみ表示されます",
-        "BigPrint：既定の保存先をライブラリの元ファイルと同じ場所（「BigPrint」フォルダ）に変更しました",
-        "ホーム：ウィジェットを折りたためるようになりました（ヘッダーの矢印、状態を記憶）"
+        "BigPrint：既定の保存先をライブラリの元ファイルと同じ場所（「BigPrint」フォルダ）に変更しました"
       ]
     }
   },

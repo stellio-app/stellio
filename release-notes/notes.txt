@@ -1,32 +1,56 @@
 <!--fr-->
-✓ Traitements lourds en tâche de fond : les plugins peuvent confier un traitement long au gestionnaire central de tâches (suivi, annulation, résultat sur /api/jobs) au lieu de bloquer l'écran ; les anciens plugins continuent de fonctionner
-✓ Bilan d'impression : export CSV (totaux, période précédente, par imprimante, par matière, modèles les plus imprimés) à côté de l'export PDF ; tableur FR/EN, protégé contre l'injection de formules
-✓ Modularisation : séchage des bobines, calibrations et pièces d'usure quittent main.py pour modules/workshop_logs.py (mêmes URL, mêmes réponses ; main.py passe sous 28 800 lignes), avec leurs tests
+✓ Accueil : les widgets sont repliables (chevron dans l'en-tête, repliés par défaut, état mémorisé) ; ceux d'une même colonne remontent quand l'un se replie ; une seule colonne sur téléphone
+✓ Accueil : le lien « Voir tout » des widgets n'apparaît que lorsque le widget est déplié ; titre des widgets sur une seule ligne (« … » s'il est trop long)
+✓ fichier envoyé au slicer : l'action devient « Non envoyé au slicer » et retire l'état envoyé (lueur)
+✓ Apparence › Palettes de couleurs : bouton « Accorder les couleurs à l'image de fond » — crée une palette « Accordée au fond » (carte à part, les autres palettes ne changent pas) dont l'accent, le fond, le texte et les bordures reprennent les couleurs de l'image
+✓ Dépendances : flashforge-python-api limité à la version <3 (la 3.0 a supprimé FlashForgeClient) ; la vérification des modules ne plante plus et réinstalle la bonne version ; le script de lancement lit correctement la version
+✓ Profils d'usage : Maker / Atelier / Tout (Paramètres › Profil d'usage, proposé au premier lancement) qui règlent d'un coup la barre latérale et les widgets de l'accueil ; image Docker (Dockerfile, docker-compose, contrôle de santé) ; documentation : section Docker, profils d'usage et cas d'usage
 <!--en-->
-✓ Heavy processing in the background: plugins can hand a long task to the central job manager (progress, cancel, result on /api/jobs) instead of blocking the screen; older plugins keep working
-✓ Print report: CSV export (totals, previous period, by printer, by material, most printed models) next to the PDF export; spreadsheet-friendly, protected against formula injection
-✓ Modularization: spool drying, calibrations and wear parts move from main.py to modules/workshop_logs.py (same URLs, same responses; main.py is now under 28,800 lines), with their tests
+✓ Home: widgets are collapsible (chevron in the header, collapsed by default, state remembered); widgets in the same column move up when one collapses; single column on phones
+✓ Home: the “See all” link on widgets only shows when the widget is expanded ; widget titles stay on one line (“…” when too long)
+✓ file sent to the slicer: the action becomes “Not sent to slicer” and clears the sent state (glow)
+✓ Appearance › Color palettes: “Match colors to the background image” button — creates a separate “Matched to background” palette card (other palettes are untouched) with accent, background, text and borders taken from the image
+✓ Dependencies: flashforge-python-api limited to <3 (3.0 removed FlashForgeClient); module check no longer crashes and reinstalls the right version; the launcher script reads the version correctly
+✓ Usage profiles: Maker / Workshop / Everything (Settings › Usage profile, offered on first launch) set the sidebar and home widgets in one go; Docker image (Dockerfile, docker-compose, health check); documentation: Docker section, usage profiles and use cases
 <!--de-->
-✓ Schwere Verarbeitung im Hintergrund: Plugins können lange Aufgaben an den zentralen Job-Manager übergeben (Fortschritt, Abbruch, Ergebnis unter /api/jobs), statt den Bildschirm zu blockieren; ältere Plugins funktionieren weiter
-✓ Druckbericht: CSV-Export (Summen, Vorperiode, je Drucker, je Material, meistgedruckte Modelle) neben dem PDF-Export; tabellenfreundlich, gegen Formel-Injektion geschützt
-✓ Modularisierung: Spulentrocknung, Kalibrierungen und Verschleißteile wandern von main.py nach modules/workshop_logs.py (gleiche URLs, gleiche Antworten; main.py unter 28 800 Zeilen), mit Tests
+✓ Startseite: Widgets lassen sich einklappen (Pfeil in der Kopfzeile, standardmäßig eingeklappt, Zustand wird gemerkt); Widgets derselben Spalte rücken nach oben; auf dem Handy eine Spalte
+✓ Startseite: der Link „Alle anzeigen“ erscheint nur bei ausgeklapptem Widget ; Widget-Titel bleiben einzeilig („…“ bei zu langen Titeln)
+✓ an den Slicer gesendete Datei: die Aktion wird zu „Nicht an Slicer gesendet“ und entfernt den Status (Leuchten)
+✓ Darstellung › Farbpaletten: Schaltfläche „Farben an das Hintergrundbild anpassen“ — erstellt eine eigene Palette „An Hintergrund angepasst“ (andere Paletten bleiben unverändert) mit Akzent, Hintergrund, Text und Rahmen aus dem Bild
+✓ Abhängigkeiten: flashforge-python-api auf <3 begrenzt (3.0 entfernt FlashForgeClient); die Modulprüfung stürzt nicht mehr ab und installiert die passende Version; das Startskript liest die Version korrekt
+✓ Nutzungsprofile: Maker / Werkstatt / Alles (Einstellungen › Nutzungsprofil, beim ersten Start angeboten) stellen Seitenleiste und Startseiten-Widgets auf einmal ein; Docker-Image (Dockerfile, docker-compose, Health-Check); Dokumentation: Docker-Abschnitt, Nutzungsprofile und Anwendungsfälle
 <!--es-->
-✓ Procesos pesados en segundo plano: los plugins pueden confiar una tarea larga al gestor central (progreso, cancelación, resultado en /api/jobs) en lugar de bloquear la pantalla; los plugins antiguos siguen funcionando
-✓ Informe de impresión: exportación a CSV (totales, periodo anterior, por impresora, por material, modelos más impresos) junto a la exportación a PDF; apto para hojas de cálculo, protegido contra inyección de fórmulas
-✓ Modularización: secado de bobinas, calibraciones y piezas de desgaste salen de main.py hacia modules/workshop_logs.py (mismas URL, mismas respuestas; main.py baja de 28 800 líneas), con sus pruebas
+✓ Inicio: los widgets se pueden contraer (flecha en la cabecera, contraídos por defecto, estado memorizado); los de la misma columna suben al contraerse uno; una sola columna en el móvil
+✓ Inicio: el enlace «Ver todo» de los widgets solo aparece con el widget desplegado ; el título de los widgets queda en una línea («…» si es demasiado largo)
+✓ archivo enviado al slicer: la acción pasa a «No enviado al slicer» y quita el estado (resplandor)
+✓ Apariencia › Paletas de colores: botón «Ajustar los colores a la imagen de fondo» — crea una paleta aparte «Ajustada al fondo» (las demás no cambian) con acento, fondo, texto y bordes tomados de la imagen
+✓ Dependencias: flashforge-python-api limitado a <3 (la 3.0 eliminó FlashForgeClient); la comprobación de módulos ya no falla y reinstala la versión correcta; el script de inicio lee bien la versión
+✓ Perfiles de uso: Maker / Taller / Todo (Ajustes › Perfil de uso, propuesto al primer inicio) ajustan de golpe la barra lateral y los widgets del inicio; imagen Docker (Dockerfile, docker-compose, comprobación de estado); documentación: sección Docker, perfiles de uso y casos de uso
 <!--pt-->
-✓ Processamento pesado em segundo plano: os plugins podem confiar uma tarefa longa ao gestor central (progresso, cancelamento, resultado em /api/jobs) em vez de bloquear o ecrã; os plugins antigos continuam a funcionar
-✓ Relatório de impressão: exportação em CSV (totais, período anterior, por impressora, por material, modelos mais impressos) ao lado da exportação em PDF; compatível com folhas de cálculo, protegido contra injeção de fórmulas
-✓ Modularização: secagem de bobinas, calibrações e peças de desgaste saem de main.py para modules/workshop_logs.py (mesmos URL, mesmas respostas; main.py fica abaixo de 28 800 linhas), com os seus testes
+✓ Início: os widgets podem ser recolhidos (seta no cabeçalho, recolhidos por padrão, estado memorizado); os da mesma coluna sobem quando um é recolhido; uma coluna no telemóvel
+✓ Início: a ligação «Ver tudo» dos widgets só aparece com o widget expandido ; o título dos widgets fica numa só linha («…» se for demasiado longo)
+✓ ficheiro enviado ao slicer: a ação passa a «Não enviado ao slicer» e remove o estado (brilho)
+✓ Aparência › Paletas de cores: botão «Ajustar as cores à imagem de fundo» — cria uma paleta à parte «Ajustada ao fundo» (as outras não mudam) com destaque, fundo, texto e bordas da imagem
+✓ Dependências: flashforge-python-api limitado a <3 (a 3.0 removeu FlashForgeClient); a verificação de módulos já não falha e reinstala a versão certa; o script de arranque lê bem a versão
+✓ Perfis de utilização: Maker / Oficina / Tudo (Definições › Perfil de utilização, proposto no primeiro arranque) ajustam de uma vez a barra lateral e os widgets do início; imagem Docker (Dockerfile, docker-compose, verificação de estado); documentação: secção Docker, perfis e casos de utilização
 <!--it-->
-✓ Elaborazioni pesanti in background: i plugin possono affidare un'attività lunga al gestore centrale (avanzamento, annullamento, risultato su /api/jobs) invece di bloccare lo schermo; i vecchi plugin continuano a funzionare
-✓ Report di stampa: esportazione CSV (totali, periodo precedente, per stampante, per materiale, modelli più stampati) accanto all'esportazione PDF; adatto ai fogli di calcolo, protetto dall'iniezione di formule
-✓ Modularizzazione: essiccazione delle bobine, calibrazioni e parti di usura passano da main.py a modules/workshop_logs.py (stessi URL, stesse risposte; main.py scende sotto le 28 800 righe), con i relativi test
+✓ Home: i widget si possono comprimere (freccia nell'intestazione, compressi di default, stato memorizzato); quelli della stessa colonna salgono quando uno si comprime; una sola colonna su telefono
+✓ Home: il link «Vedi tutto» dei widget compare solo a widget espanso ; il titolo dei widget resta su una riga («…» se troppo lungo)
+✓ file inviato allo slicer: l'azione diventa «Non inviato allo slicer» e rimuove lo stato (alone)
+✓ Aspetto › Palette di colori: pulsante «Abbina i colori all'immagine di sfondo» — crea una palette a parte «Abbinata allo sfondo» (le altre non cambiano) con accento, sfondo, testo e bordi dell'immagine
+✓ Dipendenze: flashforge-python-api limitato a <3 (la 3.0 ha rimosso FlashForgeClient); il controllo dei moduli non si blocca più e reinstalla la versione giusta; lo script di avvio legge correttamente la versione
+✓ Profili d'uso: Maker / Laboratorio / Tutto (Impostazioni › Profilo d'uso, proposto al primo avvio) impostano in un colpo barra laterale e widget della home; immagine Docker (Dockerfile, docker-compose, controllo di stato); documentazione: sezione Docker, profili d'uso e casi d'uso
 <!--zh-->
-✓ 繁重处理转入后台：插件可将耗时任务交给中央任务管理器（进度、取消、结果见 /api/jobs），不再阻塞界面；旧版插件仍可正常使用
-✓ 打印报告：在 PDF 导出旁新增 CSV 导出（合计、上一周期、按打印机、按材料、最常打印的模型），适合电子表格，并防止公式注入
-✓ 模块化：耗材盘干燥、校准和易损件从 main.py 移至 modules/workshop_logs.py（URL 与响应不变；main.py 降至 28 800 行以下），并附带测试
+✓ 首页：小组件可折叠（标题栏箭头，默认折叠，状态会被记住）；同一列的小组件在上方折叠时自动上移；手机上为单列
+✓ 首页：仅在小组件展开时显示“查看全部”链接 ; 小组件标题保持单行（过长时显示“…”）
+✓ 文件已发送到切片软件：操作变为“未发送到切片软件”，并清除已发送状态（光晕）
+✓ 外观 › 调色板：“让颜色匹配背景图片”按钮会创建独立的“匹配背景”调色板（其他调色板不变），强调色、背景、文字和边框取自图片
+✓ 依赖：flashforge-python-api 限制为 <3（3.0 移除了 FlashForgeClient）；模块检查不再崩溃并会重装正确版本；启动脚本能正确读取版本号
+✓ 使用配置：创客 / 工坊 / 全部（设置 › 使用配置，首次启动时提示），一次性设置侧边栏和首页小组件；Docker 镜像（Dockerfile、docker-compose、健康检查）；文档：新增 Docker、使用配置和使用场景章节
 <!--ja-->
-✓ 重い処理をバックグラウンドで実行：プラグインは長時間の処理を中央のジョブ管理に任せられます（進捗・キャンセル・結果は /api/jobs）。画面をブロックせず、旧バージョンのプラグインもそのまま動作します
-✓ 印刷レポート：PDF 出力の隣に CSV 出力を追加（合計、前期間、プリンター別、素材別、よく印刷されるモデル）。表計算向けで、数式インジェクション対策済み
-✓ モジュール化：スプールの乾燥、キャリブレーション、消耗部品を main.py から modules/workshop_logs.py に移動（URL・応答は同一。main.py は 28,800 行未満に）。テスト付き
+✓ ホーム：ウィジェットを折りたためます（ヘッダーの矢印、初期状態は折りたたみ、状態を記憶）。同じ列のウィジェットは上が折りたたまれると上に詰まります。スマホでは1列表示
+✓ ホーム：「すべて表示」リンクはウィジェットを展開したときだけ表示 ; ウィジェットのタイトルは1行表示（長い場合は「…」）
+✓ スライサーに送信済みのファイル：操作が「スライサーに未送信」に変わり、送信済み表示（光）を解除
+✓ 外観 › カラーパレット：「背景画像に色を合わせる」ボタンで専用の「背景に合わせた配色」パレットを作成（他のパレットは変更なし）。アクセント・背景・文字・枠線を画像から取得
+✓ 依存関係：flashforge-python-api を <3 に制限（3.0 で FlashForgeClient が削除）。モジュール確認がクラッシュせず正しいバージョンを再インストール。起動スクリプトがバージョンを正しく取得
+✓ 利用プロファイル：メイカー / 工房 / すべて（設定 › 利用プロファイル、初回起動時に提案）でサイドバーとホームのウィジェットを一括設定。Docker イメージ（Dockerfile、docker-compose、ヘルスチェック）。ドキュメント：Docker、利用プロファイル、活用例を追加

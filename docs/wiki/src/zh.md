@@ -164,6 +164,32 @@ Stellio 会自动检测已安装的切片软件（OrcaSlicer、Bambu Studio、Pr
 - **悬浮小组件**：显示当前打印进度，所有页面可见。
 - **键盘快捷键**：参见 [设置与数据](zh-Settings-and-Data)。
 
+## 使用配置
+首次启动时，Stellio 会建议一个**配置**以保持界面简洁。可随时在**设置 › 使用配置**中更改；它会一次性设置侧边栏和首页小组件。
+
+- **创客**：只保留核心功能（文件库、打印、耗材），隐藏高级工具和工坊小组件。
+- **工坊**：完整监控（打印队列、摄像头、MQTT、库存、报价）。
+- **全部**：显示所有条目和所有小组件。
+
+之后可在**设置 › 导航项**和首页的**自定义**按钮中手动微调。首页小组件可折叠（标题栏箭头，默认折叠）。
+
+## 使用场景
+
+### 创客新手：整理文件
+选择**创客**配置，把模型文件夹添加为来源，用标签和合集整理。在文件的操作菜单中发送到切片软件；“未发送到切片软件”可取消发送标记。
+
+### 跟踪打印和耗材盘
+添加打印机，在“已打印”中记录结果（成功 / 失败）并填写所用耗材盘：耗材库存和统计会自动更新。
+
+### 工坊：报价和订单
+**工坊**配置：打印队列、摄像头和 MQTT 小组件，再用**管理**界面做客户报价（材料、机器、工时成本）。
+
+### 打印农场
+添加多台打印机，启用 MQTT/摄像头，使用打印队列和提醒；用 **Docker** 或 **Proxmox LXC** 部署 Stellio 以便全天运行。
+
+### 从 MakerWorld / Thingiverse 下载
+连接外部账户（设置），在**下载**中搜索，让 Stellio 把文件归档到所选来源。
+
 @@@ How-To | 分步指南
 # 分步指南
 
@@ -782,6 +808,21 @@ sudo systemctl restart stellio
 sudo journalctl -u stellio -f
 ```
 内存不足？如果 Python 依赖安装失败，请增大交换空间，然后重新运行脚本。
+
+## Docker
+该镜像（仓库根目录的 `Dockerfile` 和 `docker-compose.yml`）可在任何 Docker 主机（电脑、NAS、VPS、64 位树莓派）上以服务器模式运行 Stellio。
+
+- **数据**（数据库、缩略图、设置）保存在 `stellio-data` 卷（`/data`）中：需要备份的就是它。
+- 你的 **3D 文件**：把文件夹挂载到 `/library`（默认 `./library`），然后在 Stellio 中添加为来源。主机上已挂载的网络共享（SMB/NFS）也用同样方式挂载。
+- 容器带有**健康检查**（`/api/ping`）：Stellio 响应时 `docker ps` 显示 `healthy`。
+- 用 `STELLIO_PORT` 修改端口。容器以非 root 身份运行。
+
+```bash
+git clone https://github.com/stellio-app/stellio.git && cd stellio
+docker compose up -d          # http://localhost:5000
+docker compose logs -f        # logs
+docker compose up -d --build  # update after a git pull
+```
 
 ## Proxmox VE（LXC 容器）
 `stellio-lxc.sh` 脚本提供**默认**或**高级**设置（CTID、核心数、内存、磁盘、网桥、VLAN、DHCP 或静态 IP、存储、要挂载的主机文件夹），然后：

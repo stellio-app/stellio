@@ -320,12 +320,20 @@ def _find_owning_packages(top_level_import_name):
         return []
 
 
+# paquets dont la dernière version casse Stellio : on installe une version bornée
+PIP_SPEC = {"flashforge-python-api": "flashforge-python-api<3"}
+
+
 def _deep_check_module(import_name, expected_attr):
     try:
         mod = importlib.import_module(import_name)
     except Exception as e:
         return False, f"échec d'import ({e})"
-    if expected_attr and not hasattr(mod, expected_attr):
+    try:
+        has_attr = (not expected_attr) or hasattr(mod, expected_attr)
+    except Exception as e:      # ex. flashforge-python-api 3.x : l'accès lève RemovedInVersion3Error au lieu d'AttributeError
+        return False, f"importé mais '{expected_attr}' inutilisable : version incompatible du paquet ({type(e).__name__})"
+    if not has_attr:
         return False, f"importé mais '{expected_attr}' absent (mauvais paquet installé sous ce nom ?)"
     return True, None
 
@@ -369,7 +377,7 @@ def _auto_install_missing_modules():
         force_reinstall = bool(bad_packages) or wrong_module_installed
         base_cmd = [sys.executable, '-m', 'pip', 'install', '--disable-pip-version-check', '--no-input']
         base_cmd += ['--force-reinstall'] if force_reinstall else ['--upgrade']
-        base_cmd += [pip_name]
+        base_cmd += [PIP_SPEC.get(pip_name, pip_name)]
 
         installed_ok = False
         for extra_args in ([], ['--break-system-packages']):
@@ -3204,9 +3212,9 @@ try:
     from flashforge import FlashForgeClient as _FFClient
     from flashforge.models.machine_info import MachineState as _FFMachineState
     HAS_FLASHFORGE = True
-except ImportError:
+except Exception:     # ImportError, ou RemovedInVersion3Error avec flashforge-python-api 3.x (pip install "flashforge-python-api<3")
     HAS_FLASHFORGE = False
-    app_logger.info("[WARN] flashforge-python-api non installé (pip install flashforge-python-api). FlashForge ne fonctionnera pas.")
+    app_logger.info("[WARN] flashforge-python-api non installé (pip install flashforge-python-api<3). FlashForge ne fonctionnera pas.")
 
 try:
     from rectpack import newPacker, MaxRectsBssf, SORT_AREA
@@ -14242,6 +14250,20 @@ def api_print_history_delete_by_file():
     if not path:
         return jsonify({"error": "path requis"}), 400
     norm = path.replace('\\', '/')
+    if str(data.get('sent_only') or request.args.get('sent_only') or '') in ('1', 'true', 'True'):
+        # « Non envoyé au slicer » : ne retire que les envois sans résultat noté (les impressions réussies / ratées restent)
+        conn = get_db()
+        try:
+            cur = conn.execute(
+                "DELETE FROM print_history WHERE user_id=? AND (file_path=? OR file_path=?) AND IFNULL(result,'') = ''",
+                (session['user_id'], norm, path))
+            conn.commit()
+            return jsonify({"success": True, "removed": cur.rowcount}), 200
+        except Exception as e:
+            app_logger.error(f"[PrintHistory] Retrait de l'envoi au slicer échoué: {e}")
+            return jsonify({"error": "Une erreur interne est survenue lors du traitement de la requête"}), 500
+        finally:
+            conn.close()
     conn = get_db()
     try:
         prev_success = conn.execute(
@@ -20438,7 +20460,7 @@ from packaging import version
 
 GITHUB_REPO = "stellio-app/stellio"
 GITHUB_API_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
-CURRENT_VERSION = "1.2.2"
+CURRENT_VERSION = "1.2.3"
 
 CHANGELOG_FILE = os.path.join(BASE_DIR, 'languages', 'changelog.json')
 

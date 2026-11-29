@@ -164,6 +164,32 @@ Die linke Leiste ist eine **schmale Schiene**: Start, Bibliothek, Drucken, Filam
 - **Schwebendes Widget** mit dem Fortschritt des aktuellen Drucks, auf jeder Seite sichtbar.
 - **Tastenkürzel**: siehe [Einstellungen und Daten](de-Settings-and-Data).
 
+## Nutzungsprofile
+Beim ersten Start schlägt Stellio ein **Profil** vor, damit die Oberfläche übersichtlich bleibt. Du kannst es jederzeit unter **Einstellungen › Nutzungsprofil** ändern; es stellt Seitenleiste und Startseiten-Widgets auf einmal ein.
+
+- **Maker**: das Wesentliche (Bibliothek, Druck, Materialien); erweiterte Werkzeuge und Werkstatt-Widgets sind ausgeblendet.
+- **Werkstatt**: volle Überwachung (Druckwarteschlange, Kameras, MQTT, Lager, Angebote).
+- **Alles**: alle Einträge und alle Widgets.
+
+Danach kannst du unter **Einstellungen › Navigationselemente** und mit der Schaltfläche **Anpassen** auf der Startseite von Hand feinjustieren. Startseiten-Widgets sind einklappbar (Pfeil in der Kopfzeile, standardmäßig eingeklappt).
+
+## Anwendungsfälle
+
+### Maker-Einsteiger: Dateien ordnen
+Wähle das Profil **Maker**, füge deinen Modellordner als Quelle hinzu und ordne mit Tags und Sammlungen. Sende eine Datei über ihr Aktionsmenü an den Slicer; „Nicht an Slicer gesendet“ setzt den Versand zurück.
+
+### Drucke und Spulen verfolgen
+Füge deinen Drucker hinzu, trage das Ergebnis (Erfolg / Fehlschlag) unter „Bereits gedruckt“ ein und gib die verwendete Spule an: Filamentbestand und Statistiken aktualisieren sich.
+
+### Werkstatt: Angebote und Aufträge
+Profil **Werkstatt**: Druckwarteschlange, Kamera- und MQTT-Widgets, dann der Bildschirm **Verwaltung** für Kundenangebote (Material-, Maschinen-, Zeitkosten).
+
+### Druckfarm
+Füge mehrere Drucker hinzu, aktiviere MQTT/Kameras, nutze Warteschlange und Warnungen; betreibe Stellio mit **Docker** oder **Proxmox LXC** rund um die Uhr.
+
+### Von MakerWorld / Thingiverse herunterladen
+Verbinde deine externen Konten (Einstellungen), suche unter **Download** und lass Stellio die Datei in der gewählten Quelle ablegen.
+
 @@@ How-To | Schritt-für-Schritt-Anleitung
 # Schritt-für-Schritt-Anleitung
 
@@ -782,6 +808,21 @@ sudo systemctl restart stellio
 sudo journalctl -u stellio -f
 ```
 Wenig RAM? Erhöhen Sie den Swap, falls die Installation der Python-Abhängigkeiten scheitert, und starten Sie das Skript erneut.
+
+## Docker
+Das Image (`Dockerfile` und `docker-compose.yml` im Repository-Stamm) betreibt Stellio im Servermodus auf jedem Docker-Rechner (PC, NAS, VPS, 64-Bit-Raspberry-Pi).
+
+- Die **Daten** (Datenbank, Vorschaubilder, Einstellungen) liegen im Volume `stellio-data` (`/data`): dieses wird gesichert.
+- Deine **3D-Dateien**: Binde einen Ordner auf `/library` ein (Standard `./library`) und füge ihn in Stellio als Quelle hinzu. Eine auf dem Host bereits eingebundene Netzfreigabe (SMB/NFS) wird genauso eingebunden.
+- Der Container hat einen **Health-Check** (`/api/ping`): `docker ps` zeigt `healthy`, wenn Stellio antwortet.
+- Den Port änderst du mit `STELLIO_PORT`. Der Container läuft ohne Root-Rechte.
+
+```bash
+git clone https://github.com/stellio-app/stellio.git && cd stellio
+docker compose up -d          # http://localhost:5000
+docker compose logs -f        # logs
+docker compose up -d --build  # update after a git pull
+```
 
 ## Proxmox VE (LXC-Container)
 Das Skript `stellio-lxc.sh` bietet **Standard-** oder **erweiterte** Einstellungen (CTID, Kerne, RAM, Festplatte, Bridge, VLAN, DHCP oder feste IP, Speicher, einzubindender Host-Ordner) und dann:

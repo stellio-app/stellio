@@ -78,12 +78,20 @@ def find_owning_packages(top_level_import_name):
         return []
 
 
+# paquets dont la dernière version casse Stellio : on installe une version bornée
+PIP_SPEC = {"flashforge-python-api": "flashforge-python-api<3"}
+
+
 def deep_check_module(import_name, expected_attr):
     try:
         mod = importlib.import_module(import_name)
     except Exception as e:
         return False, f"échec d'import ({e})"
-    if expected_attr and not hasattr(mod, expected_attr):
+    try:
+        has_attr = (not expected_attr) or hasattr(mod, expected_attr)
+    except Exception as e:      # ex. flashforge-python-api 3.x : l'accès lève RemovedInVersion3Error au lieu d'AttributeError
+        return False, f"importé mais '{expected_attr}' inutilisable : version incompatible du paquet ({type(e).__name__})"
+    if not has_attr:
         return False, f"importé mais '{expected_attr}' absent (mauvais paquet installé sous ce nom ?)"
     return True, None
 
@@ -125,7 +133,7 @@ def auto_install_missing_modules(modules=None, python_executable=None, log=_safe
         force_reinstall = bool(bad_packages) or wrong_module_installed
         base_cmd = [python_executable, '-m', 'pip', 'install', '--disable-pip-version-check', '--no-input']
         base_cmd += ['--force-reinstall'] if force_reinstall else ['--upgrade']
-        base_cmd += [pip_name]
+        base_cmd += [PIP_SPEC.get(pip_name, pip_name)]
 
         installed_ok = False
         for extra_args in ([], ['--break-system-packages']):

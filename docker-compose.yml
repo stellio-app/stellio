@@ -1,0 +1,27 @@
+# Stellio avec Docker Compose :   docker compose up -d      puis   http://localhost:5000
+# Mise à jour :                   docker compose pull && docker compose up -d   (ou  docker compose build --pull)
+services:
+  stellio:
+    build: .
+    image: stellio:latest
+    container_name: stellio
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      STELLIO_PORT: "5000"
+      TZ: "Europe/Paris"
+    volumes:
+      - stellio-data:/data            # base de données, vignettes, réglages (à sauvegarder)
+      - ./library:/library            # vos fichiers 3D (STL, 3MF, G-code…) : ajoutez-le comme source dans Stellio
+      # Dossier réseau déjà monté sur l'hôte (SMB/NFS) : ajoutez simplement une ligne, par exemple
+      # - /mnt/nas/impression3d:/nas
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:5000/api/ping', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+volumes:
+  stellio-data:
