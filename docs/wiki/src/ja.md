@@ -1167,6 +1167,12 @@ sha256sum mon-plugin-1.0.0.zip
 - ActivityPub との互換性は現時点ではありません。
 
 @@@ Contributing | 貢献する
+## MCP サーバー、Markdown メモ、AND/OR ルール
+
+公式 MCP サーバー（`tools/stellio_mcp.py`、依存関係なし）により、MCP 対応アシスタント（Claude Desktop、Claude Code など）が公開 API を通じてライブラリ、プリンター、タスク、材料、履歴、プロジェクトを参照できます。設定でトークンを作成し、`STELLIO_URL` (例：`http://192.168.1.20:5000`) と `STELLIO_TOKEN` を指定してコマンド `python tools/stellio_mcp.py` を登録してください。既定は読み取り専用で、`STELLIO_MCP_WRITE=1` でタスク作成とタスク・材料の更新が可能になります。
+
+**パーツシート**ではモデルごとに Markdown メモを残せます（見出し、太字、斜体、コード、リスト、引用、http/https リンク。それ以外はエスケープされます）。**自動整理**では、ルールに NOT と、AND または OR で結合する追加条件を 1 つ付けられます（API では最大 4 つ）。`GET /api/files` は `limit`、`offset`、`q` でページングでき、パラメーターなしでは応答は変わりません。
+
 # 貢献する
 
 貢献を歓迎します。🎉

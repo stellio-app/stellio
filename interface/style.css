@@ -11353,3 +11353,12 @@ details.su-fold > summary h4 { flex: 1; min-width: 0; }
 .usage-profile-banner-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 260px; }
 .usage-profile-banner-text span { color: var(--text-muted); }
 .usage-profile-banner-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* 1.2.5 : fiche « Proposer un plugin » */
+.su-pp-grid .su-pp-wide { grid-column: 1 / -1; }
+.su-card .su-pp-grid .suite-field { width: 100%; }
+.su-card .su-pp-grid .suite-field input.settings-select, .su-card .su-pp-grid .suite-field textarea.settings-select { width: 100%; max-width: none; box-sizing: border-box; }
+.su-md { margin-top: 10px; line-height: 1.55; }
+.su-md h4, .su-md h5, .su-md h6 { margin: 12px 0 4px; }
+.su-md blockquote { margin: 6px 0; padding: 2px 12px; border-left: 3px solid var(--primary, #4ea1d3); opacity: .9; }
+.su-md code { padding: 1px 5px; border-radius: 4px; background: rgba(128,128,128,.2); }

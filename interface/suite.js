@@ -465,10 +465,11 @@ TABS.organize = { fb: 'Organisation', icon: 'folder-tree', async render(box) {
     const fields = Object.keys(d.fields).filter(k => ORG_FIELD[k]);
     const sel = (id, opts, cls) => `<select id="${id}" class="settings-select ${cls || ''}">${opts.map(o => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('')}</select>`;
     const rules = d.rules || [];
+    const condTxt = (c, neg) => `${neg ? '<em>' + esc(tr('org_not', 'NON')) + '</em> ' : ''}${esc(fl(c.field))} ${esc(ol(c.op))} <b>${esc(ORG_CHOICES[c.field] ? yn(c.value) : c.value)}</b>`;
     box.innerHTML = `<p class="settings-hint">${esc(tr('org_intro', 'Une règle dit : « si un fichier correspond à ce critère, alors lui poser une étiquette, l\'ajouter à une collection ou suggérer un dossier ». Lancez l\'aperçu pour voir ce qui changerait : rien n\'est écrit tant que vous n\'appliquez pas, et le dernier lot peut être annulé. Aucun fichier n\'est déplacé ni supprimé.'))}</p>` +
         `<h4>${esc(tr('org_rules', 'Règles'))} <span class="su-chip">${rules.length}</span></h4>` +
         (rules.length ? `<div class="suite-scroll"><table class="suite-table"><thead><tr><th>${esc(tr('org_name', 'Nom'))}</th><th>${esc(tr('org_if', 'Si…'))}</th><th>${esc(tr('org_then', 'Alors…'))}</th><th></th></tr></thead><tbody>` +
-            rules.map(r => `<tr><td>${esc(r.name)}</td><td>${esc(fl(r.field))} ${esc(ol(r.op))} <b>${esc(ORG_CHOICES[r.field] ? yn(r.value) : r.value)}</b></td><td>${esc(al(r.action))} <b>${esc(r.target || '')}</b></td>` +
+            rules.map(r => `<tr><td>${esc(r.name)}</td><td>${condTxt(r, r.negate)}${(r.extra || []).map(c => ` <em>${esc(r.logic === 'or' ? tr('org_or', 'OU') : tr('org_and', 'ET'))}</em> ${condTxt(c, c.not)}`).join('')}</td><td>${esc(al(r.action))} <b>${esc(r.target || '')}</b></td>` +
                 `<td><button type="button" class="btn btn-ghost btn-sm su-danger" data-odel="${esc(r.id)}">${esc(tr('delete', 'Supprimer'))}</button></td></tr>`).join('') + '</tbody></table></div>'
             : `<p class="settings-hint">${esc(tr('org_none', 'Aucune règle pour l\'instant : ajoutez-en une ci-dessous.'))}</p>`) +
         `<h4>${esc(tr('org_add_title', 'Ajouter une règle'))}</h4>` +
@@ -476,6 +477,12 @@ TABS.organize = { fb: 'Organisation', icon: 'folder-tree', async render(box) {
         `<label class="suite-field suite-field-md"><span>${esc(tr('org_if', 'Si…'))}</span>${sel('su-of', fields.map(k => [k, fl(k)]))}</label>` +
         `<label class="suite-field suite-field-md"><span>${esc(tr('org_op', 'Condition'))}</span><select id="su-oo" class="settings-select"></select></label>` +
         `<label class="suite-field suite-field-md"><span>${esc(tr('org_value', 'Valeur'))}</span><span id="su-ovbox"></span></label>` +
+        `<label class="suite-field suite-field-sm"><span>${esc(tr('org_not', 'NON'))}</span><input type="checkbox" id="su-ono"></label>` +
+        `<label class="suite-field suite-field-md"><span>${esc(tr('org_logic', 'Combiner avec'))}</span>${sel('su-olg', [['and', tr('org_and', 'ET')], ['or', tr('org_or', 'OU')]])}</label>` +
+        `<label class="suite-field suite-field-md"><span>${esc(tr('org_if2', 'Condition supplémentaire'))}</span>${sel('su-of2', [['', tr('org_none2', '(aucune)')]].concat(fields.map(k => [k, fl(k)])))}</label>` +
+        `<label class="suite-field suite-field-md"><span>${esc(tr('org_op', 'Condition'))}</span><select id="su-oo2" class="settings-select"></select></label>` +
+        `<label class="suite-field suite-field-md"><span>${esc(tr('org_value', 'Valeur'))}</span><span id="su-ovbox2"></span></label>` +
+        `<label class="suite-field suite-field-sm"><span>${esc(tr('org_not', 'NON'))}</span><input type="checkbox" id="su-ono2"></label>` +
         `<label class="suite-field suite-field-md"><span>${esc(tr('org_then', 'Alors…'))}</span>${sel('su-oa', (d.actions || []).filter(k => ORG_ACTION[k]).map(k => [k, al(k)]))}</label>` +
         `<label class="suite-field suite-field-md"><span id="su-otl">${esc(tr('org_target', 'Nom'))}</span><input type="text" id="su-ot" class="settings-select" maxlength="80"></label>` +
         `<label class="suite-field suite-field-md"><span>${esc(tr('org_rname', 'Nom de la règle (facultatif)'))}</span><input type="text" id="su-on" class="settings-select" maxlength="60"></label>` +
@@ -486,10 +493,16 @@ TABS.organize = { fb: 'Organisation', icon: 'folder-tree', async render(box) {
         $('su-oo').innerHTML = ops.map(o => `<option value="${esc(o)}">${esc(ol(o))}</option>`).join('');
         $('su-ovbox').innerHTML = ORG_CHOICES[f] ? sel('su-ov', ORG_CHOICES[f].map(c => [c[0], yn(c[0])])) : `<input type="text" id="su-ov" class="settings-select" maxlength="80" placeholder="${esc((ORG_FIELD[f] || [])[1] || '')}">`;
     };
+    const refill2 = () => {
+        const f = val('su-of2'), ops = d.fields[f] || [];
+        $('su-oo2').innerHTML = ops.map(o => `<option value="${esc(o)}">${esc(ol(o))}</option>`).join('');
+        $('su-ovbox2').innerHTML = !f ? '' : (ORG_CHOICES[f] ? sel('su-ov2', ORG_CHOICES[f].map(c => [c[0], yn(c[0])])) : `<input type="text" id="su-ov2" class="settings-select" maxlength="80" placeholder="${esc((ORG_FIELD[f] || [])[1] || '')}">`);
+    };
     const retarget = () => { const a = val('su-oa'); $('su-otl').textContent = tr('org_t_' + a, (ORG_ACTION[a] || [, 'Nom'])[1]); $('su-ot').placeholder = a === 'suggest_folder' ? 'Figurines/Dragons' : ''; };
-    $('su-of').onchange = refill; $('su-oa').onchange = retarget; refill(); retarget();
+    $('su-of').onchange = refill; $('su-of2').onchange = refill2; $('su-oa').onchange = retarget; refill(); refill2(); retarget();
     wire(box, 'su-oadd', async () => {
-        await api('/api/organize/rules', { name: val('su-on'), field: val('su-of'), op: val('su-oo'), value: val('su-ov'), action: val('su-oa'), target: val('su-ot') });
+        const extra = val('su-of2') ? [{ field: val('su-of2'), op: val('su-oo2'), value: val('su-ov2'), not: $('su-ono2').checked }] : [];
+        await api('/api/organize/rules', { name: val('su-on'), field: val('su-of'), op: val('su-oo'), value: val('su-ov'), action: val('su-oa'), target: val('su-ot'), negate: $('su-ono').checked, not: $('su-ono').checked, logic: val('su-olg'), extra });
         await TABS.organize.render(box); note(box, '✓ ' + tr('org_added', 'Règle ajoutée'));
     });
     box.onclick = async (e) => { const x = e.target.closest('[data-odel]'); if (!x) return; try { await api(`/api/organize/rules/${x.dataset.odel}`, undefined, 'DELETE'); await TABS.organize.render(box); note(box, '✓ ' + tr('org_deleted', 'Règle supprimée')); } catch (er) { note(box, er.message, true); } };
@@ -650,6 +663,35 @@ TABS.plugins = { fb: 'Plugins', icon: 'puzzle-piece', async render(box) {
             `<div class="su-actions"><button type="button" class="btn btn-${p.enabled ? 'ghost' : 'secondary'} btn-sm" data-hp="${p.enabled ? 'off' : 'on'}" data-id="${esc(p.id)}">${esc(p.enabled ? tr('disable', 'Désactiver') : tr('enable', 'Activer'))}</button></div></div>`).join('')}</div>` : '') +
         `<div class="su-actions"><button type="button" class="btn btn-${b.some(x => x.restart_required) ? 'primary' : 'ghost'} btn-sm" id="su-restart"><i class="fa-solid fa-rotate"></i> ${esc(tr('restart_btn', 'Redémarrer Stellio'))}</button></div>`; };
     const op = (id) => (plOpen.has(id) ? ' open' : '');
+    /* 1.2.5 : « Proposer un plugin » : fiche à champs obligatoires qui prépare une proposition (issue pré-remplie) sur le dépôt officiel des plugins. */
+    const PROP_REPO = 'https://github.com/stellio-app/stellio-plugins';
+    const propSection = () => `<details class="su-card su-fold" id="su-plprop"${op('su-plprop')}><summary><h4><i class="fa-solid fa-lightbulb"></i> ${esc(tr('prop_title', 'Proposer un plugin'))}</h4></summary>` +
+        `<p class="settings-hint">${esc(tr('prop_hint', "Vous avez créé un plugin ? Remplissez cette fiche : elle prépare une proposition sur GitHub que l'équipe examine avant de l'ajouter au catalogue officiel. Les champs marqués * sont obligatoires."))}</p>` +
+        `<div class="su-pp-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px 16px;margin:10px 0">` +
+        field('su-pp-name', tr('prop_f_name', 'Nom du plugin') + ' *', 'Mon plugin') + field('su-pp-id', tr('prop_f_id', 'Identifiant (minuscules, chiffres, - ou _)') + ' *', 'mon-plugin') +
+        field('su-pp-repo', tr('prop_f_repo', 'Adresse du dépôt GitHub') + ' *', 'https://github.com/auteur/mon-plugin', 'su-pp-wide') +
+        `<label class="suite-field su-pp-wide"><span>${esc(tr('prop_f_desc', 'Description (1 à 3 phrases)'))} *</span><textarea id="su-pp-desc" class="settings-select" rows="3" maxlength="400"></textarea></label>` +
+        field('su-pp-lic', tr('prop_f_license', 'Licence (ex. MIT)') + ' *', 'MIT') + field('su-pp-author', tr('prop_f_author', 'Auteur ou pseudo GitHub') + ' *', '@pseudo') +
+        field('su-pp-ver', tr('prop_f_ver', 'Version de Stellio testée') + ' *', '1.2.5') + field('su-pp-shot', tr('prop_f_shot', "Capture d'écran (lien, facultatif)"), 'https://…') + `</div>` +
+        `<div class="suite-field"><span>${esc(tr('prop_f_perms', 'Permissions demandées'))}</span><div class="su-actions">${['ui', 'api:read', 'api:write', 'network', 'events'].map(p => `<label class="suite-inline"><input type="checkbox" class="su-pp-perm" value="${p}"> <code>${p}</code></label>`).join('')}</div></div>` +
+        ['code', 'perm', 'lic', 'tested'].map(k => `<label class="suite-inline" style="display:flex;gap:8px;align-items:flex-start;margin:6px 0"><input type="checkbox" class="su-pp-ok" id="su-pp-ok-${k}"> <span>${esc(tr('prop_c_' + k, k))} *</span></label>`).join('') +
+        `<p id="su-pp-err" class="settings-hint" style="color:var(--danger,#e5484d);font-weight:600;min-height:1.2em" role="alert"></p><div class="su-actions">${btn('su-pp-go', tr('prop_btn', 'Préparer la proposition sur GitHub'))}</div><p class="settings-hint"><i class="fa-solid fa-circle-info"></i> ${esc(tr('prop_note', "Un compte GitHub est nécessaire pour envoyer la proposition. Rien n'est envoyé tant que vous ne validez pas sur GitHub."))}</p></details>`;
+    const propSubmit = () => {
+        const g = (id) => val(id), id = g('su-pp-id'), repo = g('su-pp-repo');
+        const perr = (m) => { const e = $('su-pp-err'); if (e) e.textContent = m || ''; };
+        const box = $('su-plprop');
+        perr('');
+        const required = ['su-pp-name', 'su-pp-id', 'su-pp-repo', 'su-pp-desc', 'su-pp-lic', 'su-pp-author', 'su-pp-ver'];
+        if (required.some(k => !g(k)) || Array.from(box.querySelectorAll('.su-pp-ok')).some(c => !c.checked)) return perr(tr('prop_err_req', 'Complétez tous les champs obligatoires (*) et cochez les 4 engagements.'));
+        if (!/^[a-z0-9][a-z0-9_-]{1,39}$/.test(id)) return perr(tr('prop_err_id', 'Identifiant invalide : 2 à 40 caractères, minuscules, chiffres, - ou _.'));
+        if (!/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/?$/.test(repo)) return perr(tr('prop_err_repo', "L'adresse doit être un dépôt https://github.com/auteur/depot."));
+        const perms = Array.from(box.querySelectorAll('.su-pp-perm:checked')).map(c => c.value).join(', ') || '-';
+        const body = ['### Plugin', `- Name: ${g('su-pp-name')}`, `- Id: \`${id}\``, `- Repository: ${repo}`, `- Author: ${g('su-pp-author')}`, `- License: ${g('su-pp-lic')}`, `- Tested with Stellio: ${g('su-pp-ver')}`,
+            `- Permissions: ${perms}`, `- Screenshot: ${g('su-pp-shot') || '-'}`, '', '### Description', g('su-pp-desc'), '', '### Commitments', '- [x] Public source code, not obfuscated', '- [x] Every permission is necessary and explained in the README',
+            '- [x] I am the author or allowed to publish it under this license', '- [x] Tested in Stellio', '', '_Sent from Stellio (Plugins › Suggest a plugin)._'].join('\n');
+        const url = `${PROP_REPO}/issues/new?title=${encodeURIComponent('[Plugin proposal] ' + g('su-pp-name'))}&labels=${encodeURIComponent('plugin-proposal')}&body=${encodeURIComponent(body)}`;
+        window.open(url, '_blank', 'noopener');
+    };
     const builtSection = (d) => `<details class="su-card su-fold" id="su-plbuilt"${op('su-plbuilt')}>${builtHtml(d)}</details>`;
     const instSection = (d) => `<details class="su-card su-fold" id="su-plinst"${op('su-plinst')}>${instHtml(d)}</details>`;
     box.innerHTML = (sandboxNotice(d.sandbox) ? `<div class="su-notice"><i class="fa-solid fa-shield-halved"></i><span>${esc(sandboxNotice(d.sandbox))}</span></div>` : '') +
@@ -660,7 +702,7 @@ TABS.plugins = { fb: 'Plugins', icon: 'puzzle-piece', async render(box) {
         `<details class="su-fold su-fold-in" id="su-plsrc"${op('su-plsrc')}><summary><h4><i class="fa-solid fa-link"></i> ${esc(tr('source_title', 'Source du catalogue'))}</h4></summary><p class="settings-hint">${esc(tr('source_hint', 'Par défaut, le catalogue officiel de Stellio. Vous pouvez lire un autre catalogue (adresse https d\'un fichier JSON), par exemple celui de votre équipe.'))}</p>` +
         field('su-plcu', tr('catalog_url', 'Adresse https du catalogue (JSON)'), 'https://…/catalog.json') +
         `<div class="su-actions">${btn('su-plcuse', tr('source_use', 'Utiliser cette source'), 'btn-secondary')}${btn('su-plcdef', tr('source_default', 'Catalogue officiel'), 'btn-ghost')}</div></details></div></details>` +
-        builtSection(d) + instSection(d) +
+        builtSection(d) + instSection(d) + propSection() +
         (serverEdition() ? `<div class="su-card su-fold su-linkcard"><a href="/interface/federation.html" target="_blank" rel="noopener"><h4><i class="fa-solid fa-share-nodes"></i> ${esc(tr('federation_title', 'Fédération entre instances'))}</h4><i class="fa-solid fa-arrow-up-right-from-square"></i></a></div>` : '');
     if (!box._plToggle) { box._plToggle = true; box.addEventListener('toggle', (e) => { const el = e.target; if (el && el.tagName === 'DETAILS' && el.id) { if (el.open) plOpen.add(el.id); else plOpen.delete(el.id); } }, true); }
     if ($('su-plcu')) $('su-plcu').value = custom;
@@ -723,6 +765,7 @@ TABS.plugins = { fb: 'Plugins', icon: 'puzzle-piece', async render(box) {
     // mise à jour « en douceur » : on ne redessine que la liste des installés (et le catalogue en arrière-plan), sans reconstruire toute la page
     const reloadInstalled = async () => { const nd = await api('/api/plugins?lang=' + encodeURIComponent(lang)); const sec = $('su-plinst'); if (sec) sec.innerHTML = instHtml(nd); const sb = $('su-plbuilt'); if (sb) sb.innerHTML = builtHtml(nd); };
     box.onclick = async (e) => {
+        if (e.target.closest('#su-pp-go')) { e.preventDefault(); propSubmit(); return; }
         if (e.target.closest('#su-plref')) { e.preventDefault(); await loadStore(true); if (!box.querySelector('.su-soft')) note(box, '✓ ' + tr('refreshed', 'Catalogue actualisé')); return; }
         if (e.target.closest('[data-retry]')) { loadStore._soft = 0; $('su-plstore').innerHTML = '<p class="settings-hint">…</p>'; loadStore(); return; }
         if (e.target.closest('#su-restart')) {
@@ -1034,6 +1077,26 @@ TABS.gcode = { fb: 'Archives G-code', icon: 'file-zipper', async render(box) {
     });
     wire(box, 'su-gdel', async () => { await api(`/api/print-history/${id()}/gcode`, undefined, 'DELETE'); note(box, '✓'); });
 } };
+/* Rendu Markdown minimal et SÛR (1.2.5) : tout le texte est échappé d'abord ; seuls titres, gras, italique, code, listes, citations et liens http(s) sont reconnus. */
+const mdToHtml = (src) => {
+    const inline = (t) => esc(t)
+        .replace(/`([^`]+)`/g, '<code>$1</code>')
+        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>')
+        .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+    const out = []; let list = false;
+    const close = () => { if (list) { out.push('</ul>'); list = false; } };
+    String(src || '').split(/\r?\n/).forEach((ln) => {
+        let m;
+        if ((m = /^(#{1,3})\s+(.*)$/.exec(ln))) { close(); out.push(`<h${m[1].length + 3}>${inline(m[2])}</h${m[1].length + 3}>`); }
+        else if ((m = /^\s*[-*]\s+(.*)$/.exec(ln))) { if (!list) { out.push('<ul>'); list = true; } out.push(`<li>${inline(m[1])}</li>`); }
+        else if ((m = /^>\s?(.*)$/.exec(ln))) { close(); out.push(`<blockquote>${inline(m[1])}</blockquote>`); }
+        else if (!ln.trim()) { close(); }
+        else { close(); out.push(`<p>${inline(ln)}</p>`); }
+    });
+    close();
+    return out.join('');
+};
 /* Dates : on les AFFICHE dans le format de l'utilisateur (réglage de sa langue / de son système), on les ENVOIE toujours en AAAA-MM-JJ. */
 const dayFmt = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); if (!m) return iso || ''; try { return new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString(); } catch (e) { return iso; } };
 TABS.licenses = { fb: 'Licences', icon: 'file-contract', async render(box) {
@@ -1058,7 +1121,15 @@ TABS.part = { fb: 'Fiche pièce', icon: 'cube', async render(box) {
             `<h4>${esc(tr('part_versions', 'Versions'))}</h4>` + table(d.versions, [['version', 'Version', v => 'v' + v], ['note', 'Note'], ['created_at', 'Date', v => fmt(v)], ['prints', tr('part_prints', 'Impressions')], ['success', '✓']]) +
             `<h4>${esc(tr('part_recent', 'Dernières impressions'))}</h4>` + table(p.recent, [['sent_at', 'Date'], ['model_version', 'Version', v => v == null ? '—' : 'v' + v], ['profile', 'Profil'], ['printer', 'Imprimante'], ['result', 'Résultat']]) +
             `<h4>${esc(tr('part_gcode', 'G-code archivés'))}</h4>` + table(d.gcode, [['history_id', '#'], ['name', 'Fichier'], ['gz_size', 'Taille', v => kb(v)], ['sha256', 'SHA-256', v => String(v || '').slice(0, 12) + '…']]) +
-            `<h4>${esc(tr('part_photos', 'Photos du résultat'))}</h4><p class="settings-hint">${esc((d.photos || []).length)} ${esc(tr('part_photos_n', 'photo(s) rattachée(s)'))}</p>`;
+            `<h4>${esc(tr('part_photos', 'Photos du résultat'))}</h4><p class="settings-hint">${esc((d.photos || []).length)} ${esc(tr('part_photos_n', 'photo(s) rattachée(s)'))}</p>` +
+            `<h4>${esc(tr('part_notes', 'Notes (Markdown)'))}</h4><p class="settings-hint">${esc(tr('part_notes_hint', 'Notice d\'assemblage, réglages conseillés, liens… Titres #, **gras**, *italique*, listes -, `code`, [lien](https://…).'))}</p>` +
+            `<textarea id="su-pn" class="settings-select" rows="6" maxlength="20000" style="width:100%;max-width:none;box-sizing:border-box"></textarea>` +
+            `<div class="su-actions">${btn('su-pnsave', tr('part_notes_save', 'Enregistrer la note'))}</div><div id="su-pnview" class="su-md"></div>`;
+        const pnPath = d.path || val('su-pp');
+        const pnShow = () => { $('su-pnview').innerHTML = mdToHtml($('su-pn').value); };
+        try { const nn = await api(`/api/model-notes?path=${encodeURIComponent(pnPath)}`); $('su-pn').value = nn.body || ''; pnShow(); } catch (e) { /* pas de note */ }
+        $('su-pn').oninput = pnShow;
+        wire(box, 'su-pnsave', async () => { await api('/api/model-notes', { path: pnPath, body: $('su-pn').value }, 'PUT'); note(box, '✓ ' + tr('part_notes_saved', 'Note enregistrée')); });
     });
 } };
 TABS.check = { fb: 'Vérif. impression', icon: 'clipboard-check', async render(box) {

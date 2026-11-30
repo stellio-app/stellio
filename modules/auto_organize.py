@@ -59,11 +59,12 @@ def _norm(p):
     return str(p or '').strip().replace('\\', '/')
 
 
-def validate_rule(d):
-    """Retourne (règle propre, erreur)."""
+MAX_EXTRA = 4          # conditions supplémentaires par règle (1.2.5) : en plus de la condition principale
+
+
+def _validate_cond(d):
+    """Une condition {field, op, value[, not]} : retourne (condition propre, erreur)."""
     field, op, value = str(d.get('field') or ''), str(d.get('op') or ''), str(d.get('value') if d.get('value') is not None else '').strip()
-    action, target = str(d.get('action') or ''), str(d.get('target') or '').strip()
-    name = str(d.get('name') or '').strip()[:60] or f"{field} {op} {value}"[:60]
     if field not in FIELDS or op not in FIELDS[field]:
         return None, 'Critère inconnu.'
     if not value or len(value) > 80:
@@ -77,11 +78,43 @@ def validate_rule(d):
             float(value)
         except ValueError:
             return None, 'Nombre invalide.'
+    return {'field': field, 'op': op, 'value': value, 'not': bool(d.get('not'))}, None
+
+
+def rule_matches(rule, f):
+    """Règle complète (1.2.5) : condition principale (+ « NON » éventuel) combinée aux conditions supplémentaires par ET (défaut) ou OU.
+    Une règle sans condition supplémentaire se comporte exactement comme avant."""
+    base = {'field': rule['field'], 'op': rule['op'], 'value': rule['value']}
+    results = [matches(base, f) != bool(rule.get('negate'))]
+    for c in rule.get('extra') or ():
+        results.append(matches(c, f) != bool(c.get('not')))
+    return any(results) if rule.get('logic') == 'or' else all(results)
+
+
+def validate_rule(d):
+    """Retourne (règle propre, erreur)."""
+    action, target = str(d.get('action') or ''), str(d.get('target') or '').strip()
+    base, err = _validate_cond(d)
+    if err:
+        return None, err
+    field, op, value = base['field'], base['op'], base['value']
+    name = str(d.get('name') or '').strip()[:60] or f"{field} {op} {value}"[:60]
+    extra = []
+    raw_extra = d.get('extra') or []
+    if not isinstance(raw_extra, list) or len(raw_extra) > MAX_EXTRA:
+        return None, f'{MAX_EXTRA} conditions supplémentaires au maximum.'
+    for c in raw_extra:
+        cond, err = _validate_cond(c if isinstance(c, dict) else {})
+        if err:
+            return None, err
+        extra.append(cond)
+    logic = 'or' if str(d.get('logic') or '').lower() == 'or' else 'and'
     if action not in ACTIONS:
         return None, 'Action inconnue.'
     if not target or len(target) > 80 or any(c in target for c in '\\:*?"<>|\0') or target.startswith('/') or '..' in target:
         return None, 'Cible invalide (nom d\'étiquette, de collection ou dossier relatif).'
-    return {'name': name, 'field': field, 'op': op, 'value': value, 'action': action, 'target': target}, None
+    return {'name': name, 'field': field, 'op': op, 'value': value, 'action': action, 'target': target,
+            'negate': bool(d.get('negate') or d.get('not')), 'logic': logic, 'extra': extra}, None
 
 
 def matches(rule, f):
@@ -130,7 +163,7 @@ def plan(rules, files, existing_tags=None, existing_collections=None):
     seen, out = set(), []
     for rule in rules:
         for f in files:
-            if not matches(rule, f):
+            if not rule_matches(rule, f):
                 continue
             key = (f['path'], rule['action'], rule['target'].lower())
             if key in seen:
@@ -204,6 +237,11 @@ def _ensure(conn):
         CREATE TABLE IF NOT EXISTS collection_files (collection_id INTEGER NOT NULL, file_path TEXT NOT NULL, quantity INTEGER DEFAULT 1, position INTEGER DEFAULT 0,
             PRIMARY KEY (collection_id, file_path));
     """)
+    for col, ddl in (('negate', "INTEGER NOT NULL DEFAULT 0"), ('logic', "TEXT NOT NULL DEFAULT 'and'"), ('extra', "TEXT NOT NULL DEFAULT ''")):
+        try:
+            conn.execute(f"ALTER TABLE organize_rules ADD COLUMN {col} {ddl}")
+        except Exception:
+            pass        # colonne déjà présente
 
 
 def _existing(conn, uid):
@@ -213,8 +251,17 @@ def _existing(conn, uid):
 
 
 def _rules(conn, uid, only_enabled=True):
-    return [dict(r) for r in conn.execute("SELECT id, name, field, op, value, action, target, enabled FROM organize_rules WHERE user_id = ? "
-                                          + ("AND enabled = 1 " if only_enabled else "") + "ORDER BY id", (uid,)).fetchall()]
+    out = []
+    for r in conn.execute("SELECT id, name, field, op, value, action, target, enabled, negate, logic, extra FROM organize_rules WHERE user_id = ? "
+                          + ("AND enabled = 1 " if only_enabled else "") + "ORDER BY id", (uid,)).fetchall():
+        d = dict(r)
+        try:
+            d['extra'] = json.loads(d.get('extra') or '[]')
+        except ValueError:
+            d['extra'] = []
+        d['negate'] = bool(d.get('negate'))
+        out.append(d)
+    return out
 
 
 def apply_plan(conn, uid, items, now=None):
@@ -283,8 +330,9 @@ def api_organize_rule_create():
         _ensure(conn)
         if conn.execute("SELECT COUNT(*) FROM organize_rules WHERE user_id = ?", (session['user_id'],)).fetchone()[0] >= MAX_RULES:
             return jsonify({'error': f'{MAX_RULES} règles au maximum.'}), 400
-        cur = conn.execute("INSERT INTO organize_rules (user_id, name, field, op, value, action, target) VALUES (?,?,?,?,?,?,?)",
-                           (session['user_id'], rule['name'], rule['field'], rule['op'], rule['value'], rule['action'], rule['target']))
+        cur = conn.execute("INSERT INTO organize_rules (user_id, name, field, op, value, action, target, negate, logic, extra) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                           (session['user_id'], rule['name'], rule['field'], rule['op'], rule['value'], rule['action'], rule['target'],
+                            1 if rule['negate'] else 0, rule['logic'], json.dumps(rule['extra'], ensure_ascii=False) if rule['extra'] else ''))
         conn.commit()
         return jsonify({'ok': True, 'id': cur.lastrowid})
     finally:

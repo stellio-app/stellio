@@ -1167,6 +1167,12 @@ sha256sum mon-plugin-1.0.0.zip
 - 暂不兼容 ActivityPub。
 
 @@@ Contributing | 参与贡献
+## MCP 服务器、Markdown 备注与“且/或”规则
+
+官方 MCP 服务器（`tools/stellio_mcp.py`，无依赖）让支持 MCP 的助手（Claude Desktop、Claude Code 等）通过公共 API 读取您的库、打印机、任务、材料、历史和项目。先在设置中创建令牌，然后用变量 `STELLIO_URL` (例如 `http://192.168.1.20:5000`) 和 `STELLIO_TOKEN` 声明命令 `python tools/stellio_mcp.py`。默认只读；`STELLIO_MCP_WRITE=1` 可启用创建任务以及更新任务和材料。
+
+**零件卡**为每个模型提供一条 Markdown 备注（标题、粗体、斜体、代码、列表、引用、http/https 链接；其余内容会被转义）。在**自动整理**中，规则可带“非”和一个以“且”或“或”组合的附加条件（通过 API 最多 4 个）。`GET /api/files` 支持 `limit`、`offset`、`q` 分页；不带参数时响应不变。
+
 # 参与贡献
 
 欢迎贡献。🎉

@@ -5364,7 +5364,7 @@ window.createNotification = createNotification;
 function startNotificationPolling() {
     loadNotifications();
     if (_notifPollInterval) clearInterval(_notifPollInterval);
-    _notifPollInterval = setInterval(loadNotifications, 60000);
+    _notifPollInterval = setInterval(() => { if (!document.hidden) loadNotifications(); }, 60000);
 }
 window.startNotificationPolling = startNotificationPolling;
 
@@ -6914,6 +6914,7 @@ console.error('[Startup] ❌ Erreur statuts comptes:', err);
 function startAutoFileMonitor() {
 if (autoScanInterval) clearInterval(autoScanInterval);
 autoScanInterval = setInterval(async () => {
+if (document.hidden) return; // onglet en arrière-plan : on ne sollicite pas le serveur (reprise au retour, cf. visibilitychange)
 try {
 const changesRes = await fetch(`${API}/api/files/changes?since=${lastKnownTimestamp}`);
 if (!changesRes.ok) return;
@@ -8803,11 +8804,14 @@ if (isFolderSort) {
         }))});
     });
 } else if (isTagSort) {
+    const _noTag = I18N.t('filters.tags');
+    const _tagCounts = new Map();   // comptage en une passe (avant : un filter() complet par groupe, quadratique)
+    filteredFiles.forEach(item => { const k = item.tags?.[0]?.name || _noTag; _tagCounts.set(k, (_tagCounts.get(k) || 0) + 1); });
     filteredFiles.forEach(f => {
-        const currentTag = f.tags?.length > 0 ? f.tags[0].name : I18N.t('filters.tags');
+        const currentTag = f.tags?.length > 0 ? f.tags[0].name : _noTag;
         if (currentTag !== lastGroup) {
             lastGroup = currentTag;
-            const tagFilesCount = filteredFiles.filter(item => (item.tags?.[0]?.name || I18N.t('filters.tags')) === currentTag).length;
+            const tagFilesCount = _tagCounts.get(currentTag) || 0;
             filesToRender.push({ type: 'tag-header', tag: currentTag, count: tagFilesCount });
         }
          filesToRender.push({ type: 'file', f });
@@ -20445,7 +20449,7 @@ function loadPrinters() {
             printersList = data;
             renderPrinters();
             if (printerPollingInterval) clearInterval(printerPollingInterval);
-            printerPollingInterval = setInterval(refreshAllPrinters, 5000);
+            printerPollingInterval = setInterval(() => { if (!document.hidden) refreshAllPrinters(); }, 5000);
         });
 }
 
@@ -27357,7 +27361,7 @@ window.openWorkshopMode = function () {
         else (ov.requestFullscreen ? ov.requestFullscreen() : Promise.reject()).catch(() => {});
     });
     _workshopTick(); _workshopClock = setInterval(_workshopTick, 15000);
-    _workshopRefresh(); _workshopTimer = setInterval(_workshopRefresh, 5000);
+    _workshopRefresh(); _workshopTimer = setInterval(() => { if (!document.hidden) _workshopRefresh(); }, 5000);
     _workshopKeepAwake();
 };
 // Lien direct : http://…/#workshop ouvre le mode atelier (pratique pour un écran dédié dans l'atelier)
@@ -28745,3 +28749,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }, 1500);
 });
 document.addEventListener('DOMContentLoaded', () => { setTimeout(() => { const id = _getUsageProfile(); document.querySelectorAll('[data-usage-profile]').forEach(b => b.classList.toggle('active', b.dataset.usageProfile === id)); }, 800); });
+
+// 1.2.5 : au retour sur l'onglet, on rattrape tout de suite ce qui a été mis en pause (imprimantes, notifications) sans attendre le prochain tour.
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    try { if (typeof printerPollingInterval !== 'undefined' && printerPollingInterval && typeof refreshAllPrinters === 'function') refreshAllPrinters(); } catch (e) {}
+    try { if (typeof _notifPollInterval !== 'undefined' && _notifPollInterval && typeof loadNotifications === 'function') loadNotifications(); } catch (e) {}
+});

@@ -12,6 +12,9 @@ __pycache__/
 .coverage
 htmlcov/
 
+# --- Roues Python téléchargées par erreur à la racine (1.2.5) -----------------
+/*.whl
+
 # --- Environnements Python et runtime embarqué -------------------------------
 /venv/
 /env/

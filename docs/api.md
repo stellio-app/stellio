@@ -48,3 +48,14 @@ const s = new Stellio('http://localhost:5000', 'stl_votre_jeton');
 console.log(await s.history({ result: 'failed' }));
 ```
 Écritures : `createTask`, `updateTask`, `createMaterial`, `updateMaterial`, `createProject`, `updateProject` (Python : `create_task`, `update_task`, `create_material`, `update_material`, `create_project`, `update_project`).
+
+## Serveur MCP (1.2.5)
+
+`tools/stellio_mcp.py` expose ces routes à un assistant MCP (protocole 2024-11-05, stdio, sans dépendance). Variables : `STELLIO_URL`, `STELLIO_TOKEN` (jeton `stl_…`), `STELLIO_MCP_WRITE=1` (facultatif, active `stellio_create_task`, `stellio_update_task`, `stellio_update_material`). Outils en lecture : `stellio_me`, `stellio_search_files`, `stellio_list_printers`, `stellio_printer_status`, `stellio_list_tasks`, `stellio_get_task`, `stellio_list_materials`, `stellio_print_history`, `stellio_list_projects`, `stellio_get_project`.
+
+Exemple (Claude Desktop, `claude_desktop_config.json`) :
+
+```json
+{"mcpServers": {"stellio": {"command": "python", "args": ["/chemin/vers/stellio/tools/stellio_mcp.py"],
+  "env": {"STELLIO_URL": "http://192.168.1.20:5000", "STELLIO_TOKEN": "stl_..."}}}}
+```

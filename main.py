@@ -2510,6 +2510,11 @@ def migrate_printer_api_keys():
 def get_db():
     conn = sqlite3.connect(DB_PATH, timeout=20)
     conn.execute("PRAGMA busy_timeout = 20000")
+    # Ces réglages sont PAR connexion : posés seulement dans init_db, ils ne s'appliquaient pas ici (synchronous=FULL = un fsync à chaque
+    # écriture, très lent sur carte SD / disque réseau ; cache de 2 Mo seulement).
+    conn.execute("PRAGMA synchronous=NORMAL")
+    conn.execute("PRAGMA temp_store=MEMORY")
+    conn.execute("PRAGMA cache_size=-16000")
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -2859,6 +2864,21 @@ def init_db():
             c.execute("ALTER TABLE sos_print_conversations ADD COLUMN print_settings TEXT DEFAULT ''")
     except Exception as e:
         app_logger.warning(f"[SosPrint] Migration print_settings impossible: {e}")
+    conn.commit()
+    # Notes Markdown par modèle (1.2.5) : notice d'assemblage, réglages conseillés, liens… Une note par utilisateur et par fichier.
+    try:
+        c.execute("CREATE TABLE IF NOT EXISTS model_notes (user_id INTEGER NOT NULL, file_path TEXT NOT NULL, body TEXT NOT NULL, updated REAL, PRIMARY KEY (user_id, file_path))")
+    except Exception:
+        pass
+    # Index des requêtes de la bibliothèque (statut d'impression de chaque fichier, étiquettes d'une étiquette, photos…)
+    for _ix in ("CREATE INDEX IF NOT EXISTS idx_print_history_user_path ON print_history(user_id, file_path)",
+                "CREATE INDEX IF NOT EXISTS idx_file_tags_tag ON file_tags(tag_id)",
+                "CREATE INDEX IF NOT EXISTS idx_print_photos_user_path ON print_photos(user_id, file_path)",
+                "CREATE INDEX IF NOT EXISTS idx_sources_user ON sources(user_id)"):
+        try:
+            c.execute(_ix)
+        except Exception:
+            pass
     conn.commit()
 
     try:
@@ -5498,7 +5518,7 @@ def _viewer_guard():
     app_logger.info(f"[Viewer] Écriture refusée (lecture seule) : {request.method} {path}")
     return jsonify({"error": "Compte invité : lecture seule", "code": "viewer_readonly"}), 403
 
-GZIP_JSON_MIN_BYTES = 64 * 1024
+GZIP_JSON_MIN_BYTES = 8 * 1024      # les réponses JSON moyennes (statistiques, historiques) gagnent aussi à être compressées, surtout à distance / sur mobile
 
 
 @app.after_request
@@ -5515,6 +5535,54 @@ def _gzip_big_json(response):
                 response.set_data(_gz.compress(data, compresslevel=3))
                 response.headers['Content-Encoding'] = 'gzip'
                 response.headers['Content-Length'] = str(len(response.get_data()))
+                response.headers.add('Vary', 'Accept-Encoding')
+    except Exception:
+        pass
+    return response
+
+
+_GZ_STATIC_TYPES = ('text/html', 'text/css', 'application/javascript', 'text/javascript', 'image/svg+xml', 'application/json')
+_GZ_STATIC_MAX_BYTES = 6 * 1024 * 1024
+_gz_static_cache = {}       # (chemin, ETag) -> octets compressés : on ne compresse chaque fichier qu'une fois
+_gz_static_lock = threading.Lock()
+_UI_ENDPOINTS = {'static', 'index', 'ui_script', 'ui_v113_script', 'ui_planning_script', 'suite_js', 'ui_assistant_script', 'ui_api_tokens_script',
+                 'ui_loginlog_script', 'ui_trace_script', 'ui_management_script', 'ui_filament_tags_script', 'ui_style'}
+
+
+@app.after_request
+def _gzip_static_files(response):
+    """L'interface (HTML, JS, CSS, langues : ~5 Mo) partait sans compression, ce qui pesait sur les connexions distantes, le Wi-Fi et le
+    Raspberry Pi. Ces fichiers sont compressés UNE fois (cache mémoire lié à l'ETag, donc renouvelé à chaque mise à jour du fichier)
+    puis servis tels quels ; la revalidation (304) reste gérée par Flask. Les fichiers de la bibliothèque ne sont jamais touchés."""
+    try:
+        if (request.method == 'GET' and response.status_code == 200 and response.direct_passthrough
+                and request.endpoint in _UI_ENDPOINTS and response.mimetype in _GZ_STATIC_TYPES
+                and 'gzip' in request.headers.get('Accept-Encoding', '').lower() and 'Content-Encoding' not in response.headers):
+            size = response.content_length or 0
+            etag = response.headers.get('ETag')
+            if etag and 512 <= size <= _GZ_STATIC_MAX_BYTES:
+                key = (request.path, etag)
+                with _gz_static_lock:
+                    gz = _gz_static_cache.get(key)
+                if gz is None:
+                    import gzip as _gz
+                    raw = b''.join(response.response)
+                    gz = _gz.compress(raw, compresslevel=6, mtime=0)
+                    with _gz_static_lock:
+                        for k in [k for k in _gz_static_cache if k[0] == request.path]:
+                            del _gz_static_cache[k]        # ancienne version du même fichier
+                        if len(_gz_static_cache) > 200:
+                            _gz_static_cache.clear()
+                        _gz_static_cache[key] = gz
+                else:
+                    try:
+                        response.close()
+                    except Exception:
+                        pass
+                response.direct_passthrough = False
+                response.set_data(gz)
+                response.headers['Content-Encoding'] = 'gzip'
+                response.headers['Content-Length'] = str(len(gz))
                 response.headers.add('Vary', 'Accept-Encoding')
     except Exception:
         pass
@@ -12826,6 +12894,9 @@ def _auto_scan_scheduler():
             app_logger.info(f"[AUTO-SCAN] Erreur: {e}")
         time.sleep(interval_min * 60)
 
+_BIGPRINT_SEG = re.compile(r'_bigprint$', re.I)
+
+
 @app.route('/api/files', methods=['GET'])
 @login_required
 def api_get_files():
@@ -12853,12 +12924,20 @@ def api_get_files():
             except Exception:
                 existing_thumbs = None
 
+            _md5_memo = {}
+
+            def _md5p(path):
+                v = _md5_memo.get(path)
+                if v is None:
+                    v = _md5_memo[path] = hashlib.md5(path.replace('\\', '/').encode()).hexdigest()
+                return v
+
             if existing_thumbs is not None:
                 changed = False
                 seen_paths = set()
                 for f in cached_files:
                     normalized = f['path'].replace('\\', '/')
-                    thumb_filename = hashlib.md5(normalized.encode()).hexdigest()
+                    thumb_filename = _md5p(f['path'])
                     real_has_thumb = (
                         (thumb_filename + '.webp') in existing_thumbs or
                         (thumb_filename + '.jpg') in existing_thumbs
@@ -12889,16 +12968,24 @@ def api_get_files():
                     except Exception as e:
                         app_logger.info(f"[FILES] Échec sauvegarde après revalidation has_thumb: {e}")
 
-            for f in cached_files:
-                if 'thumb_mtime' not in f and f.get('has_thumb'):
-                    try:
-                        normalized = f['path'].replace('\\', '/')
-                        thumb_filename = hashlib.md5(normalized.encode()).hexdigest()
-                        thumb_path = os.path.join(THUMBNAILS_DIR, thumb_filename + '.webp')
-                        if os.path.exists(thumb_path):
-                            f['thumb_mtime'] = int(os.path.getmtime(thumb_path))
-                    except Exception:
-                        pass
+            if any(('thumb_mtime' not in f and f.get('has_thumb')) for f in cached_files):
+                # une seule lecture du dossier des miniatures au lieu d'un stat() par fichier
+                _thumb_mt = {}
+                try:
+                    with os.scandir(THUMBNAILS_DIR) as _it:
+                        for _e in _it:
+                            if _e.name.endswith('.webp'):
+                                try:
+                                    _thumb_mt[_e.name] = int(_e.stat().st_mtime)
+                                except OSError:
+                                    pass
+                except OSError:
+                    pass
+                for f in cached_files:
+                    if 'thumb_mtime' not in f and f.get('has_thumb'):
+                        _m = _thumb_mt.get(_md5p(f['path']) + '.webp')
+                        if _m is not None:
+                            f['thumb_mtime'] = _m
 
             file_paths = [f['path'] for f in cached_files]
             if file_paths:
@@ -12930,7 +13017,7 @@ def api_get_files():
 
         try:
             for f in cached_files:
-                analysis_key = f"analysis_{hashlib.md5(f['path'].replace(chr(92), '/').encode()).hexdigest()}"
+                analysis_key = "analysis_" + _md5p(f['path'])
                 cached_analysis = (cache_data or {}).get(analysis_key)
                 if cached_analysis and cached_analysis.get('weights'):
                     f['weight_g'] = cached_analysis['weights'].get('pla') or next(iter(cached_analysis['weights'].values()), None)
@@ -12965,9 +13052,29 @@ def api_get_files():
 
         # Les projets BigPrint (dossiers « …_bigprint ») n'apparaissent que sur la page Bibliothèque › BigPrint :
         # la liste normale les exclut ; `?bigprint=1` ne renvoie qu'eux ; l'en-tête donne leur nombre (affichage du menu).
-        _is_bp = lambda f: any(re.search(r'_bigprint$', seg, re.I) for seg in str(f.get('path', '')).replace('\\', '/').split('/')[:-1])
+        def _is_bp(f):
+            p = str(f.get('path', ''))
+            if '_bigprint' not in p.lower():      # cas de loin le plus courant : pas d'expression régulière
+                return False
+            return any(_BIGPRINT_SEG.search(seg) for seg in p.replace('\\', '/').split('/')[:-1])
         _bp = [f for f in cached_files if _is_bp(f)]
-        resp = jsonify(_bp if request.args.get('bigprint') == '1' else ([f for f in cached_files if not _is_bp(f)] if _bp else cached_files))
+        _out = _bp if request.args.get('bigprint') == '1' else ([f for f in cached_files if not _is_bp(f)] if _bp else cached_files)
+        # Pagination FACULTATIVE (1.2.5) : sans « limit », la réponse reste la liste complète comme avant (l'interface en dépend).
+        # Avec « limit » (1 à 5000) : {files, total, offset, limit} ; « q » filtre sur le nom ou le chemin, « offset » décale.
+        if request.args.get('limit') is not None:
+            try:
+                _lim = max(1, min(5000, int(request.args.get('limit'))))
+                _off = max(0, int(request.args.get('offset', 0)))
+            except (TypeError, ValueError):
+                return jsonify({'error': 'limit et offset doivent être des entiers'}), 400
+            _q = (request.args.get('q') or '').strip().lower()
+            _sel = [f for f in _out if _q in (str(f.get('name', '')) + ' ' + str(f.get('path', ''))).lower()] if _q else _out
+            _page = {'files': _sel[_off:_off + _lim], 'total': len(_sel), 'offset': _off, 'limit': _lim}
+            resp = app.response_class(json.dumps(_page, ensure_ascii=False, separators=(',', ':')), mimetype='application/json')
+            resp.headers['Cache-Control'] = 'no-store'
+            return resp
+        # json.dumps direct : sans tri des clés (inutile) ni échappement ASCII (noms japonais/chinois 3 fois plus légers)
+        resp = app.response_class(json.dumps(_out, ensure_ascii=False, separators=(',', ':')), mimetype='application/json')
         resp.headers['X-Bigprint-Count'] = str(len(_bp))
         return resp
 
@@ -12976,6 +13083,9 @@ def api_get_files():
         import traceback
         traceback.print_exc()
         return jsonify([]), 500
+
+_changes_memo = {}      # (mtime, taille) du cache -> (horodatage, nombre de fichiers)
+
 
 @app.route('/api/files/changes', methods=['GET'])
 @login_required
@@ -12986,17 +13096,24 @@ def api_check_changes():
         if os.path.exists(CACHE_FILE):
             for attempt in range(2):
                 try:
-                    with open(CACHE_FILE, 'r', encoding='utf-8') as f:
-                        cache_data = json.load(f)
-                    cache_time = cache_data.get('timestamp', 0)
-                    files = cache_data.get('files', [])
-                    if not isinstance(files, list):
-                        files = []
+                    # Interrogé en continu par chaque navigateur ouvert : le fichier (plusieurs Mo) n'est relu que s'il a changé.
+                    st = os.stat(CACHE_FILE)
+                    sig = (st.st_mtime_ns, st.st_size)
+                    memo = _changes_memo.get('v')
+                    if memo and memo[0] == sig:
+                        cache_time, count = memo[1], memo[2]
+                    else:
+                        with open(CACHE_FILE, 'r', encoding='utf-8') as f:
+                            cache_data = json.load(f)
+                        cache_time = cache_data.get('timestamp', 0)
+                        files = cache_data.get('files', [])
+                        count = len(files) if isinstance(files, list) else 0
+                        _changes_memo['v'] = (sig, cache_time, count)
 
                     return jsonify({
                         'has_changes': cache_time > last_check,
                         'timestamp': cache_time,
-                        'count': len(files)
+                        'count': count
                     })
                 except json.JSONDecodeError:
                     if attempt == 0:
@@ -18379,6 +18496,49 @@ def api_get_file_data():
         return jsonify({"error": "Une erreur interne est survenue lors du traitement de la requête"}), 500
 
 
+MODEL_NOTE_MAX_CHARS = 20000
+
+
+@app.route('/api/model-notes', methods=['GET'])
+@login_required
+def api_model_notes_get():
+    """Note Markdown d'un modèle (texte brut : l'interface l'affiche après échappement). Vide si aucune note."""
+    path = request.args.get('path', '')
+    if not path or not _is_path_within_sources(path, session['user_id']):
+        return jsonify({'error': 'Fichier introuvable'}), 404
+    conn = get_db()
+    try:
+        row = conn.execute("SELECT body, updated FROM model_notes WHERE user_id = ? AND file_path = ?", (session['user_id'], path)).fetchone()
+    finally:
+        conn.close()
+    return jsonify({'path': path, 'body': row['body'] if row else '', 'updated': row['updated'] if row else None})
+
+
+@app.route('/api/model-notes', methods=['PUT'])
+@login_required
+def api_model_notes_put():
+    """Enregistre (ou, si le texte est vide, supprime) la note Markdown d'un modèle. 20 000 caractères au plus."""
+    data = request.get_json(silent=True) or {}
+    path = data.get('path') or ''
+    body = data.get('body')
+    if not isinstance(body, str):
+        return jsonify({'error': 'Texte requis'}), 400
+    if len(body) > MODEL_NOTE_MAX_CHARS:
+        return jsonify({'error': f'Note trop longue ({MODEL_NOTE_MAX_CHARS} caractères au plus)'}), 413
+    if not path or not _is_path_within_sources(path, session['user_id']):
+        return jsonify({'error': 'Fichier introuvable'}), 404
+    conn = get_db()
+    try:
+        if body.strip():
+            conn.execute("INSERT OR REPLACE INTO model_notes (user_id, file_path, body, updated) VALUES (?, ?, ?, ?)", (session['user_id'], path, body, time.time()))
+        else:
+            conn.execute("DELETE FROM model_notes WHERE user_id = ? AND file_path = ?", (session['user_id'], path))
+        conn.commit()
+    finally:
+        conn.close()
+    return jsonify({'ok': True, 'saved': bool(body.strip())})
+
+
 @app.route('/api/favorites', methods=['GET'])
 @login_required
 def api_get_favorites():
@@ -20460,7 +20620,7 @@ from packaging import version
 
 GITHUB_REPO = "stellio-app/stellio"
 GITHUB_API_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
-CURRENT_VERSION = "1.2.4"
+CURRENT_VERSION = "1.2.5"
 
 CHANGELOG_FILE = os.path.join(BASE_DIR, 'languages', 'changelog.json')
 

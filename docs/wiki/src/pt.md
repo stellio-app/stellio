@@ -1167,6 +1167,12 @@ Uma instância supervisionada não pode supervisionar outras e uma instância pr
 - Sem compatibilidade ActivityPub por agora.
 
 @@@ Contributing | Contribuir
+## Servidor MCP, notas Markdown e regras E/OU
+
+O servidor MCP oficial (`tools/stellio_mcp.py`, sem dependências) permite a um assistente compatível com MCP (Claude Desktop, Claude Code…) consultar a sua biblioteca, impressoras, tarefas, materiais, histórico e projetos através da API pública. Crie um token nas Definições e declare o comando `python tools/stellio_mcp.py` com as variáveis `STELLIO_URL` (p. ex. `http://192.168.1.20:5000`) e `STELLIO_TOKEN`. É só de leitura; `STELLIO_MCP_WRITE=1` ativa a criação de tarefas e a atualização de tarefas e materiais.
+
+A **ficha da peça** oferece uma nota Markdown por modelo (títulos, negrito, itálico, código, listas, citações, ligações http/https; o resto é escapado). Na **organização automática**, uma regra aceita um NÃO e uma condição adicional combinada com E ou OU (até 4 pela API). `GET /api/files` aceita `limit`, `offset` e `q` para paginar; sem parâmetros a resposta não muda.
+
 # Contribuir
 
 As contribuições são bem-vindas. 🎉
