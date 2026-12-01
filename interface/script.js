@@ -7595,6 +7595,7 @@ function _kickFileAnalysis() {
 }
 
 let _loadFilesRetryTimer = null;
+const FIRST_PAGE_SIZE = 300;   // 1.2.6 : taille de la première page affichée avant l'arrivée de la liste complète
 async function loadFiles() {
 const authScreen = document.getElementById('auth-screen');
 const appScreen = document.getElementById('app-screen');
@@ -7602,14 +7603,42 @@ if (authScreen && !authScreen.classList.contains('hidden')) return;
 if (appScreen && appScreen.classList.contains('hidden')) return;
 try {
 const tagParams = activeTagFilters.size > 0 ? `?tags=${encodeURIComponent([...activeTagFilters].join(','))}` : '';
-const res = await fetch(`${API}/api/files${tagParams}`);
-    window.__bigprintCount = Number(res.headers.get('X-Bigprint-Count') || 0);
-if (res.status === 401) return;
-if (!res.ok) {
-const errorText = await res.text();
-throw new Error(`${I18N.t('toast.server_error')}: ${res.status} - ${errorText.substring(0, 100)}`);
-}
-    const data = await res.json();
+    // 1.2.6 — premier affichage par page : sur une grosse bibliothèque, on peint tout de suite les premiers fichiers
+    // (page de FIRST_PAGE_SIZE), puis la liste complète arrive et remplace l'affichage. Toute erreur : chemin classique.
+    let data = null;
+    if (!tagParams && (!Array.isArray(allFiles) || allFiles.length === 0)) {
+        try {
+            const pr = await fetch(`${API}/api/files?limit=${FIRST_PAGE_SIZE}&offset=0`);
+            if (pr.status === 401) return;
+            if (pr.ok) {
+                const pd = await pr.json();
+                if (pd && Array.isArray(pd.files)) {
+                    window.__bigprintCount = Number(pr.headers.get('X-Bigprint-Count') || 0);
+                    if (pd.total <= pd.files.length) {
+                        data = pd.files;                       // petite bibliothèque : la page est déjà complète
+                    } else {
+                        allFiles = _dedupeFilesByPath(pd.files);
+                        filteredFiles = rebuildFilteredFiles();
+                        applySorting();
+                        renderFiles();
+                        updateSidebarCounts(filteredFiles);
+                        updateFooterCounts();
+                        setTimeout(() => generateVisibleThumbnails(), 200);
+                    }
+                }
+            }
+        } catch (e) { data = null; }
+    }
+    if (data === null) {
+        const res = await fetch(`${API}/api/files${tagParams}`);
+        window.__bigprintCount = Number(res.headers.get('X-Bigprint-Count') || 0);
+        if (res.status === 401) return;
+        if (!res.ok) {
+            const errorText = await res.text();
+            throw new Error(`${I18N.t('toast.server_error')}: ${res.status} - ${errorText.substring(0, 100)}`);
+        }
+        data = await res.json();
+    }
     if (!Array.isArray(data)) throw new Error(I18N.t('toast.parse_error'));
 
     allFiles = _dedupeFilesByPath(data);

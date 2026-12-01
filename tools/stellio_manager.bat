@@ -298,4 +298,4 @@ echo ============================================
 echo Fin inattendue du script — voir les messages ci-dessus.
 echo ============================================
 pause
-exit /b 1
+exit /b 1

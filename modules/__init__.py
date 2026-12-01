@@ -37,6 +37,7 @@ ALL = (
     'public_api',
     'backup_restore',
     'integrity_check',
+    'thumb_recent',
     'account_platforms',
     'gcode_archive',
     'trash_core',

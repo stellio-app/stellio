@@ -11947,6 +11947,7 @@ def api_journal_undo():
             dest = f"{base}_restauré{ext}"
         os.makedirs(os.path.dirname(dest), exist_ok=True)
         shutil.move(row['to_path'], dest)
+        _follow_model_notes(row['to_path'], dest)
         conn = get_db()
         try:
             conn.execute("UPDATE file_journal SET undone = 1 WHERE id = ?", (row['id'],))
@@ -13072,6 +13073,7 @@ def api_get_files():
             _page = {'files': _sel[_off:_off + _lim], 'total': len(_sel), 'offset': _off, 'limit': _lim}
             resp = app.response_class(json.dumps(_page, ensure_ascii=False, separators=(',', ':')), mimetype='application/json')
             resp.headers['Cache-Control'] = 'no-store'
+            resp.headers['X-Bigprint-Count'] = str(len(_bp))
             return resp
         # json.dumps direct : sans tri des clés (inutile) ni échappement ASCII (noms japonais/chinois 3 fois plus légers)
         resp = app.response_class(json.dumps(_out, ensure_ascii=False, separators=(',', ':')), mimetype='application/json')
@@ -13754,6 +13756,7 @@ def api_rename_file():
 
         shutil.move(file_path, new_path)
         _follow_file_origin(file_path, new_path)
+        _follow_model_notes(file_path, new_path)
         journal_log('rename', new_name, file_path, new_path, detail=os.path.basename(file_path))
         invalidate_cache()
 
@@ -14752,6 +14755,7 @@ def api_move_file():
                         app_logger.warning(f"[MOVE] Erreur suppression miniature: {e}")
 
             _follow_file_origin(source_path, dest_path)
+            _follow_model_notes(source_path, dest_path)
             invalidate_cache()
 
             return jsonify({
@@ -18499,6 +18503,28 @@ def api_get_file_data():
 MODEL_NOTE_MAX_CHARS = 20000
 
 
+def _follow_model_notes(old_path, new_path):
+    """Fait suivre les notes Markdown d'un modèle renommé, déplacé ou restauré (1.2.6). Ne doit jamais faire échouer l'opération."""
+    try:
+        if not old_path or not new_path or old_path == new_path:
+            return
+        slash = lambda p: str(p).replace('\\', '/')
+        olds = {str(old_path), slash(old_path), str(old_path).replace('/', '\\')}
+        conn = get_db()
+        try:
+            for o in olds:
+                # le client envoie ses chemins avec des barres obliques : c'est la forme stockée pour la nouvelle note
+                target = slash(new_path)
+                for r in conn.execute("SELECT user_id, body, updated FROM model_notes WHERE file_path = ?", (o,)).fetchall():
+                    conn.execute("INSERT OR REPLACE INTO model_notes (user_id, file_path, body, updated) VALUES (?, ?, ?, ?)", (r['user_id'], target, r['body'], r['updated']))
+                    conn.execute("DELETE FROM model_notes WHERE user_id = ? AND file_path = ?", (r['user_id'], o))
+            conn.commit()
+        finally:
+            conn.close()
+    except Exception as e:
+        app_logger.warning(f"[NOTES] suivi du renommage impossible : {e}")
+
+
 @app.route('/api/model-notes', methods=['GET'])
 @login_required
 def api_model_notes_get():
@@ -20620,7 +20646,7 @@ from packaging import version
 
 GITHUB_REPO = "stellio-app/stellio"
 GITHUB_API_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
-CURRENT_VERSION = "1.2.5"
+CURRENT_VERSION = "1.2.6"
 
 CHANGELOG_FILE = os.path.join(BASE_DIR, 'languages', 'changelog.json')
 
@@ -28333,6 +28359,10 @@ federation.init(globals())
 globals().update(backup_restore.init(globals()))
 
 globals().update(integrity_check.init(globals()))
+
+# ── Dernières miniatures (fonction pure `recent_items`, 1.2.6) : module séparé `modules/thumb_recent.py` ──
+from modules import thumb_recent
+thumb_recent.init(globals())
 
 
 account_platforms.init(globals())
