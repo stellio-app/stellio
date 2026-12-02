@@ -4033,5 +4033,8 @@
   "suite.org_and": "AND",
   "suite.org_or": "OR",
   "suite.org_if2": "追加条件",
-  "suite.org_none2": "（なし）"
+  "suite.org_none2": "（なし）",
+  "suite.org_add_cond": "+ 条件を追加",
+  "suite.org_remove_cond": "削除",
+  "suite.org_prio": "AND は OR より優先されます：A AND B OR C は (A AND B) OR C を意味します。最初の条件に加えて最大 4 つまで。"
 }

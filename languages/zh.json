@@ -4033,5 +4033,8 @@
   "suite.org_and": "且",
   "suite.org_or": "或",
   "suite.org_if2": "附加条件",
-  "suite.org_none2": "（无）"
+  "suite.org_none2": "（无）",
+  "suite.org_add_cond": "+ 添加条件",
+  "suite.org_remove_cond": "移除",
+  "suite.org_prio": "“且”优先于“或”：A 且 B 或 C 表示 (A 且 B) 或 C。除第一个条件外最多再加 4 个。"
 }

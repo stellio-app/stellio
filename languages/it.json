@@ -4033,5 +4033,8 @@
   "suite.org_and": "E",
   "suite.org_or": "O",
   "suite.org_if2": "Condizione aggiuntiva",
-  "suite.org_none2": "(nessuna)"
+  "suite.org_none2": "(nessuna)",
+  "suite.org_add_cond": "+ Aggiungi una condizione",
+  "suite.org_remove_cond": "Rimuovi",
+  "suite.org_prio": "E ha la precedenza su O: A E B O C significa (A E B) O C. Fino a 4 condizioni oltre alla prima."
 }

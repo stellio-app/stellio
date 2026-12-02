@@ -4033,5 +4033,8 @@
   "suite.org_and": "E",
   "suite.org_or": "OU",
   "suite.org_if2": "Condição adicional",
-  "suite.org_none2": "(nenhuma)"
+  "suite.org_none2": "(nenhuma)",
+  "suite.org_add_cond": "+ Adicionar uma condição",
+  "suite.org_remove_cond": "Remover",
+  "suite.org_prio": "E tem prioridade sobre OU: A E B OU C significa (A E B) OU C. Até 4 condições além da primeira."
 }

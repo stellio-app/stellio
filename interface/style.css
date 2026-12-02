@@ -11362,3 +11362,6 @@ details.su-fold > summary h4 { flex: 1; min-width: 0; }
 .su-md h4, .su-md h5, .su-md h6 { margin: 12px 0 4px; }
 .su-md blockquote { margin: 6px 0; padding: 2px 12px; border-left: 3px solid var(--primary, #4ea1d3); opacity: .9; }
 .su-md code { padding: 1px 5px; border-radius: 4px; background: rgba(128,128,128,.2); }
+
+.su-xwrap { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.su-xrow { padding-left: 14px; border-left: 3px solid var(--accent, #3b82f6); }

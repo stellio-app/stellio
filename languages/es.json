@@ -4033,5 +4033,8 @@
   "suite.org_and": "Y",
   "suite.org_or": "O",
   "suite.org_if2": "Condición adicional",
-  "suite.org_none2": "(ninguna)"
+  "suite.org_none2": "(ninguna)",
+  "suite.org_add_cond": "+ Añadir una condición",
+  "suite.org_remove_cond": "Quitar",
+  "suite.org_prio": "Y tiene prioridad sobre O: A Y B O C significa (A Y B) O C. Hasta 4 condiciones además de la primera."
 }

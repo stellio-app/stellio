@@ -4033,5 +4033,8 @@
   "suite.org_and": "AND",
   "suite.org_or": "OR",
   "suite.org_if2": "Extra condition",
-  "suite.org_none2": "(none)"
+  "suite.org_none2": "(none)",
+  "suite.org_add_cond": "+ Add a condition",
+  "suite.org_remove_cond": "Remove",
+  "suite.org_prio": "AND takes priority over OR: A AND B OR C means (A AND B) OR C. Up to 4 conditions besides the first."
 }

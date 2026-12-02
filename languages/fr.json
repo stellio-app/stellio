@@ -4033,5 +4033,8 @@
   "suite.org_and": "ET",
   "suite.org_or": "OU",
   "suite.org_if2": "Condition supplémentaire",
-  "suite.org_none2": "(aucune)"
+  "suite.org_none2": "(aucune)",
+  "suite.org_add_cond": "+ Ajouter une condition",
+  "suite.org_remove_cond": "Retirer",
+  "suite.org_prio": "ET est prioritaire sur OU : A ET B OU C signifie (A ET B) OU C. Jusqu'à 4 conditions en plus de la première."
 }

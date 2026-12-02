@@ -469,7 +469,7 @@ TABS.organize = { fb: 'Organisation', icon: 'folder-tree', async render(box) {
     box.innerHTML = `<p class="settings-hint">${esc(tr('org_intro', 'Une règle dit : « si un fichier correspond à ce critère, alors lui poser une étiquette, l\'ajouter à une collection ou suggérer un dossier ». Lancez l\'aperçu pour voir ce qui changerait : rien n\'est écrit tant que vous n\'appliquez pas, et le dernier lot peut être annulé. Aucun fichier n\'est déplacé ni supprimé.'))}</p>` +
         `<h4>${esc(tr('org_rules', 'Règles'))} <span class="su-chip">${rules.length}</span></h4>` +
         (rules.length ? `<div class="suite-scroll"><table class="suite-table"><thead><tr><th>${esc(tr('org_name', 'Nom'))}</th><th>${esc(tr('org_if', 'Si…'))}</th><th>${esc(tr('org_then', 'Alors…'))}</th><th></th></tr></thead><tbody>` +
-            rules.map(r => `<tr><td>${esc(r.name)}</td><td>${condTxt(r, r.negate)}${(r.extra || []).map(c => ` <em>${esc(r.logic === 'or' ? tr('org_or', 'OU') : tr('org_and', 'ET'))}</em> ${condTxt(c, c.not)}`).join('')}</td><td>${esc(al(r.action))} <b>${esc(r.target || '')}</b></td>` +
+            rules.map(r => `<tr><td>${esc(r.name)}</td><td>${condTxt(r, r.negate)}${(r.extra || []).map(c => ` <em>${esc((c.join || r.logic) === 'or' ? tr('org_or', 'OU') : tr('org_and', 'ET'))}</em> ${condTxt(c, c.not)}`).join('')}</td><td>${esc(al(r.action))} <b>${esc(r.target || '')}</b></td>` +
                 `<td><button type="button" class="btn btn-ghost btn-sm su-danger" data-odel="${esc(r.id)}">${esc(tr('delete', 'Supprimer'))}</button></td></tr>`).join('') + '</tbody></table></div>'
             : `<p class="settings-hint">${esc(tr('org_none', 'Aucune règle pour l\'instant : ajoutez-en une ci-dessous.'))}</p>`) +
         `<h4>${esc(tr('org_add_title', 'Ajouter une règle'))}</h4>` +
@@ -478,11 +478,8 @@ TABS.organize = { fb: 'Organisation', icon: 'folder-tree', async render(box) {
         `<label class="suite-field suite-field-md"><span>${esc(tr('org_op', 'Condition'))}</span><select id="su-oo" class="settings-select"></select></label>` +
         `<label class="suite-field suite-field-md"><span>${esc(tr('org_value', 'Valeur'))}</span><span id="su-ovbox"></span></label>` +
         `<label class="suite-field suite-field-sm"><span>${esc(tr('org_not', 'NON'))}</span><input type="checkbox" id="su-ono"></label>` +
-        `<label class="suite-field suite-field-md"><span>${esc(tr('org_logic', 'Combiner avec'))}</span>${sel('su-olg', [['and', tr('org_and', 'ET')], ['or', tr('org_or', 'OU')]])}</label>` +
-        `<label class="suite-field suite-field-md"><span>${esc(tr('org_if2', 'Condition supplémentaire'))}</span>${sel('su-of2', [['', tr('org_none2', '(aucune)')]].concat(fields.map(k => [k, fl(k)])))}</label>` +
-        `<label class="suite-field suite-field-md"><span>${esc(tr('org_op', 'Condition'))}</span><select id="su-oo2" class="settings-select"></select></label>` +
-        `<label class="suite-field suite-field-md"><span>${esc(tr('org_value', 'Valeur'))}</span><span id="su-ovbox2"></span></label>` +
-        `<label class="suite-field suite-field-sm"><span>${esc(tr('org_not', 'NON'))}</span><input type="checkbox" id="su-ono2"></label>` +
+        `<div id="su-oextra" class="su-xwrap"></div>` +
+        `<div class="su-actions">${btn('su-oaddc', tr('org_add_cond', '+ Ajouter une condition'), 'btn-ghost')} <span class="settings-hint">${esc(tr('org_prio', 'ET est prioritaire sur OU : A ET B OU C signifie (A ET B) OU C. Jusqu\'à 4 conditions en plus de la première.'))}</span></div>` +
         `<label class="suite-field suite-field-md"><span>${esc(tr('org_then', 'Alors…'))}</span>${sel('su-oa', (d.actions || []).filter(k => ORG_ACTION[k]).map(k => [k, al(k)]))}</label>` +
         `<label class="suite-field suite-field-md"><span id="su-otl">${esc(tr('org_target', 'Nom'))}</span><input type="text" id="su-ot" class="settings-select" maxlength="80"></label>` +
         `<label class="suite-field suite-field-md"><span>${esc(tr('org_rname', 'Nom de la règle (facultatif)'))}</span><input type="text" id="su-on" class="settings-select" maxlength="60"></label>` +
@@ -493,19 +490,37 @@ TABS.organize = { fb: 'Organisation', icon: 'folder-tree', async render(box) {
         $('su-oo').innerHTML = ops.map(o => `<option value="${esc(o)}">${esc(ol(o))}</option>`).join('');
         $('su-ovbox').innerHTML = ORG_CHOICES[f] ? sel('su-ov', ORG_CHOICES[f].map(c => [c[0], yn(c[0])])) : `<input type="text" id="su-ov" class="settings-select" maxlength="80" placeholder="${esc((ORG_FIELD[f] || [])[1] || '')}">`;
     };
-    const refill2 = () => {
-        const f = val('su-of2'), ops = d.fields[f] || [];
-        $('su-oo2').innerHTML = ops.map(o => `<option value="${esc(o)}">${esc(ol(o))}</option>`).join('');
-        $('su-ovbox2').innerHTML = !f ? '' : (ORG_CHOICES[f] ? sel('su-ov2', ORG_CHOICES[f].map(c => [c[0], yn(c[0])])) : `<input type="text" id="su-ov2" class="settings-select" maxlength="80" placeholder="${esc((ORG_FIELD[f] || [])[1] || '')}">`);
+    let xi = 0;
+    const MAXX = 4;
+    const xfill = (row) => {
+        const i = row.dataset.xi, f = $('su-xf' + i).value, ops = d.fields[f] || [];
+        $('su-xo' + i).innerHTML = ops.map(o => `<option value="${esc(o)}">${esc(ol(o))}</option>`).join('');
+        $('su-xvb' + i).innerHTML = ORG_CHOICES[f] ? sel('su-xv' + i, ORG_CHOICES[f].map(c => [c[0], yn(c[0])])) : `<input type="text" id="su-xv${i}" class="settings-select" maxlength="80" placeholder="${esc((ORG_FIELD[f] || [])[1] || '')}">`;
     };
+    const xadd = () => {
+        const wrap = $('su-oextra');
+        if (wrap.querySelectorAll('.su-xrow').length >= MAXX) return;
+        const i = ++xi, div = document.createElement('div');
+        div.className = 'su-line su-org-form su-xrow'; div.dataset.xi = i;
+        div.innerHTML = `<label class="suite-field suite-field-sm"><span>&nbsp;</span>${sel('su-xj' + i, [['and', tr('org_and', 'ET')], ['or', tr('org_or', 'OU')]])}</label>` +
+            `<label class="suite-field suite-field-md"><span>${esc(tr('org_if', 'Si…'))}</span>${sel('su-xf' + i, fields.map(k => [k, fl(k)]), 'su-xf')}</label>` +
+            `<label class="suite-field suite-field-md"><span>${esc(tr('org_op', 'Condition'))}</span><select id="su-xo${i}" class="settings-select"></select></label>` +
+            `<label class="suite-field suite-field-md"><span>${esc(tr('org_value', 'Valeur'))}</span><span id="su-xvb${i}"></span></label>` +
+            `<label class="suite-field suite-field-sm"><span>${esc(tr('org_not', 'NON'))}</span><input type="checkbox" id="su-xn${i}"></label>` +
+            `<button type="button" class="btn btn-ghost btn-sm su-danger" data-xrm="${i}">${esc(tr('org_remove_cond', 'Retirer'))}</button>`;
+        wrap.appendChild(div); xfill(div);
+    };
+    const xcollect = () => Array.from($('su-oextra').querySelectorAll('.su-xrow')).map(r => { const i = r.dataset.xi; return { join: $('su-xj' + i).value, field: $('su-xf' + i).value, op: $('su-xo' + i).value, value: ($('su-xv' + i) || {}).value, not: $('su-xn' + i).checked }; });
     const retarget = () => { const a = val('su-oa'); $('su-otl').textContent = tr('org_t_' + a, (ORG_ACTION[a] || [, 'Nom'])[1]); $('su-ot').placeholder = a === 'suggest_folder' ? 'Figurines/Dragons' : ''; };
-    $('su-of').onchange = refill; $('su-of2').onchange = refill2; $('su-oa').onchange = retarget; refill(); refill2(); retarget();
+    $('su-of').onchange = refill; $('su-oa').onchange = retarget; refill(); retarget();
+    box.onchange = (e) => { const t = e.target; if (t && t.classList && t.classList.contains('su-xf')) xfill(t.closest('.su-xrow')); };
+    $('su-oaddc').onclick = xadd;
     wire(box, 'su-oadd', async () => {
-        const extra = val('su-of2') ? [{ field: val('su-of2'), op: val('su-oo2'), value: val('su-ov2'), not: $('su-ono2').checked }] : [];
-        await api('/api/organize/rules', { name: val('su-on'), field: val('su-of'), op: val('su-oo'), value: val('su-ov'), action: val('su-oa'), target: val('su-ot'), negate: $('su-ono').checked, not: $('su-ono').checked, logic: val('su-olg'), extra });
+        const extra = xcollect();
+        await api('/api/organize/rules', { name: val('su-on'), field: val('su-of'), op: val('su-oo'), value: val('su-ov'), action: val('su-oa'), target: val('su-ot'), negate: $('su-ono').checked, not: $('su-ono').checked, logic: 'and', extra });
         await TABS.organize.render(box); note(box, '✓ ' + tr('org_added', 'Règle ajoutée'));
     });
-    box.onclick = async (e) => { const x = e.target.closest('[data-odel]'); if (!x) return; try { await api(`/api/organize/rules/${x.dataset.odel}`, undefined, 'DELETE'); await TABS.organize.render(box); note(box, '✓ ' + tr('org_deleted', 'Règle supprimée')); } catch (er) { note(box, er.message, true); } };
+    box.onclick = async (e) => { const rm = e.target.closest('[data-xrm]'); if (rm) { const row = rm.closest('.su-xrow'); if (row) row.remove(); return; } const x = e.target.closest('[data-odel]'); if (!x) return; try { await api(`/api/organize/rules/${x.dataset.odel}`, undefined, 'DELETE'); await TABS.organize.render(box); note(box, '✓ ' + tr('org_deleted', 'Règle supprimée')); } catch (er) { note(box, er.message, true); } };
     wire(box, 'su-oprev', async () => {
         const p = await api('/api/organize/preview', {});
         $('su-oout').innerHTML = `<p class="settings-hint">${esc(p.total)} ${esc(tr('org_changes', 'changement(s) proposé(s)'))}${p.truncated ? ' (' + esc(tr('org_first', 'les premiers')) + ')' : ''} — ${esc(tr('org_nothing_written', 'rien n\'est écrit tant que vous n\'appliquez pas.'))}</p>` +

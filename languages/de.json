@@ -4033,5 +4033,8 @@
   "suite.org_and": "UND",
   "suite.org_or": "ODER",
   "suite.org_if2": "Zusätzliche Bedingung",
-  "suite.org_none2": "(keine)"
+  "suite.org_none2": "(keine)",
+  "suite.org_add_cond": "+ Bedingung hinzufügen",
+  "suite.org_remove_cond": "Entfernen",
+  "suite.org_prio": "UND hat Vorrang vor ODER: A UND B ODER C bedeutet (A UND B) ODER C. Bis zu 4 Bedingungen zusätzlich zur ersten."
 }

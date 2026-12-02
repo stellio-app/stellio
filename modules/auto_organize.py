@@ -78,17 +78,26 @@ def _validate_cond(d):
             float(value)
         except ValueError:
             return None, 'Nombre invalide.'
-    return {'field': field, 'op': op, 'value': value, 'not': bool(d.get('not'))}, None
+    out = {'field': field, 'op': op, 'value': value, 'not': bool(d.get('not'))}
+    if str(d.get('join') or '').lower() in ('and', 'or'):
+        out['join'] = str(d['join']).lower()
+    return out, None
 
 
 def rule_matches(rule, f):
-    """Règle complète (1.2.5) : condition principale (+ « NON » éventuel) combinée aux conditions supplémentaires par ET (défaut) ou OU.
-    Une règle sans condition supplémentaire se comporte exactement comme avant."""
+    """Règle complète : condition principale (+ « NON » éventuel) puis conditions supplémentaires, chacune reliée à la précédente
+    par ET ou OU (`join`, sinon `logic` de la règle, ET par défaut). Comme partout, ET est prioritaire sur OU :
+    A ET B OU C = (A ET B) OU C. Une règle sans condition supplémentaire se comporte exactement comme avant."""
     base = {'field': rule['field'], 'op': rule['op'], 'value': rule['value']}
-    results = [matches(base, f) != bool(rule.get('negate'))]
+    runs = [[matches(base, f) != bool(rule.get('negate'))]]      # OU de suites ET
+    default = 'or' if rule.get('logic') == 'or' else 'and'
     for c in rule.get('extra') or ():
-        results.append(matches(c, f) != bool(c.get('not')))
-    return any(results) if rule.get('logic') == 'or' else all(results)
+        r = matches(c, f) != bool(c.get('not'))
+        if (c.get('join') or default) == 'or':
+            runs.append([r])
+        else:
+            runs[-1].append(r)
+    return any(all(run) for run in runs)
 
 
 def validate_rule(d):
