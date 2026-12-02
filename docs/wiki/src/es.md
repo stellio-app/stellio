@@ -1169,7 +1169,7 @@ Una instancia supervisada no puede supervisar otras, y una instancia principal n
 @@@ Contributing | Contribuir
 ## Servidor MCP, notas Markdown y reglas Y/O
 
-El servidor MCP oficial (`tools/stellio_mcp.py`, sin dependencias) permite a un asistente compatible con MCP (Claude Desktop, Claude Code…) consultar tu biblioteca, impresoras, tareas, materiales, historial y proyectos mediante la API pública. Crea un token en Ajustes y declara el comando `python tools/stellio_mcp.py` con las variables `STELLIO_URL` (p. ej. `http://192.168.1.20:5000`) y `STELLIO_TOKEN`. Es de solo lectura; `STELLIO_MCP_WRITE=1` activa la creación de tareas y la actualización de tareas y materiales.
+El servidor MCP oficial (`tools/stellio_mcp.py`, sin dependencias) permite a un asistente compatible con MCP (Claude Desktop, Claude Code…) consultar tu biblioteca, impresoras, tareas, materiales, historial y proyectos mediante la API pública. Crea un token en Ajustes y declara el comando `python tools/stellio_mcp.py` con las variables `STELLIO_URL` (p. ej. `http://192.168.1.20:5000`) y `STELLIO_TOKEN`. Es de solo lectura; `STELLIO_MCP_WRITE=1` activa la creación de tareas y la actualización de tareas y materiales. Recomendación: crea un token de solo lectura limitado a los recursos necesarios (Ajustes › API); la escritura exige `STELLIO_MCP_WRITE=1` y un token con el permiso « write ».
 
 La **ficha de pieza** ofrece una nota Markdown por modelo (títulos, negrita, cursiva, código, listas, citas, enlaces http/https; todo lo demás se escapa). En la **organización automática**, una regla admite un NO y una condición adicional combinada con Y u O (hasta 4 por la API). `GET /api/files` acepta `limit`, `offset` y `q` para paginar; sin parámetros la respuesta no cambia.
 

@@ -1079,11 +1079,23 @@ TABS.gcode = { fb: 'Archives G-code', icon: 'file-zipper', async render(box) {
 } };
 /* Rendu Markdown minimal et SÛR (1.2.5) : tout le texte est échappé d'abord ; seuls titres, gras, italique, code, listes, citations et liens http(s) sont reconnus. */
 const mdToHtml = (src) => {
-    const inline = (t) => esc(t)
-        .replace(/`([^`]+)`/g, '<code>$1</code>')
-        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    // Les segments déjà rendus (code, liens) sont mis de côté : aucun style ne s'applique ensuite à leur contenu ni à l'adresse du lien.
+    const emph = (x) => x
+        .replace(/\*\*\*([^*]+)\*\*\*/g, '<strong><em>$1</em></strong>')
+        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
         .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>')
-        .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+        .replace(/(^|[^\w])_([^_\s][^_]*)_(?!\w)/g, '$1<em>$2</em>');
+    const inline = (t) => {
+        const keep = [];
+        const hold = (h) => '\u0001' + (keep.push(h) - 1) + '\u0001';
+        let x = esc(String(t).replace(/\u0001/g, ''));
+        x = x.replace(/`([^`]+)`/g, (m, c) => hold('<code>' + c + '</code>'));
+        // adresse http(s) ; un niveau de parenthèses est admis dans l'adresse (ex. https://fr.wikipedia.org/wiki/Cube_(forme))
+        x = x.replace(/\[([^\]]+)\]\((https?:\/\/(?:[^\s()]|\([^\s()]*\))+)\)/g, (m, label, url) => hold('<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + emph(label) + '</a>'));
+        x = emph(x);
+        const back = (y) => y.replace(/\u0001(\d+)\u0001/g, (m, i) => keep[+i]);
+        return back(back(x));
+    };
     const out = []; let list = false;
     const close = () => { if (list) { out.push('</ul>'); list = false; } };
     String(src || '').split(/\r?\n/).forEach((ln) => {

@@ -1169,7 +1169,7 @@ A supervised instance cannot supervise others, and a primary instance cannot be 
 @@@ Contributing | Contributing
 ## MCP server, Markdown notes and AND/OR rules
 
-The official MCP server (`tools/stellio_mcp.py`, no dependency) lets an MCP-compatible assistant (Claude Desktop, Claude Code…) read your library, printers, tasks, materials, history and projects through the public API. Create a token in Settings, then declare the command `python tools/stellio_mcp.py` with the variables `STELLIO_URL` (e.g. `http://192.168.1.20:5000`) and `STELLIO_TOKEN`. It is read-only; `STELLIO_MCP_WRITE=1` enables task creation and task/material updates.
+The official MCP server (`tools/stellio_mcp.py`, no dependency) lets an MCP-compatible assistant (Claude Desktop, Claude Code…) read your library, printers, tasks, materials, history and projects through the public API. Create a token in Settings, then declare the command `python tools/stellio_mcp.py` with the variables `STELLIO_URL` (e.g. `http://192.168.1.20:5000`) and `STELLIO_TOKEN`. It is read-only; `STELLIO_MCP_WRITE=1` enables task creation and task/material updates. Recommendation: create a read-only token limited to the resources you need (Settings › API); writing requires `STELLIO_MCP_WRITE=1` and a token with the “write” permission.
 
 The **part sheet** offers one Markdown note per model (headings, bold, italic, code, lists, quotes, http/https links; everything else is escaped). In **Automatic organization**, a rule accepts a NOT and one extra condition combined with AND or OR (up to 4 conditions through the API). `GET /api/files` accepts `limit`, `offset` and `q` to paginate; without parameters the response is unchanged.
 

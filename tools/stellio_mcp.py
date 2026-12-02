@@ -27,7 +27,7 @@ import urllib.parse
 import urllib.request
 
 SERVER_NAME = 'stellio'
-SERVER_VERSION = '1.2.5'
+SERVER_VERSION = '1.2.7'
 PROTOCOL_VERSION = '2024-11-05'
 HTTP_TIMEOUT = 20
 MAX_TEXT = 60000        # taille maximale d'une réponse renvoyée à l'assistant (évite d'inonder son contexte)
@@ -120,6 +120,18 @@ def build_request(spec, args):
     return method, url, body
 
 
+def _hint(code, detail):
+    """Explication claire d'un refus : jeton sans droit d'écriture, ressource hors de sa portée, jeton invalide ou révoqué."""
+    d = (detail or '').lower()
+    if code == 401:
+        return '\n→ Jeton refusé : vérifiez STELLIO_TOKEN (il commence par « stl_ » ; il a peut-être été révoqué).'
+    if code == 403 and 'forbidden_scope' in d:
+        return '\n→ Ce jeton n\'a pas accès à cette ressource : créez-en un avec cette portée (Réglages › API).'
+    if code == 403:
+        return '\n→ Ce jeton est en lecture seule : l\'écriture demande un jeton avec le droit « write » (Réglages › API).'
+    return ''
+
+
 def call_api(spec, args):
     method, url, body = build_request(spec, args)
     req = urllib.request.Request(url, data=body, method=method, headers={'Authorization': 'Bearer ' + token(), 'Accept': 'application/json',
@@ -133,7 +145,7 @@ def call_api(spec, args):
             detail = e.read(2000).decode('utf-8', 'replace')
         except Exception:
             pass
-        raise RuntimeError('Stellio a répondu HTTP %s. %s' % (e.code, detail.strip()[:500]))
+        raise RuntimeError('Stellio a répondu HTTP %s. %s%s' % (e.code, detail.strip()[:500], _hint(e.code, detail)))
     except urllib.error.URLError as e:
         raise RuntimeError('Stellio est injoignable (%s).' % (e.reason,))
     text = raw.decode('utf-8', 'replace')

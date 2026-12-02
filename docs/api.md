@@ -59,3 +59,5 @@ Exemple (Claude Desktop, `claude_desktop_config.json`) :
 {"mcpServers": {"stellio": {"command": "python", "args": ["/chemin/vers/stellio/tools/stellio_mcp.py"],
   "env": {"STELLIO_URL": "http://192.168.1.20:5000", "STELLIO_TOKEN": "stl_..."}}}}
 ```
+
+**Jeton recommandé (1.2.7).** Créez dans Réglages › API un jeton en **lecture seule** (droit `read`) limité aux ressources utiles (portée : `files`, `printers`, `tasks`, `materials`, `history`, `projects`). Pour l'écriture, il faut à la fois `STELLIO_MCP_WRITE=1` et un jeton avec le droit `write` : un jeton en lecture seule reçoit un refus que le serveur explique à l'assistant (jeton invalide ou révoqué, lecture seule, ressource hors portée). Si un jeton fuit, révoquez-le dans la même page.
