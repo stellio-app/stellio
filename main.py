@@ -7,9 +7,6 @@ import importlib.util
 import warnings
 import math
 
-# ── Processus de rendu isolé ───────────────────────────────────────────────────────────────────────────────────
-# Les miniatures de gros fichiers sont dessinées dans un processus séparé (même exécutable, option --stellio-thumb-worker) :
-# si le rendu sature la mémoire ou fait planter une bibliothèque native, seul ce petit processus meurt, pas l'application.
 if '--stellio-thumb-worker' in sys.argv and __name__ in ('__main__', 'stellio_main'):
     def _thumb_worker_entry():
         import runpy
