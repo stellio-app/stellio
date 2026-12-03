@@ -162,12 +162,12 @@ def test_real_pagination_param_validation(real):
 
 # ── sources ──
 def test_version_and_changelog():
-    assert 'CURRENT_VERSION = "1.2.8"' in _read('main.py')
+    assert 'CURRENT_VERSION = "1.2.9"' in _read('main.py')
     for p in ('changelog.json', 'languages/changelog.json'):
         d = json.load(open(os.path.join(ROOT, p), encoding='utf-8'))
-        assert d[3]['version'] == '1.2.5' and set(d[3]['items']) == set(LANGS)
-        assert len({len(v) for v in d[3]['items'].values()}) == 1
-    assert "versionName '1.2.8'" in _read('apk-src/app/build.gradle')
+        assert d[4]['version'] == '1.2.5' and set(d[3]['items']) == set(LANGS)
+        assert len({len(v) for v in d[4]['items'].values()}) == 1
+    assert "versionName '1.2.9'" in _read('apk-src/app/build.gradle')
 
 
 def test_i18n_keys_everywhere():

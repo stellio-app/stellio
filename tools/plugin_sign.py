@@ -5,6 +5,8 @@
   python tools/plugin_sign.py plugin  <fichier_clé_privée> <plugin.zip> affiche sha256 et signature à mettre dans catalog.json
   python tools/plugin_sign.py catalog <fichier_clé_privée> <catalog.json>  écrit <catalog.json>.sig (à publier à côté du catalogue)
   python tools/plugin_sign.py pub     <fichier_clé_privée>             réaffiche la clé PUBLIQUE d'une clé existante
+  python tools/plugin_sign.py batch   <fichier_clé_privée> <dossier>   signe chaque .zip du dossier : écrit <archive>.sig.json (1.2.9)
+  <fichier_clé_privée> peut valoir « env » : la clé (hexadécimal) est alors lue dans la variable STELLIO_PLUGIN_KEY (secret CI).
   python tools/plugin_sign.py verify  <clé_publique_hex> <plugin.zip> <signature_hex>   contrôle une signature
 
 La clé publique se renseigne dans `OFFICIAL_PUBLIC_KEYS` (modules/plugin_security.py), ou chez l'utilisateur dans STELLIO_PLUGIN_PUBKEYS
@@ -64,7 +66,13 @@ def main(argv):
         ok = sec.verify(sig, sec.plugin_message(man['id'], str(man.get('version') or '0'), hashlib.sha256(data).hexdigest()), [pub.lower()])
         print('VALIDE' if ok else 'INVALIDE')
         sys.exit(0 if ok else 1)
-    priv = Ed25519PrivateKey.from_private_bytes(bytes.fromhex(open(argv[2]).read().strip()))
+    if argv[2] == 'env':
+        keyhex = (os.environ.get('STELLIO_PLUGIN_KEY') or '').strip()
+        if not keyhex:
+            sys.exit('Variable STELLIO_PLUGIN_KEY absente ou vide : rien à signer.')
+    else:
+        keyhex = open(argv[2]).read().strip()
+    priv = Ed25519PrivateKey.from_private_bytes(bytes.fromhex(keyhex))
     if cmd == 'pub':
         pub = priv.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw).hex()
         print('Clé publique :', pub)
@@ -76,6 +84,20 @@ def main(argv):
         sha = hashlib.sha256(data).hexdigest()
         sig = priv.sign(sec.plugin_message(man['id'], str(man.get('version') or '0'), sha)).hex()
         print(json.dumps({'id': man['id'], 'version': str(man.get('version') or '0'), 'sha256': sha, 'signature': sig}, indent=2))
+    elif cmd == 'batch':
+        folder = argv[3]
+        zips = sorted(n for n in os.listdir(folder) if n.lower().endswith('.zip'))
+        if not zips:
+            sys.exit(f'Aucune archive .zip dans {folder}.')
+        for n in zips:
+            data = open(os.path.join(folder, n), 'rb').read()
+            man = _manifest(data)
+            sha = hashlib.sha256(data).hexdigest()
+            sig = priv.sign(sec.plugin_message(man['id'], str(man.get('version') or '0'), sha)).hex()
+            with open(os.path.join(folder, n + '.sig.json'), 'w', encoding='utf-8') as f:
+                json.dump({'id': man['id'], 'version': str(man.get('version') or '0'), 'sha256': sha, 'signature': sig}, f, indent=2)
+                f.write('\n')
+            print('signé :', n)
     elif cmd == 'catalog':
         raw = open(argv[3], 'rb').read()
         out = argv[3] + '.sig'

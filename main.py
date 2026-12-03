@@ -7,6 +7,9 @@ import importlib.util
 import warnings
 import math
 
+# ── Processus de rendu isolé ───────────────────────────────────────────────────────────────────────────────────
+# Les miniatures de gros fichiers sont dessinées dans un processus séparé (même exécutable, option --stellio-thumb-worker) :
+# si le rendu sature la mémoire ou fait planter une bibliothèque native, seul ce petit processus meurt, pas l'application.
 if '--stellio-thumb-worker' in sys.argv and __name__ in ('__main__', 'stellio_main'):
     def _thumb_worker_entry():
         import runpy
@@ -12895,6 +12898,44 @@ def _auto_scan_scheduler():
 _BIGPRINT_SEG = re.compile(r'_bigprint$', re.I)
 
 
+_listing_memo = {'sig': None, 'data': None}
+_MD5_PATH_CACHE = {}
+_MD5_PATH_CACHE_MAX = 400000
+
+
+def _read_cache_for_listing():
+    """Comme _read_cache_json_safe, mais sans relire ni réanalyser le fichier d'index tant qu'il n'a pas changé (1.2.9).
+    Le contenu analysé est gardé en mémoire et chaque requête reçoit sa propre copie des entrées de fichier (les listes se
+    complètent ensuite par utilisateur : étiquettes, statut d'impression…) ; le cache partagé n'est jamais modifié."""
+    try:
+        st = os.stat(CACHE_FILE)
+    except OSError:
+        return _read_cache_json_safe()
+    sig = (st.st_mtime_ns, st.st_size, getattr(st, 'st_ino', 0))
+    memo = _listing_memo
+    if memo['sig'] == sig and memo['data'] is not None:
+        base = memo['data']
+    else:
+        base = _read_cache_json_safe()
+        if base is None:
+            return None
+        # on ne mémorise que si le fichier n'a pas changé pendant la lecture
+        try:
+            st2 = os.stat(CACHE_FILE)
+            if (st2.st_mtime_ns, st2.st_size, getattr(st2, 'st_ino', 0)) == sig:
+                memo['sig'], memo['data'] = sig, base
+            else:
+                memo['sig'], memo['data'] = None, None
+        except OSError:
+            memo['sig'], memo['data'] = None, None
+    files = base.get('files')
+    if not isinstance(files, list):
+        return base
+    snap = dict(base)
+    snap['files'] = [dict(f) if isinstance(f, dict) else f for f in files]
+    return snap
+
+
 @app.route('/api/files', methods=['GET'])
 @login_required
 def api_get_files():
@@ -12908,7 +12949,7 @@ def api_get_files():
         cache_data = None
 
         if os.path.exists(CACHE_FILE):
-            cache_data = _read_cache_json_safe()
+            cache_data = _read_cache_for_listing()
             if cache_data is not None:
                 cached_files = cache_data['files']
 
@@ -12927,7 +12968,12 @@ def api_get_files():
             def _md5p(path):
                 v = _md5_memo.get(path)
                 if v is None:
-                    v = _md5_memo[path] = hashlib.md5(path.replace('\\', '/').encode()).hexdigest()
+                    v = _MD5_PATH_CACHE.get(path)
+                    if v is None:
+                        if len(_MD5_PATH_CACHE) >= _MD5_PATH_CACHE_MAX:
+                            _MD5_PATH_CACHE.clear()
+                        v = _MD5_PATH_CACHE[path] = hashlib.md5(path.replace('\\', '/').encode()).hexdigest()
+                    _md5_memo[path] = v
                 return v
 
             if existing_thumbs is not None:
@@ -20643,7 +20689,7 @@ from packaging import version
 
 GITHUB_REPO = "stellio-app/stellio"
 GITHUB_API_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
-CURRENT_VERSION = "1.2.8"
+CURRENT_VERSION = "1.2.9"
 
 CHANGELOG_FILE = os.path.join(BASE_DIR, 'languages', 'changelog.json')
 
