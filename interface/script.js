@@ -3400,7 +3400,8 @@ async function _loadDashboardFavorites() {
     if (!body) return;
     try {
         let files = allFiles;
-        if (!files || !files.length) {
+        if (window.StellioPaged && (window.StellioPaged.active() || !files || !files.length)) files = await window.StellioPaged.byPaths([...favoriteFiles].slice(0, 200));   // 1.3.0 : jamais la liste entière pour 5 favoris
+        else if (!files || !files.length) {
             const res = await fetch(`${API}/api/files`);
             const data = await res.json();
             files = Array.isArray(data) ? data : [];
@@ -6490,7 +6491,7 @@ setInterval(() => {
     try {
         _recentTrackNewFiles();
         const body = document.getElementById('dashboard-recent-body');
-        if (!body || !body.offsetParent || document.hidden || !Array.isArray(allFiles) || !allFiles.length) return;
+        if (!body || !body.offsetParent || document.hidden || !Array.isArray(allFiles) || !allFiles.length || (window.StellioPaged && window.StellioPaged.active())) return;
         if (_recentSignature(_recentFilesTop(allFiles)) !== _recentSig) _loadDashboardRecentFiles();
     } catch (e) { /* le widget se rafraîchira au prochain tour */ }
 }, 4000);
@@ -6500,7 +6501,8 @@ async function _loadDashboardRecentFiles() {
     if (!body) return;
     try {
         let files = allFiles;
-        if (!files || !files.length) {
+        if (window.StellioPaged && (window.StellioPaged.active() || !files || !files.length)) files = await window.StellioPaged.recent();   // 1.3.0 : les 60 plus récents suffisent (le widget en montre 5)
+        else if (!files || !files.length) {
             const res = await fetch(`${API}/api/files`);
             const data = await res.json();
             files = Array.isArray(data) ? data : [];
@@ -6920,6 +6922,7 @@ const changesRes = await fetch(`${API}/api/files/changes?since=${lastKnownTimest
 if (!changesRes.ok) return;
 const changesData = await changesRes.json();
 if (changesData.has_changes) {
+if (window.StellioPaged && window.StellioPaged.active()) { await window.StellioPaged.refresh(); lastKnownTimestamp = Date.now() / 1000; return; }
 const tagParams = activeTagFilters.size > 0 ? `&tags=${encodeURIComponent([...activeTagFilters].join(','))}` : '';
 const filesRes = await fetch(`${API}/api/files?since=${lastKnownTimestamp}${tagParams}`);
 if (!filesRes.ok) return;
@@ -7608,7 +7611,7 @@ const tagParams = activeTagFilters.size > 0 ? `?tags=${encodeURIComponent([...ac
     let data = null;
     if (!tagParams && (!Array.isArray(allFiles) || allFiles.length === 0)) {
         try {
-            const pr = await fetch(`${API}/api/files?limit=${FIRST_PAGE_SIZE}&offset=0`);
+            const pr = await fetch(`${API}/api/files?limit=${FIRST_PAGE_SIZE}&offset=0${window.StellioPaged ? window.StellioPaged.sortQuery() : ''}`);
             if (pr.status === 401) return;
             if (pr.ok) {
                 const pd = await pr.json();
@@ -7616,6 +7619,8 @@ const tagParams = activeTagFilters.size > 0 ? `?tags=${encodeURIComponent([...ac
                     window.__bigprintCount = Number(pr.headers.get('X-Bigprint-Count') || 0);
                     if (pd.total <= pd.files.length) {
                         data = pd.files;                       // petite bibliothèque : la page est déjà complète
+                    } else if (window.StellioPaged && window.StellioPaged.enter(pd)) {
+                        data = pd.files;                       // 1.3.0 : très grosse bibliothèque → grille paginée (paged.js), pas de liste complète
                     } else {
                         allFiles = _dedupeFilesByPath(pd.files);
                         filteredFiles = rebuildFilteredFiles();
@@ -7711,7 +7716,9 @@ scanPollingInterval = setInterval(async () => {
             lastStatus = data.status;
             updateScanBadge(I18N.t('scan.in_progress', { count: data.found }));
 
-            if (data.new_files && data.new_files.length > 0) {
+            if (data.new_files && data.new_files.length > 0 && window.StellioPaged && window.StellioPaged.active()) {
+                window.StellioPaged.noteScan();      // grille paginée : on recharge la fenêtre affichée, on n'ajoute pas les nouveautés en vrac
+            } else if (data.new_files && data.new_files.length > 0) {
                 allFiles = _dedupeFilesByPath(allFiles.concat(data.new_files), true);
                 filteredFiles = rebuildFilteredFiles();
                 applySorting();
@@ -8965,6 +8972,7 @@ function renderChunk(size) {
         }
     } else {
         I18N.apply();
+        if (window.StellioPaged) window.StellioPaged.armMore(grid, (fresh) => { fresh.forEach(f => filesToRender.push({ type: 'file', f })); renderChunk(LAZY_CHUNK); }, () => _seq === _renderFilesSeq);
         setTimeout(() => {
             grid.querySelectorAll('.file-thumb img').forEach(img => {
                 if (img.complete && img.naturalWidth === 0) window.handleThumbnailError(img);
@@ -28423,6 +28431,7 @@ async function removePrintedFile(path, btn) {
 window.removePrintedFile = removePrintedFile;
 async function loadPrintedPage() {
     try { await _fetchPrintedFiles(); } catch (_) { _printedFiles = []; }
+    try { if (window.StellioPaged && window.StellioPaged.active()) await window.StellioPaged.lookupInto(_printedFiles.map(p => p.file_path)); } catch (_) { /* miniatures seulement */ }
     renderPrintedPage();
     // mêmes miniatures que la bibliothèque : on recharge la liste des fichiers si elle n'est pas encore là, puis on réaffiche
     if (!(allFiles && allFiles.length)) { try { await loadFiles(); renderPrintedPage(); } catch (_) {} }
@@ -28438,7 +28447,7 @@ function renderPrintedPage() {
     empty.classList.toggle('hidden', rows.length > 0);
     const icons = { '.stl': 'fa-cube', '.3mf': 'fa-file-lines', '.obj': 'fa-shapes', '.step': 'fa-gear', '.stp': 'fa-gear', '.ply': 'fa-cubes', '.amf': 'fa-cubes-stacked' };
     const norm = (x) => String(x || '').replace(/\\/g, '/');
-    const byPath = new Map((allFiles || []).map(x => [norm(x.path), x]));
+    const byPath = new Map((allFiles || []).concat((window.StellioPaged && window.StellioPaged.extraFiles()) || []).map(x => [norm(x.path), x]));
     list.innerHTML = rows.map(pf => {
         const known = byPath.get(norm(pf.file_path));
         const name = _printedBaseName(pf);

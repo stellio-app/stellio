@@ -4036,5 +4036,7 @@
   "suite.org_none2": "(nenhuma)",
   "suite.org_add_cond": "+ Adicionar uma condição",
   "suite.org_remove_cond": "Remover",
-  "suite.org_prio": "E tem prioridade sobre OU: A E B OU C significa (A E B) OU C. Até 4 condições além da primeira."
+  "suite.org_prio": "E tem prioridade sobre OU: A E B OU C significa (A E B) OU C. Até 4 condições além da primeira.",
+  "paged.loading": "A carregar…",
+  "paged.loading_all": "A carregar toda a biblioteca para esta função…"
 }

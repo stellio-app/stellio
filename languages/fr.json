@@ -4036,5 +4036,7 @@
   "suite.org_none2": "(aucune)",
   "suite.org_add_cond": "+ Ajouter une condition",
   "suite.org_remove_cond": "Retirer",
-  "suite.org_prio": "ET est prioritaire sur OU : A ET B OU C signifie (A ET B) OU C. Jusqu'à 4 conditions en plus de la première."
+  "suite.org_prio": "ET est prioritaire sur OU : A ET B OU C signifie (A ET B) OU C. Jusqu'à 4 conditions en plus de la première.",
+  "paged.loading": "Chargement…",
+  "paged.loading_all": "Chargement de toute la bibliothèque pour cette fonction…"
 }

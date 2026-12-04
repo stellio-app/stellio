@@ -4036,5 +4036,7 @@
   "suite.org_none2": "(keine)",
   "suite.org_add_cond": "+ Bedingung hinzufügen",
   "suite.org_remove_cond": "Entfernen",
-  "suite.org_prio": "UND hat Vorrang vor ODER: A UND B ODER C bedeutet (A UND B) ODER C. Bis zu 4 Bedingungen zusätzlich zur ersten."
+  "suite.org_prio": "UND hat Vorrang vor ODER: A UND B ODER C bedeutet (A UND B) ODER C. Bis zu 4 Bedingungen zusätzlich zur ersten.",
+  "paged.loading": "Wird geladen …",
+  "paged.loading_all": "Die gesamte Bibliothek wird für diese Funktion geladen …"
 }

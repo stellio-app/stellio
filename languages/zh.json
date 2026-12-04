@@ -4036,5 +4036,7 @@
   "suite.org_none2": "（无）",
   "suite.org_add_cond": "+ 添加条件",
   "suite.org_remove_cond": "移除",
-  "suite.org_prio": "“且”优先于“或”：A 且 B 或 C 表示 (A 且 B) 或 C。除第一个条件外最多再加 4 个。"
+  "suite.org_prio": "“且”优先于“或”：A 且 B 或 C 表示 (A 且 B) 或 C。除第一个条件外最多再加 4 个。",
+  "paged.loading": "正在加载…",
+  "paged.loading_all": "正在为此功能加载整个库…"
 }

@@ -4036,5 +4036,7 @@
   "suite.org_none2": "(ninguna)",
   "suite.org_add_cond": "+ Añadir una condición",
   "suite.org_remove_cond": "Quitar",
-  "suite.org_prio": "Y tiene prioridad sobre O: A Y B O C significa (A Y B) O C. Hasta 4 condiciones además de la primera."
+  "suite.org_prio": "Y tiene prioridad sobre O: A Y B O C significa (A Y B) O C. Hasta 4 condiciones además de la primera.",
+  "paged.loading": "Cargando…",
+  "paged.loading_all": "Cargando toda la biblioteca para esta función…"
 }

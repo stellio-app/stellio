@@ -4036,5 +4036,7 @@
   "suite.org_none2": "(none)",
   "suite.org_add_cond": "+ Add a condition",
   "suite.org_remove_cond": "Remove",
-  "suite.org_prio": "AND takes priority over OR: A AND B OR C means (A AND B) OR C. Up to 4 conditions besides the first."
+  "suite.org_prio": "AND takes priority over OR: A AND B OR C means (A AND B) OR C. Up to 4 conditions besides the first.",
+  "paged.loading": "Loading…",
+  "paged.loading_all": "Loading the whole library for this feature…"
 }

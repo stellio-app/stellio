@@ -1,0 +1,41 @@
+# À COPIER dans le dépôt stellio-app/stellio-plugins : .github/workflows/sign-plugins.yml  (1.2.9)
+# Signe (Ed25519) les archives .zip du dossier « dist/ » si le secret STELLIO_PLUGIN_KEY existe ; sinon ne fait rien.
+# La clé privée n'est jamais écrite sur le disque. Génération de la clé : python tools/plugin_sign.py keygen <fichier> (sur votre poste).
+name: Sign plugin archives
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sign:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      STELLIO_PLUGIN_KEY: ${{ secrets.STELLIO_PLUGIN_KEY }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6
+        with:
+          repository: stellio-app/stellio
+          sparse-checkout: |
+            tools/plugin_sign.py
+            modules/plugin_security.py
+          sparse-checkout-cone-mode: false
+          path: stellio
+      - name: Install cryptography
+        if: env.STELLIO_PLUGIN_KEY != ''
+        run: python3 -m pip install cryptography
+      - name: Sign every dist/*.zip
+        if: env.STELLIO_PLUGIN_KEY != ''
+        run: python3 stellio/tools/plugin_sign.py batch env dist
+      - name: No key configured
+        if: env.STELLIO_PLUGIN_KEY == ''
+        run: echo "Secret STELLIO_PLUGIN_KEY absent, rien n'est signé (archives laissées telles quelles)."
+      - uses: actions/upload-artifact@v6
+        if: env.STELLIO_PLUGIN_KEY != ''
+        with:
+          name: plugin-signatures
+          path: dist/*.sig.json

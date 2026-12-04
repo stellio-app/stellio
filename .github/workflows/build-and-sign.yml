@@ -160,6 +160,13 @@ jobs:
             throw "dist\Stellio\Stellio.exe introuvable - la compilation a echoue"
           }
 
+      - name: Sign Stellio.exe (Authenticode, only if the WINDOWS_CERTIFICATE secret exists)
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PWD: ${{ secrets.WINDOWS_CERTIFICATE_PWD }}
+        run: ./tools/sign_windows.ps1 "dist\Stellio\Stellio.exe"
+
       - name: Copy patchable files into dist\Stellio\app
         shell: pwsh
         run: |
@@ -302,6 +309,13 @@ jobs:
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" `
             "/DMyAppVersion=${{ needs.check-version.outputs.version }}" `
             "packaging/stellio-setup.iss"
+
+      - name: Sign installer (Authenticode, only if the WINDOWS_CERTIFICATE secret exists)
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PWD: ${{ secrets.WINDOWS_CERTIFICATE_PWD }}
+        run: ./tools/sign_windows.ps1 "output\Stellio-Setup-${{ needs.check-version.outputs.version }}.exe"
 
       - name: Upload unsigned installer artifact
         id: upload-unsigned
@@ -881,6 +895,13 @@ jobs:
           $hash = (Get-FileHash -Algorithm SHA256 $file.FullName).Hash.ToLower()
           "$hash  $($file.Name)" | Out-File -Encoding ascii "release-files\$($file.Name).sha256"
 
+      - name: Somme de contrôle globale (SHA256SUMS.txt)
+        shell: bash
+        run: |
+          cd release-files
+          sha256sum $(ls | grep -v -e '\.sha256$' -e '^SHA256SUMS\.txt$') > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
       - name: Générer les notes de version depuis release-notes/
         shell: bash
         run: python tools/release_notes.py "${{ needs.check-version.outputs.version }}" RELEASE_BODY.md
@@ -899,5 +920,6 @@ jobs:
             release-files/*.AppImage
             release-files/*.zsync
             release-files/*.sha256
+            release-files/SHA256SUMS.txt
             release-files/*.apk
             release-files/*.zip

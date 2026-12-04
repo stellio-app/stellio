@@ -1,0 +1,54 @@
+# À COPIER dans le dépôt stellio-app/stellio-plugins : .github/workflows/validate-proposal.yml  (1.2.9)
+# Contrôle automatiquement chaque issue étiquetée « plugin-proposal » et répond par un commentaire.
+# Le texte de l'issue passe par une variable d'environnement (jamais interpolé dans un script) ; aucun secret requis.
+name: Validate plugin proposal
+
+on:
+  issues:
+    types: [opened, edited, labeled]
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: proposal-${{ github.event.issue.number }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    if: contains(github.event.issue.labels.*.name, 'plugin-proposal')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Récupérer le validateur (dépôt Stellio, fichier unique)
+        uses: actions/checkout@v6
+        with:
+          repository: stellio-app/stellio
+          sparse-checkout: tools/validate_plugin_proposal.py
+          sparse-checkout-cone-mode: false
+          path: stellio
+
+      - name: Contrôler la proposition
+        id: check
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: |
+          printf '%s' "$ISSUE_BODY" > "$RUNNER_TEMP/body.md"
+          set +e
+          python3 stellio/tools/validate_plugin_proposal.py --body-file "$RUNNER_TEMP/body.md" > "$RUNNER_TEMP/report.md"
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Commenter et étiqueter
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUM: ${{ github.event.issue.number }}
+          CODE: ${{ steps.check.outputs.code }}
+        run: |
+          gh label create proposal-valid --color 0e8a16 --repo "$GITHUB_REPOSITORY" 2>/dev/null || true
+          gh label create needs-changes --color d93f0b --repo "$GITHUB_REPOSITORY" 2>/dev/null || true
+          if [ "$CODE" = "0" ]; then ADD=proposal-valid; DEL=needs-changes; else ADD=needs-changes; DEL=proposal-valid; fi
+          gh issue edit "$NUM" --repo "$GITHUB_REPOSITORY" --add-label "$ADD" --remove-label "$DEL" || true
+          # un seul commentaire du robot, mis à jour à chaque contrôle
+          gh issue comment "$NUM" --repo "$GITHUB_REPOSITORY" --edit-last --body-file "$RUNNER_TEMP/report.md" 2>/dev/null \
+            || gh issue comment "$NUM" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/report.md"

@@ -926,6 +926,7 @@ import itertools
 import collections
 import requests
 import re
+import unicodedata
 import difflib
 from urllib.parse import urlparse, unquote
 import threading
@@ -5545,7 +5546,7 @@ _GZ_STATIC_TYPES = ('text/html', 'text/css', 'application/javascript', 'text/jav
 _GZ_STATIC_MAX_BYTES = 6 * 1024 * 1024
 _gz_static_cache = {}       # (chemin, ETag) -> octets compressés : on ne compresse chaque fichier qu'une fois
 _gz_static_lock = threading.Lock()
-_UI_ENDPOINTS = {'static', 'index', 'ui_script', 'ui_v113_script', 'ui_planning_script', 'suite_js', 'ui_assistant_script', 'ui_api_tokens_script',
+_UI_ENDPOINTS = {'static', 'index', 'ui_script', 'ui_paged_script', 'ui_v113_script', 'ui_planning_script', 'suite_js', 'ui_assistant_script', 'ui_api_tokens_script',
                  'ui_loginlog_script', 'ui_trace_script', 'ui_management_script', 'ui_filament_tags_script', 'ui_style'}
 
 
@@ -9235,6 +9236,11 @@ def ui_script():
     return send_file(_ui_file('script.js'), mimetype='application/javascript')
 
 
+@app.route('/paged.js')
+def ui_paged_script():
+    return send_file(_ui_file('paged.js'), mimetype='application/javascript')
+
+
 @app.route('/v113.js')
 def ui_v113_script():
     return send_file(_ui_file('v113.js'), mimetype='application/javascript')
@@ -12898,42 +12904,258 @@ def _auto_scan_scheduler():
 _BIGPRINT_SEG = re.compile(r'_bigprint$', re.I)
 
 
-_listing_memo = {'sig': None, 'data': None}
+_listing_memo = {'sig': None, 'data': None, 'orders': {}, 'bypath': None, 'bp': None}
 _MD5_PATH_CACHE = {}
 _MD5_PATH_CACHE_MAX = 400000
 
 
-def _read_cache_for_listing():
-    """Comme _read_cache_json_safe, mais sans relire ni réanalyser le fichier d'index tant qu'il n'a pas changé (1.2.9).
-    Le contenu analysé est gardé en mémoire et chaque requête reçoit sa propre copie des entrées de fichier (les listes se
-    complètent ensuite par utilisateur : étiquettes, statut d'impression…) ; le cache partagé n'est jamais modifié."""
+def _md5_path(path):
+    """md5 du chemin (nom des miniatures), mémorisé : le calcul pour 100 000 chemins coûtait ≈ 0,3 s à chaque requête."""
+    v = _MD5_PATH_CACHE.get(path)
+    if v is None:
+        if len(_MD5_PATH_CACHE) >= _MD5_PATH_CACHE_MAX:
+            _MD5_PATH_CACHE.clear()
+        v = _MD5_PATH_CACHE[path] = hashlib.md5(path.replace('\\', '/').encode()).hexdigest()
+    return v
+
+
+def _cache_listing_shared():
+    """Index analysé, PARTAGÉ et à ne jamais modifier (1.3.0) : relu seulement quand le fichier change (mtime_ns, taille, inode).
+    Renvoie (signature, contenu) ou (None, None). Les entrées ne doivent pas être modifiées : on en copie ce qu'on enrichit."""
     try:
         st = os.stat(CACHE_FILE)
     except OSError:
-        return _read_cache_json_safe()
+        return None, None
     sig = (st.st_mtime_ns, st.st_size, getattr(st, 'st_ino', 0))
     memo = _listing_memo
     if memo['sig'] == sig and memo['data'] is not None:
-        base = memo['data']
+        return sig, memo['data']
+    base = _read_cache_json_safe()
+    if base is None:
+        return None, None
+    try:
+        st2 = os.stat(CACHE_FILE)
+        stable = (st2.st_mtime_ns, st2.st_size, getattr(st2, 'st_ino', 0)) == sig
+    except OSError:
+        stable = False
+    if stable:
+        memo['sig'], memo['data'], memo['orders'], memo['bypath'], memo['bp'] = sig, base, {}, None, None
     else:
-        base = _read_cache_json_safe()
-        if base is None:
-            return None
-        # on ne mémorise que si le fichier n'a pas changé pendant la lecture
-        try:
-            st2 = os.stat(CACHE_FILE)
-            if (st2.st_mtime_ns, st2.st_size, getattr(st2, 'st_ino', 0)) == sig:
-                memo['sig'], memo['data'] = sig, base
-            else:
-                memo['sig'], memo['data'] = None, None
-        except OSError:
-            memo['sig'], memo['data'] = None, None
+        memo['sig'], memo['data'], memo['orders'], memo['bypath'], memo['bp'] = None, None, {}, None, None
+    return sig, base
+
+
+def _read_cache_for_listing():
+    """Comme _read_cache_json_safe, mais sans relire ni réanalyser l'index tant qu'il n'a pas changé (1.2.9). Chaque requête reçoit
+    ses propres copies des entrées de fichier (elles sont complétées par utilisateur : étiquettes, statut…) ; le cache partagé n'est jamais modifié."""
+    sig, base = _cache_listing_shared()
+    if base is None:
+        return _read_cache_json_safe()
     files = base.get('files')
     if not isinstance(files, list):
         return base
     snap = dict(base)
     snap['files'] = [dict(f) if isinstance(f, dict) else f for f in files]
     return snap
+
+
+# Tris faits côté serveur pour la grille paginée (1.3.0). Mêmes valeurs que le sélecteur de tri de l'interface.
+def _fold(s):
+    s = unicodedata.normalize('NFKD', str(s or '')).casefold()
+    return ''.join(ch for ch in s if not unicodedata.combining(ch))
+
+
+def _dir_of(p):
+    return '/'.join(str(p or '').replace('\\', '/').split('/')[:-1]).casefold()
+
+
+_LISTING_SORTS = {
+    'name': lambda f: (_fold(f.get('name')), str(f.get('path', ''))),
+    'size': lambda f: (f.get('size') or 0, str(f.get('path', ''))),
+    'date': lambda f: (f.get('mtime') or 0, str(f.get('path', ''))),
+    'folder': lambda f: (_dir_of(f.get('path')), _fold(f.get('name')), str(f.get('path', ''))),
+}
+
+
+def _listing_sort_spec(value):
+    """'name-asc' → ('name', False) ; valeur absente ou inconnue (dont 'tag-*') → None (ordre de l'index)."""
+    m = re.match(r'^(name|size|date|folder)-(asc|desc)$', (value or '').strip())
+    return (m.group(1), m.group(2) == 'desc') if m else None
+
+
+def _listing_sorted(sig, files, spec):
+    """Liste triée, mémorisée avec l'index (une seule fois par modification de l'index et par tri)."""
+    memo = _listing_memo
+    if spec is None or sig is None or memo['sig'] != sig:
+        return files if spec is None else sorted(files, key=_LISTING_SORTS[spec[0]], reverse=spec[1])
+    out = memo['orders'].get(spec)
+    if out is None:
+        out = sorted(files, key=_LISTING_SORTS[spec[0]], reverse=spec[1])
+        if len(memo['orders']) >= 8:
+            memo['orders'].clear()
+        memo['orders'][spec] = out
+    return out
+
+
+def _enrich_listing_page(conn, page, cache_data, user_id):
+    """Complète UNE page d'entrées (copies) comme le fait la liste complète : miniature réelle, étiquettes, poids, statut d'impression."""
+    for f in page:
+        th = _md5_path(f['path'])
+        real = os.path.exists(os.path.join(THUMBNAILS_DIR, th + '.webp')) or os.path.exists(os.path.join(THUMBNAILS_DIR, th + '.jpg'))
+        if f.get('has_thumb') and not real:
+            f['has_thumb'] = False
+            f.pop('thumb_mtime', None)
+            norm = f['path'].replace('\\', '/')
+            if not _is_ignored_recently(norm):
+                _queue_thumb_task(norm, os.path.join(THUMBNAILS_DIR, th + '.webp'), priority='low')
+        elif real and not f.get('has_thumb'):
+            f['has_thumb'] = True
+        if f.get('has_thumb') and 'thumb_mtime' not in f:
+            try:
+                f['thumb_mtime'] = int(os.stat(os.path.join(THUMBNAILS_DIR, th + '.webp')).st_mtime)
+            except OSError:
+                pass
+    try:
+        tags = _tags_for_paths(conn, [f['path'] for f in page])
+    except Exception as e:
+        app_logger.info(f"[WARN] Erreur rechargement tags: {e}")
+        tags = {}
+    for f in page:
+        f['tags'] = tags.get(f['path'], [])
+        a = (cache_data or {}).get('analysis_' + _md5_path(f['path']))
+        f['weight_g'] = (a['weights'].get('pla') or next(iter(a['weights'].values()), None)) if a and a.get('weights') else None
+    results = {}
+    try:
+        c2 = get_db()
+        try:
+            for r in c2.execute("SELECT file_path, result FROM print_history WHERE user_id = ?", (user_id,)).fetchall():
+                results.setdefault(r['file_path'], []).append(r['result'])
+        finally:
+            c2.close()
+    except Exception as e:
+        app_logger.info(f"[WARN] Erreur statut d'impression: {e}")
+    for f in page:
+        rs = results.get(f['path'])
+        f['print_status'] = 'never' if not rs else ('success' if 'success' in rs else ('failed' if 'failed' in rs else 'printed'))
+    return page
+
+
+def _listing_visible(files, sources_list):
+    """Fichiers affichables : types désactivés et suppressions récentes retirés (l'ordre est conservé)."""
+    return drop_recently_deleted(_drop_disabled_type_files(files, sources_list))
+
+
+def _is_bigprint_entry(f):
+    p = str(f.get('path', ''))
+    if '_bigprint' not in p.lower():
+        return False
+    return any(_BIGPRINT_SEG.search(seg) for seg in p.replace('\\', '/').split('/')[:-1])
+
+
+def _listing_bp_paths(sig, files):
+    """Chemins des projets BigPrint de l'index (mémorisé avec lui : le plus souvent vide, ce qui évite un balayage par requête)."""
+    memo = _listing_memo
+    if memo['sig'] == sig and memo['bp'] is not None:
+        return memo['bp']
+    out = frozenset(f.get('path') for f in files if isinstance(f, dict) and _is_bigprint_entry(f))
+    if memo['sig'] == sig:
+        memo['bp'] = out
+    return out
+
+
+def _files_page_fast(sources_list, user_id):
+    """Page de la liste sans enrichir toute la bibliothèque (1.3.0). Renvoie None si le cas n'est pas simple (le chemin classique prend le relais)."""
+    try:
+        lim = max(1, min(5000, int(request.args.get('limit'))))
+        off = max(0, int(request.args.get('offset', 0)))
+    except (TypeError, ValueError):
+        return jsonify({'error': 'limit et offset doivent être des entiers'}), 400
+    sig, base = _cache_listing_shared()
+    if base is None or not isinstance(base.get('files'), list):
+        return None
+    spec = _listing_sort_spec(request.args.get('sort'))
+    files = _listing_visible(_listing_sorted(sig, base['files'], spec), sources_list)
+    bpset = _listing_bp_paths(sig, base['files'])
+    if bpset:
+        bp = [f for f in files if f.get('path') in bpset]
+        sel = bp if request.args.get('bigprint') == '1' else [f for f in files if f.get('path') not in bpset]
+    else:
+        bp = []
+        sel = [] if request.args.get('bigprint') == '1' else files
+    q = (request.args.get('q') or '').strip().lower()
+    if q:
+        sel = [f for f in sel if q in (str(f.get('name', '')) + ' ' + str(f.get('path', ''))).lower()]
+    page = [dict(f) for f in sel[off:off + lim]]
+    conn = get_db()
+    try:
+        _enrich_listing_page(conn, page, base, user_id)
+    finally:
+        conn.close()
+    resp = app.response_class(json.dumps({'files': page, 'total': len(sel), 'offset': off, 'limit': lim}, ensure_ascii=False, separators=(',', ':')), mimetype='application/json')
+    resp.headers['Cache-Control'] = 'no-store'
+    resp.headers['X-Bigprint-Count'] = str(len(bp))
+    return resp
+
+
+@app.route('/api/files/summary', methods=['GET'])
+@login_required
+def api_files_summary():
+    """Totaux de la bibliothèque sans la liste (1.3.0) : nombre de fichiers, par extension et par source, projets BigPrint."""
+    try:
+        conn = get_db()
+        try:
+            sources_list = [dict(s) for s in conn.execute("SELECT * FROM sources WHERE user_id = ?", (session['user_id'],)).fetchall()]
+        finally:
+            conn.close()
+        sig, base = _cache_listing_shared()
+        files = _listing_visible(base['files'], sources_list) if base and isinstance(base.get('files'), list) else []
+        by_ext, by_src, nbp = {}, {}, 0
+        for f in files:
+            if _is_bigprint_entry(f):
+                nbp += 1
+                continue
+            e = str(f.get('extension') or '').lower()
+            by_ext[e] = by_ext.get(e, 0) + 1
+            sname = str(f.get('source') or '')
+            by_src[sname] = by_src.get(sname, 0) + 1
+        resp = jsonify({'total': sum(by_ext.values()), 'bigprint': nbp, 'by_extension': by_ext, 'by_source': by_src})
+        resp.headers['Cache-Control'] = 'no-store'
+        return resp
+    except Exception as e:
+        app_logger.info(f"[api_files_summary] Erreur: {e}")
+        return jsonify({'error': 'résumé indisponible'}), 500
+
+
+@app.route('/api/files/lookup', methods=['POST'])
+@login_required
+def api_files_lookup():
+    """Entrées complètes pour une liste de chemins (≤ 500), sans charger toute la bibliothèque (1.3.0)."""
+    data = request.get_json(silent=True) or {}
+    paths = data.get('paths')
+    if not isinstance(paths, list) or not all(isinstance(p, str) for p in paths):
+        return jsonify({'error': 'paths : liste de chemins attendue'}), 400
+    if len(paths) > 500:
+        return jsonify({'error': '500 chemins au plus'}), 400
+    sig, base = _cache_listing_shared()
+    if base is None or not isinstance(base.get('files'), list):
+        return jsonify({'files': []})
+    memo = _listing_memo
+    index = memo['bypath'] if memo['sig'] == sig and memo['bypath'] is not None else None
+    if index is None:
+        index = {f.get('path'): f for f in base['files'] if isinstance(f, dict)}
+        if memo['sig'] == sig:
+            memo['bypath'] = index
+    want = [index[p] for p in dict.fromkeys(paths) if p in index]
+    conn = get_db()
+    try:
+        sources_list = [dict(s) for s in conn.execute("SELECT * FROM sources WHERE user_id = ?", (session['user_id'],)).fetchall()]
+        page = [dict(f) for f in _listing_visible(want, sources_list)]
+        _enrich_listing_page(conn, page, base, session['user_id'])
+    finally:
+        conn.close()
+    resp = jsonify({'files': page})
+    resp.headers['Cache-Control'] = 'no-store'
+    return resp
 
 
 @app.route('/api/files', methods=['GET'])
@@ -12944,6 +13166,13 @@ def api_get_files():
         sources = conn.execute("SELECT * FROM sources WHERE user_id = ?", (session['user_id'],)).fetchall()
         sources_list = [dict(s) for s in sources]
         tag_filter = request.args.get('tags', '')
+
+        # Page demandée sans filtre d'étiquette : on n'enrichit que cette page (1.3.0) ; sinon (ou cas irrégulier) chemin classique.
+        if request.args.get('limit') is not None and not tag_filter.strip() and os.path.exists(CACHE_FILE):
+            _fast = _files_page_fast(sources_list, session['user_id'])
+            if _fast is not None:
+                conn.close()
+                return _fast
 
         cached_files = None
         cache_data = None
@@ -12968,12 +13197,7 @@ def api_get_files():
             def _md5p(path):
                 v = _md5_memo.get(path)
                 if v is None:
-                    v = _MD5_PATH_CACHE.get(path)
-                    if v is None:
-                        if len(_MD5_PATH_CACHE) >= _MD5_PATH_CACHE_MAX:
-                            _MD5_PATH_CACHE.clear()
-                        v = _MD5_PATH_CACHE[path] = hashlib.md5(path.replace('\\', '/').encode()).hexdigest()
-                    _md5_memo[path] = v
+                    v = _md5_memo[path] = _md5_path(path)
                 return v
 
             if existing_thumbs is not None:
@@ -13112,6 +13336,9 @@ def api_get_files():
             except (TypeError, ValueError):
                 return jsonify({'error': 'limit et offset doivent être des entiers'}), 400
             _q = (request.args.get('q') or '').strip().lower()
+            _spec = _listing_sort_spec(request.args.get('sort'))
+            if _spec:
+                _out = sorted(_out, key=_LISTING_SORTS[_spec[0]], reverse=_spec[1])
             _sel = [f for f in _out if _q in (str(f.get('name', '')) + ' ' + str(f.get('path', ''))).lower()] if _q else _out
             _page = {'files': _sel[_off:_off + _lim], 'total': len(_sel), 'offset': _off, 'limit': _lim}
             resp = app.response_class(json.dumps(_page, ensure_ascii=False, separators=(',', ':')), mimetype='application/json')
@@ -20689,7 +20916,7 @@ from packaging import version
 
 GITHUB_REPO = "stellio-app/stellio"
 GITHUB_API_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
-CURRENT_VERSION = "1.2.9"
+CURRENT_VERSION = "1.3.0"
 
 CHANGELOG_FILE = os.path.join(BASE_DIR, 'languages', 'changelog.json')
 

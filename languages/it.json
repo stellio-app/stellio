@@ -4036,5 +4036,7 @@
   "suite.org_none2": "(nessuna)",
   "suite.org_add_cond": "+ Aggiungi una condizione",
   "suite.org_remove_cond": "Rimuovi",
-  "suite.org_prio": "E ha la precedenza su O: A E B O C significa (A E B) O C. Fino a 4 condizioni oltre alla prima."
+  "suite.org_prio": "E ha la precedenza su O: A E B O C significa (A E B) O C. Fino a 4 condizioni oltre alla prima.",
+  "paged.loading": "Caricamento…",
+  "paged.loading_all": "Caricamento dell'intera libreria per questa funzione…"
 }
