@@ -3,9 +3,16 @@
 // Rôle : Stellio envoie la demande de l'utilisateur à ce relais, qui crée l'issue sur GitHub avec un jeton
 // gardé SECRET côté Cloudflare. Le jeton n'est donc jamais embarqué dans l'application.
 //
-// Secrets (wrangler secret put …) : GITHUB_TOKEN, HMAC_SECRET
+// Authentification GitHub, au choix :
+//   - GitHub App (les issues sont alors publiées par « <app>[bot] ») : secrets GITHUB_APP_ID, GITHUB_INSTALLATION_ID,
+//     GITHUB_APP_PRIVATE_KEY (clé au format PKCS#8, « BEGIN PRIVATE KEY ») ; le relais en tire lui-même un jeton valable 1 h ;
+//   - jeton personnel (fine-grained) : secret GITHUB_TOKEN.
+// Secret de signature des liens de gestion : MANAGE_SECRET (sinon HMAC_SECRET, ancien nom).
+// Secrets (wrangler secret put …) : voir ci-dessus
 // Variable (wrangler.toml)        : GITHUB_REPO  ex. "stellio-app/stellio"
 // Optionnel                       : binding RATE_LIMITER (limitation par IP, voir wrangler.toml)
+// Pièces jointes (captures, vidéos) : rangées dans un bucket R2 si le binding MEDIA existe, SINON dans les pièces (assets) d'une release
+// GitHub du dépôt (une release « stellio-media-AAAA-MM » par mois, créée automatiquement). MEDIA_STORAGE="off" les désactive (voir LISEZMOI-MEDIA.md).
 
 const TYPES = {
   bug:         { prefix: '[Bug]',         label: 'bug' },
@@ -14,8 +21,57 @@ const TYPES = {
   question:    { prefix: '[Question]',    label: 'question' },
 };
 const LIMITS = { titleMin: 5, titleMax: 120, descMin: 10, descMax: 6000, shortField: 80 };
-const GH_HEADERS = (env) => ({
-  'Authorization': `Bearer ${env.GITHUB_TOKEN}`,
+const MEDIA = { maxImage: 8 * 1024 * 1024, maxVideo: 40 * 1024 * 1024, maxFiles: 5 };
+const MEDIA_ID = /^[0-9a-f]{32}$/;                 // fichier rangé dans le bucket R2
+const RELEASE_ID = /^gh-(\d{1,12})$/;              // fichier rangé comme pièce d'une release GitHub
+const ASSET_NAME = /^[0-9a-f]{32}\.(png|jpg|gif|webp|mp4|mov|webm)$/;
+const EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm' };
+// Où ranger les pièces jointes : R2 si le bucket est relié, sinon les « assets » d'une release GitHub du dépôt (aucun service en plus,
+// mais le jeton doit alors avoir la permission « Contents : Read and write »). MEDIA_STORAGE = "off" désactive les pièces jointes.
+const mediaBackend = (env) => (env.MEDIA ? 'r2' : (hasAuth(env) && env.GITHUB_REPO && env.MEDIA_STORAGE !== 'off' ? 'release' : null));
+
+// Type réel d'après les premiers octets (le nom ou le type annoncé par l'expéditeur ne comptent pas). SVG et HTML sont refusés exprès.
+function sniffMedia(b) {
+  const at = (i, ...v) => v.every((x, k) => b[i + k] === x);
+  const ascii = (i, t) => [...t].every((c, k) => b[i + k] === c.charCodeAt(0));
+  if (b.length < 12) return null;
+  if (at(0, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) return { kind: 'image', type: 'image/png' };
+  if (at(0, 0xff, 0xd8, 0xff)) return { kind: 'image', type: 'image/jpeg' };
+  if (ascii(0, 'GIF87a') || ascii(0, 'GIF89a')) return { kind: 'image', type: 'image/gif' };
+  if (ascii(0, 'RIFF') && ascii(8, 'WEBP')) return { kind: 'image', type: 'image/webp' };
+  if (ascii(4, 'ftyp')) return { kind: 'video', type: ascii(8, 'qt') ? 'video/quicktime' : 'video/mp4' };
+  if (at(0, 0x1a, 0x45, 0xdf, 0xa3)) return { kind: 'video', type: 'video/webm' };
+  return null;
+}
+const randomId = () => toHex(crypto.getRandomValues(new Uint8Array(16)));
+const mediaName = (s) => clean(decodeURIComponent(String(s || '') || 'capture'), 80).replace(/[\[\]()<>`|\\]/g, '_') || 'capture';
+const humanSize = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} Mo` : `${Math.max(1, Math.round(n / 1024))} Ko`);
+
+const hasAuth = (env) => !!(env.GITHUB_TOKEN || (env.GITHUB_APP_ID && env.GITHUB_INSTALLATION_ID && env.GITHUB_APP_PRIVATE_KEY));
+const manageSecret = (env) => env.MANAGE_SECRET || env.HMAC_SECRET;
+const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const appCache = { token: null, exp: 0 };
+// Jeton d'installation de la GitHub App : JWT signé avec la clé privée (RS256), échangé contre un jeton de 1 h gardé en mémoire
+async function appToken(env) {
+  const now = Math.floor(Date.now() / 1000);
+  if (appCache.token && appCache.exp - 120 > now) return appCache.token;
+  const pem = String(env.GITHUB_APP_PRIVATE_KEY).replace(/\\n/g, '\n');
+  if (!/BEGIN PRIVATE KEY/.test(pem)) throw new Error('private key must be PKCS#8 (BEGIN PRIVATE KEY)');
+  const der = Uint8Array.from(atob(pem.replace(/-----[^-]+-----|\s/g, '')), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey('pkcs8', der, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+  const enc = (o) => b64url(new TextEncoder().encode(JSON.stringify(o)));
+  const unsigned = `${enc({ alg: 'RS256', typ: 'JWT' })}.${enc({ iat: now - 60, exp: now + 540, iss: String(env.GITHUB_APP_ID) })}`;
+  const jwt = `${unsigned}.${b64url(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(unsigned)))}`;
+  const r = await fetch(`https://api.github.com/app/installations/${env.GITHUB_INSTALLATION_ID}/access_tokens`, {
+    method: 'POST', headers: { 'Authorization': `Bearer ${jwt}`, 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Stellio-Issue-Relay' },
+  });
+  if (r.status !== 201) throw new Error(`app token ${r.status}`);
+  const j = await r.json();
+  appCache.token = j.token; appCache.exp = Math.floor(Date.parse(j.expires_at) / 1000) || now + 3000;
+  return appCache.token;
+}
+const GH_HEADERS = async (env) => ({
+  'Authorization': `Bearer ${env.GITHUB_TOKEN || await appToken(env)}`,
   'Accept': 'application/vnd.github+json',
   'X-GitHub-Api-Version': '2022-11-28',
   'User-Agent': 'Stellio-Issue-Relay',
@@ -32,7 +88,7 @@ const defang = (s) => s.replace(/@(?=[A-Za-z0-9_-])/g, '@\u200b');
 const toHex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 
 async function hmacKey(env) {
-  return crypto.subtle.importKey('raw', new TextEncoder().encode(env.HMAC_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+  return crypto.subtle.importKey('raw', new TextEncoder().encode(manageSecret(env)), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
 }
 async function manageToken(env, number) {
   const sig = await crypto.subtle.sign('HMAC', await hmacKey(env), new TextEncoder().encode(`issue:${number}`));
@@ -44,8 +100,13 @@ async function verifyManageToken(env, number, token) {
   return crypto.subtle.verify('HMAC', await hmacKey(env), bytes, new TextEncoder().encode(`issue:${number}`));
 }
 
-function buildBody(p, typeKey) {
-  const lines = [defang(p.description), '', '---'];
+function buildBody(p, typeKey, media = []) {
+  const lines = [defang(p.description), ''];
+  if (media.length) {
+    lines.push('**Pièces jointes**', '');
+    for (const m of media) lines.push(m.kind === 'image' ? `![${m.name}](${m.url})` : `🎬 [${m.name} (${humanSize(m.size)})](${m.url})`, '');
+  }
+  lines.push('---');
   if (p.include_tech) {
     lines.push('<details><summary>Informations techniques</summary>', '');
     if (p.version) lines.push(`- Stellio : v${clean(p.version, 20)}`);
@@ -69,12 +130,38 @@ async function createIssue(request, env) {
   if (title.length < LIMITS.titleMin) return json({ error: 'title_too_short' }, 400);
   if (description.length < LIMITS.descMin) return json({ error: 'description_too_short' }, 400);
 
+  // pièces jointes : seuls les fichiers déposés par NOTRE relais sont repris (jamais une adresse fournie par l'expéditeur)
+  const media = [];
+  if (Array.isArray(p.media) && p.media.length) {
+    const backend = mediaBackend(env);
+    if (!backend) return json({ error: 'media_not_configured' }, 400);
+    if (p.media.length > MEDIA.maxFiles) return json({ error: 'too_many_media' }, 400);
+    const origin = new URL(request.url).origin;
+    for (const m of p.media) {
+      const id = String(m && m.id || '');
+      if (backend === 'r2') {
+        if (!MEDIA_ID.test(id)) return json({ error: 'invalid_media' }, 400);
+        const head = await env.MEDIA.head(id);
+        if (!head) return json({ error: 'media_not_found' }, 400);
+        media.push({ kind: head.customMetadata?.kind === 'video' ? 'video' : 'image', name: head.customMetadata?.name || 'capture', size: head.size, url: `${origin}/m/${id}` });
+      } else {
+        const mm = RELEASE_ID.exec(id);
+        if (!mm) return json({ error: 'invalid_media' }, 400);
+        const r = await fetch(`https://api.github.com/repos/${env.GITHUB_REPO}/releases/assets/${mm[1]}`, { headers: await GH_HEADERS(env) });
+        if (!r.ok) return json({ error: 'media_not_found' }, 400);
+        const a = await r.json();
+        if (!ASSET_NAME.test(String(a.name || '')) || !String(a.browser_download_url || '').includes('/releases/download/stellio-media-')) return json({ error: 'invalid_media' }, 400);
+        media.push({ kind: String(a.content_type || '').startsWith('video/') ? 'video' : 'image', name: clean(a.label, 80).replace(/[\[\]()<>`|\\]/g, '_') || 'capture', size: a.size, url: a.browser_download_url });
+      }
+    }
+  }
+
   const res = await fetch(`https://api.github.com/repos/${env.GITHUB_REPO}/issues`, {
     method: 'POST',
-    headers: GH_HEADERS(env),
+    headers: await GH_HEADERS(env),
     body: JSON.stringify({
       title: `${type.prefix} ${defang(title)}`,
-      body: buildBody({ ...p, description }, p.type),
+      body: buildBody({ ...p, description }, p.type, media),
       labels: [type.label, 'from-stellio'],
     }),
   });
@@ -86,6 +173,79 @@ async function createIssue(request, env) {
   return json({ number: issue.number, url: issue.html_url, manage_token: await manageToken(env, issue.number) }, 201);
 }
 
+// Dépôt d'un fichier : corps = octets bruts, nom dans l'en-tête X-Media-Name (encodé). Renvoie { id, url, kind, name, size }.
+// Release GitHub du mois (créée au besoin) qui contient les pièces jointes
+async function mediaRelease(env) {
+  const d = new Date(), tag = `stellio-media-${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+  const base = `https://api.github.com/repos/${env.GITHUB_REPO}/releases`;
+  let r = await fetch(`${base}/tags/${tag}`, { headers: await GH_HEADERS(env) });
+  if (r.status === 200) return r.json();
+  if (r.status !== 404) throw new Error(`release lookup ${r.status}`);
+  r = await fetch(base, { method: 'POST', headers: await GH_HEADERS(env), body: JSON.stringify({ tag_name: tag, name: `Pièces jointes des demandes ${tag.slice(14)}`, body: 'Fichiers joints aux demandes envoyées depuis Stellio. Ne pas supprimer cette release : les issues y renvoient.', prerelease: true, make_latest: 'false' }) });
+  if (r.status === 201) return r.json();
+  r = await fetch(`${base}/tags/${tag}`, { headers: await GH_HEADERS(env) });    // création simultanée par une autre demande
+  if (r.status === 200) return r.json();
+  throw new Error(`release create ${r.status}`);
+}
+async function uploadMediaRelease(env, bytes, kind, name) {
+  let rel;
+  try { rel = await mediaRelease(env); } catch (e) { console.log('GitHub release error', String(e)); return json({ error: 'github_error' }, 502); }
+  const file = `${randomId()}.${EXT[kind.type]}`;
+  const r = await fetch(`${String(rel.upload_url).split('{')[0]}?name=${file}&label=${encodeURIComponent(name)}`, {
+    method: 'POST', headers: { ...(await GH_HEADERS(env)), 'Content-Type': kind.type }, body: bytes,
+  });
+  if (r.status !== 201) { console.log('GitHub asset error', r.status, await r.text()); return json({ error: 'github_error', status: r.status }, 502); }
+  const a = await r.json();
+  return json({ id: `gh-${a.id}`, url: a.browser_download_url, kind: kind.kind, name, size: bytes.length }, 201);
+}
+
+async function uploadMedia(request, env) {
+  const backend = mediaBackend(env);
+  if (!backend) return json({ error: 'media_not_configured' }, 501);
+  const declared = Number(request.headers.get('content-length') || 0);
+  if (!declared) return json({ error: 'length_required' }, 411);
+  if (declared > MEDIA.maxVideo) return json({ error: 'too_large' }, 413);
+  const bytes = new Uint8Array(await request.arrayBuffer());
+  if (bytes.length > MEDIA.maxVideo) return json({ error: 'too_large' }, 413);
+  const kind = sniffMedia(bytes);
+  if (!kind) return json({ error: 'unsupported_type' }, 415);
+  if (kind.kind === 'image' && bytes.length > MEDIA.maxImage) return json({ error: 'too_large' }, 413);
+  let name;
+  try { name = mediaName(request.headers.get('X-Media-Name')); } catch { name = 'capture'; }
+  if (backend === 'release') return uploadMediaRelease(env, bytes, kind, name);
+  const id = randomId();
+  await env.MEDIA.put(id, bytes, { httpMetadata: { contentType: kind.type }, customMetadata: { kind: kind.kind, name, size: String(bytes.length) } });
+  return json({ id, url: `${new URL(request.url).origin}/m/${id}`, kind: kind.kind, name, size: bytes.length }, 201);
+}
+
+// Lecture publique d'un fichier (les liens sont dans les issues GitHub). Les vidéos se lisent en navigateur : on gère les plages d'octets.
+async function serveMedia(request, env, id) {
+  if (!env.MEDIA || !MEDIA_ID.test(id)) return new Response('Not found', { status: 404 });
+  const ranged = request.headers.has('range');
+  const obj = await env.MEDIA.get(id, ranged ? { range: request.headers } : undefined);
+  if (!obj) return new Response('Not found', { status: 404 });
+  const h = new Headers({
+    'Content-Type': obj.httpMetadata?.contentType || 'application/octet-stream',
+    'Content-Disposition': 'inline',
+    'X-Content-Type-Options': 'nosniff',
+    'Content-Security-Policy': "default-src 'none'; sandbox",
+    'Cache-Control': 'public, max-age=31536000, immutable',
+    'Accept-Ranges': 'bytes',
+    'ETag': obj.httpEtag,
+  });
+  let status = 200;
+  if (ranged && obj.range) {
+    const offset = obj.range.offset ?? 0;
+    const length = obj.range.length ?? (obj.size - offset);
+    h.set('Content-Range', `bytes ${offset}-${offset + length - 1}/${obj.size}`);
+    h.set('Content-Length', String(length));
+    status = 206;
+  } else {
+    h.set('Content-Length', String(obj.size));
+  }
+  return new Response(request.method === 'HEAD' ? null : obj.body, { status, headers: h });
+}
+
 async function closeIssue(request, env) {
   let p;
   try { p = await request.json(); } catch { return json({ error: 'invalid_json' }, 400); }
@@ -95,11 +255,11 @@ async function closeIssue(request, env) {
   }
   const base = `https://api.github.com/repos/${env.GITHUB_REPO}/issues/${number}`;
   await fetch(`${base}/comments`, {
-    method: 'POST', headers: GH_HEADERS(env),
+    method: 'POST', headers: await GH_HEADERS(env),
     body: JSON.stringify({ body: '_Demande fermée par son auteur depuis Stellio._' }),
   });
   const res = await fetch(base, {
-    method: 'PATCH', headers: GH_HEADERS(env),
+    method: 'PATCH', headers: await GH_HEADERS(env),
     body: JSON.stringify({ state: 'closed', state_reason: 'not_planned' }),
   });
   if (!res.ok) return json({ error: 'github_error', status: res.status }, 502);
@@ -108,19 +268,34 @@ async function closeIssue(request, env) {
 
 export default {
   async fetch(request, env) {
+    try { return await handle(request, env); } catch (e) { console.log('relay error', String(e && e.message || e)); return json({ error: 'github_error' }, 502); }
+  },
+};
+
+async function handle(request, env) {
+  {
+    const path = new URL(request.url).pathname.replace(/\/+$/, '');
+
+    // lecture publique des pièces jointes
+    if ((request.method === 'GET' || request.method === 'HEAD') && path.startsWith('/m/')) return serveMedia(request, env, path.slice(3));
+    // capacités du relais : Stellio s'en sert pour n'afficher « joindre une capture » que si le relais sait le faire
+    if (request.method === 'GET' && path === '') {
+      return json({ ok: true, media: !!mediaBackend(env), storage: mediaBackend(env), max_image: MEDIA.maxImage, max_video: MEDIA.maxVideo, max_files: MEDIA.maxFiles });
+    }
+
     if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
-    if (!env.GITHUB_TOKEN || !env.HMAC_SECRET || !env.GITHUB_REPO) return json({ error: 'relay_not_configured' }, 500);
+    if (!hasAuth(env) || !manageSecret(env) || !env.GITHUB_REPO) return json({ error: 'relay_not_configured' }, 500);
 
     if (env.RATE_LIMITER) {
       const key = request.headers.get('CF-Connecting-IP') || 'unknown';
       const { success } = await env.RATE_LIMITER.limit({ key });
       if (!success) return json({ error: 'rate_limited' }, 429);
     }
+    if (path === '/media') return uploadMedia(request, env);
     if (Number(request.headers.get('content-length') || 0) > 20000) return json({ error: 'too_large' }, 413);
 
-    const path = new URL(request.url).pathname.replace(/\/+$/, '');
     if (path === '/issue') return createIssue(request, env);
     if (path === '/issue/close') return closeIssue(request, env);
     return json({ error: 'not_found' }, 404);
-  },
-};
+  }
+}
