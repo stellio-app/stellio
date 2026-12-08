@@ -18,6 +18,13 @@
 </p>
 
 <p align="center">
+  <a href="https://stellio-app.com/download.html?os=windows"><img src="https://img.shields.io/badge/Windows-Download-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Download for Windows"></a>
+  <a href="https://stellio-app.com/download.html?os=mac"><img src="https://img.shields.io/badge/macOS-Download-000000?style=for-the-badge&logo=apple&logoColor=white" alt="Download for macOS"></a>
+  <a href="https://stellio-app.com/download.html?os=linux"><img src="https://img.shields.io/badge/Linux-Download-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Download for Linux"></a>
+</p>
+<p align="center"><sub>Windows: installer or portable · macOS: Apple Silicon and Intel (.dmg) · Linux: AppImage · <a href="https://github.com/stellio-app/stellio/releases/latest">all assets of the latest release</a></sub></p>
+
+<p align="center">
   <img src="docs/demo.gif" alt="Stellio demo" width="860">
 </p>
 
@@ -165,7 +172,7 @@ Whether you're a beginner maker or an experienced printer owner running multiple
 - 🔑 **Public API & webhooks**: scoped tokens, `/api/v1` routes with OpenAPI docs, Python and JavaScript SDKs; signed outgoing webhooks (HMAC-SHA256) with retries and a log.
 - 🤖 **MCP server (1.2.5)**: `tools/stellio_mcp.py` lets an MCP assistant (Claude Desktop, Claude Code…) query your files, printers, tasks, materials, history and projects through the public API. Read-only by default, no dependency. Setup: create a token in Settings, then declare `python tools/stellio_mcp.py` with `STELLIO_URL` and `STELLIO_TOKEN` (add `STELLIO_MCP_WRITE=1` to allow writing).
 - 📝 **Markdown notes per model (1.2.5)**: assembly notes, recommended settings and links in the part sheet, with preview (text always escaped). **Organization rules** now support NOT, AND and OR. `/api/files` accepts optional `limit`, `offset` and `q` for very large libraries.
-- ⚡ **Performance (1.2.5)**: compressed interface (main script ≈1.5 MB → 350 KB), faster file list (≈35 % less server time on 20,000 files), cheaper change check, tuned SQLite, refreshes paused while the tab is hidden. **1.2.6**: first display by page on large libraries; notes follow renamed or moved files. **1.2.9**: ≈ 25–55 % faster file list on large libraries (measured up to 100,000 files; memory unchanged), automatic check of plugin proposals, optional signing of executables and plugins (see `docs/SIGNING.md`). **1.3.0**: above 30,000 files the Library grid is paged (first page, then more while scrolling; sorting and search by the server): measured in a real browser with 100,000 files, 0.2 MB transferred instead of 66 MB (see `docs/LARGE-LIBRARIES.md`).
+- ⚡ **Performance (1.2.5)**: compressed interface (main script ≈1.5 MB → 350 KB), faster file list (≈35 % less server time on 20,000 files), cheaper change check, tuned SQLite, refreshes paused while the tab is hidden. **1.2.6**: first display by page on large libraries; notes follow renamed or moved files. **1.2.9**: ≈ 25–55 % faster file list on large libraries (measured up to 100,000 files; memory unchanged), automatic check of plugin proposals, optional signing of executables and plugins (see `docs/SIGNING.md`). **1.3.0**: above 30,000 files the Library grid is paged (first page, then more while scrolling; sorting and search by the server): measured in a real browser with 100,000 files, 0.2 MB transferred instead of 66 MB (see `docs/LARGE-LIBRARIES.md`). **1.3.1**: “All” button like the others, favorites star alone, Filters in the header, Traceability / History / Already printed / G-code archives under Tracking, parts stock picked from a list with dynamic fields. Also in 1.3.1: QR labels (spools, parts), “Send to Stellio” browser extension + MCP tools, WooCommerce / Shopify order import, headless slicer (API, not validated with a real OrcaSlicer) — see docs/INTEGRATIONS-1.3.1.md.
 - 🧩 **Suggest a plugin (1.2.5)**: *Plugins* page of the app and of the website, with required fields; the proposal is prepared on the official plugins repository and nothing is sent before you confirm on GitHub.
 - 👥 **Teams & security**: roles (administrator, manager, operator, simple user, guest), per-folder, project and printer permissions, shared workspaces, revocable active sessions, login log, paginated audit log with CSV export.
 - 🧠 **Stellio Intelligence** (Statistics): recommended slicer profile per material / printer and likely failure causes, learned from your rated prints (statistics, not an AI model). Production planning also gains profitability per printer and human labor time.
@@ -304,7 +311,7 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/stellio-app/stellio/main
 ```
 
 The script offers default or advanced settings (CTID, cores, RAM, disk, bridge, VLAN, DHCP or static IP, storage, host folder to mount), then:
-- creates an **unprivileged Debian 12** container (2 cores, 2 GB RAM, 32 GB disk by default, start on boot);
+- creates an **unprivileged Debian 12** container (2 cores, 4 GB RAM, 32 GB disk by default, start on boot);
 - installs Stellio in it with `install-pi.sh` (dependencies, Python environment, **systemd service**);
 - prints the access address `http://<container-ip>:5000` and the generated root password.
 

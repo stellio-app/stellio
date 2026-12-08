@@ -9,6 +9,7 @@ import platform
 import re
 import requests
 import time
+import urllib.parse
 
 _REQUIRED = (
     'CURRENT_VERSION',
@@ -61,6 +62,101 @@ login_required = None
 request = None
 
 
+# ── pièces jointes : captures d'écran et vidéos, déposées dans le relais (bucket R2) puis liées dans l'issue ──
+MEDIA_MAX_IMAGE = 8 * 1024 * 1024
+MEDIA_MAX_VIDEO = 40 * 1024 * 1024
+MEDIA_MAX_FILES = 5
+_MEDIA_ID = re.compile(r'^(?:[0-9a-f]{32}|gh-\d{1,12})$')   # bucket R2 ou pièce d'une release GitHub
+_media_caps_cache = {'at': 0.0, 'url': '', 'caps': None}
+
+
+def sniff_media(head):
+    """Type réel d'un fichier d'après ses premiers octets : (genre, type MIME) ou None. SVG et HTML sont refusés."""
+    b = bytes(head[:16])
+    if len(b) < 12:
+        return None
+    if b.startswith(b'\x89PNG\r\n\x1a\n'):
+        return 'image', 'image/png'
+    if b.startswith(b'\xff\xd8\xff'):
+        return 'image', 'image/jpeg'
+    if b[:6] in (b'GIF87a', b'GIF89a'):
+        return 'image', 'image/gif'
+    if b[:4] == b'RIFF' and b[8:12] == b'WEBP':
+        return 'image', 'image/webp'
+    if b[4:8] == b'ftyp':
+        return 'video', 'video/quicktime' if b[8:10] == b'qt' else 'video/mp4'
+    if b[:4] == b'\x1a\x45\xdf\xa3':
+        return 'video', 'video/webm'
+    return None
+
+
+def media_caps(force=False):
+    """Capacités du relais (GET /) : {'media': bool, 'max_image', 'max_video', 'max_files'}. Mémorisé 10 minutes ; un relais ancien ou
+    injoignable donne media=False, et le formulaire n'affiche alors pas la zone de pièces jointes."""
+    relay = _feedback_relay()
+    off = {'media': False, 'max_image': MEDIA_MAX_IMAGE, 'max_video': MEDIA_MAX_VIDEO, 'max_files': MEDIA_MAX_FILES}
+    if not relay:
+        return off
+    c = _media_caps_cache
+    if not force and c['caps'] is not None and c['url'] == relay and time.time() - c['at'] < 600:
+        return c['caps']
+    caps = off
+    try:
+        res = requests.get(relay + '/', timeout=6, headers={'User-Agent': f'Stellio-App/{CURRENT_VERSION}'})
+        j = res.json() if res.status_code == 200 else {}
+        if isinstance(j, dict) and j.get('media') is True:
+            caps = {'media': True,
+                    'max_image': min(MEDIA_MAX_IMAGE, int(j.get('max_image') or MEDIA_MAX_IMAGE)),
+                    'max_video': min(MEDIA_MAX_VIDEO, int(j.get('max_video') or MEDIA_MAX_VIDEO)),
+                    'max_files': min(MEDIA_MAX_FILES, int(j.get('max_files') or MEDIA_MAX_FILES))}
+    except Exception as e:
+        app_logger.debug(f"[FEEDBACK] Capacités du relais illisibles : {e}")
+    c.update({'at': time.time(), 'url': relay, 'caps': caps})
+    return caps
+
+
+def api_feedback_media():
+    """Dépose une capture ou une vidéo dans le relais ; renvoie {id, url, kind, name, size} à joindre à la demande."""
+    relay = _feedback_relay()
+    if not relay:
+        return jsonify({"error": "relay_not_configured"}), 503
+    caps = media_caps()
+    if not caps['media']:
+        return jsonify({"error": "media_not_supported"}), 503
+    f = request.files.get('file')
+    if f is None:
+        return jsonify({"error": "no_file"}), 400
+    data = f.read(MEDIA_MAX_VIDEO + 1)
+    if not data:
+        return jsonify({"error": "no_file"}), 400
+    if len(data) > caps['max_video']:
+        return jsonify({"error": "media_too_large"}), 413
+    kind = sniff_media(data)
+    if not kind:
+        return jsonify({"error": "media_type"}), 415
+    if kind[0] == 'image' and len(data) > caps['max_image']:
+        return jsonify({"error": "media_too_large"}), 413
+    name = re.sub(r'[\x00-\x1f]', '', str(f.filename or 'capture'))[:80] or 'capture'
+    try:
+        res = requests.post(f"{relay}/media", data=data, timeout=120,
+                            headers={'User-Agent': f'Stellio-App/{CURRENT_VERSION}', 'Content-Type': 'application/octet-stream',
+                                     'X-Media-Name': urllib.parse.quote(name)})
+    except Exception as e:
+        app_logger.warning(f"[FEEDBACK] Dépôt de pièce jointe impossible : {e}")
+        return jsonify({"error": "relay_unreachable"}), 502
+    if res.status_code == 429:
+        return jsonify({"error": "too_fast"}), 429
+    if res.status_code in (413, 415):
+        return jsonify({"error": "media_too_large" if res.status_code == 413 else "media_type"}), res.status_code
+    if res.status_code != 201:
+        app_logger.warning(f"[FEEDBACK] Le relais a refusé la pièce jointe ({res.status_code}) : {res.text[:200]}")
+        return jsonify({"error": "relay_error"}), 502
+    j = res.json()
+    if not _MEDIA_ID.match(str(j.get('id') or '')):
+        return jsonify({"error": "relay_error"}), 502
+    return jsonify({"id": j['id'], "url": j.get('url'), "kind": j.get('kind'), "name": j.get('name') or name, "size": j.get('size') or len(data)}), 201
+
+
 def api_feedback_submit():
     global _feedback_last_submit
     d = request.get_json(silent=True) or {}
@@ -79,6 +175,18 @@ def api_feedback_submit():
     relay = _feedback_relay()
     if not relay:
         return jsonify({"error": "relay_not_configured"}), 503
+    media = []
+    if d.get('media'):
+        raw = d.get('media')
+        if not isinstance(raw, list) or len(raw) > MEDIA_MAX_FILES:
+            return jsonify({"error": "too_many_media"}), 400
+        for m in raw:
+            mid = str(m.get('id') or '') if isinstance(m, dict) else ''
+            if not _MEDIA_ID.match(mid):
+                return jsonify({"error": "invalid_media"}), 400
+            media.append({'id': mid})
+        if not media_caps()['media']:
+            return jsonify({"error": "media_not_supported"}), 503
 
     with _feedback_lock:
         if time.time() - _feedback_last_submit < FEEDBACK_MIN_SUBMIT_INTERVAL:
@@ -88,6 +196,8 @@ def api_feedback_submit():
     include_tech = bool(d.get('include_tech'))
     payload = {'type': ftype, 'title': title, 'description': desc, 'consent': True,
                'include_tech': include_tech, 'website': ''}
+    if media:
+        payload['media'] = media
     if include_tech:
         try:
             summary = _MAIN.get('_printers_tech_summary')
@@ -208,6 +318,7 @@ def api_feedback_remove():
 
 _ROUTES = (
     ('/api/feedback/submit', ['POST'], 'api_feedback_submit', ('login_required', )),
+    ('/api/feedback/media', ['POST'], 'api_feedback_media', ('login_required', )),
     ('/api/feedback/requests', ['GET'], 'api_feedback_requests', ('login_required', )),
     ('/api/feedback/request/<int:number>', ['GET'], 'api_feedback_detail', ('login_required', )),
     ('/api/feedback/close', ['POST'], 'api_feedback_close', ('login_required', )),

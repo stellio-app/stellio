@@ -1160,7 +1160,7 @@ NEXT_ID=$(pvesh get /cluster/nextid)
 CTID="${var_ctid:-$NEXT_ID}"
 HN="${var_hostname:-stellio}"
 CORES="${var_cpu:-2}"
-RAM="${var_ram:-2048}"
+RAM="${var_ram:-4096}"
 SWAP="${var_swap:-512}"
 DISK="${var_disk:-32}"
 BRIDGE="${var_bridge:-vmbr0}"
@@ -1456,6 +1456,7 @@ CONF
     mem_mb=$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)
     cpus=$(nproc 2>/dev/null || echo 1)
     cat > /etc/systemd/system/stellio.service.d/limits.conf <<LIM
+# stellio-auto-limits : suit la RAM du conteneur (le surveillant ajuste ces deux plafonds si elle change) ; supprimez cette ligne pour garder vos valeurs
 [Service]
 MemoryHigh=$((mem_mb * 75 / 100))M
 MemoryMax=$((mem_mb * 85 / 100))M

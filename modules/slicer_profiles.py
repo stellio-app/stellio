@@ -204,6 +204,7 @@ SLICER_AUTODETECT_DIRS = {
 
 SLICER_VERSIONED_USER_DIRS = {
     'orcaslicer':  ('OrcaSlicer\\user', ['process', 'filament', 'machine']),
+    'snapmakerorca': ('Snapmaker_Orca\\user', ['process', 'filament', 'machine']),
     'bambustudio': ('BambuStudio\\user', ['process', 'filament', 'machine']),
     'qidistudio': ('QIDIStudio\\user', ['process', 'filament', 'machine']),
 }

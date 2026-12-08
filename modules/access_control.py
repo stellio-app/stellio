@@ -57,7 +57,7 @@ RULES = (
     (('PUT', 'DELETE'), r'^/api/printers/(?P<printer>\d+)$', 'admin'),
     (('POST',), r'^/api/slicer/send(?:-batch)?$', 'operator'),
     (('POST',), r'^/api/print-history/\d+/rate$', 'user'),
-    (('POST',), r'^/api/print-history/(?:\d+/cost|manual)$', 'operator'),
+    (('POST',), r'^/api/print-history/(?:\d+/cost|manual|sent)$', 'operator'),
     (('DELETE',), r'^/api/print-history/\d+$', 'manager'),
     (('POST',), r'^/api/print-queue(?:/reorder)?$', 'operator'),
     (('DELETE',), r'^/api/print-queue$', 'manager'),

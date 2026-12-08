@@ -1215,7 +1215,7 @@ def test_management_tab_only_when_commercial_enabled(root):
 def test_management_keeps_only_financial_tabs_and_slots_exist(root):
     import re
     js = _read(root, 'interface', 'management.js')
-    assert "const TABS = ['quotes', 'acc', 'stock'];" in js
+    assert "const TABS = ['quotes', 'acc', 'stock', 'shop'];" in js
     html = _read(root, 'interface', 'index.html')
     for key in ('prof', 'digest', 'disp', 'fil'):
         assert html.count(f'data-mg-slot="{key}"') == 1 and html.count(f'data-mg-slot-title="{key}"') == 1
@@ -2210,10 +2210,10 @@ def test_v110_no_update_done_popup():
     js = (root / 'interface/script.js').read_text(encoding='utf-8')
     body = js[js.index('async checkAndShowChangelog()'):js.index('async checkForUpdates(')]
     assert 'showChangelogModal(' not in body and 'stellio-last-seen-version' in body
-    assert 'CURRENT_VERSION = "1.3.0"' in (root / 'main.py').read_text(encoding='utf-8')
+    assert 'CURRENT_VERSION = "1.3.1"' in (root / 'main.py').read_text(encoding='utf-8')
     for p in ('changelog.json', 'languages/changelog.json'):
         d = json.loads((root / p).read_text(encoding='utf-8'))
-        assert d[0]["version"] == "1.3.0" and set(d[0]['items']) == {'fr', 'en', 'de', 'es', 'pt', 'it', 'zh', 'ja'}
+        assert d[0]["version"] == "1.3.1" and set(d[0]['items']) == {'fr', 'en', 'de', 'es', 'pt', 'it', 'zh', 'ja'}
 
 
 def test_v110_no_badge_on_likes_and_creations():
@@ -2309,7 +2309,7 @@ def test_v110_printed_files_page_widget_and_remove():
     assert "@app.route('/api/printed-files', methods=['GET'])" in src
     assert "@app.route('/api/print-history/by-file', methods=['DELETE'])" in src
     assert 'data-page="printed"' in html and 'id="page-printed"' in html and 'data-widget-id="printed"' in html
-    assert 'data-cat="print"' in html[html.index('data-page="printed"'):html.index('data-page="printed"') + 300]
+    assert 'data-cat="track"' in html[html.index('data-page="printed"'):html.index('data-page="printed"') + 300]
     assert "'printed'" in js and 'function removePrintedFile' in js and 'function _loadDashboardPrinted' in js and "page === 'printed'" in js
     for l in ('fr', 'en', 'de', 'es', 'pt', 'it', 'zh', 'ja'):
         d = json.loads((root / f'languages/{l}.json').read_text(encoding='utf-8'))
@@ -2359,7 +2359,7 @@ def test_v111_changelog_entry():
     root = _P(__file__).resolve().parent.parent
     for p in ('changelog.json', 'languages/changelog.json'):
         d = json.loads((root / p).read_text(encoding='utf-8'))
-        assert d[19]['version'] == '1.1.1' and len(d[18]['items']['fr']) >= 15 and all(len(v) >= 2 for v in d[14]['items'].values())
+        assert d[20]['version'] == '1.1.1' and len(d[19]['items']['fr']) >= 15 and all(len(v) >= 2 for v in d[15]['items'].values())
 
 
 def test_v111_security_options_and_modules():
@@ -2494,7 +2494,7 @@ def test_v114_workflow_uses_notes_and_community_files():
     assert (root / 'CONTRIBUTING.md').is_file()
     for n in ('bug.yml', 'feature.yml', 'good-first-issue.yml', 'config.yml'):
         assert (root / '.github' / 'ISSUE_TEMPLATE' / n).is_file()
-    assert 'versionName \'1.3.0\'' in (root / 'apk-src' / 'app' / 'build.gradle').read_text(encoding='utf-8')
+    assert 'versionName \'1.3.1\'' in (root / 'apk-src' / 'app' / 'build.gradle').read_text(encoding='utf-8')
 
 
 # ── v1.1.1 (ajouts) : popup caméra, couleurs par plateau, boutiques OFD ─────

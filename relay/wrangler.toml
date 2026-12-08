@@ -4,11 +4,25 @@ compatibility_date = "2025-01-01"
 
 [vars]
 GITHUB_REPO = "stellio-app/stellio"
+MEDIA_REPO = "stellio-app/stellio-media"   # dépôt public des pièces jointes (captures, vidéos)
+# Secrets : GITHUB_APP_ID, GITHUB_INSTALLATION_ID, GITHUB_APP_PRIVATE_KEY (PKCS#8) et MANAGE_SECRET (GitHub App),
+#           ou GITHUB_TOKEN et HMAC_SECRET (jeton personnel).
+# Nettoyage des pièces jointes à la suppression d'une issue : secret WEBHOOK_SECRET (= secret du webhook de la GitHub App, URL <relais>/webhook, événement Issues).
 
-# Limitation : 5 demandes par minute et par adresse IP (à vérifier dans la doc Cloudflare « Workers Rate Limiting »
-# si la syntaxe a évolué)
+# Limitation : 15 requêtes par minute et par adresse IP (une demande avec 5 pièces jointes = 6 requêtes) (à vérifier dans la doc
+# Cloudflare « Workers Rate Limiting » si la syntaxe a évolué)
 [[unsafe.bindings]]
 name = "RATE_LIMITER"
 type = "ratelimit"
 namespace_id = "1001"
-simple = { limit = 5, period = 60 }
+simple = { limit = 15, period = 60 }
+
+# Captures d'écran et vidéos joints aux demandes :
+#  - par défaut ils sont rangés dans les pièces (assets) d'une release GitHub « stellio-media-AAAA-MM » du dépôt, créée automatiquement
+#    (le jeton GitHub doit avoir « Contents : Read and write » en plus de « Issues : Read and write ») ;
+#  - OPTION : pour les ranger dans Cloudflare R2, créez le bucket (npx wrangler r2 bucket create stellio-issue-media) puis retirez
+#    les # des trois lignes ci-dessous ;
+#  - pour désactiver les pièces jointes : MEDIA_STORAGE = "off" dans [vars].
+# [[r2_buckets]]
+# binding = "MEDIA"
+# bucket_name = "stellio-issue-media"

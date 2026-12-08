@@ -192,6 +192,7 @@ if [ ! -f "$LIMITS_FILE" ]; then
     NB_CPU=$(nproc 2>/dev/null || echo 1)
     if [ -n "$MEM_MB" ] && [ "$MEM_MB" -gt 0 ]; then
         sudo tee "$LIMITS_FILE" > /dev/null <<EOF || GUARD_OK=false
+# stellio-auto-limits : suit la RAM du conteneur (le surveillant ajuste ces deux plafonds si elle change) ; supprimez cette ligne pour garder vos valeurs
 [Service]
 Nice=10
 CPUWeight=50
@@ -227,6 +228,31 @@ PORT="${STELLIO_PORT:-5000}"
 log()   { logger -t stellio-watchdog "$*"; }
 bump()  { local n=$(( $(cat "$STATE/$1" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$STATE/$1"; echo "$n"; }
 reset() { rm -f "$STATE/$1"; }
+
+# 0. Plafonds mémoire : ils suivent la RAM du conteneur (ex. passage de 2 à 4 Go dans Proxmox) sans rien refaire à la main.
+#    On ne modifie que le fichier généré par Stellio (repère « stellio-auto-limits », ou rapport MemoryHigh/MemoryMax d'origine) ;
+#    un réglage fait à la main est respecté.
+LIM="${LIM_FILE:-/etc/systemd/system/${SVC}.service.d/limits.conf}"
+MEMINFO="${MEMINFO_FILE:-/proc/meminfo}"
+if [ -f "$LIM" ]; then
+    MEM=$(awk '/MemTotal/ {print int($2/1024)}' "$MEMINFO" 2>/dev/null)
+    HI=$(sed -n 's/^MemoryHigh=\([0-9][0-9]*\)M$/\1/p' "$LIM" | head -1)
+    MX=$(sed -n 's/^MemoryMax=\([0-9][0-9]*\)M$/\1/p' "$LIM" | head -1)
+    if [ -n "$MEM" ] && [ "$MEM" -gt 0 ] && [ -n "$HI" ] && [ -n "$MX" ] && [ "$MX" -gt 0 ]; then
+        AUTO=false
+        grep -q '^# stellio-auto-limits' "$LIM" && AUTO=true
+        RATIO=$((HI * 100 / MX))
+        if [ "$AUTO" = false ] && [ "$RATIO" -ge 87 ] && [ "$RATIO" -le 89 ]; then AUTO=true; fi
+        WANT_HI=$((MEM * 75 / 100)); WANT_MX=$((MEM * 85 / 100))
+        DIFF=$((MX > WANT_MX ? MX - WANT_MX : WANT_MX - MX))
+        if [ "$AUTO" = true ] && [ $((DIFF * 100 / WANT_MX)) -gt 3 ]; then
+            sed -i -e "s/^MemoryHigh=.*/MemoryHigh=${WANT_HI}M/" -e "s/^MemoryMax=.*/MemoryMax=${WANT_MX}M/" "$LIM"
+            grep -q '^# stellio-auto-limits' "$LIM" || sed -i '1i # stellio-auto-limits' "$LIM"
+            systemctl daemon-reload 2>/dev/null
+            log "RAM du conteneur : ${MEM} Mo -> plafonds du service ajustés (MemoryHigh=${WANT_HI}M, MemoryMax=${WANT_MX}M)"
+        fi
+    fi
+fi
 
 # 1. Réseau : plus d'adresse IP (bail DHCP perdu, interface tombée) -> on relance le réseau
 if [ -z "$(hostname -I 2>/dev/null | tr -d ' ')" ]; then

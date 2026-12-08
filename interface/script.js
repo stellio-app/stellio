@@ -604,7 +604,7 @@ function balanceSettingsColumns() {
 // Fonctions réservées à l'édition serveur (Linux : Raspberry Pi, VM, LXC, Docker). Sous Windows, ces blocs restent masqués.
 function applyServerEditionUI() {
     const on = !!(stellioAppConfig && stellioAppConfig.server_edition);
-    const blocks = { 'slicer-profiles-server-block': 'block', 'ai-provider-server-block': 'flex', 'tigertag-server-block': 'block', 'mqtt-server-block': 'block', 'push-server-block': 'block', 'api-settings-section': 'block', 'webhooks-settings-section': 'block', 'mobile-access-section': 'block' };
+    const blocks = { 'slicer-profiles-server-block': 'block', 'ai-provider-server-block': 'flex', 'tigertag-server-block': 'block', 'mqtt-server-block': 'block', 'push-server-block': 'block', 'api-settings-section': 'block', 'ext-settings-section': 'block', 'webhooks-settings-section': 'block', 'mobile-access-section': 'block' };
     Object.keys(blocks).forEach(id => {
         const el = document.getElementById(id);
         if (el) el.style.display = on ? blocks[id] : 'none';
@@ -964,6 +964,7 @@ async function openFeedbackModal(tab = 'new') {
     _fbShowError('');
     if (!openFeedbackModal._wired) {
         openFeedbackModal._wired = true;
+        _fbMediaWire();
         ['feedback-type', 'feedback-title', 'feedback-desc', 'feedback-tech'].forEach(id => {
             document.getElementById(id).addEventListener('input', () => { _fbSaveDraft(); _fbUpdateCounters(); });
             document.getElementById(id).addEventListener('change', _fbSaveDraft);
@@ -975,8 +976,15 @@ async function openFeedbackModal(tab = 'new') {
         if (res.ok) {
             const cfg = await res.json();
             _feedbackRelayOk = !!cfg.relay_configured;
+            _fbMedia.enabled = !!cfg.media_enabled;
+            if (cfg.media_limits) _fbMedia.limits = cfg.media_limits;
         }
     } catch (e) { /* on garde la valeur précédente */ }
+    document.getElementById('feedback-media-field')?.classList.toggle('hidden', !_feedbackRelayOk);
+    document.getElementById('feedback-media-off')?.classList.toggle('hidden', _fbMedia.enabled);
+    ['feedback-media-drop', 'feedback-capture-bar', 'feedback-media-list'].forEach(id => { const e = document.getElementById(id); if (e) { e.style.opacity = _fbMedia.enabled ? '' : '0.45'; e.style.pointerEvents = _fbMedia.enabled ? '' : 'none'; } });
+    document.querySelectorAll('#feedback-capture-bar button').forEach(b => { b.disabled = !_fbMedia.enabled; });
+    _fbMediaRender();
     document.getElementById('feedback-relay-missing').classList.toggle('hidden', _feedbackRelayOk);
     document.getElementById('feedback-prefilled-btn').classList.toggle('hidden', _feedbackRelayOk);
     document.getElementById('feedback-submit-btn').classList.toggle('hidden', !_feedbackRelayOk);
@@ -992,6 +1000,93 @@ function _fbValidate() {
     return '';
 }
 
+// ── pièces jointes (captures d'écran, vidéos) : choisies, glissées ou collées ; déposées dans le relais au moment de l'envoi ──
+const _fbMedia = { enabled: false, files: [], limits: { image: 8 * 1024 * 1024, video: 40 * 1024 * 1024, files: 5 } };
+const _FB_MEDIA_EXT = { png: 'image', jpg: 'image', jpeg: 'image', gif: 'image', webp: 'image', mp4: 'video', webm: 'video', mov: 'video' };
+function _fbMediaKind(f) {
+    const ext = (String(f.name || '').split('.').pop() || '').toLowerCase();
+    const t = String(f.type || '');
+    if (/^image\/(png|jpeg|gif|webp)$/.test(t)) return 'image';
+    if (/^video\/(mp4|webm|quicktime)$/.test(t)) return 'video';
+    return _FB_MEDIA_EXT[ext] || null;
+}
+function _fbMediaSize(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + ' Mo' : Math.max(1, Math.round(n / 1024)) + ' Ko'; }
+function _fbMediaAdd(fileList) {
+    let problem = '';
+    for (const original of Array.from(fileList || [])) {
+        let f = original;
+        const kind = _fbMediaKind(f);
+        if (!kind) { problem = _fbT('feedback.err_media_type', 'Formats acceptés : PNG, JPEG, GIF, WebP, MP4, WebM, MOV.'); continue; }
+        if (f.size > (kind === 'image' ? _fbMedia.limits.image : _fbMedia.limits.video)) { problem = _fbT('feedback.err_media_size', 'Fichier trop gros : {{name}} (images 8 Mo, vidéos 40 Mo au maximum).', { name: f.name }); continue; }
+        if (_fbMedia.files.length >= _fbMedia.limits.files) { problem = _fbT('feedback.err_media_count', '5 pièces jointes au maximum.'); break; }
+        if (!f.name || f.name === 'image.png') { try { f = new File([f], `capture-${Date.now()}.png`, { type: f.type }); } catch (_) { /* nom conservé */ } }
+        _fbMedia.files.push({ file: f, kind, id: null, url: URL.createObjectURL(f) });
+    }
+    _fbShowError(problem);
+    _fbMediaRender();
+}
+function _fbMediaRender() {
+    const box = document.getElementById('feedback-media-list'); if (!box) return;
+    box.textContent = '';
+    _fbMedia.files.forEach((m, i) => {
+        const card = document.createElement('div');
+        card.className = 'fb-media-item';
+        card.style.cssText = 'position:relative;width:96px;border:1px solid var(--border,#2a2f3a);border-radius:8px;padding:4px;font-size:11px;text-align:center;overflow:hidden;';
+        let thumb;
+        if (m.kind === 'image') { thumb = document.createElement('img'); thumb.src = m.url; thumb.alt = m.file.name; thumb.style.cssText = 'width:100%;height:64px;object-fit:cover;border-radius:6px;display:block;'; }
+        else { thumb = document.createElement('div'); thumb.style.cssText = 'height:64px;display:flex;align-items:center;justify-content:center;font-size:26px;'; thumb.innerHTML = '<i class="fa-solid fa-film"></i>'; }
+        const cap = document.createElement('div'); cap.style.cssText = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'; cap.textContent = m.file.name; cap.title = m.file.name;
+        const sz = document.createElement('div'); sz.style.color = 'var(--text-muted,#9ca3af)'; sz.textContent = _fbMediaSize(m.file.size) + (m.id ? ' ✓' : '');
+        const rm = document.createElement('button'); rm.type = 'button'; rm.className = 'fb-media-remove'; rm.textContent = '×'; rm.title = _fbT('feedback.media_remove', 'Retirer');
+        rm.setAttribute('aria-label', rm.title);
+        rm.style.cssText = 'position:absolute;top:2px;right:2px;width:20px;height:20px;line-height:16px;border-radius:50%;border:none;background:rgba(0,0,0,.65);color:#fff;cursor:pointer;';
+        rm.onclick = () => { try { URL.revokeObjectURL(m.url); } catch (_) { /* ignoré */ } _fbMedia.files.splice(i, 1); _fbMediaRender(); };
+        card.append(thumb, cap, sz, rm);
+        if (m.kind === 'image' && typeof window.stellioFbAnnotate === 'function') {
+            const ed = document.createElement('button'); ed.type = 'button'; ed.className = 'fb-media-edit'; ed.textContent = '✎'; ed.title = _fbT('feedback.annot_edit', 'Annoter'); ed.setAttribute('aria-label', ed.title);
+            ed.style.cssText = 'position:absolute;top:2px;left:2px;width:20px;height:20px;line-height:16px;border-radius:50%;border:none;background:rgba(0,0,0,.65);color:#fff;cursor:pointer;';
+            ed.onclick = async () => { const f = await window.stellioFbAnnotate(m.file); if (f) { try { URL.revokeObjectURL(m.url); } catch (_) { /* ignoré */ } _fbMedia.files[i] = { file: f, kind: 'image', id: null, url: URL.createObjectURL(f) }; _fbMediaRender(); } };
+            card.appendChild(ed);
+        }
+        const sv = document.createElement('a'); sv.className = 'fb-media-save'; sv.textContent = '⬇'; sv.href = m.url; sv.download = (m.file && m.file.name) || 'capture'; sv.title = _fbT('feedback.media_save', 'Enregistrer une copie sur l\'ordinateur'); sv.setAttribute('aria-label', sv.title);
+        sv.style.cssText = 'position:absolute;bottom:2px;left:2px;width:20px;height:20px;line-height:20px;text-align:center;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;text-decoration:none;font-size:12px;';
+        card.appendChild(sv);
+        box.appendChild(card);
+    });
+    const c = document.getElementById('feedback-media-count'); if (c) c.textContent = `${_fbMedia.files.length}/${_fbMedia.limits.files}`;
+}
+function _fbMediaClear() { _fbMedia.files.forEach(m => { try { URL.revokeObjectURL(m.url); } catch (_) { /* ignoré */ } }); _fbMedia.files = []; _fbMediaRender(); }
+function _fbMediaWire() {
+    const drop = document.getElementById('feedback-media-drop'), input = document.getElementById('feedback-media-input');
+    if (!drop || !input) return;
+    drop.addEventListener('click', () => input.click());
+    drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
+    input.addEventListener('change', () => { _fbMediaAdd(input.files); input.value = ''; });
+    ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.style.borderColor = 'var(--accent,#4ea1d3)'; }));
+    ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.style.borderColor = ''; }));
+    drop.addEventListener('drop', (e) => _fbMediaAdd(e.dataTransfer && e.dataTransfer.files));
+    document.getElementById('modal-feedback').addEventListener('paste', (e) => {   // Ctrl+V d'une capture d'écran
+        if (!_fbMedia.enabled) return;
+        const files = Array.from((e.clipboardData && e.clipboardData.files) || []).filter(f => _fbMediaKind(f));
+        if (files.length) { e.preventDefault(); _fbMediaAdd(files); }
+    });
+}
+async function _fbMediaUploadAll(btn) {
+    const todo = _fbMedia.files.filter(m => !m.id);
+    let n = 0;
+    for (const m of todo) {
+        n += 1;
+        btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> ${escapeHtml(_fbT('feedback.media_uploading', 'Envoi des fichiers {{i}}/{{n}}…', { i: n, n: todo.length }))}`;
+        const fd = new FormData(); fd.append('file', m.file, m.file.name);
+        const res = await fetch(`${API}/api/feedback/media`, { method: 'POST', body: fd });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.id) { const e = new Error(data.error || 'media_error'); e.code = data.error || 'media_error'; e.file = m.file.name; throw e; }
+        m.id = data.id;
+    }
+    _fbMediaRender();
+    return _fbMedia.files.map(m => ({ id: m.id }));
+}
+
 async function submitFeedback() {
     if (_feedbackSending) return;
     const problem = _fbValidate();
@@ -1003,6 +1098,20 @@ async function submitFeedback() {
     btn.disabled = true;
     btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> ${escapeHtml(_fbT('feedback.sending', 'Envoi en cours…'))}`;
     try {
+        let media = [];
+        if (_fbMedia.enabled && _fbMedia.files.length) {
+            try { media = await _fbMediaUploadAll(btn); }
+            catch (e) {
+                const map = {
+                    media_too_large: _fbT('feedback.err_media_size', 'Fichier trop gros : {{name}} (images 8 Mo, vidéos 40 Mo au maximum).', { name: e.file || '' }),
+                    media_type: _fbT('feedback.err_media_type', 'Formats acceptés : PNG, JPEG, GIF, WebP, MP4, WebM, MOV.'),
+                    too_fast: _fbT('feedback.rate_wait', 'Patientez quelques secondes avant d\'envoyer une autre demande.'),
+                };
+                _fbShowError(map[e.code] || _fbT('feedback.err_media_upload', 'Impossible d\'envoyer « {{name}} ». Retirez-le ou réessayez plus tard.', { name: e.file || '' }));
+                return;
+            }
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> ${escapeHtml(_fbT('feedback.sending', 'Envoi en cours…'))}`;
+        }
         const res = await fetch(`${API}/api/feedback/submit`, {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -1011,6 +1120,7 @@ async function submitFeedback() {
                 description: document.getElementById('feedback-desc').value,
                 include_tech: document.getElementById('feedback-tech').checked,
                 consent: true,
+                ...(media.length ? { media } : {}),
             })
         });
         const data = await res.json().catch(() => ({}));
@@ -1018,6 +1128,7 @@ async function submitFeedback() {
             try { localStorage.removeItem(FEEDBACK_DRAFT_KEY); } catch (e) { /* ignoré */ }
             ['feedback-title', 'feedback-desc'].forEach(id => { document.getElementById(id).value = ''; });
             document.getElementById('feedback-consent').checked = false;
+            _fbMediaClear();
             _fbUpdateCounters();
             showToast(_fbT('feedback.sent', 'Demande n°{{n}} envoyée', { n: data.request.number }), 'success');
             switchFeedbackTab('list');
@@ -4211,21 +4322,64 @@ window.openQuoteEmailModal = async function (id) {
             <div class="qf-wide"><label style="${_qfLabel}">${escapeHtml(_t3('quotes.email_to', 'Destinataire'))}</label><input type="email" id="qm-to" value="${escapeHtml(to)}" style="${_qfField}" autocomplete="off"></div>
             <div class="qf-wide"><label style="${_qfLabel}">${escapeHtml(_t3('quotes.email_subject', 'Objet'))}</label><input type="text" id="qm-subject" maxlength="200" value="${escapeHtml(docName)}" style="${_qfField}"></div>
             <div class="qf-wide"><label style="${_qfLabel}">${escapeHtml(_t3('quotes.email_message', 'Message'))}</label><textarea id="qm-msg" rows="6" maxlength="4000" style="${_qfField} resize:vertical;">${escapeHtml(_tf('quotes.email_body', 'Bonjour,\n\nVeuillez trouver ci-joint : {{doc}}.\n\nCordialement', { doc: docName }))}</textarea></div>
+            <div class="qf-wide"><label style="${_qfLabel}">${escapeHtml(_t3('quotes.email_attach', 'Pièces jointes'))}</label>
+                <div id="qm-att-list" style="display:flex;flex-direction:column;gap:4px;margin-bottom:6px;"></div>
+                <button type="button" class="btn btn-ghost" id="qm-att-add"><i class="fa-solid fa-paperclip"></i> ${escapeHtml(_t3('quotes.email_attach_add', 'Ajouter un fichier'))}</button>
+                <input type="file" id="qm-att-input" multiple hidden>
+                <div style="font-size:11px;opacity:.65;margin-top:4px;">${escapeHtml(_t3('quotes.email_attach_hint', 'Le devis PDF est déjà joint. 5 fichiers maximum, 15 Mo au total.'))}</div></div>
         </div>`;
     const foot = `<button type="button" class="btn btn-ghost" id="qm-cancel">${escapeHtml(_t3('actions.cancel', 'Annuler'))}</button>
         <button type="button" class="btn btn-primary" id="qm-send"><i class="fa-solid fa-paper-plane"></i> ${escapeHtml(_t3('quotes.email_send', 'Envoyer'))}</button>`;
     const ov = _quoteFormOverlay('quote-email-overlay', `<i class="fa-solid fa-envelope"></i> ${escapeHtml(_t3('quotes.email_btn', 'Envoyer par e-mail'))}`, body, foot);
     document.getElementById('qm-cancel').onclick = ov._close;
+    const _attFiles = [];                                   // fichiers choisis (File)
+    const _ATT_MAX_FILES = 5, _ATT_MAX_TOTAL = 15 * 1024 * 1024;
+    const _attRender = () => {
+        const box = document.getElementById('qm-att-list');
+        box.innerHTML = '';
+        _attFiles.forEach((f, i) => {
+            const row = document.createElement('div');
+            row.style.cssText = 'display:flex;align-items:center;gap:8px;font-size:12px;';
+            const lbl = document.createElement('span');
+            lbl.style.cssText = 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+            lbl.textContent = `${f.name} (${(f.size / 1024 < 1024 ? Math.max(1, Math.round(f.size / 1024)) + ' Ko' : (f.size / 1048576).toFixed(1) + ' Mo')})`;
+            const rm = document.createElement('button');
+            rm.type = 'button'; rm.className = 'btn btn-ghost'; rm.textContent = '×';
+            rm.onclick = () => { _attFiles.splice(i, 1); _attRender(); };
+            row.append(lbl, rm); box.appendChild(row);
+        });
+    };
+    document.getElementById('qm-att-add').onclick = () => document.getElementById('qm-att-input').click();
+    document.getElementById('qm-att-input').onchange = (ev) => {
+        for (const f of Array.from(ev.target.files || [])) {
+            const total = _attFiles.reduce((a, x) => a + x.size, 0) + f.size;
+            if (_attFiles.length >= _ATT_MAX_FILES) { showToast(_t3('quotes.email_attach_limit', '5 pièces jointes maximum'), 'error'); break; }
+            if (total > _ATT_MAX_TOTAL) { showToast(_t3('quotes.email_attach_big', 'Pièces jointes trop volumineuses (15 Mo au total)'), 'error'); break; }
+            _attFiles.push(f);
+        }
+        ev.target.value = ''; _attRender();
+    };
+    const _attB64 = (f) => new Promise((resolve, reject) => {
+        const fr = new FileReader();
+        fr.onload = () => resolve({ name: f.name, data: String(fr.result).split(',')[1] || '' });
+        fr.onerror = () => reject(fr.error);
+        fr.readAsDataURL(f);
+    });
     document.getElementById('qm-send').onclick = async (ev) => {
         const btn = ev.currentTarget;
         const toV = document.getElementById('qm-to').value.trim();
         btn.disabled = true;
-        const r = await _quotePost(`/api/quotes/${id}/email`, { to: toV, subject: document.getElementById('qm-subject').value, message: document.getElementById('qm-msg').value });
+        let attachments = [];
+        try { attachments = await Promise.all(_attFiles.map(_attB64)); } catch (_) { btn.disabled = false; showToast(_t3('quotes.email_attach_bad', 'Pièce jointe refusée (fichier illisible ou type non autorisé)'), 'error'); return; }
+        const r = await _quotePost(`/api/quotes/${id}/email`, { to: toV, subject: document.getElementById('qm-subject').value, message: document.getElementById('qm-msg').value, attachments });
         btn.disabled = false;
         if (r.ok) { ov._close(); showToast(_tf('quotes.email_sent', 'E-mail envoyé à {{to}}', { to: toV }), 'success'); _quoteRefreshViews(); return; }
         const e = r.data.error;
         showToast(e === 'smtp_not_configured' ? _t3('quotes.email_not_configured', 'Configure d\'abord le serveur SMTP dans Paramètres › E-mail.')
             : e === 'bad_recipient' ? _t3('quotes.email_bad_recipient', 'Adresse e-mail invalide')
+            : e === 'too_many_attachments' ? _t3('quotes.email_attach_limit', '5 pièces jointes maximum')
+            : e === 'attachments_too_large' ? _t3('quotes.email_attach_big', 'Pièces jointes trop volumineuses (15 Mo au total)')
+            : e === 'bad_attachment' ? _t3('quotes.email_attach_bad', 'Pièce jointe refusée (fichier illisible ou type non autorisé)')
             : _tf('quotes.email_fail', "Échec de l'envoi : {{error}}", { error: e || '' }), 'error');
     };
 };
@@ -8139,6 +8293,7 @@ window.openFileInfoModal = async function (path, opts) {
         <div class="file-info-thumb">${file.has_thumb === false ? '<i class="fa-solid fa-cube fa-3x" style="color:var(--text-muted)"></i>' : `<img src="${thumbUrl}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('i'), {className:'fa-solid fa-cube fa-3x'}))">`}</div>
         <div style="display:flex; gap:8px; margin-top:12px; flex-wrap:wrap;" class="file-info-actions">
                 <button type="button" class="btn btn-primary btn-sm" id="file-info-slicer"><i class="fa-solid fa-paper-plane"></i> ${e(_t3('fileinfo.send_slicer', 'Envoyer au slicer'))}</button>
+                <button type="button" class="btn btn-sm" id="file-info-serverslice" style="display:none;"><i class="fa-solid fa-server"></i> ${e(_t3('serverslice.btn', 'Trancher sur le serveur'))}</button>
                 <button type="button" class="btn btn-ghost btn-sm" id="file-info-open"><i class="fa-solid fa-cube"></i> ${e(_t3('fileinfo.open_viewer', 'Ouvrir dans le viewer'))}</button>
                 <button type="button" class="btn btn-ghost btn-sm commercial-only" id="file-info-cost"><i class="fa-solid fa-coins"></i> ${e(_t3('fileinfo.cost_details', 'Détail du coût'))}</button>
             </div>
@@ -8170,6 +8325,9 @@ window.openFileInfoModal = async function (path, opts) {
     if (!demo && _sourceUnavailableReason(path)) $('file-info-open').style.display = 'none';
     $('file-info-open').addEventListener('click', () => { if (demo) return demoNote(); closeModal('modal-file-info'); open3DViewer(name, path, file.plate_count || 1); });
     $('file-info-slicer').addEventListener('click', () => { if (demo) return demoNote(); closeModal('modal-file-info'); sendToSlicer(path, name, null, 'default'); });
+    if (!demo && /\.(stl|3mf)$/i.test(name)) {
+        window.StellioServerSlice.available().then((ok) => { const bt = $('file-info-serverslice'); if (ok && bt) { bt.style.display = ''; bt.addEventListener('click', () => { closeModal('modal-file-info'); window.StellioServerSlice.open(path, name); }); } });
+    }
     $('file-info-cost').addEventListener('click', () => { if (demo) return demoNote(); closeModal('modal-file-info'); if (typeof openPrintCostModal === 'function') openPrintCostModal(path, name); });
 
     const setStatus = (html) => { const el = $('file-info-status'); if (el) el.innerHTML = html; };
@@ -9654,6 +9812,50 @@ let activeDownloads = [];
 let downloadToastElements = {};
 let downloadIdCounter = 0;
 let isFormLocked = false;
+// Si la page propose plusieurs fichiers ou profils (MakerWorld, Printables, Thingiverse, Nexprint, Creality, Snapmaker), on laisse choisir avant de télécharger.
+// Renvoie null (rien à choisir : comportement habituel), false (annulé) ou { param, ids } (identifiants cochés ; param = nom du champ attendu par le serveur).
+async function chooseDownloadFiles(url, sourceId, targetSubfolder) {
+    if (!/^https?:\/\//i.test(url)) return null;
+    let choices = [], param = 'file_ids';
+    try {
+        const r = await fetch(`${API}/api/download/preview`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url, target_source_id: sourceId || null, target_subfolder: targetSubfolder || '' }) });
+        if (r.ok) { const j = await r.json(); choices = j.choices || []; param = j.param || 'file_ids'; }
+    } catch (_) { /* aperçu impossible : on télécharge comme avant */ }
+    if (!Array.isArray(choices) || !choices.length) return null;
+    const single = choices.length === 1;
+    return new Promise((resolve) => {
+        const old = document.getElementById('modal-dl-choose'); if (old) old.remove();
+        const m = document.createElement('div');
+        m.id = 'modal-dl-choose'; m.className = 'modal';
+        const rows = choices.map((c, i) => `<label class="dlchoose-row" style="display:flex;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius);margin-bottom:6px;cursor:pointer;">
+            <input type="checkbox" data-pid="${escapeHtml(String(c.id))}" ${(c.checked === undefined ? i === 0 : c.checked) ? 'checked' : ''}>
+            <span style="min-width:0;overflow-wrap:anywhere;">${escapeHtml(c.title || I18N.t('dlchoose.profile', { n: c.n || i + 1 }))}${c.exists ? ` <em class="dlchoose-exists" title="${escapeHtml(I18N.t('dlchoose.exists_tip'))}" style="color:var(--warning);font-style:normal;white-space:nowrap;">⚠ ${escapeHtml(I18N.t('dlchoose.exists'))}</em>` : ''}</span>
+            ${c.size > 0 ? `<small style="margin-left:auto;color:var(--text-muted);white-space:nowrap;">${escapeHtml(formatSize(c.size))}</small>` : (param === 'profile_ids' && c.title ? `<small style="margin-left:auto;color:var(--text-muted);white-space:nowrap;">${escapeHtml(I18N.t('dlchoose.profile', { n: c.n || i + 1 }))}</small>` : '')}</label>`).join('');
+        m.innerHTML = `<div class="modal-content small"><div class="modal-header"><h3><i class="fa-solid fa-layer-group"></i> ${escapeHtml(I18N.t(single ? 'dlchoose.title_exists' : 'dlchoose.title'))}</h3>
+            <button type="button" class="modal-close" data-dlc="cancel" aria-label="${escapeHtml(I18N.t('actions.close'))}">&times;</button></div>
+            <div class="modal-body"><p style="color:var(--text-secondary);margin-bottom:12px;">${escapeHtml(I18N.t(single ? 'dlchoose.desc_exists' : 'dlchoose.desc'))}</p>
+            <div style="display:${single ? 'none' : 'flex'};gap:8px;margin-bottom:10px;"><button type="button" class="btn btn-ghost btn-sm" data-dlc="all">${escapeHtml(I18N.t('dlchoose.all'))}</button><button type="button" class="btn btn-ghost btn-sm" data-dlc="none">${escapeHtml(I18N.t('dlchoose.none'))}</button></div>
+            <div style="max-height:45vh;overflow:auto;">${rows}</div>
+            <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;"><button type="button" class="btn btn-ghost" data-dlc="cancel">${escapeHtml(I18N.t('actions.cancel'))}</button><button type="button" class="btn btn-primary" data-dlc="ok"></button></div></div></div>`;
+        document.body.appendChild(m);
+        const boxes = () => [...m.querySelectorAll('input[type=checkbox]')];
+        const okBtn = m.querySelector('[data-dlc=ok]');
+        const refresh = () => { const n = boxes().filter(b => b.checked).length; okBtn.textContent = I18N.t('dlchoose.confirm', { n }); okBtn.disabled = !n; };
+        const done = (v) => { m.remove(); document.removeEventListener('keydown', onKey, true); resolve(v); };
+        const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); done(false); } };
+        document.addEventListener('keydown', onKey, true);
+        m.addEventListener('change', refresh);
+        m.addEventListener('click', (e) => {
+            const a = e.target.closest('[data-dlc]'); if (!a) return;
+            const k = a.dataset.dlc;
+            if (k === 'cancel') done(false);
+            else if (k === 'all') { boxes().forEach(b => { b.checked = true; }); refresh(); }
+            else if (k === 'none') { boxes().forEach(b => { b.checked = false; }); refresh(); }
+            else if (k === 'ok') { const ids = boxes().filter(b => b.checked).map(b => b.dataset.pid); if (ids.length) done({ param, ids }); else showToast(I18N.t('dlchoose.pick_one'), 'warning'); }
+        });
+        refresh();
+    });
+}
 async function handleDownload(e) {
 e.preventDefault();
 if (isFormLocked) { showToast(I18N.t('toast.please_wait'), 'warning'); return; }
@@ -9666,8 +9868,10 @@ const preferredFormat = document.getElementById('makerworld-format')?.value || '
 if (!url) { showToast(I18N.t('toast.url_required'), 'warning'); return; }
 isFormLocked = true;
 try {
+const choice = await chooseDownloadFiles(url, sourceId, targetSubfolder);
+if (choice === false) { isFormLocked = false; return; }
 const downloadId = ++downloadIdCounter;
-const downloadInfo = { id: downloadId, url, sourceId, targetSubfolder, preferredFormat, status: 'starting', filename: '', progress: 0, current: 0, total: 0, toastElement: null };
+const downloadInfo = { id: downloadId, url, sourceId, targetSubfolder, preferredFormat, choice: choice || null, status: 'starting', filename: '', progress: 0, current: 0, total: 0, toastElement: null };
 activeDownloads.push(downloadInfo);
 createDownloadToast(downloadInfo);
 startDownload(downloadInfo);
@@ -9701,7 +9905,7 @@ updateDownloadToast(downloadInfo, currentMB, totalMB);
     const res = await fetch(`${API}/api/download`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: downloadInfo.url, target_source_id: downloadInfo.sourceId || null, target_subfolder: downloadInfo.targetSubfolder || '', download_id: downloadInfo.id, preferred_format: downloadInfo.preferredFormat || '' })
+        body: JSON.stringify({ url: downloadInfo.url, target_source_id: downloadInfo.sourceId || null, target_subfolder: downloadInfo.targetSubfolder || '', download_id: downloadInfo.id, preferred_format: downloadInfo.preferredFormat || '', ...(downloadInfo.choice ? { [downloadInfo.choice.param]: downloadInfo.choice.ids } : {}) })
     });
     clearInterval(progressPollingInterval);
     const data = await res.json();
@@ -11021,6 +11225,28 @@ function toggleOverhangView() {
 }
 
 // Modèle multicolore : l'attribut « color » porte soit les couleurs du slicer, soit la carte des surplombs
+// Couleurs très sombres (filament noir) : un noir pur reste noir quel que soit l'éclairage, les détails disparaissent.
+// On relève seulement l'AFFICHAGE vers un gris foncé (le fichier et les couleurs enregistrées ne changent pas).
+const _VIEWER_DARK_FLOOR = 0.24;
+function _viewerLiftRGB(r, g, b) {
+    const L = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    if (L >= _VIEWER_DARK_FLOOR) return [r, g, b, L];
+    const k = (_VIEWER_DARK_FLOOR - L) / _VIEWER_DARK_FLOOR;
+    return [r + (_VIEWER_DARK_FLOOR - r) * k, g + (_VIEWER_DARK_FLOOR - g) * k, b + (_VIEWER_DARK_FLOOR - b) * k, L];
+}
+window._viewerLiftRGB = _viewerLiftRGB;
+// Relève en place un tableau de couleurs (r,g,b par sommet) ; renvoie la luminance moyenne d'origine (0-1)
+function _viewerLiftColorArray(arr) {
+    let sum = 0, n = 0;
+    for (let i = 0; i + 2 < arr.length; i += 3) {
+        const c = _viewerLiftRGB(arr[i], arr[i + 1], arr[i + 2]);
+        arr[i] = c[0]; arr[i + 1] = c[1]; arr[i + 2] = c[2];
+        sum += c[3]; n++;
+    }
+    return n ? sum / n : 1;
+}
+window._viewerLiftColorArray = _viewerLiftColorArray;
+
 function _syncViewerColorAttr(geometry) {
     const u = geometry && geometry.userData;
     if (!u || !u.multiColorAttr) return;
@@ -11117,7 +11343,21 @@ container.appendChild(viewerRenderer.domElement);
         if (_mcAttr) geometry.userData.multiColorAttr = new THREE.BufferAttribute(_mcAttr.array.slice(), 3);
         geometry.deleteAttribute('normal');
         geometry.computeVertexNormals();
-        const shadedMaterial = new THREE.MeshPhongMaterial({ color: _mcAttr ? 0xffffff : new THREE.Color(_thumbColorHex), vertexColors: !!_mcAttr, specular: 0x111111, shininess: 120, flatShading: false, side: THREE.DoubleSide });
+        let _darkModel = false;
+        let _baseColor = new THREE.Color(_thumbColorHex);
+        if (_mcAttr) {
+            _darkModel = _viewerLiftColorArray(geometry.userData.multiColorAttr.array) < 0.2;
+        } else {
+            const _lc = _viewerLiftRGB(_baseColor.r, _baseColor.g, _baseColor.b);
+            _darkModel = _lc[3] < 0.2;
+            _baseColor = new THREE.Color(_lc[0], _lc[1], _lc[2]);
+        }
+        if (_darkModel) {      // pièce noire : lumière d'appoint latérale + reflets pour faire ressortir le relief
+            const _fill = new THREE.DirectionalLight(0xffffff, 0.5);
+            _fill.position.set(-1, 1, 0.6);
+            viewerCamera.add(_fill);
+        }
+        const shadedMaterial = new THREE.MeshPhongMaterial({ color: _mcAttr ? 0xffffff : _baseColor, vertexColors: !!_mcAttr, specular: _darkModel ? 0x444444 : 0x111111, shininess: _darkModel ? 60 : 120, flatShading: false, side: THREE.DoubleSide });
         geometry.computeBoundingBox();
         const center = new THREE.Vector3();
         geometry.boundingBox.getCenter(center);
@@ -11223,6 +11463,8 @@ const res = await fetch(`${API}/api/settings`);
 if (res.ok) {
 const data = await res.json();
 if (select && data.default_slicer) select.value = data.default_slicer;
+const resinSel = document.getElementById('default-resin-slicer-select');
+if (resinSel && data.default_resin_slicer) resinSel.value = data.default_resin_slicer;
 if (preferredSelect && data.preferred_slicer_id) preferredSelect.value = data.preferred_slicer_id;
 if (watchInput) watchInput.value = data.slicer_profiles_watch_dir || '';
 }
@@ -11236,6 +11478,7 @@ const SLICER_NAME_LABELS = {
     prusaslicer: 'PrusaSlicer',
     superslicer: 'SuperSlicer',
     orcaslicer: 'OrcaSlicer',
+    snapmakerorca: 'Snapmaker Orca',
     bambustudio: 'Bambu Studio',
     qidistudio: 'Qidi Studio',
     cura: 'Cura',
@@ -14952,6 +15195,7 @@ async function loadSpoolmanPage() {
         if (importBtn) importBtn.style.display = '';
         const catBtn = document.getElementById('catalog-manual-spool-btn');
         if (catBtn) catBtn.style.display = '';
+        { const lb = document.getElementById('spool-labels-btn'); if (lb) lb.style.display = ''; }
         if (filtersBar) filtersBar.style.display = 'flex';
         tasks.push(loadManualSpoolInventory());
     } else {
@@ -14960,6 +15204,7 @@ async function loadSpoolmanPage() {
         if (importBtn2) importBtn2.style.display = 'none';
         const catBtn2 = document.getElementById('catalog-manual-spool-btn');
         if (catBtn2) catBtn2.style.display = 'none';
+        { const lb2 = document.getElementById('spool-labels-btn'); if (lb2) lb2.style.display = 'none'; }
         if (filtersBar) filtersBar.style.display = 'none';
         if (!url) {
             manualGrid.innerHTML = `
@@ -17537,6 +17782,13 @@ document.getElementById('default-slicer-select')?.addEventListener('change', asy
     } catch (err) { showToast(I18N.t('toast.error'), 'error'); }
 });
 
+document.getElementById('default-resin-slicer-select')?.addEventListener('change', async (e) => {
+    try {
+        await fetch(`${API}/api/settings`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ default_resin_slicer: e.target.value }) });
+        showToast(I18N.t('toast.slicer_updated'), 'success');
+    } catch (err) { showToast(I18N.t('toast.error'), 'error'); }
+});
+
 document.getElementById('preferred-slicer-select')?.addEventListener('change', async (e) => {
     try {
         await fetch(`${API}/api/settings`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ preferred_slicer_id: e.target.value }) });
@@ -17559,6 +17811,7 @@ function updateHeaderVisibilityForPage(page) {
         document.getElementById('mobile-search-toggle'),
         document.getElementById('sort-select'),
         document.querySelector('.view-modes'),
+        document.getElementById('header-filters-btn'),
         document.getElementById('refresh-files'),
         document.getElementById('select-all-btn'),
         document.querySelector('.header-library-info')
@@ -20272,7 +20525,7 @@ function _refreshHistoryDay(dayEl) {
 }
 
 // version du modèle dans la ligne d'historique + rattachement (anciennes impressions) / association d'un G-code à son modèle
-const _GCODE_EXT = ['.gcode', '.gco', '.gc', '.bgcode'];
+const _GCODE_EXT = ['.gcode', '.gco', '.gc', '.bgcode', '.goo'];
 function _historyTraceChip(entry) {
     if (!entry.trace_model) return '';
     const name = String(entry.trace_model).split('/').pop();
@@ -20742,7 +20995,7 @@ function _normalizePrintJobName(name) {
     let prev;
     do {
         prev = s;
-        s = s.replace(/\.(gcode|bgcode|gco|3mf|stl|ufp|sl1)$/, '');
+        s = s.replace(/\.(gcode|bgcode|gco|goo|3mf|stl|ufp|sl1)$/, '');
     } while (s !== prev);
     return s.replace(/[\s_\-]+/g, ' ');
 }
@@ -22712,7 +22965,7 @@ async function _loadDashboardTrash() {
         body.innerHTML = d.items.slice(0, 5).map(it => `<div class="dashboard-row"><div class="dashboard-row-body"><div class="dashboard-row-title" title="${escapeHtml(it.label)}">${escapeHtml(it.label)}</div>
                 <div class="dashboard-row-sub">${escapeHtml(_trashSub(it))}</div></div>
                 <div class="dashboard-row-meta"><button type="button" class="btn btn-ghost btn-sm" onclick="restoreTrashItem('${escapeJs(it.key)}', this)"><i class="fa-solid fa-rotate-left"></i> ${escapeHtml(I18N.t('trash.restore'))}</button></div></div>`).join('')
-            + `<div class="dashboard-trash-more">${open}</div>`;
+            + `<div class="dashboard-trash-more">${open}<button type="button" class="btn btn-ghost btn-sm dashboard-trash-empty" style="color:var(--danger);" onclick="emptyTrash()"><i class="fa-solid fa-fire"></i> ${escapeHtml(I18N.t('trash.empty_all'))}</button></div>`;
     } catch (err) {
         body.innerHTML = `<div class="dashboard-widget-empty"><i class="fa-solid fa-triangle-exclamation"></i><p>${escapeHtml(I18N.t('toast.connection_error'))}</p></div>`;
     }
@@ -23020,6 +23273,8 @@ startThumbAutoRefresh();
             const _sent = !!_sf && _sf.print_status === 'printed';
             _sl.dataset.unsend = _sent ? '1' : '';
             _sl.textContent = _sent ? I18N.t('actions.unsend_from_slicer') : I18N.t('actions.send_to_slicer');
+            const _sb = document.getElementById('ctx-sent-btn');        // « Déjà envoyé au slicer » : visible quand « Envoyer au slicer » l'est
+            if (_sb) _sb.style.display = (_sent || filePath.includes('::')) ? 'none' : '';
         }
 
         const isVirtualEntry = filePath.includes('::');
@@ -23081,6 +23336,20 @@ startThumbAutoRefresh();
                 return;
             }
             sendToSlicer(_ctxPath, _ctxName);
+        });
+        document.getElementById('ctx-sent-btn')?.addEventListener('click', async () => {
+            closeModal('modal-file-actions');
+            const path = _ctxPath;
+            try {
+                const r = await fetch(`${API}/api/print-history/sent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': (document.cookie.match(/(?:^|; )stellio_csrf=([^;]*)/) || [])[1] || '' }, body: JSON.stringify({ path }) });
+                if (!r.ok) throw new Error('http ' + r.status);
+                const f = (typeof allFiles !== 'undefined' ? allFiles : []).find(x => x.path === path);
+                if (f) f.print_status = 'printed';
+                document.querySelectorAll('.file-card').forEach(card => { if (card.dataset.path === path) card.classList.add('ps-sent'); });
+                if (typeof renderSmartCollections === 'function') renderSmartCollections();
+                if (typeof activeSmartCollection !== 'undefined' && activeSmartCollection && typeof applyFilters === 'function') applyFilters();
+                showToast(I18N.t('toast.marked_sent'), 'success');
+            } catch (err) { showToast(String(err.message || err), 'error'); }
         });
         document.getElementById('ctx-openwith-btn')?.addEventListener('click', () => {
             closeModal('modal-file-actions');
@@ -23896,7 +24165,13 @@ startThumbAutoRefresh();
 
         const weightG = _preciseEstimate?.weight_g ?? (_costMetadata.weights?.[material] ?? 0);
         const timeSeconds = _preciseEstimate?.time_seconds ?? (_costMetadata.estimated_time?.seconds ?? 0);
-        const timeFormatted = _preciseEstimate?.time_formatted ?? (_costMetadata.estimated_time?.formatted ?? '—');
+        const _fmtDur = (sec) => { const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60); return h > 0 ? `${h}h ${m}min` : `${m}min`; };
+        // La durée affichée vient toujours de la même source que celle qui sert au calcul (G-code ou slicer), jamais de la géométrie en secours
+        const timeFormatted = _preciseEstimate?.time_formatted
+            ?? (_preciseEstimate?.time_seconds > 0 ? _fmtDur(_preciseEstimate.time_seconds) : (_costMetadata.estimated_time?.formatted ?? '—'));
+        const _hasGcodeEstimate = _preciseEstimate?.source === 'gcode';
+        document.getElementById('cost-ref-printer-block')?.toggleAttribute('hidden', _hasGcodeEstimate);
+        document.getElementById('cost-slicer-settings-block')?.toggleAttribute('hidden', _hasGcodeEstimate);
         const timeHours = timeSeconds / 3600;
 
         const pricePerGram = spoolWeight > 0 ? (spoolPrice / spoolWeight) : 0;
@@ -23936,6 +24211,10 @@ startThumbAutoRefresh();
         resultsEl.innerHTML = `
             <div style="display:flex; flex-direction:column; gap:8px; background:var(--bg-card); border:1px solid var(--border); border-radius:var(--radius); padding:14px; margin-top:14px;">
                 ${preciseBadgeHtml}${preciseExtraHtml}
+                ${_hasGcodeEstimate ? '' : `<div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:calc(12px * var(--fs, 1)); color:var(--text-secondary); background:var(--bg-secondary); border:1px dashed var(--border); border-radius:var(--radius); padding:8px 10px; margin-bottom:4px;">
+                    <span style="flex:1; min-width:180px;"><i class="fa-solid fa-circle-info" style="color:var(--accent);"></i> ${escapeHtml(_t2('cost.gcode_hint', "Estimation approximative : importez le G-code de ce fichier pour obtenir une estimation précise (poids et durée réels du slicer)."))}</span>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="openFileGcodesModal(_costGcodePath(), _costGcodeName())"><i class="fa-solid fa-upload"></i> ${escapeHtml(_t2('cost.gcode_import_btn', 'Importer le G-code'))}</button>
+                </div>`}
                 <div style="display:flex; justify-content:space-between; font-size:calc(13px * var(--fs, 1)); color:var(--text-secondary);">
                     <span><i class="fa-solid fa-weight-hanging" style="width:16px;"></i> ${I18N.t('cost.estimated_weight_label', { material: material.toUpperCase() })}</span>
                     <strong style="color:var(--text-primary);">${weightG.toFixed(1)} g</strong>
@@ -24112,6 +24391,12 @@ startThumbAutoRefresh();
     }
 
     let _costCurrentFilePath = null;
+    window._costGcodePath = () => _costCurrentFilePath;
+    window._costGcodeName = () => (_costCurrentFilePath || '').split(/[\\/]/).pop();
+    // Un G-code vient d'être importé ou supprimé pour ce fichier : on recalcule l'estimation
+    document.addEventListener('stellio:file-gcodes-changed', (e) => {
+        if (_costCurrentFilePath && e.detail && e.detail.path === _costCurrentFilePath) _restartPreciseEstimate();
+    });
 
     function _t2(key, fallback, params) {
         try {
@@ -25600,14 +25885,14 @@ ${ctx.notes ? `<div class="notes">${nl(ctx.notes)}</div>` : ''}
                     <i class="fa-solid fa-cube"></i> ${escapeHtml(fileName)}
                 </p>
                 <div style="display:flex; flex-direction:column; gap:12px;">
-                    <div>
+                    <div id="cost-ref-printer-block">
                         <label style="${labelStyle}">${I18N.t('cost.printer_select_label') || 'Imprimante'}</label>
                         <select id="cost-printer-select" style="${fieldStyle}" onchange="_applyCostPrinterSelection(this.value)">
                             <option value="" ${!matchedPrinter ? 'selected' : ''}>${I18N.t('cost.printer_manual_option') || 'Personnalisée (saisie manuelle)'}</option>
                             ${printerOptions.map(p => `<option value="${p.id}" data-power="${p.power_w ?? 120}" ${matchedPrinter && p.id === matchedPrinter.id ? 'selected' : ''}>${escapeHtml(p.name)}</option>`).join('')}
                         </select>
                     </div>
-                    <div>
+                    <div id="cost-slicer-settings-block">
                         <label style="${labelStyle}">${_t2('modal.slicer_settings_label', 'Réglages du slicer')}</label>
                         <select id="cost-process-select" style="${fieldStyle}">
                             <option value="">${_t2('cost.slicer_settings_default', "Réglages par défaut de l'application")}</option>
@@ -26031,7 +26316,8 @@ function _gcodeItemHtml(g, deleteCall) {
     const chip = (icon, text) => `<span class="gcode-chip"><i class="fa-solid ${icon}"></i> ${escapeHtml(text)}</span>`;
     const m = g.meta || {};
     const chips = [
-        m.material ? chip('fa-layer-group', m.material) : '',
+        m.material ? chip('fa-layer-group', m.format === 'goo' ? I18N.t('goo.resin') : m.material) : '',
+        m.layers ? chip('fa-bars-staggered', `${m.layers} ${I18N.t('goo.layers')}`) : '',
         m.filament && m.filament !== m.material ? chip('fa-fill-drip', m.filament) : '',
         m.nozzle ? chip('fa-circle-dot', `${m.nozzle} mm`) : '',
         m.layer ? chip('fa-bars', `${m.layer} mm`) : '',
@@ -26044,7 +26330,7 @@ function _gcodeItemHtml(g, deleteCall) {
     ].join('');
     return `<div class="gcode-item" data-gid="${g.id}">
         <div class="gcode-item-head">
-            <i class="fa-solid fa-file-code"></i>
+            ${m.format === 'goo' && m.has_preview ? `<img class="gcode-thumb" src="${API}/api/projects/gcodes/${g.id}/preview" loading="lazy" alt="">` : '<i class="fa-solid fa-file-code"></i>'}
             <span class="gcode-item-name" title="${escapeHtml(g.name)}">${escapeHtml(g.name)}</span>
             <span class="gcode-item-size">${escapeHtml(formatSize(g.size || 0))}</span>
             <button type="button" class="dv-btn" onclick="openProjectGcodeInSlicer(${g.id}, event)" title="${escapeHtml(I18N.t('projects.gcode_open_slicer'))}"><i class="fa-solid fa-paper-plane"></i></button>
@@ -26103,7 +26389,7 @@ function _projectGcodeSectionHtml(projectId, gcodes) {
         <h4 class="gcode-archive-title"><i class="fa-solid fa-box-archive"></i> ${escapeHtml(I18N.t('projects.gcode_title'))}</h4>
         <p class="gcode-archive-hint">${escapeHtml(I18N.t('projects.gcode_hint'))}</p>
         ${items || `<p style="color:var(--text-muted); font-size:calc(13px * var(--fs, 1)); margin:8px 0;">${escapeHtml(I18N.t('projects.gcode_empty'))}</p>`}
-        <input type="file" id="project-gcode-input" accept=".gcode,.gco,.gc,.bgcode" multiple style="display:none" onchange="uploadProjectGcodes(${projectId}, this)">
+        <input type="file" id="project-gcode-input" accept=".gcode,.gco,.gc,.bgcode,.goo" multiple style="display:none" onchange="uploadProjectGcodes(${projectId}, this)">
         <button class="btn btn-ghost" style="width:100%; margin-top:10px;" onclick="document.getElementById('project-gcode-input').click()">
             <i class="fa-solid fa-plus"></i> ${escapeHtml(I18N.t('projects.gcode_add'))}
         </button>
@@ -26116,7 +26402,7 @@ window.uploadProjectGcodes = async function (projectId, input) {
     if (!files.length) return;
     let ok = 0;
     for (const f of files) {
-        if (!/\.(gcode|gco|gc|bgcode)$/i.test(f.name)) { showToast(I18N.t('projects.gcode_bad_ext'), 'error'); continue; }
+        if (!/\.(gcode|gco|gc|bgcode|goo)$/i.test(f.name)) { showToast(I18N.t('projects.gcode_bad_ext'), 'error'); continue; }
         showToast(`${I18N.t('projects.gcode_uploading')} ${f.name}`, 'info');
         const fd = new FormData();
         fd.append('file', f);
@@ -26165,7 +26451,7 @@ async function _renderFileGcodes() {
     body.innerHTML = `<div class="gcode-archive" style="margin-top:0; padding-top:0; border-top:0;">
         <p class="gcode-archive-hint">${escapeHtml(I18N.t('projects.gcode_file_hint'))}</p>
         ${list.map(g => _gcodeItemHtml(g, `deleteFileGcode(${g.id})`)).join('') || `<p style="color:var(--text-muted); font-size:calc(13px * var(--fs, 1)); margin:8px 0;">${escapeHtml(I18N.t('projects.gcode_file_empty'))}</p>`}
-        <input type="file" id="file-gcode-input" accept=".gcode,.gco,.gc,.bgcode" multiple style="display:none" onchange="uploadFileGcodes(this)">
+        <input type="file" id="file-gcode-input" accept=".gcode,.gco,.gc,.bgcode,.goo" multiple style="display:none" onchange="uploadFileGcodes(this)">
         <button class="btn btn-primary" style="width:100%; margin-top:10px;" onclick="document.getElementById('file-gcode-input').click()">
             <i class="fa-solid fa-upload"></i> ${escapeHtml(I18N.t('projects.gcode_upload'))}
         </button>
@@ -26177,7 +26463,7 @@ window.uploadFileGcodes = async function (input) {
     input.value = '';
     let ok = 0;
     for (const f of files) {
-        if (!/\.(gcode|gco|gc|bgcode)$/i.test(f.name)) { showToast(I18N.t('projects.gcode_bad_ext'), 'error'); continue; }
+        if (!/\.(gcode|gco|gc|bgcode|goo)$/i.test(f.name)) { showToast(I18N.t('projects.gcode_bad_ext'), 'error'); continue; }
         showToast(`${I18N.t('projects.gcode_uploading')} ${f.name}`, 'info');
         const fd = new FormData();
         fd.append('file', f);
@@ -26190,6 +26476,7 @@ window.uploadFileGcodes = async function (input) {
     }
     if (ok) showToast(I18N.t('projects.gcode_added'), 'success');
     await _renderFileGcodes();
+    if (ok) document.dispatchEvent(new CustomEvent('stellio:file-gcodes-changed', { detail: { path: _fileGcodePath } }));
 };
 
 window.deleteFileGcode = async function (gid) {
@@ -26198,6 +26485,7 @@ window.deleteFileGcode = async function (gid) {
     try {
         await fetch(`${API}/api/projects/gcodes/${gid}`, { method: 'DELETE' });
         await _renderFileGcodes();
+        document.dispatchEvent(new CustomEvent('stellio:file-gcodes-changed', { detail: { path: _fileGcodePath } }));
     } catch (err) { showToast(I18N.t('toast.connection_error'), 'error'); }
 };
 
@@ -28741,7 +29029,7 @@ function _initLicenseBadge() {
 // ---- Profils d'usage (1.2.3) : Maker / Atelier / Tout — préréglages de la barre latérale et de l'accueil
 const USAGE_PROFILES = {
     maker: {
-        navHidden: ['duplicates', 'suite-diff', 'suite-similar', 'suite-licenses', 'suite-part', 'suite-compat', 'suite-check', 'suite-plate', 'suite-sync', 'suite-jobs', 'suite-db', 'suite-admin', 'timelapses', 'print-queue', 'resin', 'spoolman', 'repair', 'converter', 'filters'],
+        navHidden: ['duplicates', 'suite-diff', 'suite-similar', 'suite-licenses', 'suite-part', 'suite-compat', 'suite-check', 'suite-plate', 'suite-sync', 'suite-jobs', 'suite-db', 'suite-admin', 'timelapses', 'print-queue', 'resin', 'spoolman', 'repair', 'converter'],
         widgetsHidden: ['cameras', 'restock', 'mqtt', 'quotes', 'instances', 'accounts', 'queue', 'issues', 'health', 'trash', 'backups', 'gcodes', 'suggestions', 'changelog', 'timelapses', 'projects_done', 'printed']
     },
     workshop: {
@@ -28780,7 +29068,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 <div class="usage-profile-banner-actions">
                     <button type="button" class="btn btn-sm" data-usage-profile="maker"><i class="fa-solid fa-user"></i> ${I18N.t('settings.profile_maker')}</button>
                     <button type="button" class="btn btn-sm" data-usage-profile="workshop"><i class="fa-solid fa-industry"></i> ${I18N.t('settings.profile_workshop')}</button>
-                    <button type="button" class="btn btn-ghost btn-sm" data-usage-profile="all"><i class="fa-solid fa-border-all"></i> ${I18N.t('settings.profile_all')}</button>
+                    <button type="button" class="btn btn-sm" data-usage-profile="all"><i class="fa-solid fa-border-all"></i> ${I18N.t('settings.profile_all')}</button>
                 </div>`;
             grid.parentNode.insertBefore(box, grid);
         } catch (_) {}
@@ -28794,3 +29082,665 @@ document.addEventListener('visibilitychange', () => {
     try { if (typeof printerPollingInterval !== 'undefined' && printerPollingInterval && typeof refreshAllPrinters === 'function') refreshAllPrinters(); } catch (e) {}
     try { if (typeof _notifPollInterval !== 'undefined' && _notifPollInterval && typeof loadNotifications === 'function') loadNotifications(); } catch (e) {}
 });
+
+
+// ── 1.3.1 : liens reçus de l'extension navigateur (fenêtre Télécharger) et liens des étiquettes QR (#spool-N, #part-N) ──
+(function () {
+    const tr = (k, fb) => { try { const v = I18N.t(k); return v && v !== k ? v : fb; } catch (_) { return fb; } };
+    let _inboxSig = '', _inboxTimer = null, _badgeTimer = null;
+    function setBadge(n) {   // nombre de liens en attente sur le bouton « Télécharger » (barre latérale et barre du bas)
+        ['download-count', 'download-count-bottom'].forEach((id) => { const b = document.getElementById(id); if (b) { b.textContent = n > 99 ? '99+' : String(n); b.style.display = n > 0 ? '' : 'none'; b.title = n > 0 ? tr('inbox.badge_title', 'Liens en attente') : ''; } });
+    }
+    async function refreshBadge() {
+        if (document.visibilityState === 'hidden') return;
+        try { const r = await fetch('/api/imports/count'); if (r.ok) setBadge((await r.json()).count || 0); } catch (_) {}
+    }
+    function modalOpen() { const m = document.getElementById('modal-download'); return !!m && !m.classList.contains('hidden'); }
+    function startBadge() {
+        if (_badgeTimer) return;
+        refreshBadge(); _badgeTimer = setInterval(() => { if (!modalOpen()) refreshBadge(); }, 5000);
+        const wake = () => { if (document.visibilityState === 'hidden') return; if (modalOpen()) renderInbox(false); else refreshBadge(); };
+        document.addEventListener('visibilitychange', wake); window.addEventListener('focus', wake);   // retour depuis le navigateur : mise à jour immédiate
+    }
+    window.addEventListener('load', () => setTimeout(startBadge, 2500));
+    async function renderInbox(force) {
+        const box = document.getElementById('download-inbox'); if (!box) return;
+        let list = [];
+        try { const r = await fetch('/api/imports'); if (r.ok) list = (await r.json()).imports || []; } catch (_) { return; }
+        setBadge(list.length);
+        const sig = list.map((x) => x.id).join(',');
+        if (!force && sig === _inboxSig) return;   // rien de nouveau : on ne touche pas à l'affichage (position de défilement conservée)
+        _inboxSig = sig;
+        const prev = box.querySelector('.download-inbox-list'), keep = prev ? prev.scrollTop : 0;
+        box.style.display = list.length ? '' : 'none';
+        box.textContent = '';
+        if (!list.length) return;
+        const csrf = () => (document.cookie.match(/stellio_csrf=([^;]+)/) || [])[1] || '';
+        const dismiss = async (it, row) => {
+            try { await fetch('/api/imports/' + it.id + '/dismiss', {method: 'POST', headers: {'X-CSRF-Token': csrf()}}); } catch (_) {}
+            row.remove(); _inboxSig = '';
+            const left = box.querySelectorAll('.download-inbox-row').length; setBadge(left);
+            if (!left) box.style.display = 'none'; else box.querySelector('.download-inbox-title').textContent = tr('inbox.title', 'Liens reçus de l\'extension') + ' (' + left + ')';
+        };
+        const h = document.createElement('div'); h.className = 'download-inbox-title'; h.textContent = tr('inbox.title', 'Liens reçus de l\'extension') + ' (' + list.length + ')'; box.appendChild(h);
+        const wrap = document.createElement('div'); wrap.className = 'download-inbox-list'; box.appendChild(wrap);   // ~3,5 lignes visibles, le reste défile
+        list.forEach((it) => {
+            const row = document.createElement('div'); row.className = 'download-inbox-row';
+            const a = document.createElement('span'); a.className = 'download-inbox-url'; a.textContent = (it.title ? it.title + ' — ' : '') + it.source; a.title = it.url;
+            const use = document.createElement('button'); use.type = 'button'; use.className = 'btn btn-sm'; use.textContent = tr('inbox.use', 'Utiliser');
+            use.onclick = async () => {
+                const inp = document.getElementById('download-url'); if (inp) { inp.value = it.url; inp.dispatchEvent(new Event('input', {bubbles: true})); }
+                await dismiss(it, row);
+            };
+            const no = document.createElement('button'); no.type = 'button'; no.className = 'btn btn-sm download-inbox-cancel'; no.title = tr('inbox.cancel', 'Annuler'); no.setAttribute('aria-label', tr('inbox.cancel', 'Annuler'));
+            no.innerHTML = '<i class="fa-solid fa-xmark"></i>'; no.onclick = () => dismiss(it, row);
+            row.append(a, use, no); wrap.appendChild(row);
+        });
+        wrap.scrollTop = keep;
+    }
+    function watchInbox() {   // la fenêtre Télécharger reste ouverte : les liens envoyés depuis le navigateur apparaissent seuls
+        if (_inboxTimer) clearInterval(_inboxTimer);
+        _inboxTimer = setInterval(() => {
+            const m = document.getElementById('modal-download');
+            if (!m || m.classList.contains('hidden')) { clearInterval(_inboxTimer); _inboxTimer = null; return; }
+            renderInbox(false);
+        }, 1500);
+    }
+    let _extWatch = null;
+    function startExtWatch(panel) {   // ferme le panneau d'installation dès que l'extension a servi (premier test ou premier envoi), et prévient
+        if (_extWatch) clearInterval(_extWatch);
+        const t0 = Date.now();
+        _extWatch = setInterval(async () => {
+            if (Date.now() - t0 > 600000 || !panel.isConnected || panel.style.display === 'none') { clearInterval(_extWatch); _extWatch = null; return; }
+            try {
+                const j = await (await fetch('/api/browser-extension/status')).json();
+                if (j && j.connected) {
+                    clearInterval(_extWatch); _extWatch = null; panel.style.display = 'none'; panel.textContent = '';
+                    try { showToast(tr('ext.connected', 'Extension connectée à Stellio. Adresse et jeton : Réglages › Extension navigateur.'), 'success'); } catch (_) {}
+                    if (window.StellioExt && document.getElementById('ext-settings-box')) StellioExt.load();
+                }
+            } catch (_) { /* on réessaie au prochain tour */ }
+        }, 3000);
+    }
+    window.installBrowserExtension = async function (manual) {
+        const btn = document.getElementById('ext-install-btn'), out = document.getElementById('ext-install-result'); if (!btn || !out) return;
+        const browser = document.getElementById('ext-browser')?.value || 'chrome';
+        btn.disabled = true; out.style.display = ''; out.textContent = tr('ext.preparing', 'Préparation…');
+        const li = (t) => { const e = document.createElement('li'); e.textContent = t; return e; };
+        const copyRow = (label, value) => {
+            const row = document.createElement('div'); row.className = 'ext-copy';
+            const lb = document.createElement('span'); lb.textContent = label;
+            const inp = document.createElement('input'); inp.type = 'text'; inp.readOnly = true; inp.value = value; inp.onfocus = () => inp.select();
+            const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-sm'; b.textContent = tr('ext.copy', 'Copier');
+            b.onclick = async () => { try { await navigator.clipboard.writeText(value); } catch (_) { inp.select(); } b.textContent = tr('ext.copied', 'Copié'); setTimeout(() => { b.textContent = tr('ext.copy', 'Copier'); }, 1500); };
+            row.append(lb, inp, b); return row;
+        };
+        try {
+            const r = await fetch('/api/browser-extension/setup', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF-Token': (document.cookie.match(/stellio_csrf=([^;]+)/) || [])[1] || ''},
+                body: JSON.stringify({browser, base_url: location.origin, manual: manual === true})});
+            const j = await r.json().catch(() => ({}));
+            if (!r.ok || !j.success) { out.textContent = j.error || tr('ext.error', 'Préparation impossible'); return; }
+            out.textContent = ''; startExtWatch(out);
+            const head = document.createElement('div'); const ol = document.createElement('ol');
+            if (j.store) {
+                head.textContent = tr('ext.store_ready', 'Extension disponible sur la boutique de votre navigateur.'); out.appendChild(head);
+                const a = document.createElement('a'); a.href = j.store_url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = tr('ext.store_open', 'Ouvrir la fiche de l\'extension');
+                const l1 = li(j.opened_browser ? tr('ext.store_opened', 'La fiche s\'est ouverte dans le navigateur : cliquez « Ajouter ». ') : tr('ext.store_add', 'Ajoutez l\'extension depuis sa fiche : ')); l1.appendChild(a);
+                ol.append(l1, li(tr('ext.store_paste', 'Ouvrez l\'extension, déroulez « Réglages », collez l\'adresse et le jeton ci-dessous, puis « Enregistrer ».')));
+                out.appendChild(ol); out.appendChild(copyRow(tr('ext.store_address', 'Adresse'), j.base_url)); out.appendChild(copyRow(tr('ext.store_token', 'Jeton'), j.token));
+                const n = document.createElement('div'); n.className = 'ext-path'; n.textContent = tr('ext.store_once', 'Le jeton n\'est affiché qu\'une fois ; un nouveau clic en crée un autre et révoque celui-ci.'); out.appendChild(n);
+                const m = document.createElement('a'); m.href = '#'; m.className = 'ext-path'; m.textContent = tr('ext.manual', 'Installer à la main depuis un dossier'); m.onclick = (e) => { e.preventDefault(); window.installBrowserExtension(true); }; out.appendChild(m);
+                return;
+            }
+            const dev = browser === 'firefox' ? tr('ext.step_firefox', 'Cliquez « Charger un module complémentaire temporaire » et choisissez manifest.json dans le dossier.')
+                : tr('ext.step_chrome', 'Activez « Mode développeur », cliquez « Charger l\'extension non empaquetée » et choisissez le dossier.');
+            head.textContent = tr('ext.ready', 'Extension prête : adresse et jeton déjà réglés.'); out.appendChild(head);
+            if (j.local) {
+                ol.append(li(j.opened_browser ? tr('ext.step_opened', 'La page des extensions s\'est ouverte dans le navigateur.') : tr('ext.step_open_manual', 'Ouvrez la page des extensions : ') + j.extensions_url));
+                ol.append(li(dev));
+                const p = document.createElement('div'); p.className = 'ext-path'; p.textContent = j.folder; ol.append(li(tr('ext.step_folder', 'Dossier de l\'extension :'))); ol.lastChild.appendChild(p);
+            } else {
+                const a = document.createElement('a'); a.href = j.zip_url; a.textContent = tr('ext.zip', 'Télécharger l\'extension (.zip)');
+                const l1 = li(''); l1.appendChild(a); ol.append(l1, li(tr('ext.step_unzip', 'Décompressez le .zip, puis ouvrez la page des extensions : ') + j.extensions_url), li(dev));
+            }
+            out.appendChild(ol);
+            if (j.token) {   // secours : si le préréglage n'est pas lu par le navigateur, on peut tout coller à la main
+                const fb = document.createElement('div'); fb.className = 'ext-path'; fb.textContent = tr('ext.fallback', "Si l'extension s'ouvre vide, collez ces deux valeurs dans « Réglages » puis « Enregistrer » :"); out.appendChild(fb);
+                out.appendChild(copyRow(tr('ext.store_address', 'Adresse'), j.base_url)); out.appendChild(copyRow(tr('ext.store_token', 'Jeton'), j.token));
+            }
+            const note = document.createElement('div'); note.className = 'ext-path'; note.textContent = tr('ext.note', 'Le navigateur exige ce dernier clic : aucune installation silencieuse n\'est possible.'); out.appendChild(note);
+        } catch (_) { out.textContent = tr('ext.error', 'Préparation impossible'); }
+        finally { btn.disabled = false; }
+    };
+    const orig = window.openDownloadModal;
+    if (typeof orig === 'function' && !orig.__inbox) {
+        window.openDownloadModal = function () { const r = orig.apply(this, arguments); _inboxSig = ''; renderInbox(true); watchInbox(); return r; };
+        window.openDownloadModal.__inbox = true;
+    }
+    function followLabelLink() {
+        const m = /^#(spool|part)-(\d+)$/.exec(location.hash || ''); if (!m) return;
+        const nav = m[1] === 'spool' ? '.nav-btn[data-page="spoolman"], .nav-btn[data-nav-id="spoolman"]' : '.nav-btn[data-page="management"]';
+        const b = document.querySelector(nav); if (b) b.click();
+        if (m[1] === 'part') setTimeout(() => { try { document.querySelector('#page-management [data-tab="stock"]')?.click(); } catch (_) {} }, 600);
+        try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {}
+    }
+    window.addEventListener('load', () => setTimeout(followLabelLink, 1800));
+})();
+
+
+// ── 1.3.1 : tranchage sur le serveur (service orcaslicer-headless, voir docs/INTEGRATIONS-1.3.1.md) ──
+window.StellioServerSlice = (function () {
+    const tr = (k, fb) => { try { const v = I18N.t(k); return v && v !== k ? v : fb; } catch (_) { return fb; } };
+    const csrf = () => (document.cookie.match(/stellio_csrf=([^;]+)/) || [])[1] || '';
+    let _avail = null;
+    async function available() {
+        if (_avail !== null) return _avail;
+        try { const r = await fetch('/api/slicer/status'); const j = r.ok ? await r.json() : {}; _avail = !!(j.service && j.service_ok); } catch (_) { _avail = false; }
+        return _avail;
+    }
+    const list = (j) => { const x = j && j.profiles; return Array.isArray(x) ? x : (x && (x.profiles || x.items)) || []; };
+    const pid = (p) => String(p.setting_id || p.id || p.name || '');
+    const fill = (sel, items, withNone) => {
+        sel.textContent = '';
+        if (withNone) sel.appendChild(new Option('—', ''));
+        items.forEach((p) => sel.appendChild(new Option(String(p.name || pid(p)), pid(p))));
+    };
+    async function get(kind, machine) {
+        const r = await fetch('/api/slicer/profiles/' + kind + (machine ? '?machine=' + encodeURIComponent(machine) : ''));
+        return r.ok ? list(await r.json()) : [];
+    }
+    function open(path, name) {
+        const ov = document.createElement('div'); ov.className = 'modal-overlay active'; ov.id = 'modal-server-slice';
+        const box = document.createElement('div'); box.className = 'modal'; box.style.maxWidth = '460px';
+        const h = document.createElement('h3'); h.textContent = tr('serverslice.title', 'Trancher sur le serveur') + ' — ' + name;
+        const mk = (label) => { const l = document.createElement('label'); l.className = 'mg-field'; const sp = document.createElement('span'); sp.textContent = label; const s = document.createElement('select'); s.style.width = '100%'; l.append(sp, s); box.appendChild(l); return s; };
+        box.appendChild(h);
+        const mach = mk(tr('serverslice.machine', 'Imprimante')), proc = mk(tr('serverslice.process', 'Profil de tranchage')), fil = mk(tr('serverslice.filament', 'Filament'));
+        const out = document.createElement('p'); out.setAttribute('role', 'status'); out.style.minHeight = '1.4em';
+        const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;justify-content:flex-end';
+        const close = document.createElement('button'); close.type = 'button'; close.className = 'btn btn-ghost btn-sm'; close.textContent = tr('common.close', 'Fermer'); close.onclick = () => ov.remove();
+        const go = document.createElement('button'); go.type = 'button'; go.className = 'btn btn-primary btn-sm'; go.id = 'server-slice-go'; go.textContent = tr('serverslice.go', 'Trancher'); go.disabled = true;
+        row.append(close, go); box.append(out, row); ov.appendChild(box); document.body.appendChild(ov);
+        const reload = async () => {
+            const m = mach.value; go.disabled = true;
+            const [p, f] = await Promise.all([get('processes', m), get('filaments', m)]);
+            fill(proc, p); fill(fil, f); go.disabled = !(m && proc.value && fil.value);
+        };
+        mach.addEventListener('change', reload); proc.addEventListener('change', reload.length ? () => { go.disabled = !(mach.value && proc.value && fil.value); } : null); fil.addEventListener('change', () => { go.disabled = !(mach.value && proc.value && fil.value); });
+        get('machines').then((m) => { fill(mach, m, true); if (!m.length) out.textContent = tr('serverslice.none', 'Le service ne propose aucune imprimante.'); });
+        go.onclick = async () => {
+            go.disabled = true; out.textContent = tr('serverslice.running', 'Tranchage en cours…');
+            let j = {};
+            try { const r = await fetch('/api/slicer/slice', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF-Token': csrf()}, body: JSON.stringify({path, machine_id: mach.value, process_id: proc.value, filament_ids: [fil.value]})}); j = await r.json(); } catch (_) {}
+            if (!j.job) { out.textContent = j.error || tr('serverslice.failed', 'Échec du tranchage'); go.disabled = false; return; }
+            for (let i = 0; i < 900 && document.body.contains(ov); i++) {
+                await new Promise((r) => setTimeout(r, 2000));
+                let s = {}; try { s = await (await fetch('/api/slicer/jobs/' + j.job)).json(); } catch (_) { continue; }
+                if (s.status === 'done') {
+                    out.textContent = ''; const a = document.createElement('a'); a.className = 'btn btn-primary btn-sm'; a.href = '/api/slicer/jobs/' + j.job + '/gcode'; a.textContent = tr('serverslice.download', 'Télécharger') + ' ' + (s.outputs && s.outputs[0] || ''); out.appendChild(a); go.disabled = false; return;
+                }
+                if (s.status === 'failed') { out.textContent = tr('serverslice.failed', 'Échec du tranchage') + (s.log ? ' — ' + s.log : ''); go.disabled = false; return; }
+            }
+        };
+    }
+    return {available, open};
+})();
+
+
+// ── Étiquettes QR : fenêtre modifiable et imprimable (imprimante d'étiquettes) — remplace l'ouverture d'une page du navigateur, bloquée sur Windows ──
+(function () {
+    const tr = (k, fb) => { try { const v = I18N.t(k); return v && v !== k ? v : fb; } catch (_) { return fb; } };
+    const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+    const st = {kind: 'spools', data: null, base: ''};
+    function ensureModal() {
+        let m = document.getElementById('modal-labels'); if (m) return m;
+        m = document.createElement('div'); m.id = 'modal-labels'; m.className = 'modal hidden';
+        m.innerHTML = '<div class="modal-content"><div class="modal-header"><h3><i class="fa-solid fa-qrcode"></i> <span id="lbl-title"></span></h3>'
+            + '<button class="modal-close" id="lbl-close" aria-label="Fermer">&times;</button></div><div class="modal-body">'
+            + '<div class="lbl-bar"><label>' + esc(tr('labels.size', 'Format')) + ' <select id="lbl-size"></select></label>'
+            + '<label>' + esc(tr('labels.mode', 'Impression')) + ' <select id="lbl-mode"><option value="roll">' + esc(tr('labels.mode_roll', 'Rouleau : une étiquette par page')) + '</option><option value="sheet">' + esc(tr('labels.mode_sheet', 'Planche A4')) + '</option></select></label>'
+            + '<label>' + esc(tr('labels.copies', 'Exemplaires')) + ' <input id="lbl-copies" type="number" min="1" max="50" value="1" style="width:60px"></label></div>'
+            + '<div class="lbl-bar"><label style="flex:1 1 260px">' + esc(tr('labels.base', 'Adresse encodée dans le QR')) + ' <input id="lbl-base" type="text" style="width:100%"></label></div>'
+            + '<p class="lbl-hint">' + esc(tr('labels.hint_edit', 'Cliquez sur un texte pour le modifier. Décochez les étiquettes à ne pas imprimer.')) + '</p>'
+            + '<div id="lbl-grid" class="lbl-grid"></div>'
+            + '<div class="modal-footer" style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button type="button" class="btn btn-ghost" id="lbl-cancel">' + esc(tr('actions.cancel', 'Annuler')) + '</button>'
+            + '<button type="button" class="btn btn-primary" id="lbl-print"><i class="fa-solid fa-print"></i> ' + esc(tr('labels.print', 'Imprimer')) + '</button></div></div></div>';
+        document.body.appendChild(m);
+        const close = () => closeModal('modal-labels');
+        m.querySelector('#lbl-close').onclick = close; m.querySelector('#lbl-cancel').onclick = close;
+        m.querySelector('#lbl-size').onchange = render;
+        m.querySelector('#lbl-print').onclick = printLabels;
+        let t = null; m.querySelector('#lbl-base').oninput = (e) => { clearTimeout(t); t = setTimeout(() => load(e.target.value.trim()), 600); };
+        return m;
+    }
+    function dims() { const sz = document.getElementById('lbl-size').value; return (st.data.sizes[sz] || [50, 30]); }
+    function render() {
+        const grid = document.getElementById('lbl-grid'); if (!st.data) return;
+        const [w, h] = dims(); const keep = {};
+        grid.querySelectorAll('.lbl-item').forEach((e) => { keep[e.dataset.id] = {on: e.querySelector('input[type=checkbox]').checked, lines: [...e.querySelectorAll('.lbl-line')].map((x) => x.textContent)}; });
+        grid.textContent = '';
+        if (!st.data.items.length) { grid.textContent = tr('labels.empty', 'Aucune étiquette à imprimer.'); return; }
+        st.data.items.forEach((it) => {
+            const k = keep[it.id], lines = k ? k.lines : it.lines;
+            const d = document.createElement('div'); d.className = 'lbl-item'; d.dataset.id = it.id;
+            d.innerHTML = '<input type="checkbox" ' + (k && !k.on ? '' : 'checked') + ' aria-label="' + esc(tr('labels.print', 'Imprimer')) + '">'
+                + '<div class="lbl-card" style="width:' + (w * 3.78) + 'px;height:' + (h * 3.78) + 'px"><img src="' + it.qr_img + '" alt="QR" style="height:' + ((h - 4) * 3.78) + 'px;width:' + ((h - 4) * 3.78) + 'px">'
+                + '<div class="lbl-txt">' + lines.map((t, n) => '<div class="lbl-line' + (n === 0 ? ' l0' : '') + '" contenteditable="true" spellcheck="false">' + (n === 0 && it.color ? '<i class="sw" style="background:' + esc(it.color) + '"></i>' : '') + esc(t) + '</div>').join('') + '</div></div>';
+            grid.appendChild(d);
+        });
+    }
+    function lineText(el) { return [...el.childNodes].filter((n) => n.nodeType === 3 || (n.nodeType === 1 && n.tagName !== 'I')).map((n) => n.textContent).join(''); }
+    function printLabels() {
+        if (!st.data) return;
+        const [w, h] = dims(), mode = document.getElementById('lbl-mode').value, copies = Math.max(1, Math.min(50, parseInt(document.getElementById('lbl-copies').value, 10) || 1));
+        const cells = [];
+        document.querySelectorAll('#lbl-grid .lbl-item').forEach((e) => {
+            if (!e.querySelector('input[type=checkbox]').checked) return;
+            const it = st.data.items.find((x) => String(x.id) === e.dataset.id); if (!it) return;
+            const lines = [...e.querySelectorAll('.lbl-line')].map((x, n) => '<div class="l' + (n === 0 ? '0' : '1') + '">' + (n === 0 && it.color ? '<i class="sw" style="background:' + esc(it.color) + '"></i>' : '') + esc(lineText(x)) + '</div>').join('');
+            const cell = '<div class="lab"><img src="' + it.qr_img + '" alt="QR"><div class="txt">' + lines + '</div></div>';
+            for (let i = 0; i < copies; i++) cells.push(cell);
+        });
+        if (!cells.length) { showToast(tr('labels.none_selected', 'Aucune étiquette cochée'), 'warning'); return; }
+        const fs = Math.max(7, Math.min(11, Math.floor(h / 3)));
+        const css = (mode === 'roll' ? '@page{size:' + w + 'mm ' + h + 'mm;margin:0}.lab{break-after:page;page-break-after:always}.lab:last-child{break-after:auto;page-break-after:auto}' : '@page{margin:6mm}.sheet{display:flex;flex-wrap:wrap;gap:2mm}.lab{border:.2mm dashed #999}')
+            + 'body{margin:0;font:12px system-ui,sans-serif}.lab{box-sizing:border-box;width:' + w + 'mm;height:' + h + 'mm;display:flex;gap:2mm;padding:1.5mm;align-items:center;overflow:hidden;break-inside:avoid}'
+            + '.lab img{height:' + (h - 4) + 'mm;width:' + (h - 4) + 'mm}.txt{min-width:0;font-size:' + fs + 'px;line-height:1.2}.l0{font-weight:700;word-break:break-word}.sw{display:inline-block;width:2.5mm;height:2.5mm;border-radius:50%;margin-right:1mm;border:.1mm solid #333}';
+        const html = '<!doctype html><html><head><meta charset="utf-8"><title>' + esc(document.getElementById('lbl-title').textContent) + '</title><style>' + css + '</style></head><body><div class="sheet">' + cells.join('') + '</div></body></html>';
+        const old = document.getElementById('lbl-print-frame'); if (old) old.remove();
+        const f = document.createElement('iframe'); f.id = 'lbl-print-frame'; f.setAttribute('aria-hidden', 'true');
+        f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+        f.onload = () => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (_) { showToast(tr('labels.print_failed', 'Impression impossible depuis cette fenêtre'), 'error'); } };
+        f.srcdoc = html; document.body.appendChild(f);
+    }
+    async function load(base) {
+        const g = document.getElementById('lbl-grid'); if (!st.data) g.textContent = '…';
+        try {
+            const q = '/api/labels/data?kind=' + st.kind + (base ? '&base=' + encodeURIComponent(base) : '');
+            const r = await fetch(q); const j = await r.json().catch(() => ({}));
+            if (!r.ok) { if (!st.data) g.textContent = j.error || ''; return; }
+            const first = !st.data; st.data = j;
+            const sel = document.getElementById('lbl-size');
+            if (first) { sel.innerHTML = Object.entries(j.sizes).map(([k, v]) => '<option value="' + esc(k) + '">' + v[0] + ' × ' + v[1] + ' mm</option>').join(''); try { sel.value = localStorage.getItem('stellio_label_size') || sel.value; } catch (_) {} document.getElementById('lbl-base').value = j.base; }
+            render();
+        } catch (_) { if (!st.data) g.textContent = tr('ext.error', 'Chargement impossible'); }
+    }
+    window.openLabelsModal = function (kind) {
+        st.kind = kind === 'parts' ? 'parts' : 'spools'; st.data = null;
+        const m = ensureModal();
+        document.getElementById('lbl-title').textContent = st.kind === 'parts' ? tr('labels.parts_title', 'Étiquettes QR — pièces') : tr('labels.spools_title', 'Étiquettes QR — bobines');
+        document.getElementById('lbl-grid').textContent = '';
+        document.getElementById('lbl-size').onchange = () => { try { localStorage.setItem('stellio_label_size', document.getElementById('lbl-size').value); } catch (_) {} render(); };
+        openModal('modal-labels'); load(location.origin);
+    };
+})();
+
+
+// ── Réglages › Extension navigateur : état de l'extension, adresse et jeton masqués (affichés ou copiés à la demande) ──
+window.StellioExt = (function () {
+    const tr = (k, fb) => { try { const v = I18N.t(k); return v && v !== k ? v : fb; } catch (_) { return fb; } };
+    const csrf = () => (document.cookie.match(/stellio_csrf=([^;]+)/) || [])[1] || '';
+    const post = (u, body) => fetch(u, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF-Token': csrf()}, body: JSON.stringify(body || {})});
+    async function secret(field) { const r = await post('/api/browser-extension/reveal'); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || ''); return j[field]; }
+    function row(label, field) {
+        const d = document.createElement('div'); d.className = 'ext-copy';
+        const lb = document.createElement('span'); lb.textContent = label;
+        const inp = document.createElement('input'); inp.type = 'password'; inp.readOnly = true; inp.value = '••••••••••••'; inp.autocomplete = 'off';
+        let shown = false;
+        const eye = document.createElement('button'); eye.type = 'button'; eye.className = 'btn btn-sm'; eye.setAttribute('aria-label', tr('ext.show', 'Afficher')); eye.innerHTML = '<i class="fa-solid fa-eye"></i>';
+        const hide = () => { shown = false; inp.type = 'password'; inp.value = '••••••••••••'; eye.innerHTML = '<i class="fa-solid fa-eye"></i>'; };
+        eye.onclick = async () => {
+            if (shown) return hide();
+            try { inp.value = await secret(field); inp.type = 'text'; shown = true; eye.innerHTML = '<i class="fa-solid fa-eye-slash"></i>'; setTimeout(hide, 30000); } catch (e) { showToast(e.message || tr('ext.error', 'Préparation impossible'), 'error'); }
+        };
+        const cp = document.createElement('button'); cp.type = 'button'; cp.className = 'btn btn-sm'; cp.textContent = tr('ext.copy', 'Copier');
+        cp.onclick = async () => { try { const v = await secret(field); try { await navigator.clipboard.writeText(v); } catch (_) { inp.type = 'text'; inp.value = v; inp.select(); } cp.textContent = tr('ext.copied', 'Copié'); setTimeout(() => { cp.textContent = tr('ext.copy', 'Copier'); }, 1500); } catch (e) { showToast(e.message || '', 'error'); } };
+        d.append(lb, inp, eye, cp); return d;
+    }
+    async function load() {
+        const box = document.getElementById('ext-settings-box'); if (!box) return;
+        let j = {}; try { j = await (await fetch('/api/browser-extension/status')).json(); } catch (_) { box.textContent = tr('ext.error', 'Préparation impossible'); return; }
+        box.textContent = '';
+        const st = document.createElement('p'); st.className = 'settings-hint';
+        if (!j.configured) { st.textContent = tr('ext.none', 'Aucune extension configurée : utilisez « Installer l\'extension navigateur » dans la fenêtre Télécharger.'); box.appendChild(st); return; }
+        st.textContent = j.connected ? tr('ext.status_connected', 'Extension connectée') + (j.last_used_at ? ' — ' + tr('ext.last_use', 'dernière utilisation') + ' ' + new Date(j.last_used_at * 1000).toLocaleString() : '')
+            : tr('ext.status_waiting', 'En attente de la première utilisation de l\'extension');
+        box.appendChild(st);
+        box.appendChild(row(tr('ext.store_address', 'Adresse'), 'base_url')); box.appendChild(row(tr('ext.store_token', 'Jeton'), 'token'));
+        const bar = document.createElement('div'); bar.className = 'ext-copy';
+        const rg = document.createElement('button'); rg.type = 'button'; rg.className = 'btn btn-sm'; rg.textContent = tr('ext.regenerate', 'Générer un nouveau jeton');
+        rg.onclick = async () => { const r = await post('/api/browser-extension/setup', {browser: j.browser || 'chrome', base_url: location.origin, open: false}); if (r.ok) { showToast(tr('ext.regenerated', 'Nouveau jeton créé : collez-le dans l\'extension.'), 'success'); load(); } else showToast(tr('ext.error', 'Préparation impossible'), 'error'); };
+        const rv = document.createElement('button'); rv.type = 'button'; rv.className = 'btn btn-sm'; rv.textContent = tr('ext.revoke', 'Révoquer');
+        rv.onclick = async () => { if (!confirm(tr('ext.revoke_confirm', 'Révoquer le jeton ? L\'extension ne pourra plus envoyer de liens.'))) return; await post('/api/browser-extension/revoke'); load(); };
+        bar.append(rg, rv); box.appendChild(bar);
+    }
+    return {load};
+})();
+
+// ── 1.3.1 : explorateur de dossiers intégré ──
+// Quand la fenêtre native de choix de dossier/fichier n'existe pas (Linux, navigateur, conteneur : le serveur répond 501/500), on propose
+// l'explorateur de Stellio (/api/fs/browse) au lieu d'une erreur muette. Les appels existants ne changent pas : on réécrit seulement leur réponse.
+(function () {
+    const tr = (k, d) => { try { const v = (window.I18N && I18N.t) ? I18N.t(k) : ''; return v && v !== k ? v : d; } catch (_) { return d; } };
+    const NATIVE = /\/api\/(picker\/(folder|file)|browse-folder)$/;
+    function el(tag, css, text) { const e = document.createElement(tag); if (css) e.style.cssText = css; if (text != null) e.textContent = text; return e; }
+    function pick(mode) {
+        return new Promise((resolve) => {
+            const files = mode === 'file';
+            let cur = '', hidden = false, chosen = new Set(), data = null;
+            const ov = el('div', 'position:fixed;inset:0;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;z-index:100001;backdrop-filter:blur(4px);');
+            const box = el('div', 'background:var(--bg-secondary,#1e2129);color:var(--text-primary,#e6e6e6);border:1px solid var(--border,#2a2f3a);border-radius:14px;width:min(640px,94vw);max-height:86vh;display:flex;flex-direction:column;box-shadow:0 12px 40px rgba(0,0,0,.6);');
+            ov.id = 'stellio-fs-picker'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
+            const head = el('div', 'padding:16px 18px 6px;');
+            head.appendChild(el('div', 'font-weight:600;font-size:calc(17px * var(--fs,1));', files ? tr('fs.title_files', 'Choisir des fichiers') : tr('fs.title_folder', 'Choisir un dossier')));
+            head.appendChild(el('div', 'color:var(--text-muted,#9ca3af);font-size:calc(12px * var(--fs,1));margin-top:2px;', tr('fs.note', "Dossiers de l'ordinateur qui fait tourner Stellio")));
+            const bar = el('div', 'display:flex;gap:6px;padding:8px 18px;flex-wrap:wrap;');
+            const mkBtn = (label, fn, title) => { const b = el('button', 'padding:6px 10px;border-radius:8px;border:1px solid var(--border,#2a2f3a);background:var(--bg-tertiary,#262b36);color:inherit;cursor:pointer;font-size:calc(13px * var(--fs,1));', label); b.type = 'button'; if (title) b.title = title; b.onclick = fn; return b; };
+            const up = mkBtn('↑', () => { if (data && data.parent) load(data.parent); }, tr('fs.up', 'Dossier parent'));
+            const input = el('input', 'flex:1;min-width:140px;padding:6px 10px;border-radius:8px;border:1px solid var(--border,#2a2f3a);background:var(--bg-primary,#14171d);color:inherit;font-size:calc(13px * var(--fs,1));');
+            input.type = 'text'; input.setAttribute('aria-label', tr('fs.path', 'Chemin')); input.spellcheck = false;
+            input.onkeydown = (e) => { if (e.key === 'Enter') load(input.value); };
+            const go = mkBtn(tr('fs.go', 'Aller'), () => load(input.value));
+            bar.append(up, input, go);
+            const quick = el('div', 'display:flex;gap:6px;padding:0 18px 6px;flex-wrap:wrap;');
+            const list = el('div', 'overflow:auto;flex:1;min-height:200px;margin:0 12px;border-top:1px solid var(--border,#2a2f3a);border-bottom:1px solid var(--border,#2a2f3a);padding:4px 0;');
+            const msg = el('div', 'padding:4px 18px;color:var(--danger,#f87171);font-size:calc(13px * var(--fs,1));min-height:18px;');
+            const hid = el('label', 'display:flex;gap:6px;align-items:center;padding:0 18px 6px;font-size:calc(12px * var(--fs,1));color:var(--text-muted,#9ca3af);cursor:pointer;');
+            const hcb = el('input'); hcb.type = 'checkbox'; hcb.onchange = () => { hidden = hcb.checked; load(cur); };
+            hid.append(hcb, document.createTextNode(tr('fs.hidden', 'Afficher les dossiers cachés')));
+            const foot = el('div', 'display:flex;gap:8px;justify-content:flex-end;padding:10px 18px 16px;');
+            const cancel = mkBtn(tr('fs.cancel', 'Annuler'), () => done(null));
+            const ok = mkBtn(files ? tr('fs.add', 'Ajouter la sélection') : tr('fs.choose', 'Choisir ce dossier'), () => {
+                if (files) done([...chosen]); else if (data && data.path) done(data.path);
+            });
+            ok.dataset.fs = 'ok'; cancel.dataset.fs = 'cancel';
+            ok.style.background = 'var(--accent,#4ea1d3)'; ok.style.color = '#fff'; ok.style.borderColor = 'transparent';
+            foot.append(cancel, ok);
+            box.append(head, bar, quick, list, msg, hid, foot); ov.appendChild(box); document.body.appendChild(ov);
+            const onKey = (e) => { if (e.key === 'Escape') done(null); };
+            document.addEventListener('keydown', onKey);
+            ov.addEventListener('mousedown', (e) => { if (e.target === ov) done(null); });
+            function done(v) { document.removeEventListener('keydown', onKey); ov.remove(); resolve(v); }
+            function row(label, icon, onclick) {
+                const r = el('div', 'display:flex;align-items:center;gap:8px;padding:7px 14px;cursor:pointer;font-size:calc(14px * var(--fs,1));word-break:break-all;');
+                r.tabIndex = 0; r.append(el('span', 'width:18px;text-align:center;', icon), el('span', '', label));
+                r.onmouseenter = () => { r.style.background = 'var(--bg-tertiary,#262b36)'; }; r.onmouseleave = () => { r.style.background = ''; };
+                r.onclick = onclick; r.onkeydown = (e) => { if (e.key === 'Enter') onclick(); }; return r;
+            }
+            function updateOk() { if (files) { ok.disabled = chosen.size === 0; ok.style.opacity = ok.disabled ? '.5' : '1'; ok.textContent = tr('fs.add', 'Ajouter la sélection') + (chosen.size ? ` (${chosen.size})` : ''); } }
+            async function load(p) {
+                msg.textContent = '';
+                let j = {}, r = null;
+                try { r = await fetch('/api/fs/browse?' + new URLSearchParams({path: p || '', files: files ? '1' : '0', hidden: hidden ? '1' : '0'})); j = await r.json().catch(() => ({})); }
+                catch (_) { msg.textContent = tr('fs.error', 'Impossible de lire ce dossier'); return; }
+                if (j.shortcuts && !quick.childElementCount) j.shortcuts.forEach((s) => quick.appendChild(mkBtn((s.kind === 'home' ? '🏠 ' : '') + (s.kind === 'home' ? tr('fs.home', 'Dossier personnel') : s.name), () => load(s.path), s.path)));
+                if (!r.ok) { msg.textContent = j.error || tr('fs.error', 'Impossible de lire ce dossier'); return; }
+                data = j; cur = j.path; input.value = j.path; up.disabled = !j.parent; up.style.opacity = j.parent ? '1' : '.4';
+                list.textContent = '';
+                (j.dirs || []).forEach((d) => list.appendChild(row(d.name, '📁', () => load(d.path))));
+                if (files) (j.files || []).forEach((f) => {
+                    const r2 = row(f.name, '', () => { cb.checked = !cb.checked; cb.onchange(); });
+                    const cb = el('input'); cb.type = 'checkbox'; cb.checked = chosen.has(f.path);
+                    cb.onclick = (e) => e.stopPropagation();
+                    cb.onchange = () => { if (cb.checked) chosen.add(f.path); else chosen.delete(f.path); updateOk(); };
+                    r2.firstChild.textContent = ''; r2.firstChild.appendChild(cb); list.appendChild(r2);
+                });
+                if (!list.childElementCount) list.appendChild(el('div', 'padding:14px 18px;color:var(--text-muted,#9ca3af);font-size:calc(13px * var(--fs,1));', files ? tr('fs.no_files', 'Aucun fichier 3D dans ce dossier') : tr('fs.empty', 'Aucun sous-dossier')));
+                if (j.truncated) msg.textContent = '…';
+                updateOk(); list.scrollTop = 0;
+            }
+            updateOk(); load('');
+        });
+    }
+    window.stellioPickPath = pick;
+    const nativeFetch = window.fetch.bind(window);
+    window.fetch = async function (input, init) {
+        const url = typeof input === 'string' ? input : (input && input.url) || '';
+        let isNative = false;
+        try { isNative = NATIVE.test(new URL(url, location.href).pathname) && String((init && init.method) || (input && input.method) || 'GET').toUpperCase() === 'POST'; } catch (_) { /* url illisible : appel normal */ }
+        const res = await nativeFetch(input, init);
+        if (!isNative || res.ok || (res.status !== 501 && res.status !== 500)) return res;
+        const path = new URL(url, location.href).pathname;
+        const isFile = /picker\/file$/.test(path), isBrowse = /browse-folder$/.test(path);
+        const out = await pick(isFile ? 'file' : 'folder');
+        const json = (obj, status) => new Response(JSON.stringify(obj), {status, headers: {'Content-Type': 'application/json'}});
+        const fix = (p) => (isBrowse ? p : String(p).replace(/\\/g, '/'));
+        if (isFile) return out && out.length ? json({paths: out.map(fix)}, 200) : json({error: 'Annulé'}, 400);
+        if (isBrowse) return out ? json({success: true, path: out}, 200) : json({success: false, path: null}, 200);
+        return out ? json({path: fix(out)}, 200) : json({error: 'Annulé'}, 400);
+    };
+})();
+
+// ── 1.3.1 : captures d'écran, annotations et courtes vidéos pour les demandes (Suggestions & signalements) ──
+// Trois sources : la fenêtre de Stellio (html2canvas, sans autorisation), l'écran ou une fenêtre au choix (getDisplayMedia, le navigateur
+// demande lui-même la permission) et l'enregistrement d'une courte vidéo (MediaRecorder). Les images passent par un éditeur d'annotations
+// (flèche, rectangle, ellipse, trait libre, texte, étapes numérotées, flou) avant d'être jointes à la demande.
+(function () {
+    const T = (k, d, p) => (typeof _fbT === 'function' ? _fbT(k, d, p || {}) : d);
+    const el = (tag, css, text) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (text != null) e.textContent = text; return e; };
+    const MAX_REC_SECONDS = 90, MAX_REC_BYTES = 38 * 1024 * 1024, MAX_EDGE = 2400;
+    const modal = () => document.getElementById('modal-feedback');
+    const toast = (m, k) => { try { showToast(m, k || 'info'); } catch (_) { /* ignoré */ } };
+    let busy = false;
+
+    function loadScript(src) {
+        return new Promise((ok, ko) => {
+            if (loadScript[src]) return loadScript[src].then(ok, ko);
+            loadScript[src] = new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('load ' + src)); document.head.appendChild(s); });
+            loadScript[src].then(ok, ko);
+        });
+    }
+    // Barre flottante affichée pendant que le formulaire est masqué (on peut alors naviguer dans Stellio avant de capturer)
+    function pill(children) {
+        const p = el('div', 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:100003;display:flex;gap:8px;align-items:center;padding:10px 14px;border-radius:999px;background:rgba(20,23,29,.95);color:#fff;border:1px solid rgba(255,255,255,.25);box-shadow:0 8px 30px rgba(0,0,0,.5);font-size:14px;');
+        p.id = 'fb-capture-pill'; p.setAttribute('data-html2canvas-ignore', 'true'); p.setAttribute('role', 'status');
+        children.forEach(c => p.appendChild(c)); document.body.appendChild(p); return p;
+    }
+    const pbtn = (label, primary, fn) => { const b = el('button', `padding:6px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:${primary ? 'var(--accent,#4ea1d3)' : 'transparent'};color:#fff;cursor:pointer;font-size:14px;`, label); b.type = 'button'; b.onclick = fn; return b; };
+    const hideForm = () => { const m = modal(); if (m) m.style.display = 'none'; };
+    const showForm = () => { const m = modal(); if (m) m.style.display = ''; };
+
+    function fitCanvas(src) {   // plafonne la taille (le fichier final doit rester léger)
+        const w = src.width || src.videoWidth, h = src.height || src.videoHeight, k = Math.min(1, MAX_EDGE / Math.max(w, h));
+        const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+        c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); return c;
+    }
+    async function finishCapture(canvas) { showForm(); const f = await annotate(canvas); if (f) _fbMediaAdd([f]); }
+
+
+    // html2canvas 1.4.1 ne sait pas lire les couleurs CSS modernes (color(), color-mix(), oklch…) que les navigateurs renvoient maintenant :
+    // dans la copie du document, on les convertit en rgb() via un canvas, et on retire les ombres/dégradés qu'on ne sait pas convertir.
+    function modernColorFix(doc) {
+        const cx = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); cx.canvas.width = cx.canvas.height = 1;
+        const cache = {}, MOD = /(color\(|color-mix\(|oklch\(|oklab\(|lab\(|lch\(|hwb\()/;
+        const toRgb = (v) => { if (cache[v]) return cache[v]; cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = v; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return (cache[v] = `rgba(${d[0]},${d[1]},${d[2]},${(d[3] / 255).toFixed(3)})`); };
+        const COLOR_PROPS = ['color', 'background-color', 'border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color', 'outline-color', 'text-decoration-color', 'caret-color', 'fill', 'stroke'];
+        const view = doc.defaultView;
+        doc.querySelectorAll('*').forEach(n => {
+            let cs; try { cs = view.getComputedStyle(n); } catch (_) { return; }
+            COLOR_PROPS.forEach(p => { const v = cs.getPropertyValue(p); if (v && MOD.test(v)) { let r = 'transparent'; try { r = toRgb(v); } catch (_) { /* transparent */ } n.style.setProperty(p, r, 'important'); } });
+            ['box-shadow', 'text-shadow', 'background-image', 'border-image-source', 'filter', 'backdrop-filter'].forEach(p => { const v = cs.getPropertyValue(p); if (v && MOD.test(v)) n.style.setProperty(p, 'none', 'important'); });
+        });
+    }
+
+
+    // html2canvas 1.4.1 ignore « object-fit » : un logo large dans une case carrée (ex. le mot STELLIO à côté du logo) sortait étiré.
+    // Dans la copie du document, on donne à l'image sa taille réelle d'affichage (contain/scale-down) ou on la remplace par un fond (cover).
+    function objectFitFix(doc) {
+        const view = doc.defaultView;
+        doc.querySelectorAll('img').forEach(img => {
+            let cs; try { cs = view.getComputedStyle(img); } catch (_) { return; }
+            const fit = cs.getPropertyValue('object-fit');
+            if (!fit || fit === 'fill' || fit === 'none' || !img.naturalWidth || !img.naturalHeight) return;
+            const r = img.getBoundingClientRect(), bw = r.width, bh = r.height;
+            if (!bw || !bh) return;
+            const nw = img.naturalWidth, nh = img.naturalHeight;
+            if (fit === 'cover') {
+                const d = doc.createElement('div'); d.style.cssText = `display:${cs.display === 'inline' ? 'inline-block' : cs.display};width:${bw}px;height:${bh}px;margin:${cs.margin};background:url("${img.currentSrc || img.src}") ${cs.getPropertyValue('object-position')} / cover no-repeat;border-radius:${cs.borderRadius};vertical-align:${cs.verticalAlign};`;
+                img.replaceWith(d); return;
+            }
+            const k = fit === 'scale-down' ? Math.min(1, bw / nw, bh / nh) : Math.min(bw / nw, bh / nh), w = nw * k, h = nh * k;
+            const dx = (bw - w) / 2, dy = (bh - h) / 2;
+            img.style.setProperty('object-fit', 'fill', 'important');
+            img.style.setProperty('width', w + 'px', 'important'); img.style.setProperty('height', h + 'px', 'important');
+            img.style.setProperty('margin', `${dy}px ${dx}px`, 'important');   // même encombrement qu'avant : le reste de la page ne bouge pas
+        });
+    }
+
+    // ── 1. fenêtre de Stellio ──
+    async function captureWindow() {
+        if (busy) return; busy = true; hideForm();
+        const done = () => { busy = false; const p = document.getElementById('fb-capture-pill'); if (p) p.remove(); };
+        pill([el('span', '', T('feedback.cap_hint_window', 'Allez sur l\'écran à montrer, puis cliquez sur « Capturer ».')),
+              pbtn(T('feedback.cap_take', 'Capturer'), true, async () => {
+                  const p = document.getElementById('fb-capture-pill'); if (p) p.style.display = 'none';
+                  toast(T('feedback.cap_working', 'Capture en cours…'));
+                  try {
+                      await loadScript('assets/vendor/html2canvas/html2canvas.min.js');
+                      await new Promise(r => setTimeout(r, 120));
+                      const c = await window.html2canvas(document.documentElement, { logging: false, useCORS: true, backgroundColor: (getComputedStyle(document.body).backgroundColor || '#111111'), scale: Math.min(window.devicePixelRatio || 1, 2),
+                          x: window.scrollX, y: window.scrollY, width: window.innerWidth, height: window.innerHeight, windowWidth: window.innerWidth, windowHeight: window.innerHeight,
+                          ignoreElements: (n) => n.id === 'fb-capture-pill', onclone: (d) => { modernColorFix(d); objectFitFix(d); } });
+                      done(); await finishCapture(fitCanvas(c));
+                  } catch (e) { done(); showForm(); toast(T('feedback.cap_failed', 'Capture impossible : {{why}}', { why: String(e && e.message || e) }), 'error'); }
+              }),
+              pbtn(T('feedback.cap_cancel', 'Annuler'), false, () => { done(); showForm(); })]);
+    }
+
+    // ── 2. écran ou fenêtre au choix (image fixe) et 3. courte vidéo ──
+    const canDisplay = () => !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
+    async function openDisplay(opts) {
+        try { return await navigator.mediaDevices.getDisplayMedia(opts); }
+        catch (e) { if (e && e.name !== 'NotAllowedError') toast(T('feedback.cap_failed', 'Capture impossible : {{why}}', { why: e.message || e.name }), 'error'); return null; }
+    }
+    async function recordScreen() {
+        if (busy || !canDisplay() || typeof MediaRecorder === 'undefined') return; busy = true;
+        const stream = await openDisplay({ video: { frameRate: 15, displaySurface: 'window' }, audio: false, preferCurrentTab: true, selfBrowserSurface: 'include', monitorTypeSurfaces: 'exclude', surfaceSwitching: 'exclude' });
+        if (!stream) { busy = false; return; }
+        // La vidéo ne doit montrer que la fenêtre de Stellio : un écran entier (ou un autre moniteur) est refusé
+        const surface = (stream.getVideoTracks()[0].getSettings() || {}).displaySurface;
+        if (surface === 'monitor') {
+            stream.getTracks().forEach(t => t.stop()); busy = false;
+            toast(T('feedback.rec_window_only', 'Choisissez la fenêtre Stellio (pas l\'écran entier) pour enregistrer.'), 'error'); return;
+        }
+        const mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m)) || '';
+        const rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 1500000 } : { videoBitsPerSecond: 1500000 });
+        const chunks = []; let bytes = 0, t0 = Date.now(), reason = '';
+        rec.ondataavailable = (e) => { if (e.data && e.data.size) { chunks.push(e.data); bytes += e.data.size; if (bytes >= MAX_REC_BYTES && rec.state === 'recording') { reason = 'limit'; rec.stop(); } } };
+        const clock = el('span', 'font-variant-numeric:tabular-nums;', '');
+        const tick = () => { const s = Math.floor((Date.now() - t0) / 1000); clock.textContent = T('feedback.rec_running', 'Enregistrement {{t}}', { t: `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }); if (s >= MAX_REC_SECONDS && rec.state === 'recording') { reason = 'limit'; rec.stop(); } };
+        const timer = setInterval(tick, 500); tick();
+        const dot = el('span', 'width:10px;height:10px;border-radius:50%;background:#ef4444;display:inline-block;');
+        const p = pill([dot, clock, pbtn(T('feedback.rec_stop', 'Arrêter'), true, () => { if (rec.state === 'recording') rec.stop(); })]);
+        rec.onstop = () => {
+            clearInterval(timer); stream.getTracks().forEach(t => t.stop()); p.remove(); busy = false; showForm();
+            const blob = new Blob(chunks, { type: 'video/webm' });
+            if (blob.size < 100) { toast(T('feedback.cap_failed', 'Capture impossible : {{why}}', { why: 'vide' }), 'error'); return; }
+            if (reason === 'limit') toast(T('feedback.rec_limit', 'Enregistrement arrêté : limite atteinte (90 s ou 38 Mo).'), 'info');
+            _fbMediaAdd([new File([blob], `enregistrement-${Date.now()}.webm`, { type: 'video/webm' })]);
+        };
+        stream.getVideoTracks()[0].addEventListener('ended', () => { if (rec.state === 'recording') rec.stop(); });
+        hideForm(); rec.start(1000);
+        toast(T('feedback.cap_privacy', 'Seule la fenêtre de Stellio est filmée : choisissez-la dans la liste.'), 'info');
+    }
+
+    // ── éditeur d'annotations ──
+    const COLORS = ['#ef4444', '#f59e0b', '#22c55e', '#3b82f6', '#111827', '#ffffff'];
+    function annotate(source) {   // source : canvas, ou File/Blob image ; renvoie une promesse de File (PNG/JPEG) ou null
+        return new Promise(async (resolve) => {
+            let base;
+            try {
+                if (source instanceof HTMLCanvasElement) base = source;
+                else { const bmp = await createImageBitmap(source); base = document.createElement('canvas'); base.width = bmp.width; base.height = bmp.height; base.getContext('2d').drawImage(bmp, 0, 0); base = fitCanvas(base); }
+            } catch (_) { toast(T('feedback.cap_failed', 'Capture impossible : {{why}}', { why: 'image' }), 'error'); return resolve(null); }
+            const W = base.width, H = base.height, unit = Math.max(2, Math.round(Math.max(W, H) / 400));   // épaisseur de trait proportionnelle à l'image
+            const shapes = []; let tool = 'arrow', color = COLORS[0], cur = null, stepN = 1;
+            const ov = el('div', 'position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:100002;display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px;');
+            ov.id = 'fb-annot'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', T('feedback.annot_title', 'Annoter la capture'));
+            const bar = el('div', 'display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;background:var(--bg-secondary,#1e2129);padding:8px 10px;border-radius:12px;border:1px solid var(--border,#2a2f3a);');
+            const wrap = el('div', 'position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;max-width:100%;');
+            const cv = el('canvas', 'max-width:100%;max-height:100%;touch-action:none;cursor:crosshair;background:#000;box-shadow:0 6px 30px rgba(0,0,0,.6);'); cv.width = W; cv.height = H; cv.id = 'fb-annot-canvas';
+            wrap.appendChild(cv);
+            const ctx = cv.getContext('2d');
+            const TOOLS = [['arrow', '➚', 'tool_arrow', 'Flèche'], ['rect', '▭', 'tool_rect', 'Rectangle'], ['ellipse', '◯', 'tool_ellipse', 'Ellipse'], ['pen', '✎', 'tool_pen', 'Trait libre'], ['text', 'T', 'tool_text', 'Texte'], ['step', '①', 'tool_step', 'Étape numérotée'], ['blur', '▦', 'tool_blur', 'Flouter']];
+            const btns = {};
+            const bstyle = (on) => `min-width:36px;height:34px;padding:0 8px;border-radius:8px;border:1px solid ${on ? 'var(--accent,#4ea1d3)' : 'var(--border,#2a2f3a)'};background:${on ? 'var(--accent,#4ea1d3)' : 'var(--bg-tertiary,#262b36)'};color:${on ? '#fff' : 'inherit'};cursor:pointer;font-size:16px;`;
+            TOOLS.forEach(([id, glyph, key, dflt]) => { const b = el('button', bstyle(id === tool), glyph); b.type = 'button'; b.dataset.tool = id; b.title = T('feedback.' + key, dflt); b.setAttribute('aria-label', b.title); b.onclick = () => { tool = id; Object.keys(btns).forEach(k => { btns[k].style.cssText = bstyle(k === tool); }); }; btns[id] = b; bar.appendChild(b); });
+            const sw = el('span', 'display:inline-flex;gap:4px;margin:0 6px;');
+            COLORS.forEach(c => { const b = el('button', `width:24px;height:24px;border-radius:50%;border:2px solid ${c === color ? '#fff' : 'transparent'};outline:1px solid rgba(255,255,255,.3);background:${c};cursor:pointer;`); b.type = 'button'; b.dataset.color = c; b.setAttribute('aria-label', c); b.onclick = () => { color = c; sw.querySelectorAll('button').forEach(x => { x.style.borderColor = x.dataset.color === color ? '#fff' : 'transparent'; }); }; sw.appendChild(b); });
+            bar.appendChild(sw);
+            const act = (label, fn, primary) => { const b = el('button', bstyle(primary) + 'font-size:14px;', label); b.type = 'button'; b.onclick = fn; return b; };
+            const undo = act('↶ ' + T('feedback.annot_undo', 'Annuler le dernier'), () => { shapes.pop(); stepN = shapes.filter(s => s.t === 'step').length + 1; draw(); });
+            const clear = act(T('feedback.annot_clear', 'Tout effacer'), () => { shapes.length = 0; stepN = 1; draw(); });
+            const cancel = act(T('feedback.annot_cancel', 'Abandonner'), () => close(null));
+            const ok = act(T('feedback.annot_attach', 'Joindre à la demande'), () => export_(), true); ok.dataset.fs = 'annot-ok';
+            bar.append(undo, clear, cancel, ok);
+            ov.append(bar, wrap); document.body.appendChild(ov);
+
+            function arrow(c, x1, y1, x2, y2, w) {
+                const a = Math.atan2(y2 - y1, x2 - x1), hl = Math.max(14, w * 5);
+                c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2 - Math.cos(a) * hl * 0.6, y2 - Math.sin(a) * hl * 0.6); c.stroke();
+                c.beginPath(); c.moveTo(x2, y2); c.lineTo(x2 - hl * Math.cos(a - 0.45), y2 - hl * Math.sin(a - 0.45)); c.lineTo(x2 - hl * Math.cos(a + 0.45), y2 - hl * Math.sin(a + 0.45)); c.closePath(); c.fill();
+            }
+            function paint(c, s) {
+                c.save(); c.strokeStyle = c.fillStyle = s.c; c.lineWidth = unit * 1.6; c.lineCap = c.lineJoin = 'round';
+                if (s.t === 'arrow') arrow(c, s.x1, s.y1, s.x2, s.y2, c.lineWidth);
+                else if (s.t === 'rect') c.strokeRect(Math.min(s.x1, s.x2), Math.min(s.y1, s.y2), Math.abs(s.x2 - s.x1), Math.abs(s.y2 - s.y1));
+                else if (s.t === 'ellipse') { c.beginPath(); c.ellipse((s.x1 + s.x2) / 2, (s.y1 + s.y2) / 2, Math.abs(s.x2 - s.x1) / 2 || 1, Math.abs(s.y2 - s.y1) / 2 || 1, 0, 0, Math.PI * 2); c.stroke(); }
+                else if (s.t === 'pen') { c.beginPath(); s.pts.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.stroke(); }
+                else if (s.t === 'text') { const fs = unit * 7; c.font = `700 ${fs}px sans-serif`; c.textBaseline = 'top'; c.lineWidth = fs / 6; c.strokeStyle = s.c === '#ffffff' ? '#111827' : '#ffffff'; c.strokeText(s.text, s.x1, s.y1); c.fillText(s.text, s.x1, s.y1); }
+                else if (s.t === 'step') { const r = unit * 5; c.beginPath(); c.arc(s.x1, s.y1, r, 0, Math.PI * 2); c.fill(); c.fillStyle = s.c === '#ffffff' || s.c === '#f59e0b' ? '#111827' : '#ffffff'; c.font = `700 ${r * 1.2}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(s.n), s.x1, s.y1 + r * 0.06); }
+                else if (s.t === 'blur') {   // pixellisation de la zone d'origine : le texte devient illisible
+                    const x = Math.round(Math.min(s.x1, s.x2)), y = Math.round(Math.min(s.y1, s.y2)), w = Math.round(Math.abs(s.x2 - s.x1)), h = Math.round(Math.abs(s.y2 - s.y1));
+                    if (w > 2 && h > 2) { const px = Math.max(8, unit * 4), t = document.createElement('canvas'); t.width = Math.max(1, Math.round(w / px)); t.height = Math.max(1, Math.round(h / px)); t.getContext('2d').drawImage(base, x, y, w, h, 0, 0, t.width, t.height); c.imageSmoothingEnabled = false; c.drawImage(t, 0, 0, t.width, t.height, x, y, w, h); }
+                }
+                c.restore();
+            }
+            function draw() { ctx.clearRect(0, 0, W, H); ctx.drawImage(base, 0, 0); shapes.forEach(s => paint(ctx, s)); if (cur) paint(ctx, cur); cv.dataset.shapes = String(shapes.length); }
+            const pos = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; };
+            cv.addEventListener('pointerdown', (e) => {
+                const [x, y] = pos(e);
+                if (tool === 'text') { askText(e, x, y); return; }
+                if (tool === 'step') { shapes.push({ t: 'step', x1: x, y1: y, n: stepN++, c: color }); draw(); return; }
+                cv.setPointerCapture(e.pointerId);
+                cur = tool === 'pen' ? { t: 'pen', pts: [[x, y]], c: color } : { t: tool, x1: x, y1: y, x2: x, y2: y, c: color }; draw();
+            });
+            cv.addEventListener('pointermove', (e) => { if (!cur) return; const [x, y] = pos(e); if (cur.t === 'pen') cur.pts.push([x, y]); else { cur.x2 = x; cur.y2 = y; } draw(); });
+            const end = () => { if (!cur) return; const s = cur; cur = null; const tiny = s.t === 'pen' ? s.pts.length < 2 : Math.hypot(s.x2 - s.x1, s.y2 - s.y1) < unit * 2; if (!tiny) shapes.push(s); draw(); };
+            cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+            function askText(e, x, y) {
+                const r = cv.getBoundingClientRect(), wr = wrap.getBoundingClientRect();
+                const inp = el('input', `position:absolute;left:${e.clientX - wr.left}px;top:${e.clientY - wr.top}px;min-width:160px;padding:4px 8px;font-size:16px;border-radius:6px;border:2px solid ${color};background:#fff;color:#111;z-index:2;`);
+                inp.type = 'text'; inp.maxLength = 80; inp.placeholder = T('feedback.annot_text_ph', 'Votre texte'); wrap.appendChild(inp); inp.focus();
+                let done = false;
+                const commit = (keep) => { if (done) return; done = true; const v = inp.value.trim(); inp.remove(); if (keep && v) { shapes.push({ t: 'text', x1: x, y1: y, text: v, c: color }); draw(); } };
+                inp.addEventListener('keydown', (k) => { k.stopPropagation(); if (k.key === 'Enter') commit(true); else if (k.key === 'Escape') commit(false); });
+                inp.addEventListener('blur', () => commit(true));
+            }
+            const onKey = (e) => { if (e.target && e.target.tagName === 'INPUT') return; if (e.key === 'Escape') close(null); else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo.click(); } };
+            document.addEventListener('keydown', onKey, true);
+            function close(file) { document.removeEventListener('keydown', onKey, true); ov.remove(); resolve(file); }
+            function export_() {
+                const finish = (blob, ext, type) => { if (!blob) return close(null); close(new File([blob], `capture-${Date.now()}.${ext}`, { type })); };
+                cv.toBlob((b) => { if (b && b.size > 7 * 1024 * 1024) cv.toBlob((j) => finish(j, 'jpg', 'image/jpeg'), 'image/jpeg', 0.88); else finish(b, 'png', 'image/png'); }, 'image/png');
+            }
+            draw();
+        });
+    }
+    window.stellioFbAnnotate = annotate;
+
+    // ── boutons du formulaire ──
+    function wire() {
+        const w = document.getElementById('fb-cap-window'), r = document.getElementById('fb-cap-record');
+        if (!w || wire.done) return; wire.done = true;
+        w.addEventListener('click', captureWindow);
+        if (canDisplay() && typeof MediaRecorder !== 'undefined') r.addEventListener('click', recordScreen); else r.classList.add('hidden');
+    }
+    wire.done = false;
+    wire();
+    const prev = window.openFeedbackModal;
+    if (typeof prev === 'function' && !prev.__cap) {
+        const wrapped = async function () { const r = await prev.apply(this, arguments); wire(); return r; };
+        wrapped.__cap = true; window.openFeedbackModal = wrapped;
+    }
+})();

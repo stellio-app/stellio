@@ -43,7 +43,7 @@ _REQUIRED = (
     'send_file',
     'session',
 )
-_OVERRIDABLE = ('datetime', 'io', 'json', 'os', 'secrets', 'time')
+_OVERRIDABLE = ('datetime', 'io', 'json', 'os', 'secrets', 'time', 'encrypt_password', 'decrypt_password')
 
 _MAIN = {}
 QUOTES_DIR = None
@@ -69,6 +69,8 @@ request = None
 save_settings = None
 send_file = None
 session = None
+encrypt_password = None
+decrypt_password = None
 
 _COLS_DONE = False
 _COLS_LOCK = threading.Lock()
@@ -119,9 +121,38 @@ def _clean_link(url):
     return url if re.match(r'^https?://[^\s<>"\']+$', url, re.I) else ''
 
 
+_ENC_PREFIX = 'enc1:'
+
+
+def _seal_payment_info(text):
+    """Le texte de paiement (IBAN, référence…) est chiffré au repos dans les réglages (AES, clé de l'application)."""
+    text = str(text or '').strip()[:600]
+    if not text or not encrypt_password:
+        return text
+    enc = encrypt_password(text)
+    return (_ENC_PREFIX + enc) if enc else text
+
+
+def _open_payment_info(stored):
+    """Texte en clair d'une valeur stockée ; accepte l'ancien format (texte non chiffré)."""
+    stored = str(stored or '')
+    if stored.startswith(_ENC_PREFIX) and decrypt_password:
+        return (decrypt_password(stored[len(_ENC_PREFIX):]) or '').strip()[:600]
+    return stored.strip()[:600]
+
+
 def _payment_settings():
     s = load_settings() or {}
-    return {'payment_info': str(s.get('portal_payment_info') or '').strip()[:600],
+    raw = str(s.get('portal_payment_info') or '')
+    if raw and not raw.startswith(_ENC_PREFIX) and encrypt_password:
+        try:                                         # migration : l'ancien texte en clair est chiffré à la première lecture
+            sealed = _seal_payment_info(raw)
+            if sealed.startswith(_ENC_PREFIX):
+                s['portal_payment_info'] = sealed
+                save_settings(s)
+        except Exception as e:
+            app_logger.warning(f"[Devis] Chiffrement du texte de paiement impossible : {e}")
+    return {'payment_info': _open_payment_info(raw),
             'payment_link': _clean_link(s.get('portal_payment_link'))}
 
 
@@ -187,7 +218,7 @@ def api_quote_portal_settings():
     data = request.get_json(silent=True) or {}
     s = load_settings() or {}
     if 'payment_info' in data:
-        s['portal_payment_info'] = str(data.get('payment_info') or '').strip()[:600]
+        s['portal_payment_info'] = _seal_payment_info(data.get('payment_info'))
     if 'payment_link' in data:
         raw = str(data.get('payment_link') or '').strip()
         link = _clean_link(raw)

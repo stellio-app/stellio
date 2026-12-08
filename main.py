@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import sys
 import os
+import hashlib
 import subprocess
 import importlib
 import importlib.util
@@ -875,6 +876,7 @@ import socket
 import asyncio
 import sqlite3
 import hashlib
+from modules._hashing import md5 as _hl_md5, sha1 as _hl_sha1
 import json
 import ssl
 import struct
@@ -916,7 +918,14 @@ import shutil
 try:
     from defusedxml.ElementTree import parse as _safe_xml_parse
 except ImportError:
-    from xml.etree.ElementTree import parse as _safe_xml_parse
+    def _safe_xml_parse(source, *_a, **_k):
+        """Repli sans defusedxml : refuse DTD/entités (XXE, XML bomb) avant d'analyser."""
+        import xml.etree.ElementTree as _ET
+        data = source.read() if hasattr(source, 'read') else open(source, 'rb').read()
+        head = data[:4096].lower()
+        if b'<!doctype' in head or b'<!entity' in head:
+            raise ValueError("XML refusé : déclaration DTD/entité interdite")
+        return _ET.ElementTree(_ET.fromstring(data))  # nosec B314 - DTD/entités refusées ci-dessus
     print("[SECURITE] ⚠️  defusedxml non installé — parsing XML des .3mf non protégé contre XXE. Ajouter 'defusedxml' à requirements.txt")
 import time
 import tempfile
@@ -5395,12 +5404,44 @@ def _browser_blocked_response():
     return resp
 
 
+_EXT_ORIGIN_PREFIXES = ('moz-extension://', 'chrome-extension://')
+
+
+def _is_extension_origin(origin):
+    return str(origin or '').startswith(_EXT_ORIGIN_PREFIXES)
+
+
+@app.before_request
+def _extension_cors_preflight():
+    """L'extension navigateur (« Envoyer vers Stellio ») appelle /api/v1 depuis une page d'extension : le navigateur envoie d'abord un OPTIONS."""
+    if request.method == 'OPTIONS' and (request.path or '').startswith('/api/v1/') and _is_extension_origin(request.headers.get('Origin', '')):
+        resp = app.make_response(('', 204))
+        resp.headers['Access-Control-Allow-Origin'] = request.headers['Origin']
+        resp.headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS'
+        resp.headers['Access-Control-Allow-Headers'] = 'Authorization, Content-Type'
+        resp.headers['Access-Control-Max-Age'] = '600'
+        resp.headers['Vary'] = 'Origin'
+        return resp
+
+
+@app.after_request
+def _extension_cors_headers(response):
+    # réservé aux pages d'extension et aux routes à jeton (/api/v1) : le jeton, pas un cookie, authentifie la requête
+    if (request.path or '').startswith('/api/v1/') and _is_extension_origin(request.headers.get('Origin', '')):
+        response.headers['Access-Control-Allow-Origin'] = request.headers['Origin']
+        response.headers['Vary'] = 'Origin'
+    return response
+
+
 @app.before_request
 def _desktop_only_guard():
     if not BLOCK_PC_BROWSER:
         return
     # les scripts qui appellent l'API publique avec un jeton ne sont pas un navigateur
     if (request.path or '').startswith('/api/v1/') and (request.headers.get('Authorization') or '').lower().startswith('bearer '):
+        return
+    # pré-vérification CORS de l'extension navigateur (OPTIONS, sans jeton par construction) : sans cette exception elle recevait un 403 et l'envoi échouait
+    if request.method == 'OPTIONS' and (request.path or '').startswith('/api/v1/') and _is_extension_origin(request.headers.get('Origin', '')):
         return
     supplied = request.args.get('stellio_app', '')
     if supplied and secrets.compare_digest(supplied, DESKTOP_APP_TOKEN):
@@ -5463,7 +5504,7 @@ _VIEWER_WRITE_WHITELIST = {
 _VIEWER_BLOCKED_GET_PREFIXES = (
     '/api/accounts', '/api/remote-access', '/api/remote-instances', '/api/peer',
     '/api/logs', '/api/backup', '/api/debug', '/api/update', '/api/auth/guests',
-    '/api/browse-folder', '/api/picker', '/api/sources/suggestions',
+    '/api/browse-folder', '/api/picker', '/api/fs', '/api/sources/suggestions',
     '/api/printers/discover', '/api/spoolman/discover', '/api/slicers/discover',
     '/api/ai/providers', '/api/ai/cloud-models',
 )
@@ -5688,7 +5729,7 @@ def _amf_to_trimesh(source):
     head = raw[:4096].lower()
     if b'<!doctype' in head or b'<!entity' in head:
         raise ValueError("AMF refusé : déclaration DTD/entité interdite")
-    root = ET.fromstring(raw)
+    root = ET.fromstring(raw)  # nosec B314 - DTD/entités refusées ci-dessus
     unit_factor = {'millimeter': 1.0, 'inch': 25.4, 'feet': 304.8, 'meter': 1000.0, 'micron': 0.001}.get(
         (root.get('unit') or 'millimeter').strip().lower(), 1.0)
 
@@ -6007,7 +6048,7 @@ def _assert_safe_member_path(member_name, target_dir):
 def safe_extract_zip(zf, target_dir):
     for name in zf.namelist():
         _assert_safe_member_path(name, target_dir)
-    zf.extractall(target_dir)
+    zf.extractall(target_dir)  # nosec B202 - chemins validés ci-dessus
 
 def safe_extract_tar(tar_ref, target_dir):
     real_target = os.path.realpath(target_dir)
@@ -6018,20 +6059,20 @@ def safe_extract_tar(tar_ref, target_dir):
             if link_dest != real_target and not link_dest.startswith(real_target + os.sep):
                 raise UnsafeArchiveError(f"Lien symbolique suspect refusé: {member.name} -> {member.linkname}")
     try:
-        tar_ref.extractall(target_dir, filter='data')
+        tar_ref.extractall(target_dir, filter='data')  # nosec B202 - membres validés + filtre 'data'
     except TypeError:
-        tar_ref.extractall(target_dir)
+        tar_ref.extractall(target_dir)  # nosec B202 - membres validés ci-dessus (Python sans filter=)
 
 def safe_extract_rar(rf, target_dir):
     for name in rf.namelist():
         _assert_safe_member_path(name, target_dir)
-    rf.extractall(target_dir)
+    rf.extractall(target_dir)  # nosec B202 - chemins validés ci-dessus
 
 def safe_extract_7z(z, target_dir):
     names = list(z.getnames()) if hasattr(z, 'getnames') else []
     for name in names:
         _assert_safe_member_path(name, target_dir)
-    z.extractall(path=target_dir)
+    z.extractall(path=target_dir)  # nosec B202 - chemins validés ci-dessus
 
 
 ARCHIVE_VIRTUAL_SEP = '::'
@@ -6109,7 +6150,7 @@ def read_archive_entry_bytes(archive_path, internal_path):
 
 def get_cache_key(sources):
     src_str = json.dumps(sorted([f"{s['id']}:{s['path']}:{s.get('config', '')}" for s in sources]), sort_keys=True)
-    return hashlib.md5(src_str.encode()).hexdigest()
+    return _hl_md5(src_str.encode()).hexdigest()
 
 def load_file_cache():
     try:
@@ -6402,7 +6443,7 @@ def _cache_add_downloaded_file(dest_path):
         if best is None:
             return False
         src, base = best
-        thumb_path = os.path.join(THUMBNAILS_DIR, hashlib.md5(norm.encode()).hexdigest() + '.webp')
+        thumb_path = os.path.join(THUMBNAILS_DIR, _hl_md5(norm.encode()).hexdigest() + '.webp')
         thumb_exists = os.path.exists(thumb_path)
         plate_count = 1
         if ext == '.3mf':
@@ -6463,7 +6504,7 @@ def mark_download_complete_and_refresh_thumbnail(dest_path):
     else:
         _dl_cache_tls.bad = getattr(_dl_cache_tls, 'bad', 0) + 1
     try:
-        thumb_filename = hashlib.md5(normalized.encode()).hexdigest()
+        thumb_filename = _hl_md5(normalized.encode()).hexdigest()
         thumb_path = os.path.join(THUMBNAILS_DIR, thumb_filename + '.webp')
         if os.path.exists(thumb_path):
             os.remove(thumb_path)
@@ -6634,7 +6675,7 @@ def process_generation_queue():
                                     if _is_ignored_recently(file_path):
                                         continue
                                     normalized_path = file_path
-                                    thumb_filename = hashlib.md5(normalized_path.encode()).hexdigest()
+                                    thumb_filename = _hl_md5(normalized_path.encode()).hexdigest()
                                     thumb_path = os.path.join(THUMBNAILS_DIR, thumb_filename + '.webp')
                                     if not os.path.exists(thumb_path):
                                         _queue_thumb_task(file_path, thumb_path, priority='low')
@@ -8670,7 +8711,7 @@ ANALYSIS_BG_MAX_BYTES = 60 * 1024 * 1024   # au-delà, analysé seulement à la 
 
 
 def _analysis_hash(path):
-    return hashlib.md5(path.replace('\\', '/').encode()).hexdigest()
+    return _hl_md5(path.replace('\\', '/').encode()).hexdigest()
 
 
 def _analysis_stat(path):
@@ -8839,7 +8880,7 @@ def thumb_render_migration_worker():
                                 continue   # moins de ~60 000 triangles : ancien rendu déjà fidèle
                         except OSError:
                             continue
-                    thumb_path = os.path.join(THUMBNAILS_DIR, hashlib.md5(fpath.encode()).hexdigest() + '.webp')
+                    thumb_path = os.path.join(THUMBNAILS_DIR, _hl_md5(fpath.encode()).hexdigest() + '.webp')
                     if not os.path.exists(thumb_path):
                         continue   # pas de miniature : elle sera dessinée avec le rendu actuel de toute façon
                     while _user_is_active() or not thumb_generation_queue.empty():
@@ -8867,7 +8908,7 @@ def thumb_render_migration_worker():
                 fpath = str(entry.get('path') or '').replace('\\', '/')
                 if not fpath.lower().endswith('.3mf') or '::' in fpath:
                     continue
-                thumb_path = os.path.join(THUMBNAILS_DIR, hashlib.md5(fpath.encode()).hexdigest() + '.webp')
+                thumb_path = os.path.join(THUMBNAILS_DIR, _hl_md5(fpath.encode()).hexdigest() + '.webp')
                 if not os.path.exists(thumb_path):
                     continue
                 if _prev_ver >= 6:
@@ -9087,7 +9128,7 @@ except Exception:
 
 def get_cached_3d_analysis(file_path):
     normalized_path = file_path.replace('\\', '/')
-    cache_key = f"analysis_{hashlib.md5(normalized_path.encode()).hexdigest()}"
+    cache_key = f"analysis_{_hl_md5(normalized_path.encode()).hexdigest()}"
     ts_key = f"{cache_key}_ts"
 
     with _ANALYSIS_PENDING_LOCK:
@@ -9155,7 +9196,7 @@ def api_analyze_file():
         if stored is None:
             return jsonify({"error": "Impossible d'analyser le fichier"}), 500
         return jsonify({"success": True, "metadata": stored, "cached": False})
-    full_key = f"analysis_{hashlib.md5(normalized_path.encode()).hexdigest()}"
+    full_key = f"analysis_{_hl_md5(normalized_path.encode()).hexdigest()}"
     cache_key = ("fast_" + full_key) if fast else full_key
     try:
         file_mtime = os.path.getmtime(file_path)
@@ -10911,7 +10952,7 @@ def _viewer_cache_file(file_path, plate_index):
         key = f"{file_path}|{st.st_mtime_ns}|{st.st_size}|{plate_index or 0}|{color}|{VIEWER_MAX_FACES}|{VIEWER_CACHE_VERSION}"
         d = os.path.join(DATA_DIR, 'viewer_mesh_cache')
         os.makedirs(d, exist_ok=True)
-        return os.path.join(d, hashlib.md5(key.encode('utf-8')).hexdigest() + '.stl')
+        return os.path.join(d, _hl_md5(key.encode('utf-8')).hexdigest() + '.stl')
     except Exception:
         return None
 
@@ -11454,7 +11495,7 @@ def _is_hidden_plate_path(path):
 
 def _thumb_base_path(file_path):
     """Chemin (sans extension) de la miniature d'un fichier : même clé que /api/thumb et le scan."""
-    return os.path.join(THUMBNAILS_DIR, hashlib.md5(file_path.replace('\\', '/').encode()).hexdigest())
+    return os.path.join(THUMBNAILS_DIR, _hl_md5(file_path.replace('\\', '/').encode()).hexdigest())
 
 
 def _has_thumb_on_disk(file_path):
@@ -11611,7 +11652,7 @@ def api_get_thumb():
         file_path = file_path.split('&t=')[0]
 
     normalized_path = file_path.replace('\\', '/')
-    thumb_filename = hashlib.md5(normalized_path.encode()).hexdigest()
+    thumb_filename = _hl_md5(normalized_path.encode()).hexdigest()
     thumb_path = os.path.join(THUMBNAILS_DIR, thumb_filename)
 
     for ext in ['.webp', '.png', '.jpg']:
@@ -11702,7 +11743,7 @@ def pregenerate_thumbnails_on_startup(limit=90):
                         if f.lower().endswith(_src_tuple):
                             file_path = os.path.join(root, f).replace('\\', '/')
                             normalized_path = file_path
-                            thumb_filename = hashlib.md5(normalized_path.encode()).hexdigest()
+                            thumb_filename = _hl_md5(normalized_path.encode()).hexdigest()
                             thumb_path = os.path.join(THUMBNAILS_DIR, thumb_filename + '.webp')
                             if not os.path.exists(thumb_path) and not _is_ignored_recently(file_path):
                                 to_process.append((file_path, thumb_path))
@@ -11767,7 +11808,7 @@ def api_check_thumb():
     if data.get('path') and not data.get('paths'):
         file_path = data['path']
         normalized = file_path.replace('\\', '/')
-        thumb_filename = hashlib.md5(normalized.encode()).hexdigest()
+        thumb_filename = _hl_md5(normalized.encode()).hexdigest()
         thumb_path = os.path.join(THUMBNAILS_DIR, thumb_filename)
         for ext in ['.webp', '.png', '.jpg']:
             if os.path.exists(thumb_path + ext):
@@ -11781,7 +11822,7 @@ def api_check_thumb():
     results = []
     for file_path in paths:
         normalized = file_path.replace('\\', '/')
-        thumb_filename = hashlib.md5(normalized.encode()).hexdigest()
+        thumb_filename = _hl_md5(normalized.encode()).hexdigest()
         thumb_path_base = os.path.join(THUMBNAILS_DIR, thumb_filename)
         found = False
         for ext in ['.webp', '.png', '.jpg']:
@@ -11826,7 +11867,7 @@ def reconcile_thumbnails_with_disk():
                 files_ordered = sorted(files, key=lambda f: os.path.basename(f.get('path', '')).lower())
                 for f in files_ordered:
                     normalized = f['path'].replace('\\', '/')
-                    thumb_filename = hashlib.md5(normalized.encode()).hexdigest()
+                    thumb_filename = _hl_md5(normalized.encode()).hexdigest()
                     real_has_thumb = (
                         (thumb_filename + '.webp') in existing_thumbs or
                         (thumb_filename + '.jpg') in existing_thumbs
@@ -12073,7 +12114,7 @@ def api_generate_thumb_now():
         return jsonify({"success": False, "paused": True})
 
     normalized_path = file_path.replace('\\', '/')
-    thumb_filename = hashlib.md5(normalized_path.encode()).hexdigest()
+    thumb_filename = _hl_md5(normalized_path.encode()).hexdigest()
     thumb_path = os.path.join(THUMBNAILS_DIR, thumb_filename + '.webp')
 
     if not force and _is_ignored_recently(normalized_path):
@@ -12122,7 +12163,7 @@ def api_regen_thumb_batch():
                 pass
 
         normalized_path = file_path.replace('\\', '/')
-        thumb_filename = hashlib.md5(normalized_path.encode()).hexdigest()
+        thumb_filename = _hl_md5(normalized_path.encode()).hexdigest()
         thumb_path = os.path.join(THUMBNAILS_DIR, thumb_filename + '.webp')
 
         if os.path.exists(thumb_path):
@@ -12366,7 +12407,7 @@ def extract_archive_to_disk(file_path, source_name, extensions_3d=None):
             if extracted_ext in extensions_3d:
                 extracted_path = os.path.join(extract_folder, extracted_file)
                 normalized_path = extracted_path.replace('\\', '/')
-                thumb_filename = hashlib.md5(normalized_path.encode()).hexdigest()
+                thumb_filename = _hl_md5(normalized_path.encode()).hexdigest()
                 thumb_path = os.path.join(THUMBNAILS_DIR, thumb_filename + '.webp')
                 plate_count = 1
                 if extracted_ext == '.3mf':
@@ -12421,7 +12462,7 @@ def scan_local_folder(folder_path):
             if ext in extensions_3d:
                 try:
                     normalized_path = file_path.replace('\\', '/')
-                    thumb_filename = hashlib.md5(normalized_path.encode()).hexdigest()
+                    thumb_filename = _hl_md5(normalized_path.encode()).hexdigest()
                     thumb_path = os.path.join(THUMBNAILS_DIR, thumb_filename + '.webp')
 
                     thumb_exists = os.path.exists(thumb_path)
@@ -12479,7 +12520,7 @@ def scan_smb_folder_recursive(base_path, current_subdir, kwargs, source_name):
                         files.extend(scan_smb_folder_recursive(base_path, entry_path, kwargs, source_name))
                 elif entry.lower().endswith(SUPPORTED_EXTENSIONS_TUPLE):
                     normalized_path = full_path.replace('\\', '/')
-                    thumb_filename = hashlib.md5(normalized_path.encode()).hexdigest()
+                    thumb_filename = _hl_md5(normalized_path.encode()).hexdigest()
                     thumb_path = os.path.join(THUMBNAILS_DIR, thumb_filename + '.webp')
 
                     plate_count = 1
@@ -12540,7 +12581,7 @@ def deduplicate_files_hybrid(files):
     if md5_candidates:
         seen_hashes = {}
         for f in md5_candidates:
-            md5 = hashlib.md5(f.get('path', '').encode()).hexdigest()
+            md5 = _hl_md5(f.get('path', '').encode()).hexdigest()
             if md5 not in seen_hashes:
                 seen_hashes[md5] = f
         final_unique.extend(seen_hashes.values())
@@ -12766,7 +12807,7 @@ def _do_background_scan(sources_list, user_id, blocking=False):
                         continue
 
                     normalized_path = source['path'].replace('\\', '/')
-                    thumb_filename = hashlib.md5(normalized_path.encode()).hexdigest()
+                    thumb_filename = _hl_md5(normalized_path.encode()).hexdigest()
                     thumb_path = os.path.join(THUMBNAILS_DIR, thumb_filename + '.webp')
                     plate_count = 1
                     if src_ext == '.3mf':
@@ -12859,7 +12900,7 @@ def _do_background_scan(sources_list, user_id, blocking=False):
             for f in all_files:
                 if not f.get('has_thumb') and not _is_ignored_recently(f['path']) and f['path'] not in seen_paths:
                     seen_paths.add(f['path'])
-                    thumb_filename = hashlib.md5(f['path'].encode()).hexdigest()
+                    thumb_filename = _hl_md5(f['path'].encode()).hexdigest()
                     thumb_path = os.path.join(THUMBNAILS_DIR, thumb_filename + '.webp')
                     if _queue_thumb_task(f['path'], thumb_path, priority='low'):
                         missing_count += 1
@@ -12915,7 +12956,7 @@ def _md5_path(path):
     if v is None:
         if len(_MD5_PATH_CACHE) >= _MD5_PATH_CACHE_MAX:
             _MD5_PATH_CACHE.clear()
-        v = _MD5_PATH_CACHE[path] = hashlib.md5(path.replace('\\', '/').encode()).hexdigest()
+        v = _MD5_PATH_CACHE[path] = _hl_md5(path.replace('\\', '/').encode()).hexdigest()
     return v
 
 
@@ -13037,6 +13078,8 @@ def _enrich_listing_page(conn, page, cache_data, user_id):
     for f in page:
         rs = results.get(f['path'])
         f['print_status'] = 'never' if not rs else ('success' if 'success' in rs else ('failed' if 'failed' in rs else 'printed'))
+        if f['print_status'] == 'never' and f.get('multi_plate') and _multiplate_sent_from_parts(f['path'], f.get('plate_count'), results):
+            f['print_status'] = 'printed'
     return page
 
 
@@ -13310,6 +13353,8 @@ def api_get_files():
                     f['print_status'] = 'failed'
                 else:
                     f['print_status'] = 'printed'
+                if f['print_status'] == 'never' and f.get('multi_plate') and _multiplate_sent_from_parts(f['path'], f.get('plate_count'), results_by_path):
+                    f['print_status'] = 'printed'    # tous les plateaux séparés dans les projets sont partis au slicer
         except Exception as e:
             app_logger.info(f"[WARN] Erreur enrichissement poids/statut: {e}")
 
@@ -14017,7 +14062,7 @@ def api_rename_file():
             return jsonify({"error": "Un fichier portant ce nom existe déjà"}), 409
 
         norm_old = file_path.replace('\\', '/')
-        old_thumb_base = os.path.join(THUMBNAILS_DIR, hashlib.md5(norm_old.encode()).hexdigest())
+        old_thumb_base = os.path.join(THUMBNAILS_DIR, _hl_md5(norm_old.encode()).hexdigest())
         for ext in ['.webp', '.png', '.jpg']:
             p = old_thumb_base + ext
             if os.path.exists(p):
@@ -14676,6 +14721,56 @@ def api_print_history_delete_by_file():
     return jsonify({"success": True, "removed": removed}), 200
 
 
+def _multiplate_sent_from_parts(path, plate_count, results_by_path):
+    """Un 3MF multi-plateaux dont tous les plateaux séparés (projets) ont été envoyés au slicer compte comme envoyé.
+    Les plateaux sont <nom>_plateau_N.3mf dans le sous-dossier masqué des plateaux, ou à côté de l'original (anciennes versions)."""
+    try:
+        n = int(plate_count or 0)
+    except (TypeError, ValueError):
+        return False
+    if n < 2 or n > 64 or not str(path).lower().endswith('.3mf') or '::' in str(path):
+        return False
+    norm = str(path).replace('\\', '/')
+    base_dir, _, fname = norm.rpartition('/')
+    stem = fname[:-4]
+    for i in range(1, n + 1):
+        name = f"{stem}_plateau_{i}.3mf"
+        hidden = f"{base_dir}/{PLATE_SPLIT_DIRNAME}/{name}" if base_dir else f"{PLATE_SPLIT_DIRNAME}/{name}"
+        legacy = f"{base_dir}/{name}" if base_dir else name
+        if not (results_by_path.get(hidden) or results_by_path.get(legacy)):
+            return False
+    return True
+
+
+@app.route('/api/print-history/sent', methods=['POST'])
+@login_required
+def api_print_history_mark_sent():
+    """« Déjà envoyé au slicer » : marque un fichier comme envoyé sans ouvrir le slicer (envoi fait hors de Stellio, ou plus tôt).
+    Même effet qu'un envoi réel pour le statut de la bibliothèque ; « Non envoyé au slicer » le retire."""
+    data = request.get_json(silent=True) or {}
+    path = (data.get('path') or '').strip()
+    if not path or len(path) > 2048 or '..' in path.replace('\\', '/').split('/'):
+        return jsonify({"error": "path requis"}), 400
+    norm = path.replace('\\', '/')
+    conn = get_db()
+    try:
+        already = conn.execute("SELECT 1 FROM print_history WHERE user_id=? AND file_path=? AND IFNULL(result,'') = '' LIMIT 1",
+                               (session['user_id'], norm)).fetchone()
+        if not already:
+            real = path if os.path.exists(path) else norm
+            conn.execute(
+                "INSERT INTO print_history (user_id, file_path, file_name, file_size, file_ext, slicer, source_platform) VALUES (?,?,?,?,?,?,?)",
+                (session['user_id'], norm, os.path.basename(norm), os.path.getsize(real) if os.path.isfile(real) else 0,
+                 os.path.splitext(norm)[1].lower(), 'manual', detect_platform_from_path(norm)))
+            conn.commit()
+        return jsonify({"success": True, "created": not already}), 200
+    except Exception as e:
+        app_logger.error(f"[PrintHistory] Marquage « déjà envoyé » échoué: {e}")
+        return jsonify({"error": "Une erreur interne est survenue lors du traitement de la requête"}), 500
+    finally:
+        conn.close()
+
+
 @app.route('/api/print-history/by-file', methods=['GET'])
 @login_required
 def api_print_history_by_file():
@@ -15013,7 +15108,7 @@ def api_move_file():
             app_logger.info(f"[MOVE] ✅ Fichier déplacé: {filename} → {destination_folder}")
 
             normalized_path = source_path.replace('\\', '/')
-            thumb_filename = hashlib.md5(normalized_path.encode()).hexdigest()
+            thumb_filename = _hl_md5(normalized_path.encode()).hexdigest()
 
             for ext in ['.webp', '.png', '.jpg']:
                 thumb_path = os.path.join(THUMBNAILS_DIR, thumb_filename + ext)
@@ -15213,7 +15308,7 @@ def _export_reoriented_mesh(file_path, orientation_key):
         app_logger.warning(f"[Slicer] Échec ré-orientation du mesh avant envoi: {e}")
         return None
 
-_SLICER_CAD_NATIVE_IDS = ('orcaslicer', 'bambustudio', 'qidistudio', 'prusaslicer', 'superslicer',
+_SLICER_CAD_NATIVE_IDS = ('orcaslicer', 'snapmakerorca', 'bambustudio', 'qidistudio', 'prusaslicer', 'superslicer',
                            'elegooslicer', 'anycubicslicernext', 'crealityprint')
 
 
@@ -15374,6 +15469,18 @@ _SLICER_CANDIDATES = {
                 ['orca-slicer.exe', 'OrcaSlicer.exe']),
         'mac': ['OrcaSlicer.app', 'OrcaSlicer*.app'],
         'linux': ['orca-slicer', 'orcaslicer'],
+    },
+    # Snapmaker Orca (fork d'OrcaSlicer pour les Snapmaker U1, J1…) : chemins d'installation usuels, non vérifiés sur toutes les versions ;
+    # sous Linux il n'existe qu'en AppImage (recherchée dans les dossiers habituels). À défaut, choisir le logiciel à la main.
+    'snapmakerorca': {
+        'name': 'Snapmaker Orca',
+        'win': (["Snapmaker_Orca/snapmaker-orca.exe", "Snapmaker Orca/snapmaker-orca.exe", "Snapmaker_Orca*/snapmaker-orca.exe",
+                 "Snapmaker Orca*/snapmaker-orca.exe", "Snapmaker/Snapmaker_Orca/snapmaker-orca.exe",
+                 "Snapmaker_Orca/Snapmaker_Orca.exe", "Snapmaker Orca/Snapmaker Orca.exe"],
+                ['snapmaker-orca.exe', 'Snapmaker_Orca.exe', 'SnapmakerOrca.exe']),
+        'mac': ['Snapmaker_Orca.app', 'Snapmaker Orca.app', 'SnapmakerOrca.app', 'Snapmaker_Orca*.app'],
+        'linux': ['snapmaker-orca', 'snapmaker_orca', 'Snapmaker_Orca', 'snapmakerorca'],
+        'appimage': ['Snapmaker_Orca*.AppImage', 'Snapmaker-Orca*.AppImage', 'SnapmakerOrca*.AppImage', 'snapmaker-orca*.AppImage'],
     },
     'bambustudio': {
         'name': 'Bambu Studio',
@@ -15550,6 +15657,15 @@ def locate_slicer_by_id(slicer_id):
             path = shutil.which(bin_name)
             if path:
                 return path
+        for pattern in entry.get('appimage', []):   # AppImage : pas dans le PATH, on regarde les dossiers où on les range d'habitude
+            for d in ('~/Applications', '~/.local/bin', '~/bin', '~/Downloads', '~/Téléchargements', '~/Desktop', '~/Bureau', '~/AppImages', '/opt', '/opt/appimages', '~'):
+                try:
+                    hits = sorted(glob.glob(os.path.join(os.path.expanduser(d), pattern)))
+                except Exception:
+                    hits = []
+                hits = [h for h in hits if os.path.isfile(h) and os.access(h, os.X_OK)]
+                if hits:
+                    return hits[-1]
         return None
 
 
@@ -15791,13 +15907,13 @@ def _json_profile_type(path):
 
 
 def run_silent_slice(stl_path, slicer, timeout=150, override=None, diag=None):
-    slug = hashlib.md5(f"{stl_path}|{time.time()}".encode()).hexdigest()[:12]
+    slug = _hl_md5(f"{stl_path}|{time.time()}".encode()).hexdigest()[:12]
     out_dir = os.path.join(get_slice_temp_dir(), slug)
     os.makedirs(out_dir, exist_ok=True)
 
     try:
         settings = load_settings()
-        if slicer['id'] in ('orcaslicer', 'bambustudio', 'qidistudio', 'elegooslicer', 'anycubicslicernext'):
+        if slicer['id'] in ('orcaslicer', 'snapmakerorca', 'bambustudio', 'qidistudio', 'elegooslicer', 'anycubicslicernext'):
             out_3mf = os.path.join(out_dir, 'preslice.gcode.3mf')
             cmd = [slicer['path'], '--slice', '1', '--allow-newer-file', '--mstpp', str(max(30, timeout - 20))]
 
@@ -15992,7 +16108,7 @@ def process_slice_estimate_queue():
                     fam = ((prof or {}).get('slicer') or '').strip().lower()
                     if prof and not fam:
                         wanted = (_SLICER_LOAD_INI_FAMILIES if str(prof.get('source_path') or '').lower().endswith('.ini')
-                                  else ('orcaslicer', 'bambustudio', 'qidistudio', 'elegooslicer', 'anycubicslicernext'))
+                                  else ('orcaslicer', 'snapmakerorca', 'bambustudio', 'qidistudio', 'elegooslicer', 'anycubicslicernext'))
                         cand = next((s for s in slicers if s.get('preslice_supported', True) and s.get('id') in wanted), None)
                         fam = cand['id'] if cand else ''
                     slicer = next((s for s in slicers if s.get('preslice_supported', True) and s.get('id') == fam), None)
@@ -16086,8 +16202,11 @@ def _attached_gcode_estimate(file_path, profile_id, scale):
         return None
     if not est:
         return None
-    return {'status': 'done', 'data': {'weight_g': est['weight_g'], 'time_seconds': est['time_seconds'],
-            'slicer_name': 'G-code · ' + est['name'], 'source': 'gcode'}}
+    secs = int(est['time_seconds'])
+    h, m = secs // 3600, (secs % 3600) // 60
+    return {'status': 'done', 'data': {'weight_g': est['weight_g'], 'time_seconds': secs,
+            'time_formatted': f"{h}h {m}min" if h > 0 else f"{m}min",     # sinon l'écran affichait la durée de la géométrie
+            'material': est.get('material', ''), 'slicer_name': 'G-code · ' + est['name'], 'source': 'gcode'}}
 
 @app.route('/api/slicer/pre-slice-estimate', methods=['POST'])
 @login_required
@@ -16152,6 +16271,10 @@ def api_get_slice_estimate():
 _SLICER_FAMILY_BY_FILENAME = {
     'orca-slicer.exe': 'orcaslicer',
     'orcaslicer.exe': 'orcaslicer',
+    'snapmaker-orca.exe': 'snapmakerorca',
+    'snapmaker_orca.exe': 'snapmakerorca',
+    'snapmakerorca.exe': 'snapmakerorca',
+    'snapmaker orca.exe': 'snapmakerorca',
     'bambu-studio.exe': 'bambustudio',
     'bambustudio.exe': 'bambustudio',
     'qidi-studio.exe': 'qidistudio',
@@ -16172,11 +16295,30 @@ _SLICER_FAMILY_BY_FILENAME = {
 
 def _resolve_slicer_family(slicer_path, slicer_name):
     basename = os.path.basename(slicer_path).lower() if slicer_path else ''
-    return (_SLICER_FAMILY_BY_FILENAME.get(basename)
-            or _SLICER_FAMILY_BY_FILENAME.get((slicer_name or '').lower()))
+    fam = (_SLICER_FAMILY_BY_FILENAME.get(basename)
+           or _SLICER_FAMILY_BY_FILENAME.get((slicer_name or '').lower()))
+    if fam:
+        return fam
+    # Linux / macOS / AppImage : « snapmaker-orca », « Snapmaker_Orca_Linux_V2.3.1.AppImage », « orca-slicer »… sans « .exe »
+    stem = re.sub(r'\.(exe|appimage)$', '', basename)
+    fam = _SLICER_FAMILY_BY_FILENAME.get(stem + '.exe')
+    if not fam:
+        flat = re.sub(r'[\s_\-]', '', stem)
+        if 'snapmaker' in flat and 'orca' in flat:
+            fam = 'snapmakerorca'
+    return fam
 
 
-_SLICER_LOAD_SETTINGS_FAMILIES = ('orcaslicer', 'bambustudio', 'qidistudio', 'elegooslicer', 'anycubicslicernext', 'creality_print')
+# Snapmaker Orca lit les profils OrcaSlicer (même format, même options de ligne de commande) : ceux importés comme « orcaslicer » lui conviennent aussi.
+_SLICER_FAMILY_ACCEPTS = {'snapmakerorca': ('orcaslicer',)}
+
+
+def _profile_fits_family(profile_slicer, family):
+    ps = (profile_slicer or '').strip().lower()
+    return (not ps) or (not family) or ps == family or ps in _SLICER_FAMILY_ACCEPTS.get(family, ())
+
+
+_SLICER_LOAD_SETTINGS_FAMILIES = ('orcaslicer', 'snapmakerorca', 'bambustudio', 'qidistudio', 'elegooslicer', 'anycubicslicernext', 'creality_print')
 _SLICER_LOAD_INI_FAMILIES = ('prusaslicer', 'superslicer')
 
 
@@ -16218,7 +16360,7 @@ def _filament_profiles_with_colour(filament_paths, slicer_family, colour_hex):
     result = []
     for src in filament_paths:
         try:
-            tag = hashlib.sha1((src + colour).encode('utf-8')).hexdigest()[:10]
+            tag = _hl_sha1((src + colour).encode('utf-8')).hexdigest()[:10]
             if slicer_family in _SLICER_LOAD_INI_FAMILIES:
                 with open(src, 'r', encoding='utf-8', errors='replace') as f:
                     text = f.read()
@@ -16276,7 +16418,7 @@ def _resolve_slicer_profile_paths(slicer_family, printer_id, material_type=None,
             if not p.get('source_path') or not os.path.exists(p['source_path']):
                 continue
             p_slicer = (p.get('slicer') or '').strip().lower()
-            if p_slicer and p_slicer != slicer_family:
+            if not _profile_fits_family(p_slicer, slicer_family):
                 continue
 
             ptype = p.get('profile_type')
@@ -16293,7 +16435,7 @@ def _resolve_slicer_profile_paths(slicer_family, printer_id, material_type=None,
                                if p.get('printer_id') == printer_id_int and p.get('printer_match_confirmed')
                                and p.get('profile_type') in ('process', 'printer')
                                and p.get('source_path') and os.path.exists(p['source_path'])
-                               and (not (p.get('slicer') or '').strip() or (p.get('slicer') or '').strip().lower() == slicer_family)]
+                               and _profile_fits_family(p.get('slicer'), slicer_family)]
         if confirmed_settings:
             settings_paths = confirmed_settings
 
@@ -16301,7 +16443,7 @@ def _resolve_slicer_profile_paths(slicer_family, printer_id, material_type=None,
         chosen = next((p for p in profiles
                        if p.get('id') == process_profile_id and p.get('profile_type') == 'process'
                        and p.get('source_path') and os.path.exists(p['source_path'])
-                       and (not (p.get('slicer') or '').strip() or (p.get('slicer') or '').strip().lower() == slicer_family)), None)
+                       and _profile_fits_family(p.get('slicer'), slicer_family)), None)
         if chosen:
             process_paths = {p['source_path'] for p in profiles if p.get('profile_type') == 'process' and p.get('source_path')}
             process_ids = {p['id'] for p in profiles if p.get('profile_type') == 'process'}
@@ -16378,7 +16520,7 @@ def api_slicer_process_profiles():
         if not p.get('source_path') or not os.path.exists(p['source_path']):
             continue  
         p_slicer = (p.get('slicer') or '').strip().lower()
-        if not all_slicers and family and p_slicer and p_slicer != family:
+        if not all_slicers and family and not _profile_fits_family(p_slicer, family):
             continue
         pid = p.get('printer_id')
         if printer_id is not None and pid not in (None, printer_id):
@@ -17062,13 +17204,13 @@ def printables_get_model_files(model_id):
         files = []
         for f in (model.get('stls') or []):
             if f.get('id') and f.get('name'):
-                files.append({"id": f['id'], "name": f['name'], "file_type": "stl"})
+                files.append({"id": f['id'], "name": f['name'], "file_type": "stl", "size": f.get('fileSize') or 0, "key": f"stl:{f['id']}"})
 
         valid_other_ext = ('.3mf', '.step', '.stp', '.obj', '.amf', '.ply', '.zip')
         for f in (model.get('otherFiles') or []):
             name = f.get('name') or ''
             if f.get('id') and name.lower().endswith(valid_other_ext):
-                files.append({"id": f['id'], "name": name, "file_type": "other"})
+                files.append({"id": f['id'], "name": name, "file_type": "other", "size": f.get('fileSize') or 0, "key": f"other:{f['id']}"})
 
         return files
 
@@ -17331,7 +17473,8 @@ MAKERWORLD_DL_HEADERS = {
     "Accept": "application/json",
 }
 
-def makerworld_get_model_files(model_id, bearer_token=None, profile_id=None, preferred_format=None, diag=None):
+def makerworld_get_model_files(model_id, bearer_token=None, profile_id=None, preferred_format=None, diag=None, profile_ids=None, list_only=False):
+    """profile_ids : ne garder que ces profils (choisis par l'utilisateur) ; list_only : renvoyer seulement la liste des profils de la page [{id, title}], sans rien télécharger."""
     if diag is None:
         diag = {}
     headers = {
@@ -17393,7 +17536,22 @@ def makerworld_get_model_files(model_id, bearer_token=None, profile_id=None, pre
             app_logger.info(f"[MakerWorld] instance[0] keys: {list(instances[0].keys())}")
             app_logger.info(f"[MakerWorld] instance[0] sample: { {k: instances[0][k] for k in list(instances[0].keys())[:8]} }")
 
+        if list_only:
+            out = []
+            for _n, _inst in enumerate(instances, 1):
+                _pid = str(_inst.get('id') or _inst.get('profileId') or '')
+                if not _pid:
+                    continue
+                _t = _inst.get('title') or _inst.get('titleTranslated') or _inst.get('name') or ''
+                _nm = re.sub(r'[<>:"/\\|?*]', '_', design_title) + (f"_{_n}" if len(instances) > 1 else '') + '.3mf'     # nom sous lequel le fichier serait enregistré (extension probable)
+                out.append({"id": _pid, "n": _n, "title": re.sub(r'\s+', ' ', str(_t)).strip()[:120], "name": _nm})
+            return out
+
         target_instances = instances
+        if profile_ids and instances and not profile_id:
+            _wanted = {str(x) for x in profile_ids}
+            target_instances = [inst for inst in instances if str(inst.get('id', '')) in _wanted or str(inst.get('profileId', '')) in _wanted]
+            app_logger.info(f"[MakerWorld] {len(target_instances)} profil(s) choisi(s) sur {len(instances)}")
         if profile_id and instances:
             matched = [inst for inst in instances if str(inst.get('id', '')) == str(profile_id)]
             if matched:
@@ -17409,8 +17567,8 @@ def makerworld_get_model_files(model_id, bearer_token=None, profile_id=None, pre
                 continue
 
             pname = design_title
-            if len(target_instances) > 1:
-                inst_idx = target_instances.index(inst) + 1
+            if len(target_instances) > 1 or (profile_ids and len(instances) > 1):
+                inst_idx = instances.index(inst) + 1 if inst in instances else target_instances.index(inst) + 1     # numéro du profil sur la page, même si l'on n'en prend qu'une partie
                 pname = f"{design_title}_{inst_idx}"
 
             app_logger.info(f"[MakerWorld] Instance id={pid_fallback} profileId={pid_primary} → '{pname}'")
@@ -17878,7 +18036,7 @@ def snapmaker_get_model_files(page_url, stored):
     return files
 
 
-def _download_model_page_platform(download_id, url, save_dir, label, account_platform, cookie_domains):
+def _download_model_page_platform(download_id, url, save_dir, label, account_platform, cookie_domains, file_ids=None):
     """Téléchargement générique pour les plateformes dont les fichiers sont lus dans la page du modèle."""
     cookie = None
     try:
@@ -17904,6 +18062,11 @@ def _download_model_page_platform(download_id, url, save_dir, label, account_pla
         active_downloads.pop(download_id, None)
         return jsonify({"error": str(err)}), err.status
 
+    if file_ids:
+        files = _dl_select(_dl_tag(files), file_ids)
+        if not files:
+            active_downloads.pop(download_id, None)
+            return jsonify({"error": f"Aucun des fichiers choisis n'a été trouvé sur {label}. Relancez le téléchargement."}), 404
     cookie_header = _clean_cookie_header(cookie)
     total_files = len(files)
     results = []
@@ -17977,6 +18140,214 @@ def _download_model_page_platform(download_id, url, save_dir, label, account_pla
     })
 
 
+def _makerworld_token_for_user():
+    try:
+        conn = get_db()
+        row = conn.execute("SELECT api_key FROM account_credentials WHERE user_id = ? AND platform = 'makerworld'", (session['user_id'],)).fetchone()
+        conn.close()
+        if row and row['api_key']:
+            return decrypt_account_secret(row['api_key'])
+    except Exception:
+        pass
+    return None
+
+
+def _makerworld_url_parts(url):
+    """(identifiant du modèle, identifiant du profil visé dans l'adresse ou None) ; (None, None) si ce n'est pas une page de modèle MakerWorld."""
+    parsed = urlparse(url)
+    if 'makerworld.com' not in (parsed.netloc or ''):
+        return None, None
+    m_id = re.search(r'/models/(\d+)', parsed.path)
+    if not m_id:
+        return None, None
+    m_prof = re.search(r'profileId[-=](\d+)', parsed.fragment or '') or re.search(r'profileId[-=](\d+)', url)
+    return m_id.group(1), (m_prof.group(1) if m_prof else None)
+
+
+_DL_FORMAT_RANK = {'.3mf': 0, '.stl': 1, '.obj': 2, '.step': 3, '.stp': 3, '.amf': 4, '.ply': 5}
+
+
+def _dl_tag(files):
+    """Donne à chaque fichier d'une page une clé stable (rang + empreinte du nom) pour que l'aperçu et le téléchargement parlent du même fichier."""
+    for idx, f in enumerate(files):
+        if not f.get('key'):
+            f['key'] = f"{idx}-{hashlib.sha256(str(f.get('name', '')).encode('utf-8', 'ignore')).hexdigest()[:6]}"
+    return files
+
+
+def _dl_select(files, wanted):
+    ok = {str(x) for x in (wanted or [])}
+    return [f for f in files if str(f.get('key')) in ok]
+
+
+def _dl_target_dir(data):
+    """Dossier où le téléchargement serait enregistré (sans rien créer) : même règle que /api/download."""
+    save_dir = None
+    try:
+        if data.get('target_source_id'):
+            conn = get_db()
+            src = conn.execute("SELECT path FROM sources WHERE id = ? AND user_id = ?", (data.get('target_source_id'), session['user_id'])).fetchone()
+            conn.close()
+            if src:
+                save_dir = src['path']
+    except Exception:
+        save_dir = None
+    sub_rel = (data.get('target_subfolder') or '').replace('\\', '/').strip('/')
+    if save_dir and sub_rel:
+        parts = [x for x in sub_rel.split('/') if x]
+        if parts and all(x not in ('.', '..') and not re.search(r'[<>:"|?*]', x) for x in parts):
+            save_dir = os.path.join(save_dir, *parts)
+        else:
+            return None
+    return save_dir or os.path.join(os.path.expanduser('~'), 'Downloads', 'Stellio')
+
+
+def _dl_existing_names(directory):
+    """Noms (en minuscules) des fichiers déjà présents dans le dossier de destination."""
+    try:
+        return {n.lower() for n in os.listdir(directory)} if directory and os.path.isdir(directory) else set()
+    except OSError:
+        return set()
+
+
+def _dl_file_name(name):
+    return re.sub(r'[<>:"/\\|?*]', '_', str(name or '')).strip().lower()
+
+
+def _dl_choices(files, existing=None):
+    """Liste proposée à l'utilisateur. Par défaut tout est coché, SAUF les doublons de format : si un même nom existe en 3MF, STL, STEP…, seul le meilleur format
+    (3MF, puis STL, OBJ, STEP…) est coché ; les .zip restent cochés."""
+    best = {}
+    for f in files:
+        base, ext = os.path.splitext(str(f.get('name', '')))
+        if ext.lower() == '.zip':
+            continue
+        stem, rank = base.strip().lower(), _DL_FORMAT_RANK.get(ext.lower(), 9)
+        if stem not in best or rank < best[stem][0]:
+            best[stem] = (rank, f['key'])
+    out = []
+    for n, f in enumerate(files, 1):
+        base, ext = os.path.splitext(str(f.get('name', '')))
+        keep = ext.lower() == '.zip' or best.get(base.strip().lower(), (0, None))[1] == f['key']
+        exists = _dl_file_name(f.get('name')) in (existing or ())
+        try:
+            size = max(0, int(f.get('size') or 0))
+        except (TypeError, ValueError):
+            size = 0
+        out.append({"id": str(f['key']), "n": n, "title": str(f.get('name', ''))[:140], "size": size, "checked": bool(keep and not exists), "exists": exists})
+    return out
+
+
+def _thingiverse_list_files(thing_id, api_token):
+    """Fichiers 3D d'un objet Thingiverse (avec un compte connecté) : [{'name', 'url', 'size', 'key'}]."""
+    out = []
+    try:
+        r_api = requests.get(f"https://api.thingiverse.com/things/{thing_id}/files",
+                             headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+                                      "Authorization": f"Bearer {api_token}"}, timeout=15)
+        if r_api.ok:
+            data = r_api.json()
+            if isinstance(data, list):
+                for n, f_item in enumerate(data):
+                    dl_url = f_item.get('download_url') or f_item.get('public_url')
+                    name = f_item.get('name', '')
+                    if dl_url and any(name.lower().endswith(e) for e in ['.stl', '.3mf', '.obj', '.step', '.stp', '.amf']):
+                        out.append({"name": name, "url": dl_url, "size": f_item.get('size') or 0, "key": f"t{f_item.get('id') or n}"})
+    except Exception as api_err:
+        app_logger.warning(f"[Download] Thingiverse API error: {api_err}")
+    return out
+
+
+def _dl_account_secret(platform):
+    try:
+        conn = get_db()
+        row = conn.execute("SELECT api_key FROM account_credentials WHERE user_id = ? AND platform = ?", (session['user_id'], platform)).fetchone()
+        conn.close()
+        if row and row['api_key']:
+            return decrypt_account_secret(row['api_key'])
+    except Exception:
+        pass
+    return None
+
+
+def _dl_listing(url):
+    """Aperçu : fichiers que le téléchargement prendrait pour cette adresse, ou None si rien à choisir (site inconnu, fichier direct, profil déjà visé, compte absent…)."""
+    parsed = urlparse(url)
+    host = (parsed.hostname or '').lower()
+    try:
+        _leaf = unquote(os.path.basename(parsed.path or ''))
+        if _leaf and os.path.splitext(_leaf)[1].lower() in ('.stl', '.3mf', '.obj', '.step', '.stp', '.amf', '.ply', '.zip'):
+            return [{"name": _leaf, "key": "direct", "size": 0}]
+        if 'thingiverse.com' in (parsed.netloc or ''):
+            m = re.search(r'thing:(\d+)', url)
+            token = _dl_account_secret('thingiverse') if m else None
+            return _dl_tag(_thingiverse_list_files(m.group(1), token)) if token else None
+        if 'printables.com' in (parsed.netloc or ''):
+            if any(url.lower().endswith(ext) for ext in ['.stl', '.3mf', '.obj', '.step', '.stp', '.amf', '.ply', '.zip']):
+                return None
+            m = re.search(r'/model/(\d+)', parsed.path) or re.search(r'/(\d+)(?:[/-]|$)', parsed.path)
+            return _dl_tag(printables_get_model_files(m.group(1))) if m else None
+        if 'nexprint.com' in (parsed.netloc or ''):
+            m = re.search(r'/models/([A-Za-z]\d+)', parsed.path)
+            token = _dl_account_secret('nexprint') if m else None
+            from urllib.parse import parse_qs as _pqs
+            if not token or (_pqs(parsed.query).get('printConfigId') or [None])[0]:
+                return None
+            return _dl_tag(nexprint_get_model_files(m.group(1), token))
+        if _host_matches(host, BROWSER_LOGIN_PLATFORMS['crealitycloud']['site_hosts']):
+            return _dl_tag(crealitycloud_get_model_files(url, _dl_account_secret('crealitycloud')))
+        if _host_matches(host, BROWSER_LOGIN_PLATFORMS['snapmaker']['site_hosts']):
+            return _dl_tag(snapmaker_get_model_files(url, _dl_account_secret('snapmaker')))
+    except Exception as err:
+        app_logger.warning(f"[Download] aperçu des fichiers impossible : {err}")
+    return None
+
+
+@app.route('/api/download/preview', methods=['POST'])
+@login_required
+def api_download_preview():
+    """Avant un téléchargement : la page propose-t-elle plusieurs fichiers ou profils, ou un fichier du même nom existe-t-il déjà dans le dossier ?
+    Si oui, on liste pour que l'utilisateur choisisse (rien n'est téléchargé ici)."""
+    data = request.json or {}
+    url = (data.get('url') or '').strip()
+    if not url:
+        return jsonify({"choices": []})
+    existing = _dl_existing_names(_dl_target_dir(data))
+    model_id, profile_in_url = _makerworld_url_parts(url)
+    if model_id:
+        token = _makerworld_token_for_user()
+        if not token:
+            return jsonify({"choices": []})             # le téléchargement donnera lui-même le message « compte non configuré »
+        try:
+            choices = makerworld_get_model_files(model_id, token, list_only=True, diag={})
+        except Exception as err:
+            app_logger.warning(f"[MakerWorld] aperçu des profils impossible : {err}")
+            choices = []
+        if not isinstance(choices, list) or not choices:
+            return jsonify({"choices": []})
+        if profile_in_url:                              # profil déjà visé : un seul fichier, nommé d'après le titre sans numéro
+            one = [c for c in choices if c['id'] == str(profile_in_url)]
+            if not one:
+                return jsonify({"choices": []})
+            c = dict(one[0]); c['name'] = re.sub(r'\.3mf$', '', re.sub(r'_\d+\.3mf$', '.3mf', c['name'])) + '.3mf'
+            c['exists'] = _dl_file_name(c['name']) in existing
+            c['checked'] = False
+            return jsonify({"choices": [c], "param": "profile_ids"} if c['exists'] else {"choices": []})
+        for n, c in enumerate(choices):
+            c['exists'] = _dl_file_name(c.get('name')) in existing
+            c['checked'] = (n == 0 and not c['exists'])  # profils : un seul coché par défaut (ce sont des variantes de la même pièce)
+        if len(choices) < 2 and not any(c['exists'] for c in choices):
+            return jsonify({"choices": []})
+        return jsonify({"choices": choices, "param": "profile_ids"})
+    files = _dl_listing(url)
+    if not files:
+        return jsonify({"choices": []})
+    choices = _dl_choices(_dl_tag(files), existing)
+    if len(choices) < 2 and not any(c['exists'] for c in choices):
+        return jsonify({"choices": []})
+    return jsonify({"choices": choices, "param": "file_ids"})
+
+
 @app.route('/api/download', methods=['POST'])
 @login_required
 def api_download_file():
@@ -17992,6 +18363,8 @@ def api_download_file():
     except (TypeError, ValueError):
         return jsonify({"error": "download_id invalide"}), 400
     preferred_format = (data.get('preferred_format') or '').lower().strip('.')
+    file_ids = [str(x) for x in data.get('file_ids') if re.fullmatch(r'[\w.:\-]{1,80}', str(x))][:200] if isinstance(data.get('file_ids'), list) else []
+    profile_ids = [str(x) for x in (data.get('profile_ids') or []) if re.fullmatch(r'\d{1,20}', str(x))][:50] if isinstance(data.get('profile_ids'), list) else []
 
     if not url:
         return jsonify({"error": "URL requise"}), 400
@@ -18081,30 +18454,21 @@ def api_download_file():
 
             download_files_list = []
             if api_token:
-                try:
-                    api_headers = dict(DL_HEADERS)
-                    api_headers['Authorization'] = f"Bearer {api_token}"
-                    r_api = requests.get(
-                        f"https://api.thingiverse.com/things/{thing_id}/files",
-                        headers=api_headers, timeout=15
-                    )
-                    if r_api.ok:
-                        files_data = r_api.json()
-                        if isinstance(files_data, list) and files_data:
-                            for f_item in files_data:
-                                dl_url = f_item.get('download_url') or f_item.get('public_url')
-                                fname_item = f_item.get('name', '')
-                                if dl_url and any(fname_item.lower().endswith(e) for e in ['.stl','.3mf','.obj','.step','.stp','.amf']):
-                                    download_files_list.append((fname_item, dl_url))
-                except Exception as api_err:
-                    app_logger.warning(f"[Download] Thingiverse API error: {api_err}")
+                _tv_files = _dl_tag(_thingiverse_list_files(thing_id, api_token))
+                if file_ids:
+                    _tv_files = _dl_select(_tv_files, file_ids)
+                    if not _tv_files:
+                        active_downloads.pop(download_id, None)
+                        return jsonify({"error": "Aucun des fichiers choisis n'a été trouvé sur Thingiverse. Relancez le téléchargement."}), 404
+                download_files_list = [(f['name'], f['url']) for f in _tv_files]
 
             if download_files_list:
                 total_files = len(download_files_list)
                 results = []
                 for idx, (fname_item, dl_url) in enumerate(download_files_list):
                     fname_item = re.sub(r'[<>:"/\\|?*]', '_', fname_item)
-                    dest_path = os.path.join(save_dir, fname_item)
+                    dest_path = _unique_file_path(save_dir, *os.path.splitext(fname_item))      # jamais d'écrasement : nom libre (_2, _3…)
+                    fname_item = os.path.basename(dest_path)
                     active_downloads[download_id]['filename'] = fname_item
                     currently_downloading_paths.add(dest_path.replace('\\', '/'))
                     file_ok = False
@@ -18181,6 +18545,11 @@ def api_download_file():
                         "error": "Aucun fichier STL/3D trouvé pour ce modèle Printables (modèle privé, retiré, ou ne contenant que des G-code/résine)."
                     }), 502
 
+                if file_ids:
+                    printables_files = _dl_select(_dl_tag(printables_files), file_ids)
+                    if not printables_files:
+                        active_downloads.pop(download_id, None)
+                        return jsonify({"error": "Aucun des fichiers choisis n'a été trouvé sur Printables. Relancez le téléchargement."}), 404
                 total_files = len(printables_files)
                 results = []
                 for idx, pf in enumerate(printables_files):
@@ -18190,7 +18559,8 @@ def api_download_file():
                         continue
 
                     fname_item = re.sub(r'[<>:"/\\|?*]', '_', pf['name']) or f"printables_{model_id}_{idx}.stl"
-                    dest_path = os.path.join(save_dir, fname_item)
+                    dest_path = _unique_file_path(save_dir, *os.path.splitext(fname_item))      # jamais d'écrasement : nom libre (_2, _3…)
+                    fname_item = os.path.basename(dest_path)
                     active_downloads[download_id]['filename'] = fname_item
                     currently_downloading_paths.add(dest_path.replace('\\', '/'))
 
@@ -18298,12 +18668,18 @@ def api_download_file():
                     "error": "Aucun fichier 3D téléchargeable trouvé pour ce modèle Nexprint."
                 }), 404
 
+            if file_ids:
+                nx_files = _dl_select(_dl_tag(nx_files), file_ids)
+                if not nx_files:
+                    active_downloads.pop(download_id, None)
+                    return jsonify({"error": "Aucun des fichiers choisis n'a été trouvé sur Nexprint. Relancez le téléchargement."}), 404
             nx_dl_headers = dict(DL_HEADERS)
             total_files = len(nx_files)
             results = []
             for idx, nf in enumerate(nx_files):
                 fname_item = re.sub(r'[<>:"/\\|?*]', '_', nf['name']) or f"nexprint_{model_id}_{idx}.3mf"
-                dest_path = os.path.join(save_dir, fname_item)
+                dest_path = _unique_file_path(save_dir, *os.path.splitext(fname_item))      # jamais d'écrasement : nom libre (_2, _3…)
+                fname_item = os.path.basename(dest_path)
                 active_downloads[download_id]['filename'] = fname_item
                 currently_downloading_paths.add(dest_path.replace('\\', '/'))
 
@@ -18365,10 +18741,10 @@ def api_download_file():
 
         elif _host_matches(parsed.hostname, BROWSER_LOGIN_PLATFORMS['crealitycloud']['site_hosts']):
             return _download_model_page_platform(download_id, url, save_dir, 'Creality Cloud', 'crealitycloud',
-                                                 BROWSER_LOGIN_PLATFORMS['crealitycloud']['cookie_domains'])
+                                                 BROWSER_LOGIN_PLATFORMS['crealitycloud']['cookie_domains'], file_ids=file_ids)
 
         elif _host_matches(parsed.hostname, BROWSER_LOGIN_PLATFORMS['snapmaker']['site_hosts']):
-            return _download_model_page_platform(download_id, url, save_dir, 'Snapmaker Space', 'snapmaker', ())
+            return _download_model_page_platform(download_id, url, save_dir, 'Snapmaker Space', 'snapmaker', (), file_ids=file_ids)
 
         elif 'makerworld.com' in parsed.netloc:
             m_id = re.search(r'/models/(\d+)', parsed.path)
@@ -18409,7 +18785,7 @@ def api_download_file():
                 }), 400
 
             _mw_diag = {}
-            mw_files = makerworld_get_model_files(model_id, mw_token, profile_id=mw_profile_id, preferred_format=preferred_format, diag=_mw_diag)
+            mw_files = makerworld_get_model_files(model_id, mw_token, profile_id=mw_profile_id, preferred_format=preferred_format, diag=_mw_diag, profile_ids=profile_ids)
             if not mw_files:
                 active_downloads.pop(download_id, None)
                 if _mw_diag.get('auth_rejected'):
@@ -18439,7 +18815,8 @@ def api_download_file():
                     continue
 
                 fname_item = re.sub(r'[<>:"/\\|?*]', '_', mf['name']) or f"makerworld_{model_id}_{idx}.3mf"
-                dest_path = os.path.join(save_dir, fname_item)
+                dest_path = _unique_file_path(save_dir, *os.path.splitext(fname_item))      # jamais d'écrasement : nom libre (_2, _3…)
+                fname_item = os.path.basename(dest_path)
                 active_downloads[download_id]['filename'] = fname_item
                 currently_downloading_paths.add(dest_path.replace('\\', '/'))
 
@@ -18468,7 +18845,8 @@ def api_download_file():
                                 zext = os.path.splitext(zname)[1].lower()
                                 if zext in SUPPORTED_EXTENSIONS:
                                     safe_zname = re.sub(r'[<>:"/\\|?*]', '_', os.path.basename(zname))
-                                    out_path = os.path.join(save_dir, safe_zname)
+                                    out_path = _unique_file_path(save_dir, *os.path.splitext(safe_zname))
+                                    safe_zname = os.path.basename(out_path)
                                     with zf.open(zname) as zf_src, open(out_path, 'wb') as zf_dst:
                                         shutil.copyfileobj(zf_src, zf_dst)
                                     extracted.append(safe_zname)
@@ -18486,7 +18864,8 @@ def api_download_file():
 
                     elif preferred_format == 'stl' and fname_item.lower().endswith('.3mf'):
                         stl_name = os.path.splitext(fname_item)[0] + '.stl'
-                        stl_path = os.path.join(save_dir, stl_name)
+                        stl_path = _unique_file_path(save_dir, *os.path.splitext(stl_name))
+                        stl_name = os.path.basename(stl_path)
                         app_logger.info(f"[MakerWorld] Conversion 3MF→STL : {fname_item} → {stl_name}")
                         converted = False
                         try:
@@ -18577,12 +18956,13 @@ def api_download_file():
                 fname = os.path.basename(urlparse(r.url).path) or f'thingiverse_{thing_id if "thingiverse" in url else "model"}.zip'
 
             fname = re.sub(r'[<>:"/\\|?*]', '_', fname) or 'fichier_3d.stl'
+            dest_path = _unique_file_path(save_dir, *os.path.splitext(fname))      # jamais d'écrasement : nom libre (_2, _3…)
+            fname = os.path.basename(dest_path)
 
             total = int(r.headers.get('Content-Length', 0))
             active_downloads[download_id]['filename'] = fname
             active_downloads[download_id]['total'] = total
 
-            dest_path = os.path.join(save_dir, fname)
             downloaded = 0
             currently_downloading_paths.add(dest_path.replace('\\', '/'))
 
@@ -20340,8 +20720,10 @@ def _feedback_find(entries, number):
 @app.route('/api/feedback/config', methods=['GET'])
 @login_required
 def api_feedback_config():
+    caps = feedback.media_caps(force=request.args.get('refresh') == '1')
     return jsonify({'relay_configured': bool(_feedback_relay()), 'repo': _feedback_repo(),
-                    'version': CURRENT_VERSION}), 200
+                    'version': CURRENT_VERSION, 'media_enabled': bool(caps['media']),
+                    'media_limits': {'image': caps['max_image'], 'video': caps['max_video'], 'files': caps['max_files']}}), 200
 
 
 @app.route('/api/system/modules', methods=['GET'])
@@ -20916,7 +21298,7 @@ from packaging import version
 
 GITHUB_REPO = "stellio-app/stellio"
 GITHUB_API_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
-CURRENT_VERSION = "1.3.0"
+CURRENT_VERSION = "1.3.1"
 
 CHANGELOG_FILE = os.path.join(BASE_DIR, 'languages', 'changelog.json')
 
@@ -24339,7 +24721,7 @@ def api_ollama_recommend_profile():
     candidates = [p for p in all_profiles
                   if p.get('profile_type') == 'process'
                   and p.get('source_path') and os.path.exists(p['source_path'])
-                  and (not _family or not (p.get('slicer') or '').strip() or (p.get('slicer') or '').strip().lower() == _family)
+                  and (not _family or _profile_fits_family(p.get('slicer'), _family))
                   and (printer_id is None or p.get('printer_id') in (None, printer_id))]
     if not candidates:
         return jsonify({
@@ -24863,7 +25245,7 @@ def _get_required_weight_for_file(file_path):
         pass
     try:
         normalized_path = file_path.replace('\\', '/')
-        cache_key = f"analysis_{hashlib.md5(normalized_path.encode()).hexdigest()}"
+        cache_key = f"analysis_{_hl_md5(normalized_path.encode()).hexdigest()}"
         if os.path.exists(CACHE_FILE):
             with open(CACHE_FILE, 'r', encoding='utf-8') as f:
                 cache = json.load(f)
@@ -25440,7 +25822,6 @@ USEFUL_LINKS_FILE = os.path.join(BASE_DIR, 'languages', 'useful_links.json')
 # À garder synchronisée avec ce fichier.
 _DEFAULT_USEFUL_LINKS = [
     {"id": "atome3d", "name": "Atome3D", "group": "Boutiques généralistes", "url": "https://www.atome3d.com", "icon": "fa-solid fa-store", "search_url": "https://www.atome3d.com/search?q={q}&type=product"},
-    {"id": "rainbow3d", "name": "Rainbow3D", "group": "Boutiques généralistes", "url": "https://rainbow3d.fr", "icon": "fa-solid fa-store", "search_url": "https://rainbow3d.fr/recherche?controller=search&s={q}"},
     {"id": "amazon", "name": "Amazon", "group": "Boutiques généralistes", "url": "https://www.amazon.fr", "icon": "fa-brands fa-amazon", "search_url": "https://www.amazon.fr/s?k={q}"},
     {"id": "3djake", "name": "3DJake", "group": "Boutiques généralistes", "url": "https://www.3djake.fr", "icon": "fa-solid fa-store", "search_url": "https://www.3djake.fr/recherche?keyword={q}"},
     {"id": "aliexpress", "name": "AliExpress", "group": "Boutiques généralistes", "url": "https://fr.aliexpress.com", "icon": "fa-solid fa-store"},
@@ -26113,7 +26494,7 @@ def _parse_remote_dt(value):
 
 def _fingerprint(lines):
     lines = sorted(str(x) for x in lines if x)
-    return hashlib.sha1('\n'.join(lines).encode('utf-8')).hexdigest() if lines else None
+    return _hl_sha1('\n'.join(lines).encode('utf-8')).hexdigest() if lines else None
 
 
 def _printables_fetch_state(model_id):
@@ -27580,7 +27961,7 @@ def api_filament_printable_files():
         path = (fobj.get('path') or '').replace('\\', '/')
         if not path or is_virtual_archive_path(path):
             continue
-        analysis = cache.get(f"analysis_{hashlib.md5(path.encode()).hexdigest()}") or {}
+        analysis = cache.get(f"analysis_{_hl_md5(path.encode()).hexdigest()}") or {}
         weights = analysis.get('weights') or {}
         w = weights.get(wanted) if wanted else None
         if w is None:
@@ -27646,7 +28027,7 @@ def api_filament_printable_now():
         path = (fobj.get('path') or '').replace('\\', '/')
         if not path or is_virtual_archive_path(path):
             continue
-        analysis = cache.get(f"analysis_{hashlib.md5(path.encode()).hexdigest()}")
+        analysis = cache.get(f"analysis_{_hl_md5(path.encode()).hexdigest()}")
         if not isinstance(analysis, dict):
             continue
         dims = analysis.get('dimensions')
@@ -27978,6 +28359,7 @@ def get_local_ip():
 
 SLICER_ID_TO_DEFAULT_VALUE = {
     'orcaslicer': 'orca-slicer.exe',
+    'snapmakerorca': 'snapmaker-orca.exe',
     'bambustudio': 'bambu-studio.exe',
     'qidistudio': 'qidi-studio.exe',
     'prusaslicer': 'prusa-slicer.exe',
@@ -28623,6 +29005,8 @@ from modules import print_traceability   # modèle → version → profil → r�
 print_traceability.init(globals())
 from modules import public_api   # API publique (jetons, /api/v1, OpenAPI, journal)
 public_api.init(globals())
+from modules import extras131   # 1.3.1 : étiquettes QR, commandes en ligne, slicer sans interface
+extras131.init(globals())
 from modules import federation   # fédération minimale (flux public signé en lecture seule, suivi d'instances)
 federation.init(globals())
 

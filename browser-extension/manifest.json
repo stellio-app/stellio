@@ -1,0 +1,36 @@
+{
+  "manifest_version": 3,
+  "name": "Envoyer vers Stellio",
+  "description": "Envoie la page d'un modèle 3D (Printables, MakerWorld, Thingiverse…) vers votre Stellio.",
+  "version": "1.3.1",
+  "action": {
+    "default_title": "Envoyer vers Stellio",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "permissions": [
+    "activeTab",
+    "storage"
+  ],
+  "optional_host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "stellio-send@stellio-app.com",
+      "strict_min_version": "115.0"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

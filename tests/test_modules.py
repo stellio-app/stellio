@@ -42,7 +42,7 @@ def test_discovery_finds_every_split_module():
 
 def test_modules_package_lists_every_module_file():
     """modules/__init__.py (ALL) = fichiers du dossier = modules branchés dans main.py."""
-    files = sorted(f[:-3] for f in os.listdir(os.path.join(ROOT, 'modules')) if f.endswith('.py') and f != '__init__.py')
+    files = sorted(f[:-3] for f in os.listdir(os.path.join(ROOT, 'modules')) if f.endswith('.py') and f != '__init__.py' and not f.startswith('_'))
     spec = importlib.util.spec_from_file_location('modules_pkg_under_test', os.path.join(ROOT, 'modules', '__init__.py'))
     pkg = importlib.util.module_from_spec(spec); spec.loader.exec_module(pkg)
     assert sorted(pkg.ALL) == files == sorted(set(MODULES) - set(HOSTED))

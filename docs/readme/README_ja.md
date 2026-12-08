@@ -18,6 +18,13 @@
 </p>
 
 <p align="center">
+  <a href="https://stellio-app.com/download.html?os=windows"><img src="https://img.shields.io/badge/Windows-%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="ダウンロード： Windows"></a>
+  <a href="https://stellio-app.com/download.html?os=mac"><img src="https://img.shields.io/badge/macOS-%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89-000000?style=for-the-badge&logo=apple&logoColor=white" alt="ダウンロード： macOS"></a>
+  <a href="https://stellio-app.com/download.html?os=linux"><img src="https://img.shields.io/badge/Linux-%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="ダウンロード： Linux"></a>
+</p>
+<p align="center"><sub>Windows：インストーラーまたはポータブル版 · macOS：Apple Silicon と Intel（.dmg）· Linux：AppImage · <a href="https://github.com/stellio-app/stellio/releases/latest">最新リリースのすべてのファイル</a></sub></p>
+
+<p align="center">
   <img src="../demo.gif" alt="Stellio demo" width="860">
 </p>
 
@@ -163,7 +170,7 @@
 - 🔑 **公開 API と Webhook**：スコープ付きトークン、OpenAPI ドキュメント付きの `/api/v1` ルート、Python と JavaScript の SDK。再試行とログ付きの署名付き送信 Webhook（HMAC-SHA256）。
 - 🤖 **MCP サーバー（1.2.5）**：`tools/stellio_mcp.py` により、MCP 対応アシスタント（Claude Desktop、Claude Code など）が公開 API を通じてファイル、プリンター、タスク、材料、履歴、プロジェクトを参照できます。既定は読み取り専用、依存関係なし。設定：設定画面でトークンを作成し、`STELLIO_URL` と `STELLIO_TOKEN` を指定して `python tools/stellio_mcp.py` を登録（`STELLIO_MCP_WRITE=1` で書き込み許可）。
 - 📝 **モデルごとの Markdown メモ（1.2.5）**：パーツシートに組み立て手順、推奨設定、リンクを記載でき、プレビュー付き（テキストは常にエスケープ）。**整理ルール**で NOT、AND、OR が使えます。`/api/files` は大規模ライブラリ向けに `limit`、`offset`、`q` を任意で受け付けます。
-- ⚡ **パフォーマンス（1.2.5）**：圧縮配信（メインスクリプト 約 1.5 MB → 350 KB）、ファイル一覧の高速化（20,000 ファイルでサーバー時間 約 35% 減）、変更確認の軽量化、SQLite 調整、タブ非表示中は更新を一時停止。 **1.2.6**：大規模ライブラリで初回表示をページ単位に。メモは名前変更・移動したファイルに追従します。 **1.2.9**：大規模ライブラリでファイル一覧が約 25〜55% 高速化（10 万ファイルまで実測、メモリは変わらず）、プラグイン提案の自動チェック、実行ファイルとプラグインの任意署名（`docs/SIGNING.md` 参照）。 **1.3.0**：30,000 ファイルを超えるとライブラリのグリッドがページ表示になります（最初のページ、スクロールで続きを取得、並べ替えと検索はサーバー）。実ブラウザーで 100,000 ファイルを実測し、転送量は 66 MB から 0.2 MB に（`docs/LARGE-LIBRARIES.md` 参照）。
+- ⚡ **パフォーマンス（1.2.5）**：圧縮配信（メインスクリプト 約 1.5 MB → 350 KB）、ファイル一覧の高速化（20,000 ファイルでサーバー時間 約 35% 減）、変更確認の軽量化、SQLite 調整、タブ非表示中は更新を一時停止。 **1.2.6**：大規模ライブラリで初回表示をページ単位に。メモは名前変更・移動したファイルに追従します。 **1.2.9**：大規模ライブラリでファイル一覧が約 25〜55% 高速化（10 万ファイルまで実測、メモリは変わらず）、プラグイン提案の自動チェック、実行ファイルとプラグインの任意署名（`docs/SIGNING.md` 参照）。 **1.3.0**：30,000 ファイルを超えるとライブラリのグリッドがページ表示になります（最初のページ、スクロールで続きを取得、並べ替えと検索はサーバー）。実ブラウザーで 100,000 ファイルを実測し、転送量は 66 MB から 0.2 MB に（`docs/LARGE-LIBRARIES.md` 参照）。 **1.3.1**：「すべて」ボタンを他と統一、お気に入りは星のみ、フィルターをヘッダーへ、トレーサビリティ / 履歴 / 印刷済み / G-codeアーカイブを「追跡」へ、部品在庫は一覧から選択して項目を動的表示。 1.3.1 ではさらに：QRラベル（スプール・部品）、「Stellio に送る」ブラウザ拡張 + MCP ツール、WooCommerce / Shopify 注文の取り込み、ヘッドレススライサー（API、実際の OrcaSlicer では未検証）— docs/INTEGRATIONS-1.3.1.md を参照。
 - 🧩 **プラグインを提案（1.2.5）**：アプリとサイトの*プラグイン*ページに必須項目付きフォーム。提案は公式プラグインリポジトリ向けに準備され、GitHub で確定するまで何も送信されません。
 - 👥 **チームとセキュリティ**：ロール（管理者、マネージャー、オペレーター、一般ユーザー、ゲスト）、フォルダー・プロジェクト・プリンター単位の権限、共有ワークスペース、取り消せるアクティブセッション、ログインログ、ページ分割され CSV で書き出せる監査ログ。
 - 🧠 **Stellio Intelligence**（統計）：評価済みの印刷から学習した、材料 / プリンターごとの推奨スライサープロファイルと失敗の推定原因（AI モデルではなく統計）。生産計画にはプリンターごとの収益性と人件費時間も追加されました。

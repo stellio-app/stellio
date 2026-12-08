@@ -9536,7 +9536,7 @@ html.has-bg-image .dashboard-widget, html.has-bg-image .file-card, html.has-bg-i
 .trash-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
 .trash-retention { display: flex; align-items: center; gap: 8px; font-size: calc(13px * var(--fs, 1)); color: var(--text-muted); }
 .trash-retention select { width: auto; padding: 4px 8px; }
-.dashboard-trash-more { padding-top: 6px; text-align: center; }
+.dashboard-trash-more { padding-top: 6px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 @media (max-width: 600px) {
     .trash-row { flex-wrap: wrap; }
     .trash-row-actions { width: 100%; justify-content: flex-end; }
@@ -11365,3 +11365,48 @@ details.su-fold > summary h4 { flex: 1; min-width: 0; }
 
 .su-xwrap { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
 .su-xrow { padding-left: 14px; border-left: 3px solid var(--accent, #3b82f6); }
+
+/* 1.3.1 : étoile des favoris seule (sans cadre), bouton Filtres de l'en-tête */
+.file-favorite-btn, .file-favorite-btn:hover, .file-favorite-btn.favorited { background: transparent; padding: 4px 6px; filter: drop-shadow(0 1px 3px rgba(0,0,0,.85)); }
+.file-favorite-btn { color: rgba(255,255,255,.85); }
+.file-favorite-btn:hover, .file-favorite-btn.favorited { color: var(--cb-warn, #fbbf24); }
+.header-filters-btn { display: inline-flex; align-items: center; gap: 6px; }
+@media (max-width: 900px) { .header-filters-btn span { display: none; } }
+
+.download-inbox { margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--accent); border-radius: var(--radius, 10px); background: var(--bg-card); }
+.download-inbox-title { font-weight: 600; margin-bottom: 6px; }
+.download-inbox-list { max-height: calc(40px * 3.5); overflow-y: auto; overscroll-behavior: contain; }
+.download-inbox-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 40px; box-sizing: border-box; padding: 3px 0; }
+.download-inbox-cancel { flex: 0 0 auto; }
+.download-inbox-url { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); }
+
+/* .goo (résine) : miniature intégrée à la fiche d'archive */
+.gcode-thumb { width: 44px; height: 44px; object-fit: contain; border-radius: 6px; background: var(--bg-tertiary, rgba(127,127,127,.12)); flex: none; }
+
+.ext-install { margin: 0 0 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ext-browser { padding: 4px 8px; border-radius: var(--radius, 10px); border: 1px solid var(--border); background: var(--bg-card); color: inherit; }
+.ext-install-result { flex-basis: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius, 10px); background: var(--bg-card); font-size: calc(13px * var(--fs, 1)); }
+.ext-install-result ol { margin: 4px 0 0 18px; padding: 0; }
+.ext-install-result .ext-path { word-break: break-all; user-select: all; color: var(--text-muted); }
+.ext-install .btn { background: var(--bg-input); color: var(--text-secondary); border: 1px dashed var(--border); padding: 6px 12px; }
+.ext-install .btn:hover:not(:disabled) { background: var(--bg-hover); color: var(--text-primary); border-color: var(--accent); }
+.ext-install .btn i { color: var(--accent); }
+.ext-browser { padding: 6px 10px; background: var(--bg-input); color: var(--text-primary); border: 1px solid var(--border); font-family: inherit; font-size: calc(12px * var(--fs, 1)); cursor: pointer; }
+.ext-browser:focus { outline: none; border-color: var(--accent); }
+
+.lbl-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 10px; }
+.lbl-bar select, .lbl-bar input { padding: 6px 10px; background: var(--bg-input); color: var(--text-primary); border: 1px solid var(--border); border-radius: var(--radius); font-family: inherit; }
+.lbl-hint { color: var(--text-muted); font-size: calc(12px * var(--fs, 1)); margin: 0 0 10px; }
+.lbl-grid { display: flex; flex-wrap: wrap; gap: 12px; max-height: 50vh; overflow: auto; padding: 4px; }
+.lbl-item { display: flex; align-items: flex-start; gap: 6px; }
+.lbl-card { box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 6px; background: #fff; color: #111; border: 1px dashed #888; border-radius: 3px; overflow: hidden; }
+.lbl-txt { min-width: 0; font-size: 12px; line-height: 1.2; }
+.lbl-line { outline: none; border-radius: 2px; padding: 0 2px; word-break: break-word; }
+.lbl-line:focus { background: #fff3c4; }
+.lbl-line.l0 { font-weight: 700; }
+.lbl-card .sw { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; border: 1px solid #333; }
+.ext-copy { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+.ext-copy span { min-width: 56px; color: var(--text-muted); }
+.ext-copy input { flex: 1 1 auto; min-width: 0; padding: 5px 8px; background: var(--bg-input); color: var(--text-primary); border: 1px solid var(--border); border-radius: var(--radius); font-family: monospace; }
+.ext-install-result a { color: var(--accent); }
+#download-count-bottom { background: var(--accent); }

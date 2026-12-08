@@ -47,7 +47,8 @@ def _analysis_ns(tmp_path):
         elif isinstance(n, ast.Assign) and any(getattr(t, 'id', '') in names for t in n.targets):
             chunks.append(ast.get_source_segment(src, n))
     db, calls = {}, []
-    ns = dict(os=os, json=json, time=time, hashlib=hashlib, threading=threading, atexit=atexit,
+    from modules import _hashing as _h
+    ns = dict(os=os, json=json, time=time, hashlib=hashlib, _hl_md5=_h.md5, _hl_sha1=_h.sha1, threading=threading, atexit=atexit,
               CACHE_FILE=str(tmp_path / 'cache.json'), cache_file_lock=threading.Lock(), _atomic_replace=os.replace,
               analysis_db_get=lambda p: (db.get(p), False), analysis_db_put=lambda p, m: db.__setitem__(p, m),
               analyze_3d_file=lambda p: calls.append(p) or {'volume_cm3': 2.0, 'dimensions': {'x': 1, 'y': 2, 'z': 3}, 'triangle_count': 4})

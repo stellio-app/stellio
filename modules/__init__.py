@@ -67,4 +67,5 @@ ALL = (
     'plugin_host',
     'print_events',
     'workshop_logs',
+    'extras131',
 )

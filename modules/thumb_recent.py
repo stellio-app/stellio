@@ -8,6 +8,7 @@ Ignore : miniatures orphelines, extensions autres que webp/png/jpg, fichiers san
 remplacement, fichiers masqués (`hidden(chemin)` vrai). Un fichier n'apparaît qu'une fois (miniature la plus récente).
 """
 import hashlib
+from modules._hashing import md5 as _hl_md5, sha1 as _hl_sha1
 
 _REQUIRED = ()
 _ROUTES = []   # fonction pure : aucune route pour l'instant (le widget « Dernières miniatures » l'appellera depuis main.py)
@@ -16,7 +17,7 @@ _EXTS = ('.webp', '.png', '.jpg')
 
 
 def _key(path):
-    return hashlib.md5(str(path).replace('\\', '/').encode()).hexdigest()
+    return _hl_md5(str(path).replace('\\', '/').encode()).hexdigest()
 
 
 def recent_items(thumbs, files, limit=10, hidden=None):

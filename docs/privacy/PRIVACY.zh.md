@@ -35,7 +35,7 @@
 - **TigerTag（可选）**：如果您使用TigerTag集成，Stellio会通过Google的身份验证和数据库服务（Firebase：`securetoken.googleapis.com`、`identitytoolkit.googleapis.com`、`firestore.googleapis.com`，以及`tigertag-cdn.web.app`）连接到您的TigerTag账户以读取您的耗材盘库存，并连接到`api.tigertag.io`下载公开的参考表。会话令牌加密存储在您的机器上。
 - **错误报告和建议（可选）**：除非您提交表单并明确表示同意，否则不会发送任何内容。您填写的类型、标题和描述将发送到托管在Cloudflare Workers上的中继，由其在项目的GitHub仓库中创建一个**公开**的issue：请勿包含个人信息或机密。如果您勾选技术信息选项，将附加Stellio版本、操作系统和界面语言。之后Stellio会查询GitHub公共API以显示您请求的状态和评论，并在本地保留一个管理令牌。
 - **模型更新跟踪（默认启用，可在设置中关闭）**：Stellio会自动向Printables、MakerWorld或Thingiverse（如果您已配置，则使用您的Thingiverse令牌）查询您已下载的模型是否有新版本。仅发送每个模型的标识符。
-- **耗材商店搜索（仅在您使用时）**：当您在商店中查询某盘耗材的库存时，Stellio会将您的搜索词（品牌、材料、颜色）发送到商店网站（例如Atome3D、Rainbow3D、Amazon、Bambu Lab商店，以及您的实用链接列表中的商店）。
+- **耗材商店搜索（仅在您使用时）**：当您在商店中查询某盘耗材的库存时，Stellio会将您的搜索词（品牌、材料、颜色）发送到商店网站（例如Atome3D、Amazon、Bambu Lab商店，以及您的实用链接列表中的商店）。
 - **其他Stellio实例（可选）**：如果您添加远程Stellio实例或使用发现功能（会扫描您的本地网络），Stellio会联系相关地址。您选择发送的文件或文件夹会直接传送到您选定的实例，并通过其访问密钥进行身份验证，绝不经过我们的服务器。
 
 ## 5. 数据安全

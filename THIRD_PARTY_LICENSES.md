@@ -39,11 +39,17 @@ Packaging: PyInstaller (GPL-2.0 with the bootloader exception, which allows any 
 | UnRAR (`UnRAR.exe` / `unrar`), used only to extract `.rar` archives | RARLAB freeware license: redistribution of the unmodified extractor is allowed; it may not be used to create RAR-compatible archivers. Include RARLAB's `license.txt` next to the binary. |
 | Microsoft Edge WebView2 Runtime, Visual C++ Redistributable (downloaded by the Windows installer, not bundled) | Microsoft redistribution terms |
 
+## Optional services (separate containers, not bundled)
+
+| Component | License / terms |
+|---|---|
+
 ## Front-end assets (`assets/vendor/`)
 
 | Component | License | Notes |
 |---|---|---|
 | three.js (+ OrbitControls, TrackballControls, STLLoader, OBJLoader, 3MFLoader) | MIT | Header kept in `three.min.js` |
+| html2canvas 1.4.1 (capture de la fenêtre pour les demandes ; chargé à la demande) | MIT | `assets/vendor/html2canvas/LICENSE` |
 | Font Awesome Free 6.7.2 | Icons: CC BY 4.0, fonts: SIL OFL 1.1, code: MIT | Attribution header kept in `all.min.css`; this file is the attribution |
 | Material Design Icons (`mdi`) | Apache-2.0 (icons), SIL OFL 1.1 (font) | Source: https://github.com/Templarian/MaterialDesign |
 | Inter | SIL OFL 1.1 | Source: https://github.com/rsms/inter. The OFL requires keeping the copyright and license text with the font files |

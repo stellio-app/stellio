@@ -5,6 +5,13 @@ toutes ses fonctions définies ; init() reçoit les services de main.py puis enr
 Généré avec tools/split_module.py ; les tests importent ce module directement avec de faux services.
 """
 import hashlib
+
+def _hl_md5(data=b''):
+    try:
+        return hashlib.md5(data, usedforsecurity=False)
+    except TypeError:
+        return hashlib.md5(data)  # nosec B324
+
 import os
 import shutil
 import threading
@@ -284,7 +291,7 @@ def _convert_single_file(file_path, target_format, delete_original, repair=False
                 os.remove(file_path)
                 deleted_original = True
                 normalized_old = file_path.replace('\\', '/')
-                old_thumb = os.path.join(THUMBNAILS_DIR, hashlib.md5(normalized_old.encode()).hexdigest() + '.webp')
+                old_thumb = os.path.join(THUMBNAILS_DIR, _hl_md5(normalized_old.encode()).hexdigest() + '.webp')
                 if os.path.exists(old_thumb):
                     os.remove(old_thumb)
             except Exception as e:
@@ -293,7 +300,7 @@ def _convert_single_file(file_path, target_format, delete_original, repair=False
         invalidate_cache()
 
         normalized_new = out_path.replace('\\', '/')
-        new_thumb_path = os.path.join(THUMBNAILS_DIR, hashlib.md5(normalized_new.encode()).hexdigest() + '.webp')
+        new_thumb_path = os.path.join(THUMBNAILS_DIR, _hl_md5(normalized_new.encode()).hexdigest() + '.webp')
         _queue_thumb_task(out_path, new_thumb_path, priority='high')
 
         app_logger.info(

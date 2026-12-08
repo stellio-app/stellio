@@ -5,6 +5,9 @@ toutes ses fonctions définies ; init() reçoit les services de main.py puis enr
 Généré avec tools/split_module.py ; les tests importent ce module directement avec de faux services.
 """
 import hashlib
+import io
+from modules import _goo
+from modules._hashing import md5 as _hl_md5, sha1 as _hl_sha1
 import json
 import os
 import platform
@@ -34,7 +37,7 @@ _REQUIRED = (
     'send_file',
     'session',
 )
-_OPTIONAL = ()   # fournis seulement s'ils existent dans main.py (import facultatif)
+_OPTIONAL = ('_installed_resin_slicer_value', )   # fournis seulement s'ils existent dans main.py (import facultatif)
 _OVERRIDABLE = ('hashlib', 'json', 'os', 'platform', 'secrets', 'subprocess', 'sys', 'time', 'urllib', )
 
 _MAIN = {}   # globals de main.py (vue vivante) : pour les noms définis plus tard, ex. _MAIN.get('SERVER_PORT')
@@ -42,6 +45,7 @@ _MAIN = {}   # globals de main.py (vue vivante) : pour les noms définis plus ta
 IS_SERVER_EDITION = None
 PROJECT_GCODES_DIR = None
 _cleanup_slicer_fetch_links = None
+_installed_resin_slicer_value = None
 _is_viewer = None
 _share_lock = None
 _slicer_fetch_links = None
@@ -59,7 +63,10 @@ session = None
 
 
 # ── Archive G-code d'un projet ──────────────────────────────────────────────
-GCODE_ARCHIVE_EXTS = ('.gcode', '.gco', '.gc', '.bgcode')
+GCODE_ARCHIVE_EXTS = ('.gcode', '.gco', '.gc', '.bgcode', '.goo')   # .goo = résine (Elegoo / Anycubic Photon Mono)
+
+RESIN_FILE_EXTS = ('.goo', )     # fichiers résine : ouverts dans un logiciel résine, pas dans le slicer FDM par défaut
+_RESIN_SLICER_HINTS = ('chitubox', 'lychee', 'photon', 'preform', 'voxeldance')
 
 GCODE_ARCHIVE_MAX_BYTES = 1024 * 1024 * 1024
 
@@ -196,7 +203,7 @@ def _project_gcodes_list(project_id, user_id):
 def _gcode_folder(project_id, file_path=''):
     """Dossier de stockage : un par projet, ou un par fichier 3D (clé = empreinte du chemin)."""
     if file_path:
-        return os.path.join(PROJECT_GCODES_DIR, 'files', hashlib.md5(str(file_path).encode()).hexdigest())
+        return os.path.join(PROJECT_GCODES_DIR, 'files', _hl_md5(str(file_path).encode()).hexdigest())
     return os.path.join(PROJECT_GCODES_DIR, str(project_id))
 
 def _store_gcode_upload(conn, project_id, file_path):
@@ -225,7 +232,13 @@ def _store_gcode_upload(conn, project_id, file_path):
         except OSError:
             pass
         raise
-    meta = _extract_gcode_meta(dest) if not orig.lower().endswith('.bgcode') else {}
+    if orig.lower().endswith('.goo'):
+        try:
+            meta = _goo.meta_for_library(dest)
+        except Exception:                       # fichier .goo illisible : on l'archive quand même, sans réglages
+            meta = {'format': 'goo'}
+    else:
+        meta = _extract_gcode_meta(dest) if not orig.lower().endswith('.bgcode') else {}
     conn.execute("UPDATE project_gcodes SET stored_name = ?, size = ?, meta = ? WHERE id = ?",
                  (stored, os.path.getsize(dest), json.dumps(meta, ensure_ascii=False), gid))
     conn.commit()
@@ -372,8 +385,46 @@ def api_project_gcode_download(gid):
         return jsonify({"error": "Fichier introuvable"}), 404
     return send_file(path, as_attachment=True, download_name=r['name'])
 
+def api_project_gcode_preview(gid):
+    """Aperçu intégré d'un .goo (PNG) ; ?layer=N renvoie plutôt la couche N (niveaux de gris, ≤ 480 px de large)."""
+    r = _gcode_row(gid)
+    if not r:
+        return jsonify({"error": "Introuvable"}), 404
+    if not (r['name'] or '').lower().endswith('.goo'):
+        return jsonify({"error": "Pas d'aperçu pour ce format"}), 404
+    path = os.path.join(_gcode_folder(r['project_id'], r['file_path']), r['stored_name'])
+    if not os.path.isfile(path):
+        return jsonify({"error": "Fichier introuvable"}), 404
+    try:
+        layer = request.args.get('layer')
+        if layer is not None:
+            png = _goo.layer_png(path, int(layer))
+        else:
+            png = _goo.preview_png(path)
+    except (ValueError, _goo.GooError):
+        return jsonify({"error": "Fichier .goo illisible"}), 422
+    if not png:
+        return jsonify({"error": "Aucun aperçu"}), 404
+    return send_file(io.BytesIO(png), mimetype='image/png', max_age=3600)
+
+def resin_slicer_name(settings, default_name):
+    """Logiciel à utiliser pour un fichier résine : celui choisi dans Paramètres › Slicer › « Logiciel résine » ; sinon le slicer par défaut
+    s'il sait lire la résine (CHITUBOX, Lychee, Photon Workshop, PreForm, Voxeldance) ; sinon le premier logiciel résine détecté ;
+    sinon « system_default » (application associée au type de fichier par le système)."""
+    chosen = str((settings or {}).get('default_resin_slicer') or '').strip()
+    if chosen and chosen != 'system_default':
+        return chosen
+    if any(h in str(default_name or '').lower() for h in _RESIN_SLICER_HINTS):
+        return default_name
+    try:
+        detected = _installed_resin_slicer_value() if callable(_installed_resin_slicer_value) else ''
+    except Exception:
+        detected = ''
+    return detected or 'system_default'
+
 def api_project_gcode_open_in_slicer(gid):
-    """Ouvre un G-code de « Mes G-codes » dans le slicer par défaut (sur le PC de l'utilisateur en édition serveur)."""
+    """Ouvre un G-code de « Mes G-codes » dans le slicer par défaut (sur le PC de l'utilisateur en édition serveur).
+    Les fichiers résine (.goo) vont dans un logiciel résine (voir resin_slicer_name)."""
     r = _gcode_row(gid)
     if not r:
         return jsonify({"error": "Introuvable"}), 404
@@ -382,6 +433,8 @@ def api_project_gcode_open_in_slicer(gid):
         return jsonify({"error": "Fichier introuvable"}), 404
     settings = load_settings() or {}
     slicer_name = settings.get('default_slicer', 'system_default')
+    if (r['name'] or '').lower().endswith(RESIN_FILE_EXTS):
+        slicer_name = resin_slicer_name(settings, slicer_name)
     try:
         if IS_SERVER_EDITION:
             _cleanup_slicer_fetch_links()
@@ -485,6 +538,7 @@ _ROUTES = (
     ('/api/projects/gcodes/<int:gid>', ['PUT'], 'api_project_gcode_update', ('login_required', )),
     ('/api/projects/gcodes/<int:gid>', ['DELETE'], 'api_project_gcode_delete', ('login_required', )),
     ('/api/projects/gcodes/<int:gid>/download', ['GET'], 'api_project_gcode_download', ('login_required', )),
+    ('/api/projects/gcodes/<int:gid>/preview', ['GET'], 'api_project_gcode_preview', ('login_required', )),
     ('/api/projects/gcodes/<int:gid>/open-in-slicer', ['POST'], 'api_project_gcode_open_in_slicer', ('login_required', )),
     ('/api/projects/<int:project_id>/files', ['DELETE'], 'api_remove_project_file', ('login_required', )),
     ('/api/accounts/status', ['GET'], 'api_accounts_status', ('login_required', )),

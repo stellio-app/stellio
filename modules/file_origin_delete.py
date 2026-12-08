@@ -5,6 +5,7 @@ toutes ses fonctions définies ; init() reçoit les services de main.py puis enr
 Généré avec tools/split_module.py ; les tests importent ce module directement avec de faux services.
 """
 import hashlib
+from modules._hashing import md5 as _hl_md5, sha1 as _hl_sha1
 import os
 import re
 import shutil
@@ -279,7 +280,7 @@ def _is_existing_file(path):
 
 
 def _drop_thumbs(norm_path):
-    thumb_filename = hashlib.md5(norm_path.replace('\\', '/').encode()).hexdigest()
+    thumb_filename = _hl_md5(norm_path.replace('\\', '/').encode()).hexdigest()
     for ext in ['.webp', '.png', '.jpg']:
         thumb_path = os.path.join(THUMBNAILS_DIR, thumb_filename + ext)
         if os.path.exists(thumb_path):

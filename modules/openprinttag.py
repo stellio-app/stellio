@@ -519,8 +519,8 @@ def build_tag_file(main, aux=None, tag_size=320, aux_size=32):
 # ── UUID dérivés (spécification §3.2) ───────────────────────────────────────────────────────────────────────────────
 def _uuid5(namespace, name):
     """UUID v5 avec un nom en octets. uuid.uuid5 n'accepte que du texte avant Python 3.12 (TypeError sur 3.11) : on calcule donc le SHA-1 nous-mêmes."""
-    import hashlib
-    h = bytearray(hashlib.sha1(namespace.bytes + bytes(name)).digest()[:16])
+    from modules._hashing import sha1 as _hl_sha1  # UUID v5 : SHA1 imposé par la RFC 4122, usage non sécuritaire
+    h = bytearray(_hl_sha1(namespace.bytes + bytes(name)).digest()[:16])
     h[6] = (h[6] & 0x0F) | 0x50
     h[8] = (h[8] & 0x3F) | 0x80
     return _uuid.UUID(bytes=bytes(h))

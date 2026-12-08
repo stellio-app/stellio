@@ -16,6 +16,7 @@ Sous Windows et macOS rien n'est appliqué par le noyau : les permissions resten
 Réservé au compte propriétaire. Journal des exécutions : table `plugin_log`.
 """
 import hashlib
+from modules._hashing import md5 as _hl_md5, sha1 as _hl_sha1
 import io
 import ipaddress
 import json
@@ -780,7 +781,7 @@ def _cache_path(url):
     base = globals().get('DATA_DIR')
     if not base:
         return None
-    return os.path.join(base, 'plugins', '.catalog-cache', hashlib.sha1(url.encode('utf-8')).hexdigest()[:16] + '.json')
+    return os.path.join(base, 'plugins', '.catalog-cache', _hl_sha1(url.encode('utf-8')).hexdigest()[:16] + '.json')
 
 
 def _cache_save(url, raw, sigtxt):

@@ -27,7 +27,7 @@ import urllib.parse
 import urllib.request
 
 SERVER_NAME = 'stellio'
-SERVER_VERSION = '1.2.7'
+SERVER_VERSION = '1.3.1'
 PROTOCOL_VERSION = '2024-11-05'
 HTTP_TIMEOUT = 20
 MAX_TEXT = 60000        # taille maximale d'une réponse renvoyée à l'assistant (évite d'inonder son contexte)
@@ -60,7 +60,10 @@ TOOLS = (
      _obj({'result': {'type': 'string', 'description': 'success, failed ou partial'}, 'printer_id': _INT, 'limit': {'type': 'integer', 'description': '1 à 500'}}), False),
     ('stellio_list_projects', "Projets et avancement.", 'GET', '/api/v1/projects', _obj(), False),
     ('stellio_get_project', "Un projet et ses pièces.", 'GET', '/api/v1/projects/{id}', _obj({'id': _INT}, ['id']), False),
+    ('stellio_list_import_links', "Liens de modèles reçus (extension navigateur, assistant) et pas encore importés.", 'GET', '/api/v1/imports', _obj(), False),
     # --- écriture : seulement avec STELLIO_MCP_WRITE=1 ---
+    ('stellio_send_model_link', "Envoie l'adresse d'un modèle (Printables, MakerWorld…) dans la boîte de réception de Stellio ; rien n'est téléchargé, l'utilisateur lance l'import (écriture).",
+     'POST', '/api/v1/imports', _obj({'url': _STR, 'title': _STR}, ['url']), True),
     ('stellio_create_task', "Crée une tâche d'impression (écriture).", 'POST', '/api/v1/tasks',
      _obj({'part': _STR, 'quantity': _INT, 'client': _STR, 'due_date': {'type': 'string', 'description': 'AAAA-MM-JJ'}, 'material': _STR, 'printer_id': _INT,
            'est_hours': {'type': 'number'}}, ['part']), True),

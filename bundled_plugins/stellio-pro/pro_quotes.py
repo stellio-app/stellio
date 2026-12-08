@@ -1046,7 +1046,7 @@ def _smtp_cfg(override=None):
     return {'host': host, 'port': port, 'user': user, 'password': str(s.get('smtp_password') or ''), 'security': sec,
             'from': str(s.get('smtp_from') or user).strip(), 'from_name': str(s.get('smtp_from_name') or '').strip()}
 
-def _smtp_send(cfg, to, subject, body, attachment=None):
+def _smtp_send(cfg, to, subject, body, attachment=None, extra_attachments=None):
     import smtplib
     from email.message import EmailMessage
     from email.utils import formataddr
@@ -1059,6 +1059,9 @@ def _smtp_send(cfg, to, subject, body, attachment=None):
     msg.set_content(body)
     if attachment:
         msg.add_attachment(attachment[1], maintype='application', subtype='pdf', filename=attachment[0])
+    for name, content, mime in (extra_attachments or []):
+        mt, _, st = mime.partition('/')
+        msg.add_attachment(content, maintype=mt or 'application', subtype=st or 'octet-stream', filename=name)
     ctx = ssl.create_default_context()
     if cfg['security'] == 'ssl':
         srv = smtplib.SMTP_SSL(cfg['host'], cfg['port'], timeout=20, context=ctx)
@@ -1094,6 +1097,38 @@ def api_smtp_test():
         return jsonify({"success": False, "error": f"{type(e).__name__}: {str(e)[:140]}"}), 200
     return jsonify({"success": True, "to": to})
 
+_ATTACH_MAX_FILES = 5
+_ATTACH_MAX_TOTAL = 15 * 1024 * 1024
+_ATTACH_BLOCKED_EXT = {'.exe', '.bat', '.cmd', '.com', '.scr', '.msi', '.js', '.vbs', '.ps1', '.jar', '.lnk', '.dll', '.sh', '.apk', '.hta', '.reg'}
+
+def _clean_email_attachments(items):
+    """Pièces jointes envoyées par l'interface ([{name, data(base64)}]) : nombre, taille, nom et extension contrôlés.
+    Retourne (liste [(nom, octets, mime)], code d'erreur ou None)."""
+    import base64, mimetypes
+    if not items:
+        return [], None
+    if not isinstance(items, list) or len(items) > _ATTACH_MAX_FILES:
+        return [], 'too_many_attachments'
+    out, total = [], 0
+    for it in items:
+        if not isinstance(it, dict):
+            return [], 'bad_attachment'
+        name = os.path.basename(str(it.get('name') or '').replace('\\', '/')).strip().strip('.')
+        name = re.sub(r'[\x00-\x1f<>:"|?*]', '_', name)[:120]
+        if not name or os.path.splitext(name)[1].lower() in _ATTACH_BLOCKED_EXT:
+            return [], 'bad_attachment'
+        try:
+            raw = base64.b64decode(str(it.get('data') or ''), validate=True)
+        except Exception:
+            return [], 'bad_attachment'
+        if not raw:
+            return [], 'bad_attachment'
+        total += len(raw)
+        if total > _ATTACH_MAX_TOTAL:
+            return [], 'attachments_too_large'
+        out.append((name, raw, mimetypes.guess_type(name)[0] or 'application/octet-stream'))
+    return out, None
+
 def api_quote_email(qid):
     _ensure_quote_columns()
     row = _stored_quote(qid)
@@ -1109,10 +1144,13 @@ def api_quote_email(qid):
         return jsonify({"success": False, "error": "bad_recipient"}), 200
     subject = str(data.get('subject') or row['number'])[:200]
     message = str(data.get('message') or '')[:4000]
+    extras, att_err = _clean_email_attachments(data.get('attachments'))
+    if att_err:
+        return jsonify({"success": False, "error": att_err}), 200
     try:
         with open(path, 'rb') as fh:
             pdf = fh.read()
-        _smtp_send(cfg, to, subject, message, (_safe_quote_pdf_filename(row['filename'] or row['number']), pdf))
+        _smtp_send(cfg, to, subject, message, (_safe_quote_pdf_filename(row['filename'] or row['number']), pdf), extras)
     except Exception as e:
         app_logger.warning(f"[SMTP] Envoi échoué : {type(e).__name__}: {str(e)[:120]}")
         return jsonify({"success": False, "error": f"{type(e).__name__}: {str(e)[:140]}"}), 200

@@ -53,7 +53,7 @@ TOKEN_PREFIX = 'stl_'
 PERMS = ('read', 'write')
 RESOURCES = ('files', 'printers', 'tasks', 'materials', 'history', 'projects')   # portée d'un jeton ; liste vide = tout
 RESOURCE_OF = {'v1_files': 'files', 'v1_printers': 'printers', 'v1_printer_status': 'printers', 'v1_tasks': 'tasks', 'v1_task': 'tasks',
-               'v1_task_create': 'tasks', 'v1_task_update': 'tasks', 'v1_materials': 'materials', 'v1_history': 'history',
+               'v1_task_create': 'tasks', 'v1_task_update': 'tasks', 'v1_materials': 'materials', 'v1_imports': 'files', 'v1_import_create': 'files', 'v1_history': 'history',
                'v1_projects': 'projects', 'v1_project': 'projects',
                'v1_material_create': 'materials', 'v1_material_update': 'materials', 'v1_project_create': 'projects', 'v1_project_update': 'projects'}
 MAX_ACTIVE_TOKENS = 20
@@ -125,6 +125,9 @@ PUBLIC_ROUTES = (
     ('/api/v1/tasks/{id}', 'PATCH', 'v1_task_update', 'write', 'Mettre à jour une tâche',
      (_P('id', 'path', 'integer', 'Identifiant', True),),
      {'qty_done': 'integer', 'scrap': 'integer', 'status': 'queued|printing|done|cancelled', 'due_date': 'YYYY-MM-DD'}),
+    ('/api/v1/imports', 'GET', 'v1_imports', 'read', "Liens reçus (extension navigateur) en attente d'import", (), None),
+    ('/api/v1/imports', 'POST', 'v1_import_create', 'write', "Envoyer l'adresse d'un modèle (Printables, MakerWorld…) vers la boîte de réception de Stellio", (),
+     {'url': 'http(s)://… (obligatoire)', 'title': 'string'}),
     ('/api/v1/materials', 'GET', 'v1_materials', 'read', 'Bobines de matière (reste et capacité)', (), None),
     ('/api/v1/materials', 'POST', 'v1_material_create', 'write', 'Ajouter une bobine', (),
      {'name': 'string (obligatoire)', 'material': 'string (PLA, PETG…)', 'color_hex': '#rrggbb', 'capacity_g': 'number', 'remaining_g': 'number'}),
@@ -177,6 +180,8 @@ def _ensure_tables(conn=None):
             id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, token_id INTEGER, user_id INTEGER, method TEXT, path TEXT,
             status INTEGER, ms INTEGER, ip TEXT, error TEXT)""")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_api_log_ts ON api_log(ts)")
+        conn.execute("""CREATE TABLE IF NOT EXISTS import_inbox (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, url TEXT NOT NULL,
+            title TEXT DEFAULT '', source TEXT DEFAULT '', status TEXT DEFAULT 'pending', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)""")
         conn.commit()
     finally:
         if own:
@@ -323,6 +328,21 @@ def api_tokens_create():
         return jsonify({'id': cur.lastrowid, 'name': name, 'perm': perm, 'scopes': list(scopes), 'prefix': prefix, 'token': tok})   # seule fois où il est visible
     finally:
         conn.close()
+
+
+def create_extension_token(conn, user_id, name):
+    """Jeton « écriture » limité aux fichiers pour l'extension navigateur ; remplace l'ancien jeton de même nom (pas d'accumulation)."""
+    _ensure_tables(conn)
+    conn.execute("UPDATE api_tokens SET revoked_at = ? WHERE user_id = ? AND name = ? AND revoked_at IS NULL", (time.time(), user_id, name))
+    n = conn.execute("SELECT COUNT(*) FROM api_tokens WHERE user_id = ? AND revoked_at IS NULL", (user_id,)).fetchone()[0]
+    if n >= MAX_ACTIVE_TOKENS:
+        conn.commit()
+        raise ValueError(f'{MAX_ACTIVE_TOKENS} jetons actifs au maximum : révoquez-en un.')
+    tok, prefix = make_token()
+    conn.execute("INSERT INTO api_tokens (user_id, name, prefix, token_hash, perm, created_at, scopes) VALUES (?,?,?,?,?,?,?)",
+                 (user_id, name, prefix, hash_token(tok), 'write', time.time(), 'files'))
+    conn.commit()
+    return {'token': tok, 'prefix': prefix}
 
 
 def api_tokens_revoke(tid):
@@ -696,6 +716,43 @@ def v1_material_update(tid):
             return jsonify({'error': 'Bobine introuvable.', 'code': 'not_found'}), 404
         r = conn.execute("SELECT id, name, material, color_hex, remaining_g, capacity_g, source_label FROM manual_filament_spools WHERE id = ?", (tid,)).fetchone()
         return jsonify(dict(r))
+    finally:
+        conn.close()
+
+
+def v1_imports():
+    conn = get_db()
+    try:
+        rows = conn.execute("SELECT id, url, title, source, created_at FROM import_inbox WHERE user_id = ? AND status = 'pending' ORDER BY id DESC LIMIT 100",
+                            (_tok()['user_id'],)).fetchall()
+        return jsonify({'imports': [dict(r) for r in rows]})
+    finally:
+        conn.close()
+
+
+def v1_import_create():
+    """Ne télécharge rien : garde l'adresse en attente ; l'utilisateur lance l'import depuis la fenêtre Télécharger de Stellio."""
+    from urllib.parse import urlparse
+    d = request.get_json(silent=True) or {}
+    url = str(d.get('url') or '').strip()
+    u = urlparse(url)
+    if u.scheme not in ('http', 'https') or not u.netloc or len(url) > 2000:
+        return jsonify({'error': 'Adresse http(s) invalide.', 'code': 'bad_request'}), 400
+    host = (u.hostname or '').lower()
+    uid = _tok()['user_id']
+    conn = get_db()
+    try:
+        dup = conn.execute("SELECT id FROM import_inbox WHERE user_id = ? AND url = ? AND status = 'pending'", (uid, url)).fetchone()
+        if dup:
+            return jsonify({'id': dup['id'], 'duplicate': True}), 200
+        cur = conn.execute("INSERT INTO import_inbox (user_id, url, title, source) VALUES (?,?,?,?)", (uid, url, str(d.get('title') or '')[:200], host[:80]))
+        try:
+            conn.execute("INSERT INTO notifications (user_id, type, title, message, link_page, dedup_key) VALUES (?, 'info', ?, ?, 'library', ?)",
+                         (uid, 'Lien reçu', (str(d.get('title') or '') or host)[:140] + ' — ouvrez Télécharger pour l\'importer', f'import-inbox-{cur.lastrowid}'))
+        except Exception:
+            pass
+        conn.commit()
+        return jsonify({'id': cur.lastrowid, 'duplicate': False}), 201
     finally:
         conn.close()
 

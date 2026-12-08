@@ -275,7 +275,7 @@
 				  <i class="fa-solid fa-calendar-days"></i>
 				  <span data-i18n="nav.planning">Planning</span>
 				</button>
-				<button class="nav-btn desktop-only-nav" data-nav-id="trace" data-page="trace" data-title-key="nav.trace" data-icon="fa-code-branch" data-cat="print">
+				<button class="nav-btn desktop-only-nav" data-nav-id="trace" data-page="trace" data-title-key="nav.trace" data-icon="fa-code-branch" data-cat="track">
 				  <i class="fa-solid fa-code-branch"></i>
 				  <span data-i18n="nav.trace">Traçabilité</span>
 				</button>
@@ -292,12 +292,12 @@
 					<i class="fa-solid fa-briefcase"></i>
 					<span data-i18n="nav.management">Gestion</span>
 				</button>
-				<button class="nav-btn" data-page="history" data-nav-id="history" data-icon="fa-clock-rotate-left" data-title-key="nav.history" data-cat="print">
+				<button class="nav-btn" data-page="history" data-nav-id="history" data-icon="fa-clock-rotate-left" data-title-key="nav.history" data-cat="track">
 				    <i class="fa-solid fa-clock-rotate-left"></i>
 				    <span data-i18n="nav.history">Historique</span>
 				    <span class="badge" id="history-count" style="display:none;">0</span>
 				</button>
-				<button class="nav-btn" data-page="printed" data-nav-id="printed" data-icon="fa-circle-check" data-title-key="nav.printed" data-cat="print">
+				<button class="nav-btn" data-page="printed" data-nav-id="printed" data-icon="fa-circle-check" data-title-key="nav.printed" data-cat="track">
 				    <i class="fa-solid fa-circle-check"></i>
 				    <span data-i18n="nav.printed">Déjà imprimés</span>
 				    <span class="badge" id="printed-count" style="display:none;">0</span>
@@ -310,14 +310,10 @@
 				    <i class="fa-solid fa-camera"></i>
 				    <span data-i18n="nav.gallery">Galerie</span>
 				</button>
-
-                <button class="nav-btn" data-nav-id="filters" onclick="openFiltersModal()" style="cursor: pointer;" data-cat="library">
-                    <i class="fa-solid fa-filter"></i>
-                    <span data-i18n="nav.filters">Filtres</span>
-                </button>
                 <button class="nav-btn" data-nav-id="download" onclick="openDownloadModal()" style="cursor: pointer;" data-cat="library">
                     <i class="fa-solid fa-cloud-arrow-down"></i>
                     <span data-i18n="nav.download">Télécharger</span>
+                    <span class="badge" id="download-count" style="display:none;" aria-live="polite">0</span>
                 </button>
 				<button class="nav-btn desktop-only-nav" data-host-plugin="file-tools" data-nav-id="repair" data-page="repair" data-titleKey="nav.repair" data-icon="fa-screwdriver-wrench" data-cat="tools">
 				  <i class="fa-solid fa-screwdriver-wrench"></i>
@@ -368,7 +364,7 @@
 				  <i class="fa-solid fa-clipboard-check"></i>
 				  <span data-i18n="suite.tab_check">Vérif. impression</span>
 				</button>
-				<button class="nav-btn desktop-only-nav" data-nav-id="suite-gcode" data-page="suite" data-suite-tab="gcode" data-title-key="suite.tab_gcode" data-icon="fa-file-zipper" data-cat="print">
+				<button class="nav-btn desktop-only-nav" data-nav-id="suite-gcode" data-page="suite" data-suite-tab="gcode" data-title-key="suite.tab_gcode" data-icon="fa-file-zipper" data-cat="track">
 				  <i class="fa-solid fa-file-zipper"></i>
 				  <span data-i18n="suite.tab_gcode">Archives G-code</span>
 				</button>
@@ -576,6 +572,9 @@
                         <button class="view-btn active" data-view="gallery" data-i18n-title="view.gallery" title="Galerie"><i class="fa-solid fa-th-large"></i></button>
                         <button class="view-btn" data-view="details" data-i18n-title="view.details" title="Détails"><i class="fa-solid fa-list-ul"></i></button>
                     </div>
+                    <button id="header-filters-btn" class="btn btn-sm header-filters-btn" onclick="openFiltersModal()" data-i18n-title="nav.filters" title="Filtres" aria-label="Filtres" type="button">
+                        <i class="fa-solid fa-filter"></i> <span data-i18n="nav.filters">Filtres</span>
+                    </button>
                     <button id="refresh-files" class="btn btn-ghost btn-sm" data-i18n-title="actions.refresh" title="Actualiser">
                         <i class="fa-solid fa-arrows-rotate"></i>
                     </button>
@@ -1876,6 +1875,7 @@
                                     <select id="default-slicer-select" class="settings-select">
                                         <option value="system_default" data-i18n="settings.slicer_select">Sélectionnez un slicer</option>
                                         <option value="orca-slicer.exe">OrcaSlicer</option>
+                                        <option value="snapmaker-orca.exe">Snapmaker Orca</option>
                                         <option value="bambu-studio.exe">Bambu Studio</option>
                                         <option value="qidi-studio.exe">Qidi Studio</option>
                                         <option value="prusa-slicer.exe">PrusaSlicer</option>
@@ -1902,6 +1902,19 @@
                                         <option value="KISSlicer.exe">KISSlicer</option>
                                     </select>
                                 </div>
+                                <div class="settings-row" style="margin-top:14px;">
+                                    <label data-i18n="settings.resin_slicer">Logiciel résine (.goo)</label>
+                                    <select id="default-resin-slicer-select" class="settings-select">
+                                        <option value="system_default" data-i18n="settings.resin_slicer_auto">Automatique (logiciel résine détecté)</option>
+                                        <option value="LycheeSlicer.exe">Lychee Slicer</option>
+                                        <option value="CHITUBOX.exe">CHITUBOX</option>
+                                        <option value="CHITUBOXPro.exe">CHITUBOX Pro</option>
+                                        <option value="AnycubicPhotonWorkshop.exe">Anycubic Photon Workshop</option>
+                                        <option value="PreForm.exe">PreForm — Formlabs</option>
+                                        <option value="VoxeldanceTango.exe">Voxeldance Tango</option>
+                                    </select>
+                                </div>
+                                <p class="settings-hint" style="margin-top:6px;" data-i18n="settings.resin_slicer_hint">Utilisé pour « Envoyer au slicer » sur les fichiers résine (.goo).</p>
                                 <p class="settings-hint" style="margin-top:8px;" data-i18n="settings.slicer_desc">Ouvre les fichiers STL/3MF directement dans ton slicer.</p>
 
                                 <div class="settings-row" style="margin-top:14px;">
@@ -1909,6 +1922,7 @@
                                     <select id="preferred-slicer-select" class="settings-select">
                                         <option value="" data-i18n="settings.slicer_select">Sélectionnez un slicer</option>
                                         <option value="orcaslicer">OrcaSlicer</option>
+                                        <option value="snapmakerorca">Snapmaker Orca</option>
                                         <option value="bambustudio">Bambu Studio</option>
                                         <option value="qidistudio">Qidi Studio</option>
                                         <option value="prusaslicer">PrusaSlicer</option>
@@ -2199,7 +2213,6 @@
 								<div class="nav-toggle-row" draggable="true" data-nav-id="suite-db" data-admin-net><div class="nav-toggle-label"><i class="fa-solid fa-grip-vertical nav-drag-handle" aria-hidden="true"></i><span data-i18n="suite.tab_db">Base de données</span></div><label class="nav-toggle-switch"><input type="checkbox" class="nav-visibility-toggle" data-nav-id="suite-db" onchange="toggleNavItem('suite-db',this.checked)" checked><span class="nav-toggle-slider"></span></label></div>
 								<div class="nav-toggle-row" draggable="true" data-nav-id="suite-admin" data-admin-net data-host-plugin="administration"><div class="nav-toggle-label"><i class="fa-solid fa-grip-vertical nav-drag-handle" aria-hidden="true"></i><span data-i18n="suite.tab_admin">Administration</span></div><label class="nav-toggle-switch"><input type="checkbox" class="nav-visibility-toggle" data-nav-id="suite-admin" onchange="toggleNavItem('suite-admin',this.checked)" checked><span class="nav-toggle-slider"></span></label></div>
 								<div class="nav-toggle-row" draggable="true" data-nav-id="plugins"><div class="nav-toggle-label"><i class="fa-solid fa-grip-vertical nav-drag-handle" aria-hidden="true"></i><span data-i18n="nav.plugins">Plugins</span></div><label class="nav-toggle-switch"><input type="checkbox" class="nav-visibility-toggle" data-nav-id="plugins" onchange="toggleNavItem('plugins',this.checked)" checked><span class="nav-toggle-slider"></span></label></div>
-								<div class="nav-toggle-row" draggable="true" data-nav-id="filters"><div class="nav-toggle-label"><i class="fa-solid fa-grip-vertical nav-drag-handle" aria-hidden="true"></i><span data-i18n="nav.filters">Filtres</span></div><label class="nav-toggle-switch"><input type="checkbox" class="nav-visibility-toggle" data-nav-id="filters" onchange="toggleNavItem('filters',this.checked)" checked><span class="nav-toggle-slider"></span></label></div>
 								<div class="nav-toggle-row" draggable="true" data-nav-id="download"><div class="nav-toggle-label"><i class="fa-solid fa-grip-vertical nav-drag-handle" aria-hidden="true"></i><span data-i18n="nav.download">Télécharger</span></div><label class="nav-toggle-switch"><input type="checkbox" class="nav-visibility-toggle" data-nav-id="download" onchange="toggleNavItem('download',this.checked)" checked><span class="nav-toggle-slider"></span></label></div>
 								<div class="nav-toggle-row" draggable="true" data-nav-id="repair"><div class="nav-toggle-label"><i class="fa-solid fa-grip-vertical nav-drag-handle" aria-hidden="true"></i><span data-i18n="nav.repair">Réparation</span></div><label class="nav-toggle-switch"><input type="checkbox" class="nav-visibility-toggle" data-nav-id="repair" onchange="toggleNavItem('repair',this.checked)" checked><span class="nav-toggle-slider"></span></label></div>
 							<div class="nav-toggle-row" draggable="true" data-nav-id="converter"><div class="nav-toggle-label"><i class="fa-solid fa-grip-vertical nav-drag-handle" aria-hidden="true"></i><span data-i18n="nav.converter">Convertisseur</span></div><label class="nav-toggle-switch"><input type="checkbox" class="nav-visibility-toggle" data-nav-id="converter" onchange="toggleNavItem('converter',this.checked)" checked><span class="nav-toggle-slider"></span></label></div>
@@ -2507,6 +2520,16 @@
                                 <div class="accord-body">
                                     <p class="settings-hint" style="margin-bottom:14px;"><span data-i18n="api.hint">Des jetons pour que vos scripts lisent vos fichiers, imprimantes et tâches (et, avec le droit d'écriture, créent ou mettent à jour des tâches). Chaque jeton se révoque à tout moment.</span> <a href="/api/v1/docs" target="_blank" rel="noopener" data-i18n="api.docs">Documentation</a></p>
                                     <div id="api-tokens-box"></div>
+                                </div>
+                            </div>
+
+                            <div class="accord-section" id="ext-settings-section" style="display:none;">
+                                <div class="accord-header" onclick="toggleAccord(this); window.StellioExt && StellioExt.load()">
+                                    <span><i class="fa-solid fa-puzzle-piece"></i> <span data-i18n="ext.settings_title">Extension navigateur</span></span>
+                                    <i class="fa-solid fa-chevron-down accord-arrow"></i>
+                                </div>
+                                <div class="accord-body">
+                                    <div id="ext-settings-box"></div>
                                 </div>
                             </div>
 
@@ -3564,6 +3587,9 @@
 							<button id="import-manual-spool-btn" class="btn btn-ghost btn-sm" style="display:none;" onclick="openSpoolImportModal()">
 								<i class="fa-solid fa-file-excel"></i> <span data-i18n="spoolimport.btn">Importer (Excel/CSV)</span>
 							</button>
+							<a id="spool-labels-btn" class="btn btn-ghost btn-sm" href="/api/labels/spools" onclick="openLabelsModal('spools'); return false;" style="display:none;" data-i18n-title="labels.spools_hint" title="Étiquettes QR imprimables">
+								<i class="fa-solid fa-qrcode"></i> <span data-i18n="labels.spools">Étiquettes QR</span>
+							</a>
 							<button class="btn btn-ghost btn-sm" onclick="loadManualSpoolInventory()" data-i18n-title="actions.refresh" title="Rafraîchir">
 								<i class="fa-solid fa-rotate"></i> <span data-i18n="actions.refresh">Rafraîchir</span>
 							</button>
@@ -3718,6 +3744,7 @@
             <button class="nav-btn bottom-nav-btn" data-nav-id="download" onclick="openDownloadModal()">
                 <i class="fa-solid fa-cloud-arrow-down"></i>
                 <span data-i18n="nav.download">Télécharger</span>
+                <span class="badge" id="download-count-bottom" style="display:none;">0</span>
             </button>
             <button class="nav-btn bottom-nav-btn" data-nav-id="duplicates" onclick="openDuplicatesModal()">
                 <i class="fa-solid fa-copy"></i>
@@ -4210,6 +4237,20 @@
                     <div class="fb-field">
                         <label for="feedback-desc"><span data-i18n="feedback.description">Description (Markdown accepté)</span> <span class="fb-counter" id="feedback-desc-count">0/6000</span></label>
                         <textarea id="feedback-desc" class="settings-select" style="width:100%; max-width:none; min-height:150px; resize:vertical;" maxlength="6000" data-i18n-placeholder="feedback.description_ph" placeholder="Décrivez le problème ou l'idée : que s'est-il passé, comment le reproduire, ce que vous attendiez…"></textarea>
+                    </div>
+                    <div class="fb-field hidden" id="feedback-media-field">
+                        <label><span data-i18n="feedback.media_label">Captures d'écran et vidéos (facultatif)</span> <span class="fb-counter" id="feedback-media-count">0/5</span></label>
+                        <div id="feedback-media-drop" tabindex="0" style="border:1px dashed var(--border,#2a2f3a); border-radius:10px; padding:12px; text-align:center; cursor:pointer; color:var(--text-muted,#9ca3af);">
+                            <i class="fa-solid fa-image"></i> <span data-i18n="feedback.media_drop">Glissez des fichiers ici, collez une capture (Ctrl+V) ou cliquez pour choisir</span>
+                            <input type="file" id="feedback-media-input" multiple accept="image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm,video/quicktime" style="display:none;">
+                        </div>
+                        <div id="feedback-media-off" class="settings-hint hidden" style="margin-top:6px; color:var(--warning,#f59e0b);" data-i18n="feedback.media_off">Les pièces jointes ne sont pas encore activées sur le relais de signalement.</div>
+                        <div id="feedback-capture-bar" style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;">
+                            <button type="button" class="btn btn-ghost btn-sm" id="fb-cap-window"><i class="fa-solid fa-camera"></i> <span data-i18n="feedback.cap_window">Capturer la fenêtre</span></button>
+                            <button type="button" class="btn btn-ghost btn-sm" id="fb-cap-record"><i class="fa-solid fa-video"></i> <span data-i18n="feedback.cap_record">Enregistrer une vidéo</span></button>
+                        </div>
+                        <div id="feedback-media-list" style="display:flex; flex-wrap:wrap; gap:8px; margin-top:8px;"></div>
+                        <div class="settings-hint" style="margin-top:6px;" data-i18n="feedback.media_hint">Les captures et vidéos deviennent publiques avec la demande : vérifiez qu'elles ne montrent aucune information personnelle (noms de dossiers, adresses IP…). Images 8 Mo, vidéos 40 Mo au maximum.</div>
                     </div>
                     <label class="fb-check"><input type="checkbox" id="feedback-tech" checked> <span data-i18n="feedback.include_tech">Inclure les informations techniques (version de Stellio, système, langue)</span></label>
                     <label class="fb-check"><input type="checkbox" id="feedback-consent"> <span data-i18n="feedback.consent">Je comprends que ma demande sera publique sur GitHub et je n'y ai mis aucune information personnelle.</span></label>
@@ -4817,6 +4858,13 @@
 					</div>
 				</div>
 
+				<div id="download-inbox" class="download-inbox" style="display:none;"></div>
+				<div class="ext-install" id="ext-install">
+					<button type="button" class="btn btn-sm" id="ext-install-btn" onclick="installBrowserExtension(false)"><i class="fa-solid fa-puzzle-piece"></i> <span data-i18n="ext.install_btn">Installer l'extension navigateur</span></button>
+					<select id="ext-browser" class="ext-browser" aria-label="Navigateur" data-i18n-aria="ext.browser"><option value="chrome">Chrome</option><option value="edge">Edge</option><option value="firefox">Firefox</option></select>
+					<div id="ext-install-result" class="ext-install-result" style="display:none;" role="status"></div>
+					<div class="ext-install-note" style="font-size:calc(12px * var(--fs, 1)); color:var(--text-muted);" data-i18n="ext.browsers_note">Compatible Chrome, Edge et Firefox. Safari n'est pas pris en charge.</div>
+				</div>
 				<form id="download-form">
 					<div class="input-group">
 						<label data-i18n="form.file_url">URL du fichier</label>
@@ -5228,6 +5276,10 @@
                     <span class="file-action-icon"><i class="fa-solid fa-scissors"></i></span>
                     <span class="file-action-label" id="ctx-slicer-label" data-i18n="actions.send_to_slicer">Envoyer au slicer</span>
                     <i class="fa-solid fa-chevron-right file-action-arrow"></i>
+                </button>
+                <button class="file-action-row" id="ctx-sent-btn">
+                    <span class="file-action-icon"><i class="fa-solid fa-circle-check"></i></span>
+                    <span class="file-action-label" data-i18n="actions.already_sent_to_slicer">Déjà envoyé au slicer</span>
                 </button>
                 <button class="file-action-row" id="ctx-openwith-btn">
                     <span class="file-action-icon"><i class="fa-solid fa-pen-to-square"></i></span>
@@ -5676,7 +5728,7 @@
                 <p id="whatsnew-version" style="font-size:calc(12px * var(--fs, 1)); color:var(--text-muted); margin:0 0 14px;"></p>
                 <ul id="whatsnew-list" style="margin:0; padding-left:20px; display:flex; flex-direction:column; gap:10px; font-size:calc(14px * var(--fs, 1)); color:var(--text-secondary); line-height:1.5;"></ul>
             </div>
-            <div class="modal-footer">
+            <div class="modal-footer" style="border-top:none;">
                 <button class="btn btn-primary" onclick="dismissWhatsNew()" style="width:100%;" data-i18n="whatsnew.close">Super, merci !</button>
             </div>
         </div>

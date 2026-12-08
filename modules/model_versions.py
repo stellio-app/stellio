@@ -8,6 +8,7 @@ Les copies sont rangées dans DATA_DIR/model_versions/ ; seuls les fichiers loca
 Module séparé de main.py (même schéma que trash_routes.py) : main.py appelle `model_versions.init(globals())`.
 """
 import hashlib
+from modules._hashing import md5 as _hl_md5, sha1 as _hl_sha1
 import os
 import shutil
 import time
@@ -106,7 +107,7 @@ def _snapshot(conn, native, key, note='', auto=0):
     sha = _file_sha256(native)
     last = conn.execute("SELECT MAX(version) AS v FROM model_versions WHERE path = ?", (key,)).fetchone()
     version = (last['v'] or 0) + 1
-    stored = f"{hashlib.sha1(key.encode('utf-8')).hexdigest()[:12]}_v{version}_{int(time.time())}{os.path.splitext(native)[1].lower()}"
+    stored = f"{_hl_sha1(key.encode('utf-8')).hexdigest()[:12]}_v{version}_{int(time.time())}{os.path.splitext(native)[1].lower()}"
     shutil.copy2(native, os.path.join(_dir(), stored))
     cur = conn.execute(
         "INSERT INTO model_versions (user_id, path, version, stored_name, size, sha256, note, auto, created_at) VALUES (?,?,?,?,?,?,?,?,?)",

@@ -46,7 +46,8 @@ def load_from_main(names, extra_ns=None):
                 if ids & want:
                     parts.append(ast.get_source_segment(src, node)); want -= ids
     assert not want, f"introuvable dans main.py : {sorted(want)}"
-    ns = {'os': os, 'time': __import__('time'), **(extra_ns or {})}
+    from modules import _hashing as _h
+    ns = {'os': os, 'time': __import__('time'), '_hl_md5': _h.md5, '_hl_sha1': _h.sha1, **(extra_ns or {})}
     try:
         import numpy as np
         ns['np'] = np

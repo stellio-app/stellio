@@ -52,7 +52,7 @@ def test_buttons_moved_out_of_toolbar():
     # Atelier avancé : dans le groupe Outils, plus dans la barre de la bibliothèque
     # Chaque outil de l'Atelier avancé a son entrée dans le volet, rangée dans sa catégorie ; « Administration » regroupe les outils d'exploitation
     cats = {m.group(1): m.group(2) for m in re.finditer(r'<button[^>]*data-suite-tab="(\w+)"[^>]*data-cat="(\w+)"', html)}
-    assert cats == {'organize': 'library', 'collections': 'library', 'bigprintproj': 'library', 'diff': 'library', 'similar': 'library', 'licenses': 'library', 'part': 'library', 'compat': 'print', 'check': 'print', 'gcode': 'print', 'needs': 'filament',
+    assert cats == {'organize': 'library', 'collections': 'library', 'bigprintproj': 'library', 'diff': 'library', 'similar': 'library', 'licenses': 'library', 'part': 'library', 'compat': 'print', 'check': 'print', 'gcode': 'track', 'needs': 'filament',
                     'plate': 'tools', 'sync': 'tools', 'fab': 'tools', 'jobs': 'admin', 'db': 'admin', 'admin': 'admin'}, cats
     assert 'data-rail="admin"' in html and "'admin'" in js and 'id="suite-btn"' not in html and 'id="assistant-btn"' not in html
     for tab in cats:                                                              # chaque entrée a son interrupteur dans les réglages de la barre latérale

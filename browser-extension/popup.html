@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Envoyer vers Stellio</title>
+<style>body{font:13px system-ui,sans-serif;width:300px;margin:0;padding:12px;background:#1b1f27;color:#e6e9ef}label{display:block;margin:8px 0 2px;color:#9aa4b2}
+input{width:100%;box-sizing:border-box;padding:6px;border-radius:6px;border:1px solid #3a4150;background:#12151b;color:inherit}
+button{margin-top:10px;width:100%;padding:8px;border:0;border-radius:6px;background:#4ea1d3;color:#fff;font-weight:600;cursor:pointer}
+button.ghost{background:transparent;border:1px solid #3a4150;color:#9aa4b2}#msg{margin-top:8px;min-height:1.2em}.ok{color:#6fd08c}.bad{color:#ff8a8a}details{margin-top:10px}</style></head>
+<body><div id="page" style="word-break:break-all;color:#9aa4b2"></div>
+<button id="send">Envoyer vers Stellio</button><div id="msg" role="status"></div>
+<details id="cfg"><summary>Réglages</summary>
+<label for="url">Adresse de Stellio</label><input id="url" placeholder="http://192.168.1.20:5000">
+<label for="token">Jeton d'accès (écriture)</label><input id="token" type="password" placeholder="stl_…" autocomplete="off">
+<button id="save" class="ghost">Enregistrer</button></details>
+<script src="popup.js"></script></body></html>

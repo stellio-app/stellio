@@ -6,6 +6,7 @@ Dates au format AAAA-MM-JJ. Aucune action automatique : Stellio prévient, il ne
 """
 import datetime
 import hashlib
+from modules._hashing import md5 as _hl_md5, sha1 as _hl_sha1
 import os
 import time
 
@@ -136,7 +137,7 @@ def alerts_once(today=None, days=DEFAULT_DAYS):
     for uid in sorted({r['user_id'] for r in rows}):
         for it in expiring([r for r in rows if r['user_id'] == uid], today, days):
             kind = 'license_expired' if it['status'] == 'expired' else 'license_soon'
-            key = 'lic:%s:%s' % (kind, hashlib.sha1(('%s|%s' % (it['path'], it['expires'])).encode('utf-8', 'replace')).hexdigest()[:16])
+            key = 'lic:%s:%s' % (kind, _hl_sha1(('%s|%s' % (it['path'], it['expires'])).encode('utf-8', 'replace')).hexdigest()[:16])
             if it['status'] == 'expired':
                 title = _tx('notif.license_expired_title', 'Licence expirée')
                 msg = '%s — %s (%s)' % (it['name'], it['license'] or '?', it['expires'])
