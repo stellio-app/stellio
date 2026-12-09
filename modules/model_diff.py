@@ -28,7 +28,7 @@ _OVERRIDABLE = ('os',)
 _MAIN = {}
 DATA_DIR = None
 _is_path_within_sources = None
-_step_to_trimesh = None      # service de main.py (cascadio, déjà utilisé pour les miniatures et la conversion) ; sinon repli sur OCP
+_step_to_trimesh = None
 app = None
 app_logger = None
 get_db = None
@@ -39,12 +39,12 @@ session = None
 
 MESH_EXT = ('.stl', '.obj', '.3mf', '.ply', '.off')
 STEP_EXT = ('.step', '.stp')
-STEP_DEFLECTION = 0.1        # mm : finesse du maillage tiré d'un solide STEP
+STEP_DEFLECTION = 0.1
 MAX_BYTES = 120 * 1024 * 1024
 SAMPLES = 6000
 SHOW_POINTS = 1200
-SHOW_EDGES = 4000            # arêtes envoyées par catégorie pour la vue fil de fer (allégées sur les gros maillages)
-DEFAULT_TOL = 0.005          # fraction de la diagonale de la boîte englobante
+SHOW_EDGES = 4000
+DEFAULT_TOL = 0.005
 
 
 def _np():
@@ -95,14 +95,14 @@ def load_step(path, deflection=STEP_DEFLECTION):
         raise ValueError('Maillage vide.')
     import trimesh
     m = trimesh.Trimesh(vertices=np.array(verts), faces=np.array(faces), process=False)
-    m.merge_vertices()      # les faces CAO ne partagent pas leurs sommets : on les soude pour avoir un solide fermé
+    m.merge_vertices()
     return m
 
 
 def load_mesh(path):
     import trimesh
     if os.path.splitext(path)[1].lower() in STEP_EXT:
-        if _step_to_trimesh is not None:                       # chemin normal : le lecteur STEP de l'application (cascadio)
+        if _step_to_trimesh is not None:
             m = _step_to_trimesh(path)
             if hasattr(m, 'geometry'):
                 m = m.to_geometry() if hasattr(m, 'to_geometry') else m.dump(concatenate=True)
@@ -193,8 +193,8 @@ def diff_meshes(va, fa, vb, fb, align='none', tol=DEFAULT_TOL, n=SAMPLES, show=S
         progress(1, 5, 'échantillonnage')
     pa, pb = sample_surface(va, fa, n), sample_surface(vb, fb, n)
     diag = float(np.linalg.norm(np.maximum(va.max(axis=0), vb.max(axis=0)) - np.minimum(va.min(axis=0), vb.min(axis=0)))) or 1.0
-    spacing = max((surface_area(va, fa) / n) ** 0.5, (surface_area(vb, fb) / n) ** 0.5)     # écart moyen entre échantillons voisins
-    eps = max(diag * float(tol), 1.5 * spacing)             # la tolérance ne descend pas sous la densité d'échantillonnage (sinon faux écarts)
+    spacing = max((surface_area(va, fa) / n) ** 0.5, (surface_area(vb, fb) / n) ** 0.5)
+    eps = max(diag * float(tol), 1.5 * spacing)
     if progress:
         progress(2, 5, 'distances A → B')
     da = nearest_dist(pa, pb)
@@ -245,8 +245,6 @@ def diff_files(path_a, path_b, align='none', tol=DEFAULT_TOL, progress=None):
     ma, mb = load_mesh(path_a), load_mesh(path_b)
     return diff_meshes(ma.vertices, ma.faces, mb.vertices, mb.faces, align, tol, progress=progress)
 
-
-# ── routes ──
 
 def _version_file(conn, uid, path, token):
     """Fichier d'une version (son NUMÉRO, tel qu'affiché dans la liste des versions du fichier) ou du fichier actuel (« current » / 0).

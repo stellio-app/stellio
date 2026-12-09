@@ -14,17 +14,15 @@ _REQUIRED = (
     'get_db',
     'session',
 )
-_OPTIONAL = ()   # fournis seulement s'ils existent dans main.py (import facultatif)
+_OPTIONAL = ()
 _OVERRIDABLE = ('base64', 'json', 'os', 're', )
 
-_MAIN = {}   # globals de main.py (vue vivante) : pour les noms définis plus tard, ex. _MAIN.get('SERVER_PORT')
-# Valeurs réelles posées par init() (None tant que le module n'est pas branché).
+_MAIN = {}
 SOSPRINT_CONV_PHOTOS_DIR = None
 get_db = None
 session = None
 
 
-# Pas de limite pratique : l'IA continue à poser des questions tant qu'elle n'a pas trouvé (le plafond ne sert qu'à éviter une boucle folle).
 SOSPRINT_HARD_MAX_QUESTIONS = 1000
 
 def _sosprint_get_conversation(conv_id, user_id):
@@ -213,7 +211,6 @@ def _sosprint_parse_eliminated(block: str) -> list:
         return []
     return [e.strip(' .') for e in first_line.split(',') if e.strip(' .')]
 
-# Réglages d'impression renseignés par l'utilisateur pour le S.O.S Print : valeurs bornées, champs connus uniquement
 SOSPRINT_SETTING_FIELDS = {
     'nozzle_temp':         ('Nozzle temperature', '°C', 120, 450),
     'bed_temp':            ('Bed temperature', '°C', 0, 150),
@@ -248,7 +245,7 @@ def _sosprint_clean_settings(raw) -> dict:
             num = float(str(value).replace(',', '.'))
         except (TypeError, ValueError):
             continue
-        if not (low <= num <= high):      # écarte aussi NaN et l'infini
+        if not (low <= num <= high):
             continue
         out[key] = int(num) if num == int(num) else round(num, 3)
     notes = re.sub(r'\s+', ' ', str(raw.get('notes') or '')).strip()[:500]

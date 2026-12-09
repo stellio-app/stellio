@@ -36,7 +36,7 @@ def test_cycle_bobine_manuelle(cl):
     spools = c.get('/api/filament/manual').get_json(); spools = spools if isinstance(spools, list) else spools['spools']
     assert spools[0]['remaining_g'] == 500
     d = c.delete(f'/api/filament/manual/{sid}')
-    assert d.status_code == 200 and d.get_json()['trash_key'] == 'row:1' and trashed == [('spool', 'Rouge')]      # suppression = corbeille
+    assert d.status_code == 200 and d.get_json()['trash_key'] == 'row:1' and trashed == [('spool', 'Rouge')]
     assert (c.get('/api/filament/manual').get_json() or []) in ([], {'spools': []}) or not (c.get('/api/filament/manual').get_json().get('spools'))
 
 

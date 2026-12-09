@@ -43,7 +43,7 @@ def test_imbrication_concave_gagne_de_la_place_et_sans_chevauchement():
 def test_rotation_libre_acceptee_et_export_3mf(tmp_path):
     m = _mod(); mesh = _L(); mesh.export(str(tmp_path / 'l.stl'))
     w, d = m._rotated_extents(mesh, 45)
-    assert w == pytest.approx(98.995, abs=0.01) and d > 100                                # L tourné à 45° : boîte différente
+    assert w == pytest.approx(98.995, abs=0.01) and d > 100
     assert m._rotated_extents(mesh, 90)[0] == pytest.approx(100, abs=1e-6)
     ok = m.clean_layout({'plate': {'w': 250, 'd': 250}, 'plates': [{'placements': [{'id': 'a', 'x': 5, 'y': 5, 'w': w, 'd': d, 'h': 10, 'rot': 45}]}]})
     assert ok['plates'][0]['placements'][0]['rot'] == 45
@@ -84,7 +84,6 @@ def test_routes_mode_forme_controle_et_export(tmp_path):
     assert p in r['shapes'] and r['shapes'][p]['outline']
     rb = cl.post('/api/plate/arrange', json={'paths': [p], 'copies': 4, 'plate': plate, 'margin': 2, 'mode': 'box'}).get_json()
     assert rb['mode'] != 'shape' and len(r['plates']) <= len(rb['plates'])
-    # la disposition retouchée (avec contours) repart telle quelle ; une rotation libre est acceptée
     assert cl.post('/api/plate/check', json={'plate': plate, 'plates': r['plates']}).get_json()['issues'] == []
     e = cl.post('/api/plate/export', json={'paths': [p], 'copies': 4, 'layout': {'plate': plate, 'plates': r['plates']}, 'plate_index': 1})
     assert e.status_code == 200 and zipfile.is_zipfile(io.BytesIO(e.data))
@@ -115,10 +114,10 @@ def test_dossier_avec_diese_et_exemplaires_par_modele(tmp_path):
     r = cl.post('/api/plate/arrange', json={'paths': [a, b], 'counts': {a: 3, b: 2}, 'plate': plate, 'margin': 10}).get_json()
     ids = sorted(x['id'] for p in r['plates'] for x in p['placements'])
     assert r['ok'] and len(ids) == 5 and ids.count(a) == 0 and sum(i.startswith(a + '#') for i in ids) == 3 and r['issues'] == []
-    assert cl.post('/api/plate/rotate', json={'id': a + '#2', 'rot': 30}).get_json()['ok']          # le « # » du dossier n'est pas un exemplaire
+    assert cl.post('/api/plate/rotate', json={'id': a + '#2', 'rot': 30}).get_json()['ok']
     e = cl.post('/api/plate/export', json={'paths': [a, b], 'layout': {'plate': plate, 'plates': r['plates']}, 'plate_index': 1})
     assert e.status_code == 200
-    r2 = cl.post('/api/plate/arrange', json={'paths': [a, a], 'plate': plate}).get_json()           # même pièce saisie deux fois = 2 exemplaires
+    r2 = cl.post('/api/plate/arrange', json={'paths': [a, a], 'plate': plate}).get_json()
     assert sum(len(p['placements']) for p in r2['plates']) == 2
 
 

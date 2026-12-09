@@ -8,9 +8,6 @@ import importlib.util
 import warnings
 import math
 
-# ── Processus de rendu isolé ───────────────────────────────────────────────────────────────────────────────────
-# Les miniatures de gros fichiers sont dessinées dans un processus séparé (même exécutable, option --stellio-thumb-worker) :
-# si le rendu sature la mémoire ou fait planter une bibliothèque native, seul ce petit processus meurt, pas l'application.
 if '--stellio-thumb-worker' in sys.argv and __name__ in ('__main__', 'stellio_main'):
     def _thumb_worker_entry():
         import runpy
@@ -21,7 +18,7 @@ if '--stellio-thumb-worker' in sys.argv and __name__ in ('__main__', 'stellio_ma
             _g = runpy.run_path(os.path.abspath(__file__), run_name='stellio_thumb_worker')
             _fn = _g['_generate_thumbnail_pyrender_impl']
         except BaseException:
-            os._exit(4)                       # le processus n'a pas pu démarrer : l'application se rabat sur le rendu intégré
+            os._exit(4)
         try:
             os._exit(0 if _fn(_src, _out) else 3)
         except BaseException:
@@ -48,7 +45,6 @@ def _portable_data_dir():
 
 
 def _early_extra_libs_dir():
-    # Même logique que get_data_path() (défini plus bas), sans créer de dossier.
     env_override = os.environ.get('STELLIO_DATA_DIR')
     if env_override:
         base = env_override
@@ -63,10 +59,6 @@ def _early_extra_libs_dir():
 
 _EXTRA_LIBS_DIR = _early_extra_libs_dir()
 
-# ── Splash précoce ───────────────────────────────────────────────────────────
-# Affiché dès les premières millisecondes, AVANT la vérification des modules et les gros
-# imports (trimesh, numpy, pyrender...). Il tourne dans son propre thread : tous les objets Tk y
-# sont créés ET détruits, pendant que le reste du démarrage continue dans le thread principal.
 import threading as _early_threading
 import queue as _early_queue
 
@@ -77,7 +69,7 @@ def _early_splash_wanted():
     if __name__ not in ('__main__', 'stellio_main'):
         return False
     if sys.platform == 'darwin':
-        return False  # conflit Tk/Cocoa avec pywebview : pas de splash Tkinter sur macOS
+        return False
     if os.environ.get('STELLIO_HEADLESS', '').strip().lower() in ('1', 'true', 'yes'):
         return False
     if sys.platform.startswith('linux') and not os.environ.get('DISPLAY') and not os.environ.get('WAYLAND_DISPLAY'):
@@ -162,7 +154,7 @@ def _early_splash_run(q, ready, base_dir, data_dir):
         logo_path = os.path.join(base_dir, 'assets', 'logo-nom-stellio.png')
         if os.path.exists(logo_path):
             try:
-                logo = tk.PhotoImage(master=root, file=logo_path)  # PNG natif Tk 8.6, sans charger Pillow
+                logo = tk.PhotoImage(master=root, file=logo_path)
             except Exception:
                 try:
                     from PIL import Image, ImageTk
@@ -182,7 +174,7 @@ def _early_splash_run(q, ready, base_dir, data_dir):
         progress = ttk.Progressbar(root, style="Custom.Horizontal.TProgressbar", mode='indeterminate', length=400)
         progress.pack(pady=15)
         progress.start(20)
-        root.update()  # force l'affichage immédiat de la fenêtre
+        root.update()
         ready.set()
 
         def poll():
@@ -203,8 +195,6 @@ def _early_splash_run(q, ready, base_dir, data_dir):
     except Exception:
         pass
     finally:
-        # Tk exige que ses objets soient détruits ET libérés dans le thread qui les a créés,
-        # sinon crash « Tcl_AsyncDelete: async handler deleted by the wrong thread » à la sortie.
         try:
             if root is not None:
                 root.destroy()
@@ -254,10 +244,7 @@ if _early_splash_wanted():
         _EARLY_SPLASH = _EarlySplash()
     except Exception:
         _EARLY_SPLASH = None
-# ─────────────────────────────────────────────────────────────────────────────
 
-# Version empaquetée (PyInstaller) : les modules réparés au lancement sont lus depuis ce dossier.
-# Ajouté EN FIN de sys.path : un module déjà embarqué dans l'exécutable reste prioritaire.
 if getattr(sys, 'frozen', False) and os.path.isdir(_EXTRA_LIBS_DIR) and _EXTRA_LIBS_DIR not in sys.path:
     sys.path.append(_EXTRA_LIBS_DIR)
 
@@ -306,9 +293,9 @@ except ImportError:
         ("openpyxl",                                "openpyxl",               "load_workbook",      None),
         ("xlrd",                                    "xlrd",                   "open_workbook",      None),
         ("cascadio",                                "cascadio",               "step_to_glb",        None),
-        ("manifold3d",                              "manifold3d",             "Manifold",           None),   # BigPrint
-        ("scipy.ndimage",                           "scipy",                  None,                 None),   # BigPrint
-        ("skimage.measure",                         "scikit-image",           None,                 None),   # BigPrint
+        ("manifold3d",                              "manifold3d",             "Manifold",           None),
+        ("scipy.ndimage",                           "scipy",                  None,                 None),
+        ("skimage.measure",                         "scikit-image",           None,                 None),
     ]
 
 
@@ -321,7 +308,6 @@ def _find_owning_packages(top_level_import_name):
         return []
 
 
-# paquets dont la dernière version casse Stellio : on installe une version bornée
 PIP_SPEC = {"flashforge-python-api": "flashforge-python-api<3"}
 
 
@@ -332,7 +318,7 @@ def _deep_check_module(import_name, expected_attr):
         return False, f"échec d'import ({e})"
     try:
         has_attr = (not expected_attr) or hasattr(mod, expected_attr)
-    except Exception as e:      # ex. flashforge-python-api 3.x : l'accès lève RemovedInVersion3Error au lieu d'AttributeError
+    except Exception as e:
         return False, f"importé mais '{expected_attr}' inutilisable : version incompatible du paquet ({type(e).__name__})"
     if not has_attr:
         return False, f"importé mais '{expected_attr}' absent (mauvais paquet installé sous ce nom ?)"
@@ -415,10 +401,6 @@ def _auto_install_missing_modules():
     print("[MODULES] ✅ Tous les modules corrigés avec succès")
 
 
-# Modules 100 % Python (roues « py3-none-any ») que la version empaquetée peut récupérer seule
-# quand une mise à jour par patch .zip (qui ne remplace que main.py & co) en a besoin alors que
-# l'exécutable d'origine ne les embarque pas. Version ET SHA-256 épinglés : un fichier différent est refusé.
-# Chaque entrée : (distribution PyPI, version, sha256, nom d'import servant à tester sa présence)
 _FROZEN_REPAIR_WHEELS = {
     'plyer': [
         ('plyer', '2.1.0', '1b1772060df8b3045ed4f08231690ec8f7de30f5a004aa1724665a9074eed113', 'plyer'),
@@ -436,13 +418,11 @@ _FROZEN_REPAIR_WHEELS = {
     ],
 }
 
-# Fonctionnalités touchées quand un module manque (affichées à l'utilisateur)
 _MODULE_FEATURES = {
     'reportlab': 'quote_pdf', 'plyer': 'native_notifications',
     'openpyxl': 'spool_import_xlsx', 'xlrd': 'spool_import_xls',
 }
 
-# Rapport du dernier contrôle au lancement (lu par /api/system/modules)
 _MODULES_STARTUP_REPORT = {'repaired': [], 'still_missing': [], 'checked_version': None, 'first_launch_after_update': False}
 
 
@@ -481,7 +461,6 @@ def _frozen_install_wheel(dist, version, expected_sha256):
                 out.write(src.read())
 
 
-# Noms d'import usuels quand ils diffèrent du nom de la distribution (dépendances transitives)
 _FROZEN_IMPORT_NAMES = {
     'pillow': 'PIL', 'pyyaml': 'yaml', 'pyopengl': 'OpenGL', 'smbprotocol': 'smbclient',
     'paho-mqtt': 'paho', 'pyserial': 'serial', 'websocket-client': 'websocket', 'pywebview': 'webview',
@@ -528,7 +507,6 @@ def _frozen_supported_tags():
             return found
     except Exception:
         pass
-    # Repli : environnement empaqueté où sysconfig ne donne pas tout
     py = f"cp{sys.version_info[0]}{sys.version_info[1]}"
     out = []
     for plat in tags.platform_tags():
@@ -802,9 +780,9 @@ def _frozen_repair_modules():
     for import_name, pip_name, _attr, _conf in _REQUIRED_MODULES:
         try:
             if pip_name in _FROZEN_REPAIR_WHEELS:
-                importlib.import_module(import_name)          # modules légers : import réel
+                importlib.import_module(import_name)
             elif importlib.util.find_spec(import_name.split('.')[0]) is None:
-                raise ImportError(import_name)                # modules lourds : présence seulement (pas d'import anticipé)
+                raise ImportError(import_name)
         except Exception as e:
             missing.append((import_name, pip_name, str(e)))
 
@@ -848,6 +826,72 @@ def _frozen_repair_modules():
         print(f"[MODULES] État du contrôle non enregistré : {e}")
 
 
+_MODULE_CHECK_MAX_AGE = 7 * 86400
+
+
+def _module_check_key():
+    """Empreinte de l'installation Python : version, interpréteur, liste des modules exigés et dates des dossiers de paquets
+    (pip crée ou supprime un dossier *.dist-info dans site-packages à chaque installation, ce qui change la date du dossier)."""
+    try:
+        import site as _site
+        import hashlib as _hl
+        dirs = []
+        try:
+            dirs += list(_site.getsitepackages())
+        except Exception:
+            pass
+        try:
+            dirs.append(_site.getusersitepackages())
+        except Exception:
+            pass
+        dirs.append(_EXTRA_LIBS_DIR)
+        times = []
+        for d in dirs:
+            try:
+                times.append([d, os.stat(d).st_mtime_ns])
+            except OSError:
+                times.append([d, 0])
+        raw = repr((sys.version, sys.executable, [tuple(m[:3]) for m in _REQUIRED_MODULES], times))
+        return _hl.sha256(raw.encode('utf-8', 'replace')).hexdigest()
+    except Exception:
+        return None
+
+
+def _module_check_stamp_valid(path, key):
+    """Vrai si la vérification complète a déjà réussi sur cette installation, il y a moins d'une semaine, et que chaque module
+    exigé est toujours trouvable (recherche sans import : instantanée)."""
+    if not key:
+        return False
+    try:
+        import json as _json
+        import time as _time
+        with open(path, 'r', encoding='utf-8') as f:
+            st = _json.load(f)
+        if st.get('key') != key or _time.time() - float(st.get('checked_at', 0)) > _MODULE_CHECK_MAX_AGE:
+            return False
+        for m in _REQUIRED_MODULES:
+            if importlib.util.find_spec(m[0].split('.')[0]) is None:
+                return False
+        return True
+    except Exception:
+        return False
+
+
+def _module_check_stamp_write(path, key):
+    if not key:
+        return
+    try:
+        import json as _json
+        import time as _time
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        tmp = path + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            _json.dump({'key': key, 'checked_at': int(_time.time())}, f)
+        os.replace(tmp, path)
+    except Exception as e:
+        print(f"[MODULES] Résultat du contrôle non enregistré : {e}")
+
+
 def _run_startup_module_check():
     if getattr(sys, 'frozen', False):
         _frozen_repair_modules()
@@ -856,14 +900,20 @@ def _run_startup_module_check():
         print("[MODULES] Vérification/installation automatique désactivée (STELLIO_NO_AUTO_INSTALL=1)")
         return
 
+    stamp_path = os.path.join(os.path.dirname(_EXTRA_LIBS_DIR), 'module_check_ok.json')
+    stamp_key = _module_check_key()
+    if _module_check_stamp_valid(stamp_path, stamp_key):
+        print("[MODULES] ✅ Modules requis déjà vérifiés (aucune installation depuis) — vérification complète ignorée")
+        return
+
     if _HAS_CHECK_DEPS_MODULE:
         all_ok, still_broken = _shared_auto_install_missing_modules(modules=_REQUIRED_MODULES)
         if not all_ok:
             print("[MODULES] Stellio ne peut pas démarrer de façon fiable sans ces modules. Arrêt.")
             sys.exit(1)
-        return
-
-    _auto_install_missing_modules()
+    else:
+        _auto_install_missing_modules()
+    _module_check_stamp_write(stamp_path, stamp_key)
 
 
 _early_splash_status('modules')
@@ -886,7 +936,35 @@ import secrets
 import datetime
 import logging
 from logging.handlers import RotatingFileHandler
-import trimesh
+
+
+class _LazyImport:
+    """Importe le module au premier accès à l'un de ses attributs : trimesh (avec scipy, networkx, OpenCASCADE) coûte 0,6 s à chaud et
+    plusieurs secondes à froid ; le serveur peut répondre avant de le charger."""
+    __slots__ = ('_name', '_mod')
+
+    def __init__(self, name):
+        object.__setattr__(self, '_name', name)
+        object.__setattr__(self, '_mod', None)
+
+    def _load(self):
+        m = object.__getattribute__(self, '_mod')
+        if m is None:
+            m = importlib.import_module(object.__getattribute__(self, '_name'))
+            object.__setattr__(self, '_mod', m)
+        return m
+
+    def __getattr__(self, attr):
+        return getattr(self._load(), attr)
+
+    def __dir__(self):
+        return dir(self._load())
+
+    def __repr__(self):
+        return f"<lazy import {object.__getattribute__(self, '_name')}>"
+
+
+trimesh = _LazyImport('trimesh')
 try:
     import pymeshfix
     HAS_PYMESHFIX = True
@@ -894,7 +972,7 @@ except ImportError:
     HAS_PYMESHFIX = False
 import numpy as np
 import smbclient
-from PIL import Image, ImageDraw, ImageChops, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 import base64
 from pathlib import Path
 from functools import wraps
@@ -902,9 +980,10 @@ import functools
 import urllib.parse
 from flask import Flask, request, jsonify, session, send_file, Response, make_response
 from werkzeug.utils import secure_filename
-import trimesh.transformations as tra
+tra = _LazyImport('trimesh.transformations')
 import io
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 try:
     from cryptography.hazmat.decrepit.ciphers.modes import CFB
 except ImportError: 
@@ -945,12 +1024,10 @@ import platform
 import multiprocessing as mp
 
 
-thumb_generation_queue = queue.PriorityQueue()  # éléments (0 = haute priorité | 1 = basse, n° d'ordre, tâche)
+thumb_generation_queue = queue.PriorityQueue()
 _thumb_task_seq = itertools.count()
-_thumb_high_pending = 0  # tâches prioritaires en attente (un fichier que l'utilisateur est en train d'ouvrir…)
+_thumb_high_pending = 0
 _thumb_high_lock = threading.Lock()
-# Activité de l'utilisateur : l'interface envoie un signal (souris, clavier, tactile) via POST /api/ui/activity ;
-# tant qu'il est récent, les rendus de fond sont mis en pause pour que l'application reste fluide.
 _last_user_activity = 0.0
 USER_IDLE_SECONDS = 3.0
 
@@ -993,9 +1070,6 @@ def _is_ignored_recently(path):
     if ts is None:
         return False
     return (time.time() - ts) < IGNORED_FILE_COOLDOWN_S
-
-def _mark_ignored(path):
-    ignored_files_cache[path] = time.time()
 
 scan_lock = threading.Lock()
 matplotlib_render_lock = threading.Lock()
@@ -1057,8 +1131,6 @@ def _effective_cpu_count():
 
 NUM_THUMB_WORKERS = max(2, min(6, _effective_cpu_count() - 1))
 
-# Lectures SMB pour les miniatures : au plus 2 copies simultanées (le NAS ne doit pas être saturé par la génération),
-# et un « disjoncteur » par serveur : un hôte qui ne répond pas est laissé tranquille quelques instants.
 _smb_thumb_sem = threading.Semaphore(2)
 _smb_host_down = {}
 SMB_HOST_PAUSE_S = 60
@@ -1082,9 +1154,6 @@ def _smb_host_mark_down(path, err=None):
             return
     _smb_host_down[_smb_host_of(path)] = time.time() + SMB_HOST_PAUSE_S
 
-# Nombre de rendus de miniatures réellement actifs en même temps (réglage « Performance des miniatures »).
-# auto : 1 sur une machine modeste (≤ 4 cœurs ou < 8 Go de RAM) ; sinon plein régime pour quelques miniatures,
-# et régime modéré dès qu'une grosse régénération est en file, pour que l'application reste fluide.
 THUMB_PERF_MODES = ('auto', 'eco', 'normal', 'fast')
 _thumb_perf_cache = {'t': 0.0, 'n': NUM_THUMB_WORKERS, 'mode': 'auto'}
 
@@ -1151,7 +1220,7 @@ def _trim_memory_if_needed():
         _trim_memory()
 
 
-_thumb_paused = False   # mis en pause par l'utilisateur (bouton à côté de la barre de progression)
+_thumb_paused = False
 
 
 def _low_memory(threshold_mb=300):
@@ -1162,7 +1231,7 @@ def _low_memory(threshold_mb=300):
             mx = fh.read().strip()
         if mx != 'max':
             anon = 0
-            with open('/sys/fs/cgroup/memory.stat') as fh:   # « anon » : le cache disque est récupérable, il ne compte pas
+            with open('/sys/fs/cgroup/memory.stat') as fh:
                 for line in fh:
                     if line.startswith('anon '):
                         anon = int(line.split()[1])
@@ -1201,12 +1270,12 @@ def _thumb_allowed_workers():
         if _machine_is_modest():
             n = 1
         else:
-            n = moderate if thumb_generation_queue.qsize() > 50 else min(NUM_THUMB_WORKERS, max(2, _effective_cpu_count() // 2))   # jamais tous les cœurs : l'interface reste réactive
+            n = moderate if thumb_generation_queue.qsize() > 50 else min(NUM_THUMB_WORKERS, max(2, _effective_cpu_count() // 2))
     try:
         import psutil
         vm = psutil.virtual_memory()
         if vm.available < max(400 * 1024 ** 2, vm.total * 0.20) or _process_rss() > _rss_cap_bytes():
-            n = 1   # mémoire serrée ou Stellio déjà gourmand : un seul rendu à la fois pour ne pas gêner le reste
+            n = 1
     except Exception:
         pass
     _thumb_perf_cache.update({'t': now, 'n': max(1, n), 'mode': mode})
@@ -1399,7 +1468,6 @@ def _open_app_window_fallback(url):
                                  '--no-default-browser-check', '--window-size=1280,800'])
         app_logger.info(f"[Window] Fenêtre de secours ouverte ({os.path.basename(exe)})")
         proc.wait()
-        # Si le processus se termine aussitôt (relais vers une instance existante), on ne peut pas suivre la fenêtre.
         return (time.time() - t0) > 5
     except Exception as ex:
         app_logger.warning(f"[Window] Fenêtre de secours impossible ({ex})")
@@ -1419,7 +1487,7 @@ def _tell_window_fallback():
             lang = {0x0C: 'fr', 0x09: 'en', 0x07: 'de', 0x0A: 'es', 0x16: 'pt', 0x10: 'it', 0x04: 'zh', 0x11: 'ja'}.get(
                 ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0xFF, 'en')
             title, msg = _WINDOW_FALLBACK_TEXT.get(lang, _WINDOW_FALLBACK_TEXT['en'])
-            if wv:      # composant présent : on ne le met pas en cause, on affiche la vraie erreur relevée
+            if wv:
                 msg = _WINDOW_FALLBACK_PRESENT.get(lang, _WINDOW_FALLBACK_PRESENT['en'])
             why = (_WINDOW_FALLBACK_STATE.get('why') or '?')[:300]
             ctypes.windll.user32.MessageBoxW(0, msg.replace('{wv}', wv or 'absent').replace('{why}', why), title, 0x40 | 0x40000)
@@ -1501,16 +1569,16 @@ def _start_tray_icon(on_open, on_quit):
                 for cand in (os.path.join(base, 'assets', 'logo-nom-stellio.ico'),
                              os.path.join(getattr(sys, '_MEIPASS', base), 'assets', 'logo-nom-stellio.ico')):
                     if os.path.isfile(cand):
-                        hicon = user32.LoadImageW(None, cand, 1, 16, 16, 0x10)   # IMAGE_ICON, LR_LOADFROMFILE
+                        hicon = user32.LoadImageW(None, cand, 1, 16, 16, 0x10)
                         if hicon:
                             break
                 if not hicon and getattr(sys, 'frozen', False):
-                    h = shell32.ExtractIconW(hinst, sys.executable, 0)           # icône intégrée à Stellio.exe
+                    h = shell32.ExtractIconW(hinst, sys.executable, 0)
                     hicon = h if h and h != 1 else None
             except Exception:
                 hicon = None
             if not hicon:
-                hicon = user32.LoadIconW(None, 32512)                            # IDI_APPLICATION
+                hicon = user32.LoadIconW(None, 32512)
 
             taskbar_created = user32.RegisterWindowMessageW('TaskbarCreated')
             nid = NOTIFYICONDATAW()
@@ -1534,10 +1602,10 @@ def _start_tray_icon(on_open, on_quit):
                             user32.GetCursorPos(ctypes.byref(pt))
                             menu = user32.CreatePopupMenu()
                             user32.AppendMenuW(menu, 0, 1, lbl_open)
-                            user32.AppendMenuW(menu, 0x800, 0, None)            # séparateur
+                            user32.AppendMenuW(menu, 0x800, 0, None)
                             user32.AppendMenuW(menu, 0, 2, lbl_quit)
                             user32.SetForegroundWindow(hwnd)
-                            cmd = user32.TrackPopupMenu(menu, 0x0100 | 0x0020, pt.x, pt.y, 0, hwnd, None)   # TPM_RETURNCMD | TPM_RIGHTBUTTON
+                            cmd = user32.TrackPopupMenu(menu, 0x0100 | 0x0020, pt.x, pt.y, 0, hwnd, None)
                             user32.PostMessageW(hwnd, WM_NULL, 0, 0)
                             user32.DestroyMenu(menu)
                             if cmd == 1:
@@ -1546,7 +1614,7 @@ def _start_tray_icon(on_open, on_quit):
                                 shell32.Shell_NotifyIconW(NIM_DELETE, ctypes.byref(nid))
                                 _safe(on_quit)
                         return 0
-                    if taskbar_created and msg == taskbar_created:               # l'explorateur a redémarré : on remet l'icône
+                    if taskbar_created and msg == taskbar_created:
                         shell32.Shell_NotifyIconW(NIM_ADD, ctypes.byref(nid))
                         return 0
                     if msg == WM_DESTROY:
@@ -1556,7 +1624,7 @@ def _start_tray_icon(on_open, on_quit):
                     pass
                 return user32.DefWindowProcW(hwnd, msg, wparam, lparam)
 
-            proc = WNDPROC(_wndproc)                                             # référence gardée vivante
+            proc = WNDPROC(_wndproc)
             wc = WNDCLASSW()
             wc.lpfnWndProc = proc
             wc.hInstance = hinst
@@ -1722,7 +1790,7 @@ def _local_port():
 
 if IS_SERVER_EDITION and hasattr(os, 'nice'):
     try:
-        os.nice(10)   # priorité basse : un gros scan ne doit jamais rendre la machine (ou l'hôte Proxmox) injoignable
+        os.nice(10)
     except Exception:
         pass
 
@@ -1752,7 +1820,7 @@ os.makedirs(IMPORTED_PROFILES_DIR, exist_ok=True)
 CACHE_FILE = os.path.join(DATA_DIR, "file_cache.json")
 CACHE_DURATION = 18000
 CACHE_SCHEMA_VERSION = 2
-DB_SCHEMA_VERSION = 1   # à incrémenter quand le schéma change (init_db ou migrate_*) ; stocké dans PRAGMA user_version
+DB_SCHEMA_VERSION = 1
 REPAIR_IGNORE_FILE = os.path.join(DATA_DIR, "repair_ignored.json")
 repair_ignored_cache = _load_repair_ignored()
 
@@ -1761,10 +1829,10 @@ os.makedirs(THUMBNAILS_DIR, exist_ok=True)
 
 TRASH_DIR = os.path.join(DATA_DIR, "trash")
 os.makedirs(TRASH_DIR, exist_ok=True)
-TRASH_RETENTION_DAYS = 30                       # durée de conservation par défaut (réglable : paramètre « trash_retention_days », 0 = jamais)
+TRASH_RETENTION_DAYS = 30
 TRASH_RETENTION_SECONDS = TRASH_RETENTION_DAYS * 86400
-TRASH_UNDO_SECONDS = 300                        # durée d'affichage du bouton « Annuler » juste après une suppression
-TRASH_ITEMS_DIR = os.path.join(TRASH_DIR, "items")   # pièces jointes des éléments supprimés (PDF de devis, G-codes de projet…)
+TRASH_UNDO_SECONDS = 300
+TRASH_ITEMS_DIR = os.path.join(TRASH_DIR, "items")
 _TRASH_MANIFEST = ".stellio-manifest.json"
 _trash_registry = {}
 _trash_registry_lock = threading.Lock()
@@ -1847,7 +1915,7 @@ def journal_log(action, name, from_path=None, to_path=None, detail=None, batch_i
             conn.execute(
                 "INSERT INTO file_journal (user_id, ts, action, name, from_path, to_path, detail, batch_id) VALUES (?,?,?,?,?,?,?,?)",
                 (user_id, time.time(), action, name or '', from_path, to_path, detail, batch_id))
-            if (time.time_ns() // 1000) % 50 == 0:  # ménage de temps en temps : 90 jours et 3000 lignes au plus
+            if (time.time_ns() // 1000) % 50 == 0:
                 conn.execute("DELETE FROM file_journal WHERE user_id = ? AND ts < ?", (user_id, time.time() - JOURNAL_RETENTION_DAYS * 86400))
                 conn.execute("DELETE FROM file_journal WHERE user_id = ? AND id NOT IN (SELECT id FROM file_journal WHERE user_id = ? ORDER BY ts DESC LIMIT ?)",
                              (user_id, user_id, JOURNAL_MAX_ROWS_PER_USER))
@@ -1958,8 +2026,6 @@ def setup_logging():
 
     werkzeug_log = logging.getLogger('werkzeug')
     werkzeug_log.setLevel(logging.DEBUG if debug_requested else logging.ERROR)
-    # smbprotocol signale chaque coupure de socket par le NAS (« treating as EOF ») alors qu'il se reconnecte seul :
-    # ces avertissements inondent la console sans rien changer au fonctionnement
     logging.getLogger('smbprotocol').setLevel(logging.DEBUG if debug_requested else logging.ERROR)
 
     if debug_requested:
@@ -1970,8 +2036,6 @@ def setup_logging():
 
 app_logger = setup_logging()
 
-# Plantage natif (OpenGL, bibliothèque C) : Python n'a pas le temps d'écrire dans le journal. faulthandler écrit la pile
-# des threads dans crash_trace.log (dans le dossier de données) pour que le prochain rapport de bug contienne quelque chose.
 try:
     import faulthandler
     _crash_trace_fh = open(os.path.join(DATA_DIR, 'crash_trace.log'), 'a', encoding='utf-8')
@@ -2042,7 +2106,33 @@ def _check_required_modules(log=True):
 
     return results
 
-_MODULES_REPORT = _check_required_modules()
+_MODULES_REPORT = None
+_modules_report_lock = threading.Lock()
+
+
+def _modules_report_get():
+    """Rapport des modules requis. Il importait les 36 modules (pyrender, matplotlib, scikit-image…) AVANT que le serveur démarre, alors qu'il ne
+    sert qu'à l'écran « modules » et au journal : il est maintenant produit en tâche de fond, et calculé à la demande s'il n'est pas prêt."""
+    global _MODULES_REPORT
+    with _modules_report_lock:
+        if _MODULES_REPORT is None:
+            _MODULES_REPORT = _check_required_modules(log=False)
+        return _MODULES_REPORT
+
+
+def _modules_report_background():
+    global _MODULES_REPORT
+    try:
+        with _modules_report_lock:
+            if _MODULES_REPORT is None:
+                _MODULES_REPORT = _check_required_modules()
+    except Exception as e:
+        app_logger.info(f"[MODULES] Rapport de démarrage impossible : {e}")
+
+
+_modules_report_timer = threading.Timer(10.0, _modules_report_background)
+_modules_report_timer.daemon = True
+_modules_report_timer.start()
 
 
 def formatSize(bytes):
@@ -2341,7 +2431,6 @@ def _cleanup_expired_shares():
             _share_links.pop(t, None)
 
 
-# Liens temporaires « envoi au slicer du PC » (édition serveur) : multi-usage (le slicer peut relire le fichier), 1 h
 _slicer_fetch_links = {}
 SLICER_FETCH_MAX_AGE = 3600
 
@@ -2374,25 +2463,34 @@ def _smb_kwargs_for_path(user_id, unc_path):
     return None
 
 
+_ENC_V2_PREFIX = 'v2:'
+_ENC_V2_AAD = b'stellio-secret-v2'
+
 def encrypt_password(password):
     try:
         if not password:
             return None
-        iv = os.urandom(16)
-        padding_length = 16 - (len(password) % 16)
-        padded_password = password.encode('utf-8') + bytes([padding_length] * padding_length)
-        cipher = Cipher(algorithms.AES(ENCRYPTION_KEY), CFB(iv), backend=default_backend())
-        encryptor = cipher.encryptor()
-        encrypted = encryptor.update(padded_password) + encryptor.finalize()
-        return f"{iv.hex()}:{encrypted.hex()}"
+        nonce = os.urandom(12)
+        sealed = AESGCM(ENCRYPTION_KEY).encrypt(nonce, password.encode('utf-8'), _ENC_V2_AAD)
+        return f"{_ENC_V2_PREFIX}{nonce.hex()}:{sealed.hex()}"
     except Exception as e:
         app_logger.error(f"Erreur encrypt_password: {e}")
+        return None
+
+def _decrypt_v2(encrypted_data):
+    try:
+        nonce_hex, _, sealed_hex = encrypted_data[len(_ENC_V2_PREFIX):].partition(':')
+        return AESGCM(ENCRYPTION_KEY).decrypt(bytes.fromhex(nonce_hex), bytes.fromhex(sealed_hex), _ENC_V2_AAD).decode('utf-8')
+    except Exception as e:
+        app_logger.error(f"❌ Secret illisible ou altéré (authentification AES-GCM échouée) : {type(e).__name__}")
         return None
 
 def decrypt_password(encrypted_data):
     try:
         if not encrypted_data:
             return None
+        if isinstance(encrypted_data, str) and encrypted_data.startswith(_ENC_V2_PREFIX):
+            return _decrypt_v2(encrypted_data)
         iv = IV
         if isinstance(encrypted_data, str):
             if ':' in encrypted_data:
@@ -2433,10 +2531,13 @@ def decrypt_password(encrypted_data):
         app_logger.error(f"❌ Erreur decrypt_password: {e}")
         return None
 
-_ENC_FORMAT_RE = re.compile(r'^[0-9a-f]{32}:[0-9a-f]+$')
+_ENC_FORMAT_RE = re.compile(r'^(?:v2:[0-9a-f]{24}:[0-9a-f]{32,}|[0-9a-f]{32}:[0-9a-f]+)$')
 
 def _is_encrypted_format(value):
     return bool(value) and bool(_ENC_FORMAT_RE.match(value))
+
+def _is_legacy_encrypted(value):
+    return _is_encrypted_format(value) and not value.startswith(_ENC_V2_PREFIX)
 
 def decrypt_account_secret(value):
     if not value:
@@ -2495,6 +2596,46 @@ def migrate_account_passwords_to_random_iv():
     finally:
         conn.close()
 
+def upgrade_legacy_secrets_to_gcm():
+    """Passe les secrets chiffrés à l'ancien format (AES-CFB, sans authentification) au format AES-256-GCM. Une copie de la base est faite une fois avant."""
+    conn = get_db()
+    try:
+        plan = (('account_credentials', ('password_encrypted', 'api_key', 'session_cookies')), ('printers', ('api_key',)))
+        todo = []
+        for table, cols in plan:
+            for row in conn.execute(f"SELECT id, {', '.join(cols)} FROM {table}").fetchall():
+                upd = {}
+                for c in cols:
+                    v = row[c]
+                    if v and _is_legacy_encrypted(v):
+                        plain = decrypt_password(v)
+                        new = encrypt_password(plain) if plain is not None else None
+                        if new and decrypt_password(new) == plain:
+                            upd[c] = new
+                if upd:
+                    todo.append((table, row['id'], upd))
+        if not todo:
+            return 0
+        backup = DB_PATH + '.avant-gcm'
+        if not os.path.exists(backup):
+            try:
+                shutil.copy2(DB_PATH, backup)
+            except Exception as e:
+                app_logger.warning(f"[MIGRATION] Copie de sécurité avant AES-GCM impossible ({e}) : migration reportée")
+                return 0
+        for table, row_id, upd in todo:
+            clause = ", ".join(f"{c} = ?" for c in upd)
+            conn.execute(f"UPDATE {table} SET {clause} WHERE id = ?", (*upd.values(), row_id))
+        conn.commit()
+        app_logger.info(f"[MIGRATION] {len(todo)} enregistrement(s) de secrets passé(s) en AES-256-GCM (copie : {backup})")
+        return len(todo)
+    except Exception as e:
+        app_logger.error(f"[MIGRATION] Erreur upgrade_legacy_secrets_to_gcm: {e}")
+        conn.rollback()
+        return 0
+    finally:
+        conn.close()
+
 def migrate_printer_api_keys():
     conn = get_db()
     try:
@@ -2520,8 +2661,6 @@ def migrate_printer_api_keys():
 def get_db():
     conn = sqlite3.connect(DB_PATH, timeout=20)
     conn.execute("PRAGMA busy_timeout = 20000")
-    # Ces réglages sont PAR connexion : posés seulement dans init_db, ils ne s'appliquaient pas ici (synchronous=FULL = un fsync à chaque
-    # écriture, très lent sur carte SD / disque réseau ; cache de 2 Mo seulement).
     conn.execute("PRAGMA synchronous=NORMAL")
     conn.execute("PRAGMA temp_store=MEMORY")
     conn.execute("PRAGMA cache_size=-16000")
@@ -2756,7 +2895,7 @@ def init_db():
     try:
         c.execute("ALTER TABLE project_gcodes ADD COLUMN file_path TEXT DEFAULT ''")
     except Exception:
-        pass   # colonne déjà présente
+        pass
     c.execute("""CREATE TABLE IF NOT EXISTS quotes (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         user_id INTEGER NOT NULL,
@@ -2784,7 +2923,7 @@ def init_db():
         updated_at REAL DEFAULT 0
     )""")
     try:
-        c.execute("ALTER TABLE file_analysis ADD COLUMN integrity INTEGER DEFAULT 0")   # 1 = contrôle non-manifold effectué
+        c.execute("ALTER TABLE file_analysis ADD COLUMN integrity INTEGER DEFAULT 0")
     except Exception:
         pass
     c.execute("""CREATE TABLE IF NOT EXISTS spool_assignments (
@@ -2875,12 +3014,10 @@ def init_db():
     except Exception as e:
         app_logger.warning(f"[SosPrint] Migration print_settings impossible: {e}")
     conn.commit()
-    # Notes Markdown par modèle (1.2.5) : notice d'assemblage, réglages conseillés, liens… Une note par utilisateur et par fichier.
     try:
         c.execute("CREATE TABLE IF NOT EXISTS model_notes (user_id INTEGER NOT NULL, file_path TEXT NOT NULL, body TEXT NOT NULL, updated REAL, PRIMARY KEY (user_id, file_path))")
     except Exception:
         pass
-    # Index des requêtes de la bibliothèque (statut d'impression de chaque fichier, étiquettes d'une étiquette, photos…)
     for _ix in ("CREATE INDEX IF NOT EXISTS idx_print_history_user_path ON print_history(user_id, file_path)",
                 "CREATE INDEX IF NOT EXISTS idx_file_tags_tag ON file_tags(tag_id)",
                 "CREATE INDEX IF NOT EXISTS idx_print_photos_user_path ON print_photos(user_id, file_path)",
@@ -3126,6 +3263,7 @@ _early_splash_status('database')
 init_db()
 migrate_account_passwords_to_random_iv()
 migrate_printer_api_keys()
+upgrade_legacy_secrets_to_gcm()
 def migrate_print_photos():
     conn = get_db()
     c = conn.cursor()
@@ -3199,7 +3337,7 @@ def stamp_schema_version():
     """Inscrit DB_SCHEMA_VERSION dans PRAGMA user_version une fois toutes les migrations passées."""
     conn = get_db()
     try:
-        if conn.execute("PRAGMA user_version").fetchone()[0] < DB_SCHEMA_VERSION:   # ne jamais redescendre : modules/migrations.py peut avoir monté la version
+        if conn.execute("PRAGMA user_version").fetchone()[0] < DB_SCHEMA_VERSION:
             conn.execute(f"PRAGMA user_version = {int(DB_SCHEMA_VERSION)}")
             conn.commit()
     except Exception as e:
@@ -3242,7 +3380,7 @@ try:
     from flashforge import FlashForgeClient as _FFClient
     from flashforge.models.machine_info import MachineState as _FFMachineState
     HAS_FLASHFORGE = True
-except Exception:     # ImportError, ou RemovedInVersion3Error avec flashforge-python-api 3.x (pip install "flashforge-python-api<3")
+except Exception:
     HAS_FLASHFORGE = False
     app_logger.info("[WARN] flashforge-python-api non installé (pip install flashforge-python-api<3). FlashForge ne fonctionnera pas.")
 
@@ -3503,7 +3641,21 @@ def _generate_bambu_mjpeg_stream(ip, access_code):
 BAMBU_JPEG_PORT6000_MODELS = {'A1', 'A1_MINI', 'P1P', 'P1S'}
 
 
-BAMBU_RTSP_PORT322_MODELS = {'X1', 'X1C', 'X1E', 'X2D', 'H2D', 'H2S', 'H2C', 'P2S'}
+BAMBU_RTSP_PORT322_MODELS = {'X1', 'X1C', 'X1E', 'X2D', 'H2D', 'H2D_PRO', 'H2S', 'H2C', 'P2S'}
+
+
+BAMBU_CAMERA_AUTO_MODELS = {'A2L', 'H3C', 'P3C'}
+
+
+def _generate_bambu_auto_stream(ip, access_code):
+    """Modèles récents dont le protocole caméra n'est pas confirmé : essai du flux RTSPS (port 322, demande ffmpeg), puis repli sur le flux JPEG du port 6000 si aucune image n'arrive."""
+    got_frame = False
+    if FFMPEG_TOOL:
+        for frame in _generate_bambu_rtsp_mjpeg_stream(ip, access_code):
+            got_frame = True
+            yield frame
+    if not got_frame:
+        yield from _generate_bambu_mjpeg_stream(ip, access_code)
 
 
 def _generate_bambu_rtsp_mjpeg_stream(ip, access_code):
@@ -3606,7 +3758,6 @@ def _hosted(name):
     return _ph.module(name)
 
 
-# ── plugin « Stellio Pro » (devis, commandes, clients, compta, tarif énergie, planning…) : passerelles du cœur ──
 QUOTE_LOGO_FILE = os.path.join(DATA_DIR, "quote_logo.png")
 QUOTES_DIR = os.path.join(DATA_DIR, 'quotes')
 
@@ -4440,7 +4591,7 @@ def _klipper_gcode_meta(base, filename):
                 'est': est if isinstance(est, (int, float)) and est > 0 else None,
             }
     except Exception:
-        return None  # pas de cache en cas d'erreur réseau : on réessaiera
+        return None
     if len(_klipper_bounds_cache) > 50:
         _klipper_bounds_cache.clear()
     _klipper_bounds_cache[key] = val
@@ -4659,9 +4810,9 @@ def _stop_elegoo_cc2_connection(pid):
 
 
 HTTP_PRINTER_TYPES = ('klipper', 'octoprint', 'prusalink', 'duet', 'repetier')
-_printer_ext_urls = {}        # IP locale -> adresse externe (https://imprimante.mondomaine.fr)
+_printer_ext_urls = {}
 _printer_ext_loaded = False
-_printer_reach_cache = {}     # (ip, port) -> (instant, joignable)
+_printer_reach_cache = {}
 PRINTER_REACH_TTL = 15
 
 
@@ -4770,14 +4921,14 @@ class PrinterManager:
                 cfg = db_row['config'] if isinstance(db_row.get('config'), dict) else {}
                 r = _bambuddy_get(ip, api_key, cfg, f"/printers/{_bambuddy_printer_id(cfg)}/status", timeout=5)
                 return r.status_code == 200
-            elif ptype in ('formlabs', 'anycubic_photon'):   # imprimantes résine
+            elif ptype in ('formlabs', 'anycubic_photon'):
                 cfg = db_row['config'] if isinstance(db_row.get('config'), dict) else {}
-                _rp = _hosted('resin_printers')      # plugin intégré « résine » : absent = imprimante injoignable (elle reste enregistrée)
+                _rp = _hosted('resin_printers')
                 return bool(_rp) and _rp.connect(ptype, ip, api_key, cfg)
-            elif ptype == 'usb_serial':   # imprimante branchée en USB au PC de Stellio (présence seulement)
-                _up = _hosted('usb_printers')        # plugin intégré « imprimantes USB »
+            elif ptype == 'usb_serial':
+                _up = _hosted('usb_printers')
                 return bool(_up) and _up.connect(ip)
-            elif ptype in ('duet', 'repetier'):   # Duet (RepRapFirmware) et Repetier-Server
+            elif ptype in ('duet', 'repetier'):
                 cfg = db_row['config'] if isinstance(db_row.get('config'), dict) else {}
                 return printers_extra.connect(ptype, _pbase(ip, _extra_printer_port(ptype, cfg)), api_key, cfg)
             elif ptype == 'klipper':
@@ -4929,8 +5080,6 @@ class PrinterManager:
                     filename = stats.get('filename', '')
                     if not filename and v_sdcard:
                         filename = v_sdcard.get('file', '').split('/')[-1]
-                    # Même calcul que Mainsail : progression par position dans le fichier G-code (hors en-tête/fin),
-                    # à défaut virtual_sdcard.progress, et en dernier recours display_status (M73, basé sur le temps)
                     progress = None
                     try:
                         fpos = v_sdcard.get('file_position')
@@ -4952,8 +5101,6 @@ class PrinterManager:
                     remaining = 0
                     if progress > 0 and progress < 100 and duration > 0:
                         remaining = int((duration / progress) * (100 - progress))
-                        # En début d'impression, l'extrapolation (2 % en 20 min → « 15 h ») est absurde : on s'appuie sur
-                        # l'estimation du slicer, puis on glisse vers l'extrapolation à mesure que l'impression avance
                         try:
                             _m = _klipper_gcode_meta(base, filename) if filename else None
                             if _m and _m.get('est'):
@@ -5041,7 +5188,7 @@ class PrinterManager:
                     import traceback
                     traceback.print_exc()
                     return {**default_result, 'status': 'error'}
-            elif ptype in ('formlabs', 'anycubic_photon'):   # imprimantes résine
+            elif ptype in ('formlabs', 'anycubic_photon'):
                 cfg = db_row['config'] if isinstance(db_row.get('config'), dict) else {}
                 try:
                     _rp = _hosted('resin_printers')
@@ -5050,7 +5197,7 @@ class PrinterManager:
                     return _rp.status(ptype, ip, api_key, cfg)
                 except RuntimeError as e:
                     return {**default_result, 'status': 'offline' if str(e) == 'unreachable' else 'error'}
-            elif ptype == 'usb_serial':   # USB, présence seulement (le port n'est jamais ouvert)
+            elif ptype == 'usb_serial':
                 try:
                     _up = _hosted('usb_printers')
                     if not _up:
@@ -5266,15 +5413,27 @@ def is_first_launch():
 def hash_pw(password):
     return hashlib.sha256(password.encode()).hexdigest()
 
+_SCRYPT_N, _SCRYPT_R, _SCRYPT_P = 2 ** 15, 8, 2
+
+def _scrypt_hex(password, salt_hex, n, r, p):
+    return hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt_hex), n=n, r=r, p=p, maxmem=256 * 1024 * 1024, dklen=32).hex()
+
 def hash_pw_strong(password):
     salt = secrets.token_hex(16)
-    iterations = 200_000
-    dk = hashlib.pbkdf2_hmac('sha256', password.encode(), bytes.fromhex(salt), iterations)
-    return f"pbkdf2_sha256${iterations}${salt}${dk.hex()}"
+    return f"scrypt${_SCRYPT_N}${_SCRYPT_R}${_SCRYPT_P}${salt}${_scrypt_hex(password, salt, _SCRYPT_N, _SCRYPT_R, _SCRYPT_P)}"
 
 def verify_pw_strong(password, stored_hash):
     if not stored_hash:
         return False
+    if stored_hash.startswith('scrypt$'):
+        try:
+            _, n, r, p, salt, expected_hex = stored_hash.split('$')
+            n, r, p = int(n), int(r), int(p)
+            if n > 2 ** 18 or r > 16 or p > 16:
+                return False
+            return secrets.compare_digest(_scrypt_hex(password, salt, n, r, p), expected_hex)
+        except Exception:
+            return False
     if stored_hash.startswith('pbkdf2_sha256$'):
         try:
             _, iterations, salt, expected_hex = stored_hash.split('$')
@@ -5285,7 +5444,13 @@ def verify_pw_strong(password, stored_hash):
     return secrets.compare_digest(hashlib.sha256(password.encode()).hexdigest(), stored_hash)
 
 def _is_legacy_hash(stored_hash):
-    return bool(stored_hash) and not stored_hash.startswith('pbkdf2_sha256$')
+    if not stored_hash or not stored_hash.startswith('scrypt$'):
+        return bool(stored_hash)
+    try:
+        _, n, r, p = stored_hash.split('$')[:4]
+        return (int(n), int(r), int(p)) != (_SCRYPT_N, _SCRYPT_R, _SCRYPT_P)
+    except Exception:
+        return True
 
 def generate_recovery_code():
     alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
@@ -5342,15 +5507,9 @@ else:
 app.config['PERMANENT_SESSION_LIFETIME'] = datetime.timedelta(days=30)
 app.config['SESSION_COOKIE_HTTPONLY'] = True
 app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
-# derrière HTTPS (Caddy, Cloudflare, nginx…) le cookie de session ne doit voyager qu'en HTTPS : STELLIO_COOKIE_SECURE=1
 app.config['SESSION_COOKIE_SECURE'] = os.environ.get('STELLIO_COOKIE_SECURE', '').strip().lower() in ('1', 'true', 'yes', 'on')
 app.config['MAX_CONTENT_LENGTH'] = 50 * 1024 * 1024
 
-# --- Version Windows : accès réservé à la fenêtre de l'application (pas depuis un navigateur du PC) ---
-# Un jeton aléatoire est généré à chaque lancement ; seule la fenêtre pywebview l'ouvre (`?stellio_app=<jeton>`) et
-# reçoit ainsi un cookie de session. Un navigateur ouvert sur ce même PC (127.0.0.1, nom ou IP du PC) reçoit une page
-# d'explication. Les autres appareils (mobile, APK, tunnel Cloudflare) restent autorisés. Linux/Pi/macOS : inchangés.
-# Limite : c'est un garde-fou d'usage et non une barrière de sécurité (un en-tête X-Forwarded-For forgé le contourne).
 BLOCK_PC_BROWSER = sys.platform == 'win32' and not IS_SERVER_EDITION
 DESKTOP_APP_TOKEN = secrets.token_urlsafe(32)
 _LOCAL_IPS_CACHE = {'at': 0.0, 'ips': {'127.0.0.1', '::1'}}
@@ -5426,7 +5585,6 @@ def _extension_cors_preflight():
 
 @app.after_request
 def _extension_cors_headers(response):
-    # réservé aux pages d'extension et aux routes à jeton (/api/v1) : le jeton, pas un cookie, authentifie la requête
     if (request.path or '').startswith('/api/v1/') and _is_extension_origin(request.headers.get('Origin', '')):
         response.headers['Access-Control-Allow-Origin'] = request.headers['Origin']
         response.headers['Vary'] = 'Origin'
@@ -5437,10 +5595,8 @@ def _extension_cors_headers(response):
 def _desktop_only_guard():
     if not BLOCK_PC_BROWSER:
         return
-    # les scripts qui appellent l'API publique avec un jeton ne sont pas un navigateur
     if (request.path or '').startswith('/api/v1/') and (request.headers.get('Authorization') or '').lower().startswith('bearer '):
         return
-    # pré-vérification CORS de l'extension navigateur (OPTIONS, sans jeton par construction) : sans cette exception elle recevait un 403 et l'envoi échouait
     if request.method == 'OPTIONS' and (request.path or '').startswith('/api/v1/') and _is_extension_origin(request.headers.get('Origin', '')):
         return
     supplied = request.args.get('stellio_app', '')
@@ -5450,7 +5606,6 @@ def _desktop_only_guard():
     cookie = request.cookies.get('stellio_app', '')
     if cookie and secrets.compare_digest(cookie, DESKTOP_APP_TOKEN):
         return
-    # Tunnel Cloudflare : cloudflared se connecte depuis 127.0.0.1 mais ajoute ces en-têtes pour les visiteurs distants
     if request.headers.get('CF-Connecting-IP') or request.headers.get('X-Forwarded-For') or request.headers.get('CF-Ray'):
         return
     remote = (request.remote_addr or '').replace('::ffff:', '')
@@ -5479,7 +5634,7 @@ def _csrf_protect():
 _VIEWER_WRITE_WHITELIST = {
     ('POST', '/api/auth/logout'),
     ('POST', '/api/presence/heartbeat'),
-    ('POST', '/api/ui/activity'),   # signal d'activité envoyé en continu par l'interface : sans cette entrée, l'invité recevait un 403 + un toast toutes les 3 s
+    ('POST', '/api/ui/activity'),
     ('POST', '/api/files/analyze'),
     ('POST', '/api/files/analyze-now'),
     ('POST', '/api/files/pre-print-check'),
@@ -5490,12 +5645,10 @@ _VIEWER_WRITE_WHITELIST = {
     ('POST', '/api/ollama/explain-orientation'),
     ('POST', '/api/nesting/arrange'),
     ('POST', '/api/demo/enter'),
-    ('POST', '/api/plate/arrange'),      # calculs sans écriture, autorisés ensuite seulement en démo (voir `_demo_ok` des modules)
-    ('POST', '/api/plate/check'),        # contrôle pur d'une disposition (aucun fichier lu)
+    ('POST', '/api/plate/arrange'),
+    ('POST', '/api/plate/check'),
     ('POST', '/api/organize/preview'),
     ('POST', '/api/model-diff'),
-    # BigPrint en démo / invité : on peut calculer et voir l'aperçu 3D d'un modèle de la bibliothèque, jamais récupérer de fichiers
-    # (enregistrement et import restent interdits : voir aussi le refus explicite dans modules/bigprint_tool.py)
     ('POST', '/api/bigprint/model'),
     ('POST', '/api/bigprint/preview'),
     ('POST', '/api/bigprint/cancel'),
@@ -5540,7 +5693,7 @@ def _viewer_guard():
         return jsonify({"error": "non authentifié"}), 401
     path = request.path
     if request.method in ('GET', 'HEAD', 'OPTIONS'):
-        if path in ('/api/update/version', '/api/accounts/status'):   # numéro de version / état « connecté ou non » des comptes (sans identifiant : voir api_accounts_status) : sans risque
+        if path in ('/api/update/version', '/api/accounts/status'):
             return
         if path.startswith(_VIEWER_BLOCKED_GET_PREFIXES):
             return jsonify({"error": "Accès réservé au propriétaire du compte", "code": "viewer_forbidden"}), 403
@@ -5548,7 +5701,7 @@ def _viewer_guard():
     if (request.method, path) in _VIEWER_WRITE_WHITELIST:
         return
     try:
-        _team = access_control.team_decision()          # comptes d'équipe (operator / manager / admin) et permissions fines
+        _team = access_control.team_decision()
     except Exception as _e:
         _team = None
         app_logger.warning(f"[Équipe] décision ignorée : {type(_e).__name__}: {_e}")
@@ -5560,7 +5713,7 @@ def _viewer_guard():
     app_logger.info(f"[Viewer] Écriture refusée (lecture seule) : {request.method} {path}")
     return jsonify({"error": "Compte invité : lecture seule", "code": "viewer_readonly"}), 403
 
-GZIP_JSON_MIN_BYTES = 8 * 1024      # les réponses JSON moyennes (statistiques, historiques) gagnent aussi à être compressées, surtout à distance / sur mobile
+GZIP_JSON_MIN_BYTES = 8 * 1024
 
 
 @app.after_request
@@ -5585,7 +5738,7 @@ def _gzip_big_json(response):
 
 _GZ_STATIC_TYPES = ('text/html', 'text/css', 'application/javascript', 'text/javascript', 'image/svg+xml', 'application/json')
 _GZ_STATIC_MAX_BYTES = 6 * 1024 * 1024
-_gz_static_cache = {}       # (chemin, ETag) -> octets compressés : on ne compresse chaque fichier qu'une fois
+_gz_static_cache = {}
 _gz_static_lock = threading.Lock()
 _UI_ENDPOINTS = {'static', 'index', 'ui_script', 'ui_paged_script', 'ui_v113_script', 'ui_planning_script', 'suite_js', 'ui_assistant_script', 'ui_api_tokens_script',
                  'ui_loginlog_script', 'ui_trace_script', 'ui_management_script', 'ui_filament_tags_script', 'ui_style'}
@@ -5612,7 +5765,7 @@ def _gzip_static_files(response):
                     gz = _gz.compress(raw, compresslevel=6, mtime=0)
                     with _gz_static_lock:
                         for k in [k for k in _gz_static_cache if k[0] == request.path]:
-                            del _gz_static_cache[k]        # ancienne version du même fichier
+                            del _gz_static_cache[k]
                         if len(_gz_static_cache) > 200:
                             _gz_static_cache.clear()
                         _gz_static_cache[key] = gz
@@ -5640,14 +5793,12 @@ def _set_security_headers(response):
                              secure=bool(app.config.get('SESSION_COOKIE_SECURE')))
     if IS_SERVER_EDITION and request.method == 'GET' and not request.path.startswith('/api/') \
             and (request.path == '/' or request.path.lower().endswith(('.js', '.css', '.html', '.json'))):
-        # Après une mise à jour, le navigateur ne doit pas garder l'ancienne interface (cache heuristique) :
-        # « no-cache » = revalider à chaque chargement (réponse 304, très légère, si le fichier n'a pas changé).
         response.headers.setdefault('Cache-Control', 'no-cache')
     response.headers.setdefault('X-Content-Type-Options', 'nosniff')
     response.headers.setdefault('X-Frame-Options', 'SAMEORIGIN')
     response.headers.setdefault('Referrer-Policy', 'same-origin')
     if request.is_secure or request.headers.get('X-Forwarded-Proto', '').split(',')[0].strip().lower() == 'https':
-        response.headers.setdefault('Strict-Transport-Security', 'max-age=15552000')   # 6 mois, uniquement quand la page est servie en HTTPS
+        response.headers.setdefault('Strict-Transport-Security', 'max-age=15552000')
     response.headers.setdefault(
         'Content-Security-Policy',
         "default-src 'self'; "
@@ -5690,7 +5841,6 @@ def _step_to_trimesh(file_path):
     tmp_dir = tempfile.mkdtemp(prefix='stellio_step_')
     try:
         out_glb = os.path.join(tmp_dir, 'model.glb')
-        # tolérances en unités du modèle (mm) : maillage lisse, comme le font les slicers à l'import d'un STEP
         cascadio.step_to_glb(file_path, out_glb, tol_linear=0.02, tol_angular=0.25, tol_relative=False)
         if not os.path.exists(out_glb) or os.path.getsize(out_glb) == 0:
             raise RuntimeError("Conversion STEP vide (fichier STEP invalide ou sans solide)")
@@ -5702,8 +5852,6 @@ def _step_to_trimesh(file_path):
             mesh = scene.to_geometry() if hasattr(scene, 'to_geometry') else scene.dump(concatenate=True)
         except Exception:
             mesh = trimesh.util.concatenate([g for g in scene.dump()])
-        # Le glTF intermédiaire est toujours exprimé en mètres (norme glTF) alors que les slicers et le reste de
-        # Stellio travaillent en millimètres : sans cette mise à l'échelle, une pièce de 20 mm mesurerait 0,02.
         mesh.apply_scale(1000.0)
         return mesh
     finally:
@@ -5725,7 +5873,6 @@ def _amf_to_trimesh(source):
             if not names:
                 raise ValueError("Archive AMF sans fichier .amf")
             raw = zf.read(names[0])
-    # Refuse les DTD/entités (XML bomb) : un AMF légitime n'en contient pas
     head = raw[:4096].lower()
     if b'<!doctype' in head or b'<!entity' in head:
         raise ValueError("AMF refusé : déclaration DTD/entité interdite")
@@ -5781,20 +5928,15 @@ def _amf_to_trimesh(source):
     return meshes[0] if len(meshes) == 1 else trimesh.util.concatenate(meshes)
 
 
-# ── STL géants ──────────────────────────────────────────────────────────────────────────────────────────
-# Un STL binaire de 200 Mo (4 millions de triangles) demande ≈ 2,4 Go pour être chargé et ≈ 3,4 Go pour être analysé (mesuré) :
-# à 2,7 Go (54 millions de triangles) il faudrait 30 à 45 Go de mémoire. Au-delà de STL_HUGE_BYTES on ne charge donc JAMAIS le
-# fichier entier : les statistiques se calculent par morceaux (mémoire constante), les aperçus utilisent une version simplifiée
-# par regroupement de sommets, et toute opération qui écrirait un fichier est refusée avec un message clair.
 STL_HUGE_BYTES = 256 * 1024 * 1024
-STL_HUGE_MAX_BYTES = 1024 * 1024 * 1024      # plafond du seuil adaptatif
+STL_HUGE_MAX_BYTES = 1024 * 1024 * 1024
 _STL_HUGE_DEFAULT = STL_HUGE_BYTES
 
 
 def _stl_huge_limit():
     """Seuil au-delà duquel un STL n'est plus chargé en entier. 256 Mo au minimum ; sur une machine qui a beaucoup de mémoire libre il monte (jusqu'à 1 Go) :
     un STL se charge à ≈ 12× sa taille et s'analyse à ≈ 16×, on n'utilise donc que 40 % de la mémoire disponible (marge pour le reste de Stellio)."""
-    if STL_HUGE_BYTES != _STL_HUGE_DEFAULT:           # seuil imposé (tests, réglage)
+    if STL_HUGE_BYTES != _STL_HUGE_DEFAULT:
         return STL_HUGE_BYTES
     try:
         import psutil
@@ -5952,13 +6094,13 @@ def stl_cluster_decimate(path, target_faces=STL_PREVIEW_FACES, chunk=STL_CHUNK_T
     def keys_of(v):
         q = np.minimum(((v - lo) / cell).astype(np.int64), dims - 1)
         return (q[:, 0] * dims[1] + q[:, 1]) * dims[2] + q[:, 2]
-    occupied = np.empty(0, dtype=np.int64)                                   # passe 1 : cellules occupées
+    occupied = np.empty(0, dtype=np.int64)
     for raw in _stl_iter_chunks(path, chunk):
         occupied = np.union1d(occupied, np.unique(keys_of(raw.astype(np.float64).reshape(-1, 3))))
     sums = np.zeros((len(occupied), 3))
     cnt = np.zeros(len(occupied))
     face_keys = []
-    for raw in _stl_iter_chunks(path, chunk):                                # passe 2 : position moyenne + triangles gardés
+    for raw in _stl_iter_chunks(path, chunk):
         v = raw.astype(np.float64)
         idx = np.searchsorted(occupied, keys_of(v.reshape(-1, 3)))
         np.add.at(sums, idx, v.reshape(-1, 3))
@@ -5974,7 +6116,7 @@ def stl_cluster_decimate(path, target_faces=STL_PREVIEW_FACES, chunk=STL_CHUNK_T
     return mesh
 
 
-MESH_MEMORY_FACTOR = 12          # un maillage chargé occupe environ 12 fois la taille de son fichier (mesuré sur des STL)
+MESH_MEMORY_FACTOR = 12
 
 
 def _check_mesh_fits_in_memory(path, factor=MESH_MEMORY_FACTOR):
@@ -6021,7 +6163,7 @@ def load_model_mesh(source, ext=None, preview=False):
         _check_mesh_fits_in_memory(source)
     if not is_bytes and _stl_is_huge(source):
         mb = os.path.getsize(source) / (1024 * 1024)
-        if preview:                       # affichage seulement (miniature, viewer) : version simplifiée à mémoire bornée
+        if preview:
             app_logger.info(f"[RENDER] STL géant ({mb:.0f} Mo) : aperçu simplifié ({os.path.basename(source)})")
             return stl_cluster_decimate(source)
         raise ModelTooLargeError(f"Fichier trop volumineux ({mb:.0f} Mo, limite {_stl_huge_limit() // (1024 * 1024)} Mo) : "
@@ -6084,48 +6226,6 @@ def is_virtual_archive_path(path):
 def split_virtual_archive_path(virtual_path):
     archive_path, _, internal_path = virtual_path.partition(ARCHIVE_VIRTUAL_SEP)
     return archive_path, internal_path
-
-def make_virtual_archive_path(archive_path, internal_path):
-    return f"{archive_path}{ARCHIVE_VIRTUAL_SEP}{internal_path}"
-
-def list_archive_3d_entries(archive_path):
-    ext = os.path.splitext(archive_path)[1].lower()
-    entries = []
-    try:
-        if ext == '.zip':
-            with zipfile.ZipFile(archive_path, 'r') as zf:
-                for info in zf.infolist():
-                    if info.is_dir():
-                        continue
-                    inner_name = info.filename
-                    inner_ext = os.path.splitext(inner_name)[1].lower()
-                    if inner_ext in SUPPORTED_EXTENSIONS:
-                        entries.append({
-                            'internal_path': inner_name,
-                            'name': os.path.basename(inner_name) or inner_name,
-                            'extension': inner_ext,
-                            'size': info.file_size
-                        })
-        elif ext == '.7z':
-            import py7zr
-            with py7zr.SevenZipFile(archive_path, mode='r') as zf:
-                for info in zf.list():
-                    if getattr(info, 'is_directory', False):
-                        continue
-                    inner_name = info.filename
-                    inner_ext = os.path.splitext(inner_name)[1].lower()
-                    if inner_ext in SUPPORTED_EXTENSIONS:
-                        entries.append({
-                            'internal_path': inner_name,
-                            'name': os.path.basename(inner_name) or inner_name,
-                            'extension': inner_ext,
-                            'size': getattr(info, 'uncompressed', 0) or 0
-                        })
-    except ImportError:
-        app_logger.info(f"[ARCHIVE] Module 'py7zr' manquant, {os.path.basename(archive_path)} ignoré")
-    except Exception as e:
-        app_logger.info(f"[ARCHIVE] Erreur lecture {os.path.basename(archive_path)}: {e}")
-    return entries
 
 def read_archive_entry_bytes(archive_path, internal_path):
     ext = os.path.splitext(archive_path)[1].lower()
@@ -6218,13 +6318,17 @@ def _atomic_replace(tmp_path, dest_path, retries=5, delay=0.08):
     return False
 
 
-def save_file_cache(files, sources):
+def save_file_cache(files, sources, changed_at=None):
+    """changed_at : date du dernier vrai changement de contenu. Par défaut « maintenant » ; un scan qui ne trouve rien de nouveau passe l'ancienne
+    valeur, pour que les navigateurs ouverts ne retéléchargent pas toute la liste (voir api_check_changes)."""
     try:
         if not isinstance(files, list):
             app_logger.info(f"[ERROR] files n'est pas une liste: {type(files)}")
             return
+        now = time.time()
         cache = {
-            'timestamp': time.time(),
+            'timestamp': now,
+            'changed_at': changed_at if changed_at else now,
             'cache_key': get_cache_key(sources),
             'schema_version': CACHE_SCHEMA_VERSION,
             'files': files
@@ -6413,7 +6517,7 @@ scan_state = {
     'total_scanned': 0
 }
 
-_dl_cache_tls = threading.local()   # bilan, pour la requête de téléchargement en cours, des ajouts directs à la bibliothèque
+_dl_cache_tls = threading.local()
 
 
 def _norm_source_path(p):
@@ -6527,24 +6631,18 @@ def process_generation_queue():
         processed_count = 0
         consecutive_errors = 0
         while True:
-            # L'utilisateur se sert de l'interface : rendus de fond en pause (sauf demandes prioritaires),
-            # ils reprennent dès qu'il ne fait plus rien. Un rendu déjà commencé va jusqu'au bout.
             if _user_is_active() and _thumb_high_pending <= 0:
                 time.sleep(0.5)
                 continue
-            # génération mise en pause par l'utilisateur : seules les demandes prioritaires (il ouvre un fichier) passent
             if _thumb_paused and _thumb_high_pending <= 0:
                 time.sleep(1)
                 continue
-            # au-delà du nombre de rendus autorisé, le worker attend (sauf demande prioritaire de l'utilisateur)
             if worker_id >= _thumb_allowed_workers() and _thumb_high_pending <= 0:
                 time.sleep(1)
                 continue
-            # même une demande prioritaire est plafonnée à 2 rendus simultanés (un rendu consomme des centaines de Mo)
             if worker_id >= max(2, _thumb_allowed_workers()):
                 time.sleep(1)
                 continue
-            # mémoire presque épuisée (conteneur à 2 Go, par ex.) : on attend plutôt que de se faire tuer (OOM) en boucle
             if _low_memory():
                 time.sleep(3)
                 continue
@@ -6613,7 +6711,7 @@ def process_generation_queue():
                         processed_count += 1
                         consecutive_errors = 0
                         update_cache_thumb_status(file_path, True)
-                        _analysis_wake.set()   # miniature prête : le fichier est analysé ensuite, en fond
+                        _analysis_wake.set()
                         _thumb_session_note_result(os.path.basename(file_path), file_path, True)
                     else:
                         app_logger.info(f"[FALLBACK] Création miniature fallback pour {os.path.basename(file_path)}")
@@ -6766,8 +6864,6 @@ def _concatenate_filtering_outliers(geoms):
     kept = []
     for g, centroid, n_verts in info:
         dist_to_main = np.linalg.norm(centroid - main_centroid)
-        # Seuil large : des petites pièces réparties sur un plateau peuvent être à plusieurs
-        # fois la taille de la pièce principale sans être « aberrantes » (plateau jusqu'à ~500 mm).
         if dist_to_main <= max(ref_scale * 5, 600.0):
             kept.append(g)
 
@@ -6816,6 +6912,23 @@ def get_3mf_plate_count(source):
     return len(plates) if plates else 1
 
 
+_PLATE_COUNT_MEMO = {}
+_PLATE_COUNT_MEMO_MAX = 300000
+
+
+def _plate_count_memoized(path, size, mtime, compute):
+    """Nombre de plateaux d'un 3MF, mémorisé tant que (chemin, taille, date) ne changent pas : le scan périodique rouvrait chaque 3MF
+    (une lecture réseau par fichier sur un partage SMB) pour retrouver le même résultat."""
+    key = (path, size, mtime)
+    v = _PLATE_COUNT_MEMO.get(key)
+    if v is None:
+        v = compute()
+        if len(_PLATE_COUNT_MEMO) >= _PLATE_COUNT_MEMO_MAX:
+            _PLATE_COUNT_MEMO.clear()
+        _PLATE_COUNT_MEMO[key] = v
+    return v
+
+
 def _hex_to_rgb(value):
     try:
         v = str(value).strip().lstrip('#')
@@ -6837,7 +6950,7 @@ def _decode_paint_state(code):
         n_nib = len(nibbles)
         pos = 0
         weights = {}
-        stack = [1.0]   # parcours itératif (plus rapide que la récursion sur les arbres profonds)
+        stack = [1.0]
         while stack:
             if pos >= n_nib:
                 break
@@ -6935,7 +7048,7 @@ def _export_colored_stl(mesh, face_rgb, default_rgb):
     rec['n'] = np.asarray(mesh.face_normals, dtype=np.float32)
     rec['v'] = verts[faces].reshape(n, 9)
     q = np.rint(np.asarray(face_rgb, dtype=np.float64) / 255.0 * 31.0).astype(np.uint16)
-    rec['a'] = (q[:, 0] & 31) | ((q[:, 1] & 31) << 5) | ((q[:, 2] & 31) << 10)  # bit 15 à 0 = couleur propre à la face
+    rec['a'] = (q[:, 0] & 31) | ((q[:, 1] & 31) << 5) | ((q[:, 2] & 31) << 10)
     header = b'COLOR=' + bytes([default_rgb[0], default_rgb[1], default_rgb[2], 255])
     header = header.ljust(80, b' ')
     out = io.BytesIO()
@@ -6972,7 +7085,7 @@ def _fast_parse_mesh_block(raw, start, end):
             return None
         ttxt = raw[ts + 11:te]
         if b' pid=' in ttxt or b' p1=' in ttxt:
-            return None  # matériaux par triangle : lecture XML complète
+            return None
         paint_states = None
         for pkey in (b'paint_color="', b'mmu_segmentation="'):
             if pkey in ttxt:
@@ -6993,7 +7106,7 @@ def _fast_parse_mesh_block(raw, start, end):
                 ttxt = re.sub(rb' (?:paint_color|mmu_segmentation)="[^"]*"', b'', ttxt)
                 break
         if b' paint_' in ttxt:
-            ttxt = _PAINT_NOISE_RE.sub(b'', ttxt)  # supports / coutures peints : sans effet sur la forme ni la couleur
+            ttxt = _PAINT_NOISE_RE.sub(b'', ttxt)
         for a, b in ((b'<triangle v1="', b' '), (b'" v2="', b' '), (b'" v3="', b' '), (b'"/>', b' ')):
             ttxt = ttxt.replace(a, b)
         if ttxt.translate(None, _NUM_CHARS):
@@ -7073,8 +7186,6 @@ def _resolve_3mf_plate_mesh(source, wanted_ids, want_colors=False, max_faces=Non
             _mat_cache = {}
             _fast_cache = {}
 
-            # Bambu / Orca : les volumes « modificateur », « négatif » et supports forcés/bloqués servent à régler
-            # le tranchage, ils ne s'impriment pas. On ne les affiche pas (sinon cylindres et boîtes étirés autour de la pièce).
             _non_printed_parts = set()
             try:
                 _cfg_name = next((n for n in all_names if n.lower().endswith('metadata/model_settings.config')), None)
@@ -7095,7 +7206,6 @@ def _resolve_3mf_plate_mesh(source, wanted_ids, want_colors=False, max_faces=Non
                             _tree_cache[model_path] = _safe_xml_parse(xml_file).getroot()
                     except Exception:
                         _tree_cache[model_path] = None
-                        # Certains exports (Creality Print) utilisent le préfixe « p: » sans le déclarer : on le déclare et on réessaie
                         try:
                             if zf.getinfo(model_path).file_size < 4 * 1024 * 1024:
                                 raw_xml = zf.read(model_path).decode('utf-8', 'replace')
@@ -7136,7 +7246,6 @@ def _resolve_3mf_plate_mesh(source, wanted_ids, want_colors=False, max_faces=Non
                     return out
                 if color_ctx is not None:
                     ext_hint = color_ctx['part_ext'].get(oid) or color_ctx['obj_ext'].get(oid) or ext_hint
-                # Gros fichier d'objet (Bambu / Orca : plusieurs dizaines de Mo de XML) : lecture directe sans ElementTree
                 try:
                     big = zf.getinfo(model_path).file_size > 4 * 1024 * 1024
                 except Exception:
@@ -7285,7 +7394,6 @@ def _resolve_3mf_plate_mesh(source, wanted_ids, want_colors=False, max_faces=Non
                     reduced = []
                     for v, f, c in all_parts:
                         if isinstance(c, list):
-                            # couleurs par face issues du chemin XML : tableau uint8 (couleur par défaut si absente)
                             _dflt = _thumb_base_rgb()
                             c = np.array([(x if x is not None else _dflt) for x in c], dtype=np.uint8) if len(c) == len(f) else None
                         target = max(500, int(max_faces * len(f) / total_faces))
@@ -7294,7 +7402,7 @@ def _resolve_3mf_plate_mesh(source, wanted_ids, want_colors=False, max_faces=Non
                                 import fast_simplification
                                 tree = None
                                 if isinstance(c, np.ndarray):
-                                    from scipy.spatial import cKDTree  # transfert des couleurs peintes vers le maillage réduit
+                                    from scipy.spatial import cKDTree
                                     tree = cKDTree(np.asarray(v, dtype=np.float64)[f].mean(axis=1))
                                 v2, f2 = fast_simplification.simplify(
                                     np.asarray(v, dtype=np.float32), np.asarray(f, dtype=np.int32),
@@ -7372,9 +7480,6 @@ def load_3mf_mesh(source, plate_index=None, want_colors=False, max_faces=None):
         app_logger.debug(f"[3MF] Résolution XML directe infructueuse pour {display_name}, repli sur trimesh")
 
     else:
-        # Plateau unique : on reconstruit TOUTES les pièces de la section <build> (transformations,
-        # composants et fichiers d'objets externes inclus). trimesh et l'extraction « à plat » ne suivent
-        # pas toujours les objets stockés dans des .model séparés (Bambu / Orca) et n'en gardaient qu'un.
         resolved_all = _resolve_3mf_plate_mesh(source, None, want_colors, max_faces)
         if resolved_all is not None:
             app_logger.info(f"[3MF] Toutes les pièces assemblées via <build> ({len(resolved_all.vertices)} sommets)")
@@ -7554,7 +7659,7 @@ def _build_multiplate_overview_mesh(source, max_plates=12, want_colors=False, ma
         app_logger.debug(f"[3MF] _build_multiplate_overview_mesh échoué: {e}")
         return None
 
-THUMB_BG_RGB = (0x2a, 0x2e, 0x38)   # fond commun à toutes les miniatures (celui des 3MF)
+THUMB_BG_RGB = (0x2a, 0x2e, 0x38)
 THUMB_BG_HEX = '#2a2e38'
 
 
@@ -7575,7 +7680,7 @@ def create_fallback_thumbnail(thumb_path, resolution=(768, 768)):
                 app_logger.info(f"    Erreur chargement logo: {e}")
                 _draw_fallback_cube(draw, center)
         else:
-            _draw_fallback_cube(draw, center)       # sans logo : seul repli, le cube (plus de losange bleu par-dessus le logo)
+            _draw_fallback_cube(draw, center)
 
         draw.rectangle([0, 0, resolution[0]-1, resolution[1]-1],
                        outline=(60, 65, 75, 255), width=2)
@@ -7607,8 +7712,8 @@ def _draw_fallback_cube(draw, center):
     ], fill=(78, 161, 211, 180), outline=(100, 180, 230, 255))
 
 THUMB_DEFAULT_COLOR = '#4ea1d3'
-VIEWER_MAX_FACES = 700000  # au-delà, les maillages 3MF envoyés au viewer sont réduits (par pièce)
-_pyrender_unavailable = False  # passe à True si OpenGL échoue : on évite de retenter (et de journaliser) à chaque fichier
+VIEWER_MAX_FACES = 700000
+_pyrender_unavailable = False
 
 
 def _thumb_base_rgb():
@@ -7631,13 +7736,13 @@ def _clean_preview_background(img):
         h, w = rgba.shape[:2]
         alpha = rgba[:, :, 3]
         if (alpha > 240).mean() < 0.97:
-            return img, True   # déjà détouré (fond transparent)
+            return img, True
         rgb = rgba[:, :, :3]
         ring = np.concatenate([rgb[0, :], rgb[-1, :], rgb[:, 0], rgb[:, -1]])
         ref = np.median(ring, axis=0)
         near = (np.abs(ring - ref).max(axis=1) <= 18).mean()
         if near < 0.9:
-            return img, False  # bords non unis : plateau, décor
+            return img, False
         bg = np.abs(rgb - ref).max(axis=2) <= 22
         lab, n = ndimage.label(bg)
         if n == 0:
@@ -7646,8 +7751,7 @@ def _clean_preview_background(img):
         edge_labels = edge_labels[edge_labels > 0]
         bgmask = np.isin(lab, edge_labels)
         if bgmask.mean() > 0.97:
-            return img, False  # presque tout est « fond » : aperçu vide
-        # liseré : on grignote 1 pixel du bord de l'objet (reste de blanc), puis adoucit le contour
+            return img, False
         bgmask = ndimage.binary_dilation(bgmask, iterations=1)
         a = Image.fromarray((~bgmask * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.8))
         out = img.convert('RGBA')
@@ -7671,8 +7775,8 @@ def _prusa_mono_filament_rgb(model_path):
                 return None
             cols = {c.strip().lower() for c in m.group(1).replace('"', '').split(';') if c.strip()}
             if len(cols) != 1:
-                return None   # filaments de couleurs différentes : couleurs gérées par le chemin multicolore
-            return _hex_to_rgb(next(iter(cols)))   # un ou plusieurs filaments de même couleur : pièce monochrome
+                return None
+            return _hex_to_rgb(next(iter(cols)))
     except Exception:
         return None
 
@@ -7686,7 +7790,7 @@ def _extract_3mf_embedded_preview(model_path):
         with zipfile.ZipFile(model_path, 'r') as z:
             names = {n.lower(): n for n in z.namelist()}
             if any(n.endswith('slic3r_pe.config') for n in names):
-                return None   # PrusaSlicer : l'aperçu montre le plateau quadrillé → rendu 3D de la pièce (comme les STL)
+                return None
             for cand in ('metadata/plate_1.png', 'metadata/top_1.png', 'metadata/plate_no_light_1.png', 'metadata/thumbnail.png'):
                 if cand not in names:
                     continue
@@ -7705,11 +7809,9 @@ def _extract_3mf_embedded_preview(model_path):
                         continue
                     img, _usable = _clean_preview_background(img)
                     if not _usable:
-                        continue   # plateau/décor dans l'aperçu : on laisse le rendu 3D (couleurs du fichier) prendre le relais
+                        continue
                     box = img.getchannel('A').point(lambda a: 255 if a > 16 else 0).getbbox()
                     if box is not None:
-                        # objet recentré dans un carré avec de la marge : les cartes n'affichent que la bande centrale
-                        # de la miniature (≈ 60 % de la hauteur), l'objet ne doit donc pas la déborder
                         obj = img.crop(box)
                         side = int(max(obj.width / 0.80, obj.height / 0.55, 64))
                         canvas = Image.new('RGBA', (side, side), (0, 0, 0, 0))
@@ -7726,7 +7828,7 @@ def _extract_3mf_embedded_preview(model_path):
     return None
 
 
-HUGE_3MF_MODEL_BYTES = 40 * 1024 * 1024   # au-delà, le maillage est trop lourd pour être rendu fidèlement
+HUGE_3MF_MODEL_BYTES = 40 * 1024 * 1024
 
 
 def _extract_3mf_plate_montage(model_path, max_plates=4):
@@ -7753,7 +7855,7 @@ def _extract_3mf_plate_montage(model_path, max_plates=4):
                     vis = img.getchannel('A').point(lambda a: 255 if a > 16 else 0)
                     box = vis.getbbox()
                     if box is None or vis.histogram()[255] < img.width * img.height * 0.005:
-                        continue   # aperçu vide (plateau jamais découpé)
+                        continue
                     tiles.append(img.crop(box))
                 except Exception:
                     continue
@@ -7780,30 +7882,19 @@ def _extract_3mf_plate_montage(model_path, max_plates=4):
     return None
 
 
-# Rendus de miniatures « abandonnés » : quand un rendu dépasse son délai on passe au fichier suivant, mais un thread Python
-# ne peut pas être tué : il continue de tourner (CPU + maillage en mémoire) pendant que le fichier suivant démarre. Sur une
-# grosse bibliothèque de fichiers lourds, ces rendus s'empilaient et pouvaient occuper plusieurs Go de RAM.
-# Garde-fou : on les compte, on leur demande de s'arrêter au prochain point de contrôle, et on suspend les nouveaux
-# rendus tant qu'il en reste trop (sans jamais bloquer indéfiniment).
 THUMB_MAX_GHOSTS = 2
 THUMB_GHOST_WAIT_S = 180
 _thumb_ghosts = []
 _thumb_ghosts_lock = threading.Lock()
 _thumb_ghost_log_t = 0.0
 
-# Gros fichiers : un seul rendu à la fois. Un STL de plusieurs centaines de milliers de faces occupe ~1 Go de RAM pendant
-# son chargement ; six rendus de ce type en parallèle (un par worker) suffisent à saturer la mémoire d'un PC.
 THUMB_HEAVY_BYTES = 20 * 1024 * 1024
 THUMB_HEAVY_WAIT_S = 900
 _thumb_heavy_sem = threading.BoundedSemaphore(1)
 
-# Fichiers dont le rendu a dépassé son délai : le worker le sait (pour ne pas relancer le même rendu en boucle).
 _thumb_timed_out = set()
 _thumb_timed_out_lock = threading.Lock()
 
-# Rendu CPU (z-buffer) : une boucle Python triangle par triangle. Les threads Python se partagent le GIL : lancer 6 rendus
-# en parallèle ne va pas plus vite, c'est bien plus lent (mesuré sur un STL de 1,3 million de faces : 6 s seul, 109 s
-# chacun quand six tournent ensemble). Un seul à la fois donc : le temps total est le même ou meilleur.
 _raster_cpu_lock = threading.Lock()
 
 
@@ -7846,11 +7937,6 @@ def _wait_for_thumb_ghosts():
         app_logger.warning("[MEMOIRE] Rendus abandonnés toujours actifs après l'attente : la génération reprend quand même")
 
 
-# --- Garde-fou « plantage au démarrage » -------------------------------------------------------------------------
-# Un rendu qui tue le processus (mémoire saturée, plantage natif d'OpenGL) ne laisse aucune trace : l'application disparaît
-# au prochain démarrage, juste après « Préparation des miniatures 3D… ». Avant chaque rendu d'un gros fichier on note son
-# chemin dans thumb_inflight.json ; s'il y est encore au démarrage suivant, c'est que le processus est mort pendant ce
-# rendu : le fichier est mis de côté (miniature de remplacement) au lieu de replanter l'application en boucle.
 _THUMB_INFLIGHT_FILE = os.path.join(DATA_DIR, 'thumb_inflight.json')
 _THUMB_CRASHED_FILE = os.path.join(DATA_DIR, 'thumb_crashed.json')
 _thumb_crash_lock = threading.Lock()
@@ -7947,7 +8033,7 @@ def _render_thumb_isolated(path, thumb_path, timeout_s):
     processus n'a pas pu démarrer (l'appelant utilise alors le rendu intégré)."""
     kw = {}
     if os.name == 'nt':
-        kw['creationflags'] = 0x08000000 | 0x00004000      # CREATE_NO_WINDOW + BELOW_NORMAL : le rendu ne doit pas ralentir l'application
+        kw['creationflags'] = 0x08000000 | 0x00004000
     else:
         def _low_prio():
             try:
@@ -7997,8 +8083,6 @@ def generate_thumbnail_pyrender(stl_path, thumb_path, resolution=(768, 768), tim
 
     _wait_for_thumb_ghosts()
 
-    # Gros fichier : on prend le « jeton » des gros rendus. Il est rendu par le thread de rendu lui-même, donc un rendu
-    # abandonné qui tourne encore le garde : le gros fichier suivant attend (au plus THUMB_HEAVY_WAIT_S) au lieu de s'ajouter.
     heavy = False
     try:
         heavy = os.path.getsize(stl_path) >= THUMB_HEAVY_BYTES
@@ -8050,7 +8134,7 @@ def generate_thumbnail_pyrender(stl_path, thumb_path, resolution=(768, 768), tim
     worker.join(timeout=timeout_s)
 
     if worker.is_alive():
-        worker.stellio_abandoned = True   # le rendu s'arrêtera de lui-même à son prochain point de contrôle
+        worker.stellio_abandoned = True
         with _thumb_ghosts_lock:
             _thumb_ghosts.append(worker)
         with _thumb_timed_out_lock:
@@ -8185,7 +8269,7 @@ def _generate_thumbnail_pyrender_impl(stl_path, thumb_path, resolution=(768, 768
                             if attempt < max_retries - 1:
                                 time.sleep(1.5 * (attempt + 1))
                 if not copied:
-                    if not (isinstance(last_smb_err, OSError) and getattr(last_smb_err, 'errno', None) == 28):   # disque local plein : le NAS n'y est pour rien
+                    if not (isinstance(last_smb_err, OSError) and getattr(last_smb_err, 'errno', None) == 28):
                         _smb_host_mark_down(stl_path, last_smb_err)
                     app_logger.warning(f"[SMB] Lecture impossible pour miniature ({os.path.basename(stl_path)}): {last_smb_err}")
                     return False
@@ -8217,7 +8301,6 @@ def _generate_thumbnail_pyrender_impl(stl_path, thumb_path, resolution=(768, 768
                 if mesh is None:
                     _prusa_rgb = _prusa_mono_filament_rgb(file_to_load) if get_3mf_plate_count(file_to_load) <= 1 else None
                     if _prusa_rgb is not None:
-                        # pièce monochrome PrusaSlicer : même rendu que les STL (maillage complet), à la couleur du filament
                         mesh = load_3mf_mesh(file_to_load, want_colors=False, max_faces=None)
                         if mesh is not None and not isinstance(mesh, trimesh.Scene):
                             mesh.metadata['stellio_base_rgb'] = tuple(int(x) for x in _prusa_rgb)
@@ -8226,7 +8309,7 @@ def _generate_thumbnail_pyrender_impl(stl_path, thumb_path, resolution=(768, 768
             else:
                 mesh = load_model_mesh(file_to_load, ext, preview=True)
 
-            if _render_cancelled():   # abandonné pendant le chargement : on libère le maillage sans le dessiner
+            if _render_cancelled():
                 return False
             if isinstance(mesh, trimesh.Scene):
                 geoms = [m for m in mesh.geometry.values()
@@ -8239,8 +8322,6 @@ def _generate_thumbnail_pyrender_impl(stl_path, thumb_path, resolution=(768, 768
                 return False
 
 
-            # Réduction seulement pour les maillages vraiment énormes : en dessous, la décimation quadrique détruit
-            # les pièces fines et plates (flocons, ajourés, reliefs) alors que le rendu complet reste rapide.
             _base_override = None
             try:
                 _b = mesh.metadata.get('stellio_base_rgb') if hasattr(mesh, 'metadata') else None
@@ -8252,9 +8333,9 @@ def _generate_thumbnail_pyrender_impl(stl_path, thumb_path, resolution=(768, 768
             RENDER_TARGET_FACES = 300000
             faces_before = len(mesh.faces)
             if not is_virtual and ext in ('.stl', '.obj', '.ply', '.amf') and faces_before <= 1500000:
-                _record_integrity_hint(stl_path, mesh)   # contrôle non-manifold pendant que le maillage est en mémoire
+                _record_integrity_hint(stl_path, mesh)
             _has_face_colors = (hasattr(mesh, 'metadata') and mesh.metadata.get('stellio_face_rgb') is not None)
-            if faces_before > MAX_RENDER_FACES and not _has_face_colors:  # la décimation globale ferait perdre les couleurs par face
+            if faces_before > MAX_RENDER_FACES and not _has_face_colors:
                 try:
                     import fast_simplification
                     mesh = mesh.simplify_quadric_decimation(face_count=RENDER_TARGET_FACES)
@@ -8268,15 +8349,13 @@ def _generate_thumbnail_pyrender_impl(stl_path, thumb_path, resolution=(768, 768
                         f"rendu du mesh complet ({faces_before} faces)"
                     )
 
-            if _render_cancelled():   # abandonné pendant la décimation
+            if _render_cancelled():
                 return False
             bbox_center = mesh.bounds.mean(axis=0)
             mesh.apply_translation(-bbox_center)
             rot_fix = tra.rotation_matrix(np.radians(-90), [1, 0, 0])
             mesh.apply_transform(rot_fix)
 
-            # Le rendu CPU recalcule ses normales et éclaire la face visible : réorienter les normales ne change rien
-            # à son résultat, et sur un gros maillage défectueux cela prenait 12 s (davantage quand plusieurs rendus tournent).
             _cpu_render_path = bool(_pyrender_unavailable or
                                     (hasattr(mesh, 'metadata') and mesh.metadata.get('stellio_face_rgb') is not None))
             if not _cpu_render_path:
@@ -8309,7 +8388,6 @@ def _generate_thumbnail_pyrender_impl(stl_path, thumb_path, resolution=(768, 768
             if _render_cancelled():
                 return False
             if _pyrender_unavailable or _face_rgb is not None:
-                # maillage multicolore : rendu CPU (couleur par face fiable, identique sur toutes les machines)
                 return _generate_thumbnail_raster(mesh, thumb_path, resolution, face_rgb=_face_rgb, base_rgb=_base_override)
             try:
                 import pyrender
@@ -8383,7 +8461,6 @@ def _generate_thumbnail_pyrender_impl(stl_path, thumb_path, resolution=(768, 768
                 err_str = str(render_err)
                 if 'GLError' in err_str or 'glGen' in err_str or 'OpenGL' in err_str or 'OSMesa' in err_str \
                         or 'Win32Platform' in err_str or 'osmesa' in err_str.lower():
-                    # pas de contexte OpenGL exploitable (pilote, session distante…) : rendu CPU direct pour la suite
                     if not _pyrender_unavailable:
                         app_logger.info("[THUMBS] OpenGL indisponible : rendu CPU (z-buffer) utilisé pour les miniatures")
                     _pyrender_unavailable = True
@@ -8403,7 +8480,7 @@ def _generate_thumbnail_pyrender_impl(stl_path, thumb_path, resolution=(768, 768
         finally:
             if tmp_path:
                 try:
-                    os.unlink(tmp_path)           # tous les chemins de sortie (dont le rendu CPU de secours) passent ici
+                    os.unlink(tmp_path)
                 except OSError:
                     pass
 
@@ -8411,7 +8488,7 @@ def _generate_thumbnail_pyrender_impl(stl_path, thumb_path, resolution=(768, 768
         app_logger.error(f"[ERROR] generate_thumbnail_pyrender {os.path.basename(stl_path)}: {e}")
         return False
 
-RASTER_BATCH_PIXELS = 3_000_000  # nombre maximal de (triangle, pixel) candidats traités d'un coup (mémoire bornée)
+RASTER_BATCH_PIXELS = 3_000_000
 
 
 def _raster_zbuffer(tx, ty, tz, w, h, zbuf, fid, cancelled=None):
@@ -8469,7 +8546,7 @@ def _raster_zbuffer(tx, ty, tz, w, h, zbuf, fid, cancelled=None):
                 idx, px, py, l0, l1, l2 = idx[keep], px[keep], py[keep], l0[keep], l1[keep], l2[keep]
                 z = l0 * tz[idx, 0] + l1 * tz[idx, 1] + l2 * tz[idx, 2]
                 p = py * w + px
-                order = np.lexsort((z, p))  # par pixel puis profondeur croissante ; stable : le premier triangle gagne une égalité
+                order = np.lexsort((z, p))
                 ps = p[order]
                 head = np.empty(len(ps), dtype=bool)
                 head[0] = True
@@ -8535,8 +8612,6 @@ def _generate_thumbnail_raster(mesh, thumb_path, resolution=(768, 768), face_rgb
         px_all = (cam_x * scale) + w / 2.0
         py_all = (h / 2.0) - (cam_y * scale)
 
-        # Rasterisation avec tampon de profondeur (z-buffer) et normales lissées interpolées :
-        # rendu proche du viewer, sans les artefacts de l'ancien tri des faces (textes, reliefs fins).
         AMBIENT = 0x40 / 255.0 * 1.3
         KEY_INTENSITY = 0.7
         SPECULAR_COLOR, SHININESS = (0x11 / 255.0), 120.0
@@ -8555,7 +8630,6 @@ def _generate_thumbnail_raster(mesh, thumb_path, resolution=(768, 768), face_rgb
         zbuf = np.full((h, w), np.inf, dtype=np.float32)
         fid = np.full((h, w), -1, dtype=np.int32)
 
-        # un seul rendu CPU à la fois (voir _raster_cpu_lock) ; un rendu abandonné n'attend pas et s'arrête
         while not _raster_cpu_lock.acquire(timeout=1.0):
             if _render_cancelled():
                 return False
@@ -8569,12 +8643,11 @@ def _generate_thumbnail_raster(mesh, thumb_path, resolution=(768, 768), face_rgb
         img_arr[:, :] = THUMB_BG_RGB
         covered = fid >= 0
         if covered.any():
-            # normales de faces (ombrage « plat » comme le viewer, qui recalcule les normales d'un STL non indexé)
             nrm = fnormals[fid[covered]]
             facing = np.sign(-(nrm @ forward))
             facing[facing == 0] = 1.0
-            nrm = nrm * facing[:, None]  # maillages aux normales inversées : on éclaire la face visible
-            light_dir = -forward + 0.55 * up - 0.45 * right  # lumière légèrement décalée : volumes lisibles
+            nrm = nrm * facing[:, None]
+            light_dir = -forward + 0.55 * up - 0.45 * right
             light_dir /= np.linalg.norm(light_dir)
             n_dot_light = np.clip(nrm @ light_dir, 0.0, 1.0)
             shade = AMBIENT + KEY_INTENSITY * n_dot_light
@@ -8595,71 +8668,6 @@ def _generate_thumbnail_raster(mesh, thumb_path, resolution=(768, 768), face_rgb
     except Exception as e:
         app_logger.warning(f"[ERROR] Rendu rapide (raster) {os.path.basename(thumb_path)}: {e}")
         return False
-
-def _generate_thumbnail_matplotlib(mesh, thumb_path, resolution=(768, 768)):
-    with matplotlib_render_lock:
-        try:
-            import matplotlib
-            matplotlib.use('Agg')
-            import matplotlib.pyplot as plt
-            from mpl_toolkits.mplot3d.art3d import Poly3DCollection
-            import numpy as np
-
-            fig = plt.figure(figsize=(resolution[0]/100, resolution[1]/100), dpi=100, facecolor=THUMB_BG_HEX)
-            ax = fig.add_subplot(111, projection='3d', facecolor=THUMB_BG_HEX)
-
-            vertices = mesh.vertices
-            faces = mesh.faces
-            if len(vertices) == 0 or len(faces) == 0:
-                plt.close(fig)
-                return False
-
-            vertices_normalized = vertices.copy()
-            vertices_normalized -= vertices_normalized.mean(axis=0)
-            max_range = np.max(np.ptp(vertices_normalized, axis=0))
-            if max_range > 0:
-                vertices_normalized /= max_range
-
-            try:
-                face_normals = mesh.face_normals
-            except Exception:
-                face_normals = None
-
-            base_color = np.array(_thumb_base_rgb(), dtype=np.float64) / 255.0
-            if face_normals is not None and len(face_normals) == len(faces):
-                light_dir = np.array([0.4, 0.6, 0.7])
-                light_dir = light_dir / np.linalg.norm(light_dir)
-                intensity = np.clip(face_normals @ light_dir, 0.0, 1.0)
-                shade = 0.45 + 0.55 * intensity
-                face_colors = np.clip(base_color[None, :] * shade[:, None], 0.0, 1.0)
-            else:
-                face_colors = np.tile(base_color, (len(faces), 1))
-
-            tri = Poly3DCollection(
-                vertices_normalized[faces],
-                facecolors=face_colors,
-                edgecolors=face_colors,
-                linewidths=0.15,
-                antialiased=True,
-                alpha=1.0
-            )
-            ax.add_collection3d(tri)
-
-            ax.set_xlim([-0.6, 0.6])
-            ax.set_ylim([-0.6, 0.6])
-            ax.set_zlim([-0.6, 0.6])
-            ax.set_box_aspect([1, 1, 1])
-            ax.view_init(elev=25, azim=45)
-            ax.set_axis_off()
-            ax.grid(False)
-
-            plt.savefig(thumb_path, bbox_inches='tight', pad_inches=0, facecolor=THUMB_BG_HEX, dpi=100)
-            plt.close(fig)
-            return True
-        except Exception as e:
-            app_logger.info(f"[ERROR] Fallback matplotlib: {e}")
-            return False
-
 
 def _mesh_open_edge_count(mesh):
     """Nombre d'arêtes réellement OUVERTES (partagées par une seule face) après un nettoyage léger
@@ -8702,12 +8710,9 @@ def mesh_really_needs_repair(mesh):
     return open_edges > 0
 
 
-# --- Analyse des fichiers 3D conservée en base (dimensions, poids, temps, volume…) ---
-# Le résultat est valable tant que le fichier ne change pas (date + taille) : il est servi instantanément,
-# et un travail de fond l'établit pour toute la bibliothèque sans gêner l'utilisateur.
 _analysis_wake = threading.Event()
 _analysis_progress = {'total': 0, 'done': 0, 'running': False}
-ANALYSIS_BG_MAX_BYTES = 60 * 1024 * 1024   # au-delà, analysé seulement à la demande (puis conservé)
+ANALYSIS_BG_MAX_BYTES = 60 * 1024 * 1024
 
 
 def _analysis_hash(path):
@@ -8788,15 +8793,12 @@ def analysis_background_worker():
         known = 0
         _analysis_wake.clear()
         try:
-            # Aucune passe tant que des miniatures se génèrent ou que l'utilisateur agit : le parcours de la bibliothèque
-            # ne doit jamais concurrencer l'interface (surtout juste après une régénération complète des miniatures)
             while _user_is_active() or not thumb_generation_queue.empty():
                 time.sleep(5)
             _analysis_progress['running'] = True
             conn = get_db()
             try:
                 sources = conn.execute("SELECT * FROM sources").fetchall()
-                # état connu chargé d'un seul coup (au lieu d'une connexion par fichier)
                 known_rows = {r['path_hash']: (r['mtime'], r['size'], r['failed'], r['integrity'])
                               for r in conn.execute("SELECT path_hash, mtime, size, failed, integrity FROM file_analysis").fetchall()}
             finally:
@@ -8818,11 +8820,9 @@ def analysis_background_worker():
                             continue
                         total += 1
                         kr = known_rows.get(_analysis_hash(fpath))
-                        # connu = analysé ET contrôle non-manifold fait (les anciennes analyses rapides sont complétées)
                         if kr and abs((kr[0] or 0) - stat[0]) <= 0.001 and int(kr[1] or 0) == stat[1] and (kr[2] or kr[3]):
                             known += 1
                             continue
-                        # pas de calcul tant que l'utilisateur agit ou que des miniatures se génèrent
                         while _user_is_active() or not thumb_generation_queue.empty():
                             time.sleep(2)
                         t0 = time.time()
@@ -8830,7 +8830,6 @@ def analysis_background_worker():
                         done += 1
                         known += 1
                         _analysis_progress.update({'total': total, 'done': known})
-                        # temps de repos au moins égal au temps de calcul : la machine reste disponible
                         time.sleep(max(0.4, min(10.0, time.time() - t0)))
             _analysis_progress.update({'total': total, 'done': known})
             if done:
@@ -8838,13 +8837,11 @@ def analysis_background_worker():
         except Exception as e:
             app_logger.info(f"[ANALYSE] Erreur analyse de fond: {e}")
         _analysis_progress['running'] = False
-        # nouvelle passe sur demande (actualisation, nouveau fichier), sinon toutes les 10 minutes
         _analysis_wake.wait(timeout=600 if not done else 60)
-        time.sleep(20)   # regroupe les réveils rapprochés (plusieurs miniatures terminées à la suite)
+        time.sleep(20)
 
 
-# Version du rendu des miniatures : relève-la quand le rendu change pour que les anciennes soient refaites seules.
-THUMB_RENDER_VERSION = 8   # 8 : 3MF PrusaSlicer rendus en 3D (maillage complet, couleur du filament) au lieu de l'aperçu à plateau ; 7 : détourage PrusaSlicer sans reboucher les ouvertures, objet centré avec marge ; 6 : plateau PrusaSlicer retiré par détourage de l'objet coloré ; 5 : aperçus de slicer à fond blanc détourés, plateau quadrillé écarté ; 4 : STL/3MF très détaillés sans décimation destructrice, aperçus de plateaux pour les 3MF énormes
+THUMB_RENDER_VERSION = 8
 
 
 def thumb_render_migration_worker():
@@ -8862,7 +8859,7 @@ def thumb_render_migration_worker():
         finally:
             conn.close()
         queued = 0
-        for source in (sources if _prev_ver < 5 else []):   # passes des versions précédentes : déjà faites sinon
+        for source in (sources if _prev_ver < 5 else []):
             if source['type'] != 'folder' or not source['path'] or not os.path.isdir(source['path']):
                 continue
             if str(source['path']).startswith(('//', '\\\\')):
@@ -8877,12 +8874,12 @@ def thumb_render_migration_worker():
                     if _low.endswith('.stl'):
                         try:
                             if os.path.getsize(fpath) < 3 * 1024 * 1024:
-                                continue   # moins de ~60 000 triangles : ancien rendu déjà fidèle
+                                continue
                         except OSError:
                             continue
                     thumb_path = os.path.join(THUMBNAILS_DIR, _hl_md5(fpath.encode()).hexdigest() + '.webp')
                     if not os.path.exists(thumb_path):
-                        continue   # pas de miniature : elle sera dessinée avec le rendu actuel de toute façon
+                        continue
                     while _user_is_active() or not thumb_generation_queue.empty():
                         time.sleep(5)
                     try:
@@ -8900,8 +8897,6 @@ def thumb_render_migration_worker():
                     if _queue_thumb_task(fpath, thumb_path, priority='low'):
                         queued += 1
                     time.sleep(0.05)
-        # Miniatures 3MF (tous emplacements, réseau compris) dont le fond n'est pas celui des miniatures Stellio :
-        # fond blanc ou plateau d'un aperçu de slicer. Détectées d'après la miniature déjà enregistrée.
         try:
             cache = _read_cache_json_safe(attempts=2, delay=0.2) or {}
             for entry in cache.get('files', []):
@@ -8912,7 +8907,6 @@ def thumb_render_migration_worker():
                 if not os.path.exists(thumb_path):
                     continue
                 if _prev_ver >= 6:
-                    # v7 : refaire une fois les miniatures des 3MF PrusaSlicer (détourage amélioré)
                     try:
                         with zipfile.ZipFile(fpath, 'r') as _zp:
                             if not any(n.lower().endswith('slic3r_pe.config') for n in _zp.namelist()):
@@ -8933,7 +8927,6 @@ def thumb_render_migration_worker():
                         corners = [im.getpixel(p) for p in ((2, 2), (w - 3, 2), (2, h - 3), (w - 3, h - 3))]
                     corners_ok = all(max(abs(c[i] - THUMB_BG_RGB[i]) for i in range(3)) <= 10 for c in corners)
                     if corners_ok:
-                        # plateau quadrillé d'un aperçu PrusaSlicer : large zone grise neutre qui n'est pas le fond Stellio
                         arr = np.asarray(im.resize((96, 96)), dtype=np.float32) / 255.0
                         mxv, mnv = arr.max(axis=2), arr.min(axis=2)
                         bgd = np.abs(arr - np.array(THUMB_BG_RGB, dtype=np.float32) / 255.0).max(axis=2) > 0.06
@@ -8958,9 +8951,7 @@ def thumb_render_migration_worker():
         app_logger.info(f"[THUMBS] Migration du rendu impossible: {e}")
 
 
-# Contrôle non-manifold fait gratuitement pendant le rendu de la miniature (le maillage est déjà chargé) :
-# l'analyse de fond le reprend au lieu de recharger le fichier et de refaire le calcul.
-_integrity_hints = {}   # chemin normalisé -> (mtime, taille, needs_repair)
+_integrity_hints = {}
 _integrity_hints_lock = threading.Lock()
 
 
@@ -9005,7 +8996,7 @@ def _analyze_huge_stl(file_path):
         'volume_cm3': round(volume_cm3, 2), 'surface_cm2': round(st['area_mm2'] / 100, 2), 'triangle_count': st['triangles'],
         'weights': {mat: round(volume_cm3 * d, 1) for mat, d in densities.items()},
         'estimated_time': {'seconds': int(seconds), 'formatted': f"{h}h {m}min" if h > 0 else f"{m}min"},
-        'is_manifold': True, 'needs_repair': False, 'is_empty': False, 'integrity_checked': False,   # contrôle d'intégrité non fait (trop gros)
+        'is_manifold': True, 'needs_repair': False, 'is_empty': False, 'integrity_checked': False,
         'estimate_source': 'geometric', 'streamed': True,
     }
 
@@ -9015,7 +9006,6 @@ def analyze_3d_file(file_path, fast=False):
         if _stl_is_huge(file_path):
             return _analyze_huge_stl(file_path)
         if file_path.lower().endswith('.3mf'):
-            # même lecteur que le viewer : objets stockés dans des fichiers séparés (Bambu, Creality…), gros fichiers, plateaux
             mesh = load_3mf_mesh(file_path)
         else:
             mesh = load_model_mesh(file_path)
@@ -9051,11 +9041,10 @@ def analyze_3d_file(file_path, fast=False):
 
         already_handled = file_path.replace('\\', '/') in repair_ignored_cache
 
-        # fast=True (fenêtre de détails) : on saute le contrôle d'intégrité du maillage, qui demande plusieurs secondes
         if fast:
             mesh_is_sane = True
         else:
-            _hint = _take_integrity_hint(file_path)   # déjà calculé pendant la miniature ?
+            _hint = _take_integrity_hint(file_path)
             mesh_is_sane = (not _hint) if _hint is not None else not mesh_really_needs_repair(mesh)
 
         return {
@@ -9136,7 +9125,6 @@ def get_cached_3d_analysis(file_path):
             v = _ANALYSIS_PENDING[cache_key]
             return None if v == "FAILED" else v
 
-    # 1) base de données : une ligne, sans relire les 20 Mo du fichier cache
     try:
         meta, failed = analysis_db_get(file_path)
         if meta is not None and meta.get('dimensions') and 'volume_cm3' in meta:
@@ -9148,7 +9136,7 @@ def get_cached_3d_analysis(file_path):
         try:
             st = os.stat(CACHE_FILE)
             sig = (st.st_mtime, st.st_size)
-            if _analysis_json_memo[0] != sig:                 # relu seulement si le fichier a changé
+            if _analysis_json_memo[0] != sig:
                 with open(CACHE_FILE, 'r', encoding='utf-8') as f:
                     _analysis_json_memo[1] = json.load(f)
                 _analysis_json_memo[0] = sig
@@ -9214,7 +9202,6 @@ def api_analyze_file():
                     if age < 600:
                         return jsonify({"error": "Impossible d'analyser le fichier"}), 500
                 elif age < 3600 or (cache[ts_key] > file_mtime and age < 30 * 86400):
-                    # fichier inchangé depuis l'analyse : le résultat reste valable
                     return jsonify({"success": True, "metadata": cache[cache_key], "cached": True})
             if fast and full_key in cache and f"{full_key}_ts" in cache and isinstance(cache[full_key], dict) \
                     and cache[f"{full_key}_ts"] > file_mtime:
@@ -9351,7 +9338,6 @@ def _system_ui_lang():
     forced = os.environ.get('STELLIO_DEFAULT_LANG', '').strip().lower()[:2]
     if forced in _SUPPORTED_UI_LANGS:
         return forced
-    # Langue choisie dans l'installateur Windows (fichier déposé à côté de l'application)
     for base in (BASE_DIR, os.path.dirname(BASE_DIR)):
         try:
             with open(os.path.join(base, 'install-lang.txt'), 'r', encoding='utf-8') as f:
@@ -9694,7 +9680,7 @@ def api_get_sources():
         conn.close()
     return jsonify([dict(s) for s in sources])
 
-_SOURCE_STATUS_CACHE = {}          # user_id -> (horodatage, résultat)
+_SOURCE_STATUS_CACHE = {}
 _SOURCE_STATUS_TTL = 10.0
 _SOURCE_STATUS_TIMEOUT = 6.0
 
@@ -10067,7 +10053,6 @@ def api_upload_dropped_files():
 def api_update_source(source_id):
     data = request.json or {}
 
-    # Choix des types de fichiers affichés pour cette source (liste de clés de SOURCE_TYPE_GROUPS ; vide/absent = tous)
     if 'extensions' in data:
         groups = data.get('extensions')
         if groups is not None and not isinstance(groups, list):
@@ -10095,8 +10080,6 @@ def api_update_source(source_id):
             conn.execute("UPDATE sources SET config = ? WHERE id = ? AND user_id = ?",
                          (json.dumps(cfg), source_id, session['user_id']))
             conn.commit()
-            # Le cache n'est PAS supprimé : _drop_disabled_type_files masque tout de suite les types
-            # désactivés à la lecture ; le rescan en arrière-plan ne sert qu'à (ré)ajouter ceux réactivés.
             all_sources = [dict(s) for s in conn.execute("SELECT * FROM sources WHERE user_id = ?", (session['user_id'],)).fetchall()]
         finally:
             conn.close()
@@ -10135,7 +10118,6 @@ def api_delete_source(source_id):
         ).fetchall()]
     finally:
         conn.close()
-    # Fichiers déjà connus des sources restantes : si l'une d'elles est injoignable, on les garde au lieu de les perdre.
     _prev_cached = []
     try:
         _keep = {s['name'] for s in remaining_sources}
@@ -10365,13 +10347,11 @@ def api_save_account():
         elif platform == 'nexprint':
             if not api_key:
                 return jsonify({"error": "Cookie auth_token requis pour Nexprint"}), 400
-            # Saisie manuelle du cookie : on garde l'email / mot de passe déjà enregistrés
             _nexprint_save_token(session['user_id'], api_key)
             return jsonify({"message": "Compte enregistré avec succès"}), 200
         elif platform in BROWSER_LOGIN_PLATFORMS:
             if not api_key:
                 return jsonify({"error": "Cookie de session requis"}), 400
-            # Saisie manuelle : on garde l'email / mot de passe déjà enregistrés
             _bl_save_token(session['user_id'], platform, _clean_cookie_header(api_key))
             return jsonify({"message": "Compte enregistré avec succès"}), 200
         elif platform and platform != 'thingiverse':
@@ -10539,7 +10519,6 @@ def api_nexprint_browser_login():
     if new_email and new_password:
         _nexprint_save_credentials(user_id, new_email, new_password)
     elif new_email:
-        # Email modifié sans nouveau mot de passe : on garde l'ancien mot de passe s'il existe
         _, old_pwd = _nexprint_load_credentials(user_id)
         if old_pwd:
             _nexprint_save_credentials(user_id, new_email, old_pwd)
@@ -10576,7 +10555,6 @@ def api_nexprint_browser_login():
                 except Exception:
                     current = ''
                 if '/account/login' in current:
-                    # Remplissage automatique, uniquement sur le site officiel Nexprint
                     host = (urlparse(current).hostname or '').lower()
                     if cred_email and cred_password and not autofilled and (host == 'nexprint.com' or host.endswith('.nexprint.com')):
                         try:
@@ -10616,9 +10594,6 @@ def api_nexprint_browser_login_status():
     return jsonify({"state": nexprint_login_state.get(session['user_id'], 'idle')})
 
 
-# --- Connexion Creality Cloud / Snapmaker Space par fenêtre de connexion ---
-# Même principe que Nexprint : une fenêtre Stellio ouvre la page de connexion officielle, le formulaire est
-# rempli avec l'email / mot de passe enregistrés (chiffrés), puis les cookies de session sont conservés.
 BROWSER_LOGIN_PLATFORMS = {
     'crealitycloud': {
         'label': 'Creality Cloud',
@@ -10841,7 +10816,6 @@ def api_platform_browser_login(platform):
                     current = ''
                 host = (urlparse(current).hostname or '').lower()
                 if host in cfg['id_hosts']:
-                    # Page de connexion : remplissage automatique, uniquement sur le site officiel
                     if cred_email and cred_password and not autofilled and _host_matches(host, cfg['autofill_hosts']):
                         try:
                             res = win.evaluate_js(_bl_autofill_js(cred_email, cred_password))
@@ -10853,10 +10827,9 @@ def api_platform_browser_login(platform):
                     last_header = ''
                     continue
                 if not _host_matches(host, cfg['site_hosts']):
-                    continue  # autre page (vérification, captcha…) : on attend
+                    continue
                 header, names = _bl_cookies_from_window(win, cfg)
                 if cfg.get('capture_jwt'):
-                    # Le site s'authentifie avec un jeton « Bearer » (stockage local), pas avec un cookie
                     if site_since is None:
                         site_since = time.time()
                     tokens, keys = _bl_scan_jwt(win)
@@ -10940,7 +10913,7 @@ def api_delete_account(platform):
     return jsonify({"message": "Compte supprimé"}), 200
 
 
-VIEWER_CACHE_VERSION = 5   # 5 : volumes modificateurs Bambu/Orca exclus du rendu ; 4 : invalide les maillages 3MF mis en cache par d'anciennes versions (assemblage <build> incomplet → viewer déformé)
+VIEWER_CACHE_VERSION = 5
 VIEWER_CACHE_MAX_BYTES = 1024 * 1024 * 1024
 
 
@@ -10986,8 +10959,6 @@ def _viewer_cache_store(path, data):
         app_logger.debug(f"[Viewer] Cache du maillage non écrit: {e}")
 
 
-# Une seule construction lourde de maillage 3MF à la fois : évite que des requêtes abandonnées
-# (viewer fermé / autre fichier cliqué) ne s'empilent et saturent CPU et mémoire.
 _viewer_build_sem = threading.Semaphore(1)
 
 
@@ -11092,7 +11063,6 @@ def api_file_mesh():
 
     try:
         if ext == '.stl' and _stl_is_huge(file_path):
-            # STL géant : envoyer le fichier entier (plusieurs Go) ferait planter le navigateur → version simplifiée
             _small = stl_cluster_decimate(file_path)
             _buf = io.BytesIO()
             _small.export(_buf, file_type='stl')
@@ -11177,7 +11147,6 @@ def api_file_plate_count():
         return jsonify({"plate_count": 1})
 
 
-# --- Découpe d'un fichier multi-plateaux (3MF) en un fichier par plateau ---
 _PLATE_META_FILE_RE = re.compile(r'^(metadata/)((?:plate|plate_no_light|top|pick)_)(\d+)(\.[A-Za-z0-9.]+)$', re.I)
 
 
@@ -11297,7 +11266,7 @@ def _split_3mf_plate_to_3mf(src_path, plate_key, plates, dest_path):
                 renamed[n] = (f"{m.group(1)}{m.group(2)}1{m.group(4)}"
                               if m.group(3) == str(plate_key) else None)
             elif n.lower() == 'metadata/slice_info.config':
-                renamed[n] = None  # infos de découpe de tous les plateaux : régénérées par le slicer
+                renamed[n] = None
 
         ordered = sorted(names, key=lambda n: 0 if n == '[Content_Types].xml' else 1)
         with zipfile.ZipFile(dest_path, 'w', zipfile.ZIP_DEFLATED, compresslevel=1) as zout:
@@ -11327,8 +11296,6 @@ def _split_3mf_plate_to_stl(src_path, plate_index, dest_path):
     mesh.export(dest_path, file_type='stl')
 
 
-# Découpe d'un 3MF multi-plateaux : tâche de fond avec avancement, pour que l'interface affiche « plateau 3 sur 6 »
-# au lieu d'un simple sablier (une découpe en STL ou d'un gros 3MF peut prendre plusieurs secondes par plateau).
 _split_jobs = {}
 _split_jobs_lock = threading.Lock()
 SPLIT_JOB_TTL_S = 900
@@ -11338,7 +11305,7 @@ class _JobCancelled(Exception):
     """Levée quand l'utilisateur annule une tâche de fond (découpe, conversion en lot)."""
 
 
-_convert_jobs = {}  # tâches de conversion en lot (même verrou et même durée de vie que les découpes)
+_convert_jobs = {}
 
 
 def _purge_split_jobs():
@@ -11372,7 +11339,7 @@ def _run_split_plates(file_path, fmt, plates, keys, job=None):
                 with _split_jobs_lock:
                     job['done'] = idx
     except Exception:
-        for p in created:  # tout ou rien : on ne laisse pas de découpe partielle
+        for p in created:
             try:
                 if os.path.exists(p):
                     os.remove(p)
@@ -11417,7 +11384,7 @@ def api_split_plates():
         if data.get('async'):
             _purge_split_jobs()
             with _split_jobs_lock:
-                for jid, v in _split_jobs.items():   # déjà en cours pour ce fichier : on rend la même tâche
+                for jid, v in _split_jobs.items():
                     if v.get('state') == 'running' and v.get('user_id') == user_id and v.get('path') == file_path and v.get('fmt') == fmt:
                         return jsonify({"job_id": jid, "total": v['total']}), 202
                 job_id = uuid.uuid4().hex
@@ -11486,7 +11453,7 @@ def api_split_plates_cancel(job_id):
     return jsonify({"success": True})
 
 
-PLATE_SPLIT_DIRNAME = '.stellio_plateaux'  # sous-dossier masqué des plateaux séparés (projets) : hors bibliothèque et hors sources
+PLATE_SPLIT_DIRNAME = '.stellio_plateaux'
 
 
 def _is_hidden_plate_path(path):
@@ -11583,7 +11550,7 @@ def _expand_multiplate_3mf_for_project(file_path, user_id):
         for idx, key in enumerate(keys, start=1):
             fname = f"{base_name}_plateau_{idx}.3mf"
             dest = os.path.join(hidden_dir, fname)
-            legacy = os.path.join(base_dir, fname)  # plateaux créés à côté de l'original par une version précédente
+            legacy = os.path.join(base_dir, fname)
             if os.path.isfile(dest):
                 chosen = dest
             elif os.path.isfile(legacy):
@@ -11596,14 +11563,13 @@ def _expand_multiplate_3mf_for_project(file_path, user_id):
                 created.append(dest)
                 chosen = dest
             if not _has_thumb_on_disk(chosen) and not _write_thumb_from_3mf_preview(chosen):
-                # pas d'aperçu embarqué : rendu 3D en arrière-plan, en priorité haute
                 _queue_thumb_task(chosen, _thumb_base_path(chosen) + '.webp', priority='high')
             result.append(chosen.replace('\\', '/') if keep_slashes else chosen)
         app_logger.info(f"[PROJETS] {os.path.basename(real)} : {len(keys)} plateaux → {len(keys)} fichiers 3MF "
                         f"({len(created)} créé(s), {len(keys) - len(created)} réutilisé(s)) dans {PLATE_SPLIT_DIRNAME}")
         return result
     except Exception as e:
-        for p in created:  # tout ou rien : pas de découpe partielle
+        for p in created:
             try:
                 if os.path.exists(p):
                     os.remove(p)
@@ -11670,6 +11636,7 @@ _pending_thumb_updates = {}
 _last_thumb_flush = 0.0
 THUMB_CACHE_BATCH_SIZE = 25
 THUMB_CACHE_FLUSH_INTERVAL = 2.0  
+_last_flush_cost = 0.0
 
 def update_cache_thumb_status(file_path, has_thumb, is_fallback=False, give_up=False):
     """give_up : le rendu a dépassé son délai. On garde la miniature de remplacement et on ne le relance plus tout seul
@@ -11677,21 +11644,51 @@ def update_cache_thumb_status(file_path, has_thumb, is_fallback=False, give_up=F
     global _last_thumb_flush
     with _pending_thumb_lock:
         _pending_thumb_updates[file_path] = (has_thumb, is_fallback, give_up)
+        _gap = min(30.0, max(THUMB_CACHE_FLUSH_INTERVAL, _last_flush_cost * 8))
         should_flush = (
-            len(_pending_thumb_updates) >= THUMB_CACHE_BATCH_SIZE
-            or (time.time() - _last_thumb_flush) >= THUMB_CACHE_FLUSH_INTERVAL
+            len(_pending_thumb_updates) >= max(THUMB_CACHE_BATCH_SIZE, int(_gap * 12))
+            or (time.time() - _last_thumb_flush) >= _gap
         )
     if should_flush:
         flush_pending_thumb_updates()
+    else:
+        _schedule_trailing_thumb_flush(_gap)
+
+
+_trailing_flush_timer = None
+
+
+def _schedule_trailing_thumb_flush(delay):
+    """Dernier vidage garanti : sans lui, les dernières mises à jour d'une rafale attendaient la miniature suivante (ou l'arrêt du programme)."""
+    global _trailing_flush_timer
+    with _pending_thumb_lock:
+        if _trailing_flush_timer is not None:
+            return
+        t = threading.Timer(max(1.0, delay), _run_trailing_thumb_flush)
+        t.daemon = True
+        _trailing_flush_timer = t
+    t.start()
+
+
+def _run_trailing_thumb_flush():
+    global _trailing_flush_timer
+    with _pending_thumb_lock:
+        _trailing_flush_timer = None
+    try:
+        flush_pending_thumb_updates()
+    except Exception as e:
+        app_logger.info(f"[CACHE] Erreur flush différé miniatures: {e}")
+
 
 def flush_pending_thumb_updates():
-    global _last_thumb_flush
+    global _last_thumb_flush, _last_flush_cost
     with _pending_thumb_lock:
         if not _pending_thumb_updates:
             return
         updates = dict(_pending_thumb_updates)
         _pending_thumb_updates.clear()
         _last_thumb_flush = time.time()
+    _t_flush = time.time()
     try:
         if not os.path.exists(CACHE_FILE):
             return
@@ -11716,6 +11713,7 @@ def flush_pending_thumb_updates():
             with open(tmp_path, 'w', encoding='utf-8') as f:
                 json.dump(cache, f, ensure_ascii=False, separators=(',', ':'))
             _atomic_replace(tmp_path, CACHE_FILE)
+        _last_flush_cost = time.time() - _t_flush
     except Exception as e:
         app_logger.info(f"[CACHE] Erreur flush thumb status: {e}")
 
@@ -11753,11 +11751,11 @@ def pregenerate_thumbnails_on_startup(limit=90):
 
     def _generate_one(item):
         file_path, thumb_path = item
-        for _ in range(3600):   # pause demandée par l'utilisateur : on attend la reprise (jusqu'à 1 h)
+        for _ in range(3600):
             if not _thumb_paused:
                 break
             time.sleep(1)
-        for _ in range(60):   # mémoire presque épuisée : on attend (jusqu'à 2 min) plutôt que de faire planter la machine
+        for _ in range(60):
             if not _low_memory():
                 break
             time.sleep(2)
@@ -11933,7 +11931,7 @@ def _journal_entry_can_undo(row):
         if not row['to_path'] or not os.path.exists(row['to_path']):
             return False
         if row['action'] in ('rename', 'move') and row['from_path'] and os.path.exists(row['from_path']):
-            return False   # l'ancien emplacement est de nouveau occupé
+            return False
         return True
     except Exception:
         return False
@@ -12108,8 +12106,6 @@ def api_generate_thumb_now():
     if not file_path:
         return jsonify({"error": "Chemin requis"}), 400
 
-    # Génération en pause : les demandes automatiques de la grille (cartes visibles à l'écran) ne passent plus en prioritaire.
-    # Seule l'ouverture explicite d'un fichier (visionneuse, fiche…) reste servie.
     if _thumb_paused and data.get('auto') and not force:
         return jsonify({"success": False, "paused": True})
 
@@ -12158,7 +12154,7 @@ def api_regen_thumb_batch():
                 and not file_path.startswith(('//', '\\\\')):
             try:
                 if get_3mf_plate_count(file_path) <= 1 and _extract_3mf_embedded_preview(file_path) is not None:
-                    continue  # aperçu du slicer : indépendant de la couleur choisie
+                    continue
             except Exception:
                 pass
 
@@ -12254,7 +12250,7 @@ def api_update_tag(tag_id):
             conn.execute("UPDATE tags SET name = ? WHERE id = ?", (name, tag_id))
         conn.commit()
         return jsonify({"message": "Mis à jour"}), 200
-    except sqlite3.IntegrityError:      # renommer vers un nom déjà pris = conflit (409), plus une erreur 500
+    except sqlite3.IntegrityError:
         return jsonify({"error": "Existant"}), 409
     except Exception:
         return jsonify({"error": "Erreur"}), 500
@@ -12451,7 +12447,8 @@ def scan_local_folder(folder_path):
             file_path = os.path.join(root, filename)
 
             try:
-                file_size = os.path.getsize(file_path)
+                _st = os.stat(file_path)
+                file_size = _st.st_size
             except Exception:
                 continue
 
@@ -12465,11 +12462,16 @@ def scan_local_folder(folder_path):
                     thumb_filename = _hl_md5(normalized_path.encode()).hexdigest()
                     thumb_path = os.path.join(THUMBNAILS_DIR, thumb_filename + '.webp')
 
-                    thumb_exists = os.path.exists(thumb_path)
+                    try:
+                        thumb_mtime = int(os.stat(thumb_path).st_mtime)
+                        thumb_exists = True
+                    except OSError:
+                        thumb_mtime = 0
+                        thumb_exists = False
                     plate_count = 1
                     if ext == '.3mf':
                         try:
-                            plate_count = get_3mf_plate_count(file_path)
+                            plate_count = _plate_count_memoized(normalized_path, file_size, int(_st.st_mtime), lambda: get_3mf_plate_count(file_path))
                         except Exception:
                             plate_count = 1
                     files.append({
@@ -12479,9 +12481,9 @@ def scan_local_folder(folder_path):
                         'size': file_size,
                         'source': os.path.basename(folder_path),
                         'date_added': datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
-                        'mtime': int(os.path.getmtime(file_path)),
+                        'mtime': int(_st.st_mtime),
                         'has_thumb': thumb_exists,
-                        'thumb_mtime': int(os.path.getmtime(thumb_path)) if thumb_exists else 0,
+                        'thumb_mtime': thumb_mtime,
                         'has_metadata': False,
                         'multi_plate': plate_count > 1,
                         'plate_count': plate_count
@@ -12525,9 +12527,11 @@ def scan_smb_folder_recursive(base_path, current_subdir, kwargs, source_name):
 
                     plate_count = 1
                     if entry.lower().endswith('.3mf'):
+                        def _smb_plates(_fp=full_path):
+                            with smbclient.open_file(_fp, mode='rb', **kwargs) as smb_f:
+                                return get_3mf_plate_count(smb_f)
                         try:
-                            with smbclient.open_file(full_path, mode='rb', **kwargs) as smb_f:
-                                plate_count = get_3mf_plate_count(smb_f)
+                            plate_count = _plate_count_memoized(normalized_path, info.st_size, int(getattr(info, 'st_mtime', 0) or 0), _smb_plates)
                         except Exception:
                             plate_count = 1
 
@@ -12556,37 +12560,6 @@ def scan_smb_folder_recursive(base_path, current_subdir, kwargs, source_name):
             app_logger.info(f"[SMB] Erreur connexion: {e}")
 
     return files
-
-def deduplicate_files_hybrid(files):
-    seen_names = set()
-    candidates = []
-    for f in files:
-        key = (f['name'].lower(), f['extension'].lower())
-        if key not in seen_names:
-            seen_names.add(key)
-            candidates.append(f)
-
-    size_groups = {}
-    for f in candidates:
-        size_groups.setdefault(f.get('size', 0), []).append(f)
-
-    final_unique = []
-    md5_candidates = []
-    for size, group in size_groups.items():
-        if len(group) == 1:
-            final_unique.append(group[0])
-        else:
-            md5_candidates.extend(group)
-
-    if md5_candidates:
-        seen_hashes = {}
-        for f in md5_candidates:
-            md5 = _hl_md5(f.get('path', '').encode()).hexdigest()
-            if md5 not in seen_hashes:
-                seen_hashes[md5] = f
-        final_unique.extend(seen_hashes.values())
-
-    return sorted(final_unique, key=lambda x: x.get('path', ''))
 
 _background_scan_running = threading.Lock()
 
@@ -12771,7 +12744,6 @@ def _do_background_scan(sources_list, user_id, blocking=False):
                     try:
                         smbclient.stat(unc_path, **kwargs)
                     except Exception:
-                        # La connexion a lâché pendant l'analyse : le résultat est partiel, on le jette et on garde l'existant.
                         del all_files[_n_before:]
                         app_logger.warning(f"[SCAN] Source réseau \"{source['name']}\" perdue pendant l'analyse — ignorée pour ce scan")
                         unreachable_sources.append(source['name'])
@@ -12846,13 +12818,18 @@ def _do_background_scan(sources_list, user_id, blocking=False):
         previous_count = 0
         previous_paths = set()
         carried_files = []
+        prev_files = []
+        prev_ts = 0
+        prev_changed_at = 0
         try:
             if os.path.exists(CACHE_FILE):
                 with open(CACHE_FILE, 'r', encoding='utf-8') as f:
-                    prev_files = json.load(f).get('files', [])
+                    _prev_cache = json.load(f)
+                prev_files = _prev_cache.get('files', [])
+                prev_ts = _prev_cache.get('timestamp', 0) or 0
+                prev_changed_at = _prev_cache.get('changed_at') or prev_ts
                 previous_count = len(prev_files)
                 previous_paths = {pf['path'] for pf in prev_files if 'path' in pf}
-                # Source injoignable : ses fichiers (et donc leurs miniatures) restent dans la bibliothèque tels quels.
                 if unreachable_sources:
                     down = set(unreachable_sources)
                     down_roots = tuple(
@@ -12869,6 +12846,13 @@ def _do_background_scan(sources_list, user_id, blocking=False):
             previous_count = 0
             previous_paths = set()
             carried_files = []
+            prev_files = []
+
+        _prev_by_path = {pf['path']: pf for pf in prev_files if isinstance(pf, dict) and 'path' in pf}
+        for f in all_files:
+            _pf = _prev_by_path.get(f['path'])
+            if _pf and _pf.get('date_added'):
+                f['date_added'] = _pf['date_added']
 
         newly_seen_files = [f for f in all_files if f['path'] not in previous_paths]
         if newly_seen_files:
@@ -12892,7 +12876,19 @@ def _do_background_scan(sources_list, user_id, blocking=False):
             try:
                 if carried_files:
                     app_logger.info(f"[SCAN] {len(carried_files)} fichier(s) conservé(s) des sources injoignables ({', '.join(unreachable_sources)})")
-                save_file_cache(all_files + carried_files, sources_list)
+                _new_list = all_files + carried_files
+                _same = (
+                    prev_files and len(_new_list) == len(prev_files)
+                    and get_cache_key(sources_list) == _prev_cache.get('cache_key')
+                    and _prev_cache.get('schema_version') == CACHE_SCHEMA_VERSION
+                    and all(_prev_by_path.get(nf['path']) == nf for nf in _new_list)
+                )
+                if _same and (time.time() - prev_ts) < 3600:
+                    app_logger.info("[SCAN] Aucun changement — cache conservé tel quel")
+                elif _same:
+                    save_file_cache(_new_list, sources_list, changed_at=prev_changed_at)
+                else:
+                    save_file_cache(_new_list, sources_list)
             except Exception as e:
                 app_logger.info(f"[SCAN] Échec sauvegarde cache: {e}")
             missing_count = 0
@@ -13000,7 +12996,6 @@ def _read_cache_for_listing():
     return snap
 
 
-# Tris faits côté serveur pour la grille paginée (1.3.0). Mêmes valeurs que le sélecteur de tri de l'interface.
 def _fold(s):
     s = unicodedata.normalize('NFKD', str(s or '')).casefold()
     return ''.join(ch for ch in s if not unicodedata.combining(ch))
@@ -13036,6 +13031,64 @@ def _listing_sorted(sig, files, spec):
             memo['orders'].clear()
         memo['orders'][spec] = out
     return out
+
+
+def _file_print_columns(conn, user_id, only_path=None):
+    """Par fichier : dates d'envoi et d'impression (historique) et temps, poids, filament lus dans le G-code joint (le plus récent qui en contient). Clés absentes quand l'information n'existe pas."""
+    out = {}
+    try:
+        for r in conn.execute("SELECT file_path, sent_at, result, time_recorded_at, rated_at FROM print_history WHERE user_id = ? AND (? IS NULL OR file_path = ?)", (user_id, only_path, only_path)).fetchall():
+            d = out.setdefault(r['file_path'], {})
+            sent = str(r['sent_at'] or '')
+            if sent and sent > d.get('sent_at', ''):
+                d['sent_at'] = sent
+            if r['result'] == 'success':
+                done = str(r['time_recorded_at'] or r['rated_at'] or sent or '')
+                if done and done > d.get('printed_at', ''):
+                    d['printed_at'] = done
+    except Exception as e:
+        app_logger.info(f"[WARN] Colonnes d'impression (historique): {e}")
+    try:
+        seen = set()
+        for r in conn.execute("SELECT file_path, meta FROM project_gcodes WHERE user_id = ? AND COALESCE(file_path, '') <> '' AND (? IS NULL OR file_path = ?) ORDER BY created_at DESC, id DESC", (user_id, only_path, only_path)).fetchall():
+            if r['file_path'] in seen:
+                continue
+            try:
+                m = json.loads(r['meta'] or '{}')
+            except Exception:
+                continue
+            secs = int(float(m.get('time_s') or 0))
+            grams = float(m.get('weight_g') or 0)
+            fil = str(m.get('material') or m.get('filament') or '').strip()
+            if secs <= 0 and grams <= 0 and not fil:
+                continue
+            seen.add(r['file_path'])
+            d = out.setdefault(r['file_path'], {})
+            if secs > 0:
+                d['gc_time_s'] = secs
+            if grams > 0:
+                d['gc_weight_g'] = round(grams, 1)
+            if fil:
+                d['gc_filament'] = fil[:60]
+    except Exception as e:
+        app_logger.info(f"[WARN] Colonnes d'impression (G-code): {e}")
+    return out
+
+
+@app.route('/api/files/print-columns', methods=['GET'])
+@login_required
+def api_file_print_columns():
+    path = (request.args.get('path') or '').strip()
+    if not path:
+        return jsonify({'error': 'path requis'}), 400
+    conn = get_db()
+    try:
+        cols = _file_print_columns(conn, session['user_id'], path).get(path, {})
+        row = conn.execute("SELECT COUNT(*) AS n FROM print_history WHERE user_id = ? AND file_path = ? AND result = 'success'", (session['user_id'], path)).fetchone()
+        any_row = conn.execute("SELECT COUNT(*) AS n FROM print_history WHERE user_id = ? AND file_path = ?", (session['user_id'], path)).fetchone()
+    finally:
+        conn.close()
+    return jsonify({'columns': cols, 'printed': bool(row['n']), 'sent': bool(any_row['n'])})
 
 
 def _enrich_listing_page(conn, page, cache_data, user_id):
@@ -13080,6 +13133,9 @@ def _enrich_listing_page(conn, page, cache_data, user_id):
         f['print_status'] = 'never' if not rs else ('success' if 'success' in rs else ('failed' if 'failed' in rs else 'printed'))
         if f['print_status'] == 'never' and f.get('multi_plate') and _multiplate_sent_from_parts(f['path'], f.get('plate_count'), results):
             f['print_status'] = 'printed'
+    cols = _file_print_columns(conn, user_id)
+    for f in page:
+        f.update(cols.get(f['path'], {}))
     return page
 
 
@@ -13210,7 +13266,6 @@ def api_get_files():
         sources_list = [dict(s) for s in sources]
         tag_filter = request.args.get('tags', '')
 
-        # Page demandée sans filtre d'étiquette : on n'enrichit que cette page (1.3.0) ; sinon (ou cas irrégulier) chemin classique.
         if request.args.get('limit') is not None and not tag_filter.strip() and os.path.exists(CACHE_FILE):
             _fast = _files_page_fast(sources_list, session['user_id'])
             if _fast is not None:
@@ -13280,7 +13335,6 @@ def api_get_files():
                         app_logger.info(f"[FILES] Échec sauvegarde après revalidation has_thumb: {e}")
 
             if any(('thumb_mtime' not in f and f.get('has_thumb')) for f in cached_files):
-                # une seule lecture du dossier des miniatures au lieu d'un stat() par fichier
                 _thumb_mt = {}
                 try:
                     with os.scandir(THUMBNAILS_DIR) as _it:
@@ -13354,7 +13408,14 @@ def api_get_files():
                 else:
                     f['print_status'] = 'printed'
                 if f['print_status'] == 'never' and f.get('multi_plate') and _multiplate_sent_from_parts(f['path'], f.get('plate_count'), results_by_path):
-                    f['print_status'] = 'printed'    # tous les plateaux séparés dans les projets sont partis au slicer
+                    f['print_status'] = 'printed'
+            conn5 = get_db()
+            try:
+                cols_by_path = _file_print_columns(conn5, session['user_id'])
+            finally:
+                conn5.close()
+            for f in cached_files:
+                f.update(cols_by_path.get(f['path'], {}))
         except Exception as e:
             app_logger.info(f"[WARN] Erreur enrichissement poids/statut: {e}")
 
@@ -13363,17 +13424,13 @@ def api_get_files():
             if required_tags:
                 cached_files = [f for f in cached_files if required_tags.issubset(set(t['name'].lower() for t in f.get('tags', [])))]
 
-        # Les projets BigPrint (dossiers « …_bigprint ») n'apparaissent que sur la page Bibliothèque › BigPrint :
-        # la liste normale les exclut ; `?bigprint=1` ne renvoie qu'eux ; l'en-tête donne leur nombre (affichage du menu).
         def _is_bp(f):
             p = str(f.get('path', ''))
-            if '_bigprint' not in p.lower():      # cas de loin le plus courant : pas d'expression régulière
+            if '_bigprint' not in p.lower():
                 return False
             return any(_BIGPRINT_SEG.search(seg) for seg in p.replace('\\', '/').split('/')[:-1])
         _bp = [f for f in cached_files if _is_bp(f)]
         _out = _bp if request.args.get('bigprint') == '1' else ([f for f in cached_files if not _is_bp(f)] if _bp else cached_files)
-        # Pagination FACULTATIVE (1.2.5) : sans « limit », la réponse reste la liste complète comme avant (l'interface en dépend).
-        # Avec « limit » (1 à 5000) : {files, total, offset, limit} ; « q » filtre sur le nom ou le chemin, « offset » décale.
         if request.args.get('limit') is not None:
             try:
                 _lim = max(1, min(5000, int(request.args.get('limit'))))
@@ -13390,7 +13447,6 @@ def api_get_files():
             resp.headers['Cache-Control'] = 'no-store'
             resp.headers['X-Bigprint-Count'] = str(len(_bp))
             return resp
-        # json.dumps direct : sans tri des clés (inutile) ni échappement ASCII (noms japonais/chinois 3 fois plus légers)
         resp = app.response_class(json.dumps(_out, ensure_ascii=False, separators=(',', ':')), mimetype='application/json')
         resp.headers['X-Bigprint-Count'] = str(len(_bp))
         return resp
@@ -13401,7 +13457,7 @@ def api_get_files():
         traceback.print_exc()
         return jsonify([]), 500
 
-_changes_memo = {}      # (mtime, taille) du cache -> (horodatage, nombre de fichiers)
+_changes_memo = {}
 
 
 @app.route('/api/files/changes', methods=['GET'])
@@ -13413,7 +13469,6 @@ def api_check_changes():
         if os.path.exists(CACHE_FILE):
             for attempt in range(2):
                 try:
-                    # Interrogé en continu par chaque navigateur ouvert : le fichier (plusieurs Mo) n'est relu que s'il a changé.
                     st = os.stat(CACHE_FILE)
                     sig = (st.st_mtime_ns, st.st_size)
                     memo = _changes_memo.get('v')
@@ -13422,7 +13477,7 @@ def api_check_changes():
                     else:
                         with open(CACHE_FILE, 'r', encoding='utf-8') as f:
                             cache_data = json.load(f)
-                        cache_time = cache_data.get('timestamp', 0)
+                        cache_time = cache_data.get('changed_at') or cache_data.get('timestamp', 0)
                         files = cache_data.get('files', [])
                         count = len(files) if isinstance(files, list) else 0
                         _changes_memo['v'] = (sig, cache_time, count)
@@ -13590,8 +13645,6 @@ def require_peer_key(f):
         return f(*args, **kwargs)
     return wrapper
 
-
-# ── instances Stellio distantes (liste, envoi de fichiers, découverte du réseau local) : module séparé `modules/remote_instances.py` (services fournis par `remote_instances.init(globals())`) ──
 
 
 
@@ -13895,7 +13948,6 @@ def api_file_exists():
         return jsonify({"exists": False}), 200
 
 
-# ── Origine du modèle (lien, auteur, licence, notes) et suppression de fichiers : module séparé `modules/file_origin_delete.py` (services fournis par `file_origin_delete.init(globals())`) ──
 from modules import file_origin_delete
 from modules.file_origin_delete import (
     _ORIGIN_LIMITS,
@@ -13908,7 +13960,6 @@ from modules.file_origin_delete import (
     api_set_file_origin,
 )
 
-# ── Corbeille : enregistrement, purge et restauration (cœur utilisé par les suppressions) : module séparé `modules/trash_core.py` (services fournis par `trash_core.init(globals())`) ──
 from modules import trash_core
 from modules.trash_core import (
     _TRASH_KIND_ICONS,
@@ -13924,7 +13975,6 @@ from modules.trash_core import (
     trash_record,
 )
 
-# ── corbeille (liste, restauration, purge) : module séparé `modules/trash_routes.py` (services fournis par `trash_routes.init(globals())`) ──
 from modules import trash_routes
 from modules.trash_routes import (
     _trash_parse_key,
@@ -13968,7 +14018,6 @@ def api_restore_trash_batch_core(batch_id):
                     continue
                 _unc_orig = original_path.startswith('//') or original_path.startswith('\\\\')
                 if _unc_orig:
-                    # partage réseau : écriture avec les identifiants de la source (copie depuis la corbeille locale)
                     _kw = _smb_kwargs_for_path(session['user_id'], original_path)
                     if _kw is None:
                         raise PermissionError("Source réseau introuvable")
@@ -13999,7 +14048,7 @@ def api_restore_trash_batch_core(batch_id):
         try:
             mp = os.path.join(batch_dir, _TRASH_MANIFEST)
             if os.path.isfile(mp):
-                os.remove(mp)   # le lot n'est plus en corbeille (les éventuels fichiers non restaurés restent dans le dossier)
+                os.remove(mp)
             if os.path.isdir(batch_dir) and not os.listdir(batch_dir):
                 os.rmdir(batch_dir)
         except Exception:
@@ -14133,16 +14182,69 @@ def api_find_duplicates():
         return jsonify({"error": "Une erreur interne est survenue lors du traitement de la requête"}), 500
 
 SIMILAR_DUPLICATES_MAX_FILES = 250
+SIMILAR_DUPLICATES_TIME_BUDGET = 25.0
 SIMILAR_DUPLICATES_VOLUME_TOLERANCE = 0.03
 SIMILAR_DUPLICATES_DIM_TOLERANCE = 0.03
+SIMILAR_DUPLICATES_SURFACE_TOLERANCE = 0.05
+
+def _analysis_db_get_many(paths):
+    """Analyses déjà en base pour une liste de chemins, avec une seule connexion. Renvoie ({chemin: métadonnées}, ensemble des chemins dont l'analyse a échoué)."""
+    found, failed = {}, set()
+    conn = get_db()
+    try:
+        for path in paths:
+            stat = _analysis_stat(path)
+            if stat is None:
+                continue
+            try:
+                row = conn.execute("SELECT mtime, size, data, failed FROM file_analysis WHERE path_hash = ?", (_analysis_hash(path),)).fetchone()
+                if not row or abs((row['mtime'] or 0) - stat[0]) > 0.001 or int(row['size'] or 0) != stat[1]:
+                    continue
+                if row['failed']:
+                    failed.add(path)
+                    continue
+                meta = json.loads(row['data'])
+                if meta.get('dimensions') and 'volume_cm3' in meta:
+                    found[path] = meta
+            except Exception:
+                continue
+    finally:
+        conn.close()
+    return found, failed
+
+def _similar_signature(metadata):
+    dims = sorted(float(v) for v in metadata['dimensions'].values())
+    return (float(metadata['volume_cm3'] or 0), dims, float(metadata.get('surface_cm2') or 0))
+
+def _group_similar(items):
+    """Regroupe des éléments {'signature': (volume, dimensions triées, surface)} qui se ressemblent. Tri par volume puis fenêtre glissante : chaque élément n'est comparé qu'aux groupes de volume voisin (avant : tous les groupes, donc un coût quadratique)."""
+    items = sorted((it for it in items if it['signature'][0] > 0), key=lambda it: it['signature'][0])
+    groups = []
+    low = 1 - SIMILAR_DUPLICATES_VOLUME_TOLERANCE
+    for item in items:
+        vol = item['signature'][0]
+        placed = False
+        for group in reversed(groups):
+            if group['ref_signature'][0] < vol * low:
+                break
+            if _geometric_signatures_match(group['ref_signature'], item['signature']):
+                group['items'].append(item)
+                placed = True
+                break
+        if not placed:
+            groups.append({'ref_signature': item['signature'], 'items': [item]})
+    return groups
 
 def _geometric_signatures_match(sig_a, sig_b):
-    vol_a, dims_a = sig_a
-    vol_b, dims_b = sig_b
+    vol_a, dims_a = sig_a[0], sig_a[1]
+    vol_b, dims_b = sig_b[0], sig_b[1]
     if vol_a <= 0 or vol_b <= 0:
         return False
     if abs(vol_a - vol_b) / max(vol_a, vol_b) > SIMILAR_DUPLICATES_VOLUME_TOLERANCE:
         return False
+    if len(sig_a) > 2 and len(sig_b) > 2 and sig_a[2] > 0 and sig_b[2] > 0:
+        if abs(sig_a[2] - sig_b[2]) / max(sig_a[2], sig_b[2]) > SIMILAR_DUPLICATES_SURFACE_TOLERANCE:
+            return False
     for da, db in zip(dims_a, dims_b):
         if max(da, db) <= 0:
             continue
@@ -14177,36 +14279,38 @@ def api_find_similar_duplicates():
         exact_dup_paths = {f['path'] for group in exact_groups.values() if len(group) > 1 for f in group}
         candidates = [f for f in candidates if f['path'] not in exact_dup_paths]
 
-        truncated = False
-        if len(candidates) > SIMILAR_DUPLICATES_MAX_FILES:
-            candidates.sort(key=lambda f: f.get('size', 0), reverse=True)
-            candidates = candidates[:SIMILAR_DUPLICATES_MAX_FILES]
-            truncated = True
-
+        known, failed_paths = _analysis_db_get_many([f['path'] for f in candidates])
         analyzed = []
+        to_analyze = []
         for f in candidates:
-            metadata = get_cached_3d_analysis(f['path'])
-            if not metadata:
-                continue
-            dims = sorted(metadata['dimensions'].values())
-            analyzed.append({
-                'file': f,
-                'signature': (metadata['volume_cm3'], dims),
-                'volume_cm3': metadata['volume_cm3'],
-                'dimensions': metadata['dimensions'],
-                'triangle_count': metadata['triangle_count'],
-            })
+            metadata = known.get(f['path'])
+            if metadata:
+                analyzed.append((f, metadata))
+            elif f['path'] not in failed_paths:
+                to_analyze.append(f)
 
-        groups = []
-        for item in analyzed:
-            placed = False
-            for group in groups:
-                if _geometric_signatures_match(group['ref_signature'], item['signature']):
-                    group['items'].append(item)
-                    placed = True
-                    break
-            if not placed:
-                groups.append({'ref_signature': item['signature'], 'items': [item]})
+        to_analyze.sort(key=lambda f: f.get('size', 0))
+        started = time.time()
+        done_now = 0
+        for f in to_analyze:
+            if done_now >= SIMILAR_DUPLICATES_MAX_FILES or time.time() - started > SIMILAR_DUPLICATES_TIME_BUDGET:
+                break
+            done_now += 1
+            metadata = get_cached_3d_analysis(f['path'])
+            if metadata and metadata.get('dimensions') and 'volume_cm3' in metadata:
+                analyzed.append((f, metadata))
+        pending = max(0, len(to_analyze) - done_now)
+        truncated = pending > 0
+
+        analyzed = [{
+            'file': f,
+            'signature': _similar_signature(metadata),
+            'volume_cm3': metadata['volume_cm3'],
+            'dimensions': metadata['dimensions'],
+            'triangle_count': metadata.get('triangle_count', 0),
+        } for f, metadata in analyzed]
+
+        groups = _group_similar(analyzed)
 
         result_groups = []
         for group in groups:
@@ -14237,6 +14341,7 @@ def api_find_similar_duplicates():
             "analyzed_count": len(analyzed),
             "candidate_count": len(candidates),
             "truncated": truncated,
+            "pending": pending,
         }), 200
 
     except Exception as e:
@@ -14426,7 +14531,6 @@ def api_get_print_history():
         where_sql_all = " AND ".join(where)
         params_all = list(params)
 
-        # Pagination par semaine : ?week=YYYY-MM-DD (lundi de la semaine) -> uniquement les entrées de ces 7 jours
         week_filter = (request.args.get('week') or '').strip()
         if week_filter:
             try:
@@ -14456,7 +14560,7 @@ def api_get_print_history():
                 _monday = (_d - datetime.timedelta(days=_d.weekday())).strftime('%Y-%m-%d')
                 weeks_map[_monday] = weeks_map.get(_monday, 0) + _dr[1]
             weeks = [{"start": k, "count": v} for k, v in sorted(weeks_map.items(), reverse=True)]
-            print_traceability._ensure_tables(conn)   # version du modèle affichée dans chaque ligne d'historique
+            print_traceability._ensure_tables(conn)
             rows = conn.execute(
                 f"""SELECT id, file_path, file_name, file_size, file_ext, slicer, sent_at, source_platform,
                           result, failure_reason, rating_notes, slicer_profile_id, slicer_profile_name, rated_at,
@@ -14569,8 +14673,6 @@ def api_manual_print_history():
     profile_id = str(data.get('slicer_profile_id') or '')[:200]
     profile_name = (data.get('slicer_profile_name') or '').strip()[:200]
     failure_reason = (str(data.get('failure_reason') or '').strip()[:100]) if result == 'failed' else ''
-    # Bobines : une liste par plateau (3MF multi-plateaux) et plusieurs bobines par plateau (multicolore).
-    # L'ancien format « spool » (une seule bobine) reste accepté.
     def _clean_spool(sp):
         if not isinstance(sp, dict):
             return None
@@ -14686,7 +14788,6 @@ def api_print_history_delete_by_file():
         return jsonify({"error": "path requis"}), 400
     norm = path.replace('\\', '/')
     if str(data.get('sent_only') or request.args.get('sent_only') or '') in ('1', 'true', 'True'):
-        # « Non envoyé au slicer » : ne retire que les envois sans résultat noté (les impressions réussies / ratées restent)
         conn = get_db()
         try:
             cur = conn.execute(
@@ -15043,7 +15144,6 @@ def api_browse_folder():
             return jsonify({"success": False, "path": None}), 200
 
     except (ImportError, IndexError, AttributeError) as e:
-        # pas de fenêtre de bureau (édition serveur, navigateur) = fonction indisponible (501), pas une erreur interne
         app_logger.info(f"[BROWSE] Sélecteur de dossier indisponible : {e}")
         return jsonify({"error": "Le sélecteur de dossier n'est disponible que dans l'application de bureau"}), 501
     except Exception as e:
@@ -15470,8 +15570,6 @@ _SLICER_CANDIDATES = {
         'mac': ['OrcaSlicer.app', 'OrcaSlicer*.app'],
         'linux': ['orca-slicer', 'orcaslicer'],
     },
-    # Snapmaker Orca (fork d'OrcaSlicer pour les Snapmaker U1, J1…) : chemins d'installation usuels, non vérifiés sur toutes les versions ;
-    # sous Linux il n'existe qu'en AppImage (recherchée dans les dossiers habituels). À défaut, choisir le logiciel à la main.
     'snapmakerorca': {
         'name': 'Snapmaker Orca',
         'win': (["Snapmaker_Orca/snapmaker-orca.exe", "Snapmaker Orca/snapmaker-orca.exe", "Snapmaker_Orca*/snapmaker-orca.exe",
@@ -15597,7 +15695,6 @@ _SLICER_CANDIDATES = {
         'mac': ['Slic3r.app'],
         'linux': ['slic3r'],
     },
-    # --- Slicers résine : chemins d'installation courants, non vérifiés sur toutes les versions ; à défaut, choisir le logiciel à la main
     'chitubox': {
         'name': 'CHITUBOX',
         'win': (["CHITUBOX*/CHITUBOX*.exe", "CHITUBOX/CHITUBOX*.exe", "CBD Tech/CHITUBOX*/CHITUBOX*.exe", "CHITUBOX Basic*/CHITUBOX*.exe"],
@@ -15657,7 +15754,7 @@ def locate_slicer_by_id(slicer_id):
             path = shutil.which(bin_name)
             if path:
                 return path
-        for pattern in entry.get('appimage', []):   # AppImage : pas dans le PATH, on regarde les dossiers où on les range d'habitude
+        for pattern in entry.get('appimage', []):
             for d in ('~/Applications', '~/.local/bin', '~/bin', '~/Downloads', '~/Téléchargements', '~/Desktop', '~/Bureau', '~/AppImages', '/opt', '/opt/appimages', '~'):
                 try:
                     hits = sorted(glob.glob(os.path.join(os.path.expanduser(d), pattern)))
@@ -16069,10 +16166,8 @@ def process_slice_estimate_queue():
                 else:
                     stl_for_slicer = file_path
 
-                # Le tranchage silencieux n'est garanti que pour STL/3MF/OBJ : STEP, PLY et AMF passent par un STL temporaire
                 stl_for_slicer = _prepare_model_for_slicer(stl_for_slicer, '', '', force=True) or stl_for_slicer
 
-                # Taille demandée ≠ 100 % : le slicer tranche une copie mise à l'échelle (STL temporaire)
                 scale_pct = _clean_scale_pct(task.get('scale'))
                 if scale_pct != 100:
                     src_for_scale = file_path if not is_virtual_archive_path(file_path) else stl_for_slicer
@@ -16205,7 +16300,7 @@ def _attached_gcode_estimate(file_path, profile_id, scale):
     secs = int(est['time_seconds'])
     h, m = secs // 3600, (secs % 3600) // 60
     return {'status': 'done', 'data': {'weight_g': est['weight_g'], 'time_seconds': secs,
-            'time_formatted': f"{h}h {m}min" if h > 0 else f"{m}min",     # sinon l'écran affichait la durée de la géométrie
+            'time_formatted': f"{h}h {m}min" if h > 0 else f"{m}min",
             'material': est.get('material', ''), 'slicer_name': 'G-code · ' + est['name'], 'source': 'gcode'}}
 
 @app.route('/api/slicer/pre-slice-estimate', methods=['POST'])
@@ -16299,7 +16394,6 @@ def _resolve_slicer_family(slicer_path, slicer_name):
            or _SLICER_FAMILY_BY_FILENAME.get((slicer_name or '').lower()))
     if fam:
         return fam
-    # Linux / macOS / AppImage : « snapmaker-orca », « Snapmaker_Orca_Linux_V2.3.1.AppImage », « orca-slicer »… sans « .exe »
     stem = re.sub(r'\.(exe|appimage)$', '', basename)
     fam = _SLICER_FAMILY_BY_FILENAME.get(stem + '.exe')
     if not fam:
@@ -16309,7 +16403,6 @@ def _resolve_slicer_family(slicer_path, slicer_name):
     return fam
 
 
-# Snapmaker Orca lit les profils OrcaSlicer (même format, même options de ligne de commande) : ceux importés comme « orcaslicer » lui conviennent aussi.
 _SLICER_FAMILY_ACCEPTS = {'snapmakerorca': ('orcaslicer',)}
 
 
@@ -16455,7 +16548,6 @@ def _resolve_slicer_profile_paths(slicer_family, printer_id, material_type=None,
     return settings_paths, filament_paths, matched_ids
 
 
-# Slicers dédiés à la résine ; Lychee lit aussi les formats résine. Utilisés pour les imprimantes résine sans slicer choisi.
 RESIN_SLICER_IDS = ('chitubox', 'chituboxpro', 'photonworkshop', 'preform', 'voxeldance', 'lycheeslicer')
 RESIN_PRINTER_TYPES = ('formlabs', 'anycubic_photon', 'chitu_sdcp')
 
@@ -16542,7 +16634,6 @@ def api_send_to_slicer():
     data = request.json
     file_path = data.get('file_path', '')
     is_smb_file = file_path.startswith('//') or file_path.startswith('\\\\')
-    # Édition serveur : pas de slicer sur la machine, le fichier est ouvert dans le slicer du PC de l'utilisateur
     pc_mode = IS_SERVER_EDITION
     if not file_path or (not os.path.exists(file_path) and not (pc_mode and is_smb_file)):
         return jsonify({"error": "Fichier non trouvé"}), 404
@@ -16647,7 +16738,7 @@ def api_send_to_slicer():
                 filament_paths = _filament_profiles_with_colour(filament_paths, slicer_family, _spool_colour)
                 applied_profile_ids = matched_ids
                 if process_profile_id and process_profile_id in matched_ids and not data.get('slicer_profile_id'):
-                    data['slicer_profile_id'] = process_profile_id   # journalisé dans l'historique d'impression
+                    data['slicer_profile_id'] = process_profile_id
                 if slicer_family in _SLICER_LOAD_SETTINGS_FAMILIES:
                     if settings_paths:
                         cmd += ['--load-settings', ';'.join(settings_paths)]
@@ -16721,7 +16812,7 @@ def api_send_to_slicer():
                  fil['source_type'], fil['source_id'], fil['snapshot'])
             )
             history_id = cur.lastrowid
-            print_traceability.record(conn, session['user_id'], history_id, norm, file_path)   # version du modèle
+            print_traceability.record(conn, session['user_id'], history_id, norm, file_path)
             conn.commit()
             conn.close()
         except Exception as log_err:
@@ -16856,7 +16947,7 @@ def api_pick_folder():
             return jsonify({"error": "Annulé"}), 400
 
     except (ImportError, IndexError, AttributeError) as e:
-        app_logger.info(f"[PICKER] Sélecteur indisponible : {e}")      # pas de fenêtre de bureau = 501, sans détail technique
+        app_logger.info(f"[PICKER] Sélecteur indisponible : {e}")
         return jsonify({"error": "Le sélecteur n'est disponible que dans l'application de bureau"}), 501
     except Exception as e:
         app_logger.error(f"[PICKER] Erreur: {e}")
@@ -16880,7 +16971,7 @@ def api_pick_file():
             return jsonify({"error": "Annulé"}), 400
 
     except (ImportError, IndexError, AttributeError) as e:
-        app_logger.info(f"[PICKER] Sélecteur indisponible : {e}")      # pas de fenêtre de bureau = 501, sans détail technique
+        app_logger.info(f"[PICKER] Sélecteur indisponible : {e}")
         return jsonify({"error": "Le sélecteur n'est disponible que dans l'application de bureau"}), 501
     except Exception as e:
         app_logger.error(f"[PICKER] Erreur: {e}")
@@ -17360,7 +17451,6 @@ def nexprint_get_model_files(model_id, auth_token, profile_hint=None):
         if detail is None:
             raise last_auth_err or NexprintError("Session Nexprint refusée.", 401)
 
-        # Entrées à télécharger : (nom, fileId, bizId, taille, url_directe)
         profiles = [p for p in (detail.get('settingInfoList') or []) if isinstance(p, dict)]
         if profiles:
             app_logger.info(
@@ -17481,7 +17571,6 @@ def makerworld_get_model_files(model_id, bearer_token=None, profile_id=None, pre
         "User-Agent": "BambuStudio/01.09.00.00",
         "Accept": "application/json",
         "Referer": f"https://makerworld.com/en/models/{model_id}",
-        # en-têtes envoyés par Bambu Studio : sans eux, l'API peut répondre 200 mais sans lien de téléchargement
         "X-BBL-Client-Type": "slicer",
         "X-BBL-Client-Name": "BambuStudio",
         "X-BBL-Client-Version": "01.09.00.00",
@@ -17500,7 +17589,6 @@ def makerworld_get_model_files(model_id, bearer_token=None, profile_id=None, pre
         )
         app_logger.info(f"[MakerWorld] design/{model_id} status={r.status_code}")
         if r.status_code in (401, 403) and bearer_token:
-            # Jeton périmé : la fiche d'un modèle public reste lisible sans session, on retente sans jeton
             diag['auth_rejected'] = r.status_code
             app_logger.warning(f"[MakerWorld] design/{model_id} refusé avec le jeton ({r.status_code}), nouvel essai sans jeton")
             _h_anon = {k: v for k, v in headers.items() if k != "Authorization"}
@@ -17543,7 +17631,7 @@ def makerworld_get_model_files(model_id, bearer_token=None, profile_id=None, pre
                 if not _pid:
                     continue
                 _t = _inst.get('title') or _inst.get('titleTranslated') or _inst.get('name') or ''
-                _nm = re.sub(r'[<>:"/\\|?*]', '_', design_title) + (f"_{_n}" if len(instances) > 1 else '') + '.3mf'     # nom sous lequel le fichier serait enregistré (extension probable)
+                _nm = re.sub(r'[<>:"/\\|?*]', '_', design_title) + (f"_{_n}" if len(instances) > 1 else '') + '.3mf'
                 out.append({"id": _pid, "n": _n, "title": re.sub(r'\s+', ' ', str(_t)).strip()[:120], "name": _nm})
             return out
 
@@ -17568,7 +17656,7 @@ def makerworld_get_model_files(model_id, bearer_token=None, profile_id=None, pre
 
             pname = design_title
             if len(target_instances) > 1 or (profile_ids and len(instances) > 1):
-                inst_idx = instances.index(inst) + 1 if inst in instances else target_instances.index(inst) + 1     # numéro du profil sur la page, même si l'on n'en prend qu'une partie
+                inst_idx = instances.index(inst) + 1 if inst in instances else target_instances.index(inst) + 1
                 pname = f"{design_title}_{inst_idx}"
 
             app_logger.info(f"[MakerWorld] Instance id={pid_fallback} profileId={pid_primary} → '{pname}'")
@@ -17615,7 +17703,6 @@ def makerworld_get_model_files(model_id, bearer_token=None, profile_id=None, pre
                         _pmsg = str(_dd.get('message') or _dd.get('error') or '')[:160]
                         app_logger.warning(f"[MakerWorld] iot-service sans lien : code={_dd.get('code')!r} message={_pmsg!r} status={_dd.get('status')!r} filename={_dd.get('filename')!r} url_vide={_dd.get('url')!r}")
                         diag['profile_msg'] = (f"code {_dd.get('code')} : {_pmsg}" if (_dd.get('code') or _pmsg) else "réponse sans lien")
-                        # repli : point d'accès « instance » utilisé par le site MakerWorld (renvoie {name, url})
                         for _inst_id in [x for x in dict.fromkeys([pid_fallback, pid_primary]) if x]:
                             try:
                                 r_f = requests.get(f"{MAKERWORLD_API}/v1/design-service/instance/{_inst_id}/f3mf",
@@ -17778,11 +17865,6 @@ def makerworld_disconnect():
         conn.close()
     return jsonify({"message": "Compte MakerWorld supprimé"}), 200
 
-# --- Creality Cloud / Snapmaker Space ---
-# Ces deux sites n'ont pas d'API publique documentée : Stellio lit la page du modèle (avec le cookie de
-# session optionnel de l'utilisateur) et en extrait les liens directs vers les fichiers 3D. Si le site charge
-# ses fichiers via une API privée après coup, rien n'est trouvé : le journal « [Creality Cloud] » /
-# « [Snapmaker Space] » indique alors les chemins d'API repérés dans la page, pour brancher l'appel exact.
 _MODEL_PAGE_FILE_EXTS = ('stl', '3mf', 'obj', 'step', 'stp', 'amf', 'zip', 'rar', '7z', 'gcode')
 _MODEL_PAGE_FILE_RE = re.compile(
     r'https?://[^\s"\'<>\\]+?\.(?:' + '|'.join(_MODEL_PAGE_FILE_EXTS) + r')(?![A-Za-z0-9_]|\.[A-Za-z0-9])(?:\?[^\s"\'<>\\]*)?',
@@ -17873,10 +17955,6 @@ def model_page_get_files(page_url, label, cookie):
     return files
 
 
-# --- Creality Cloud : API de téléchargement 3MF ---
-# Le bouton « Télécharger 3MF » du site appelle POST /api/cxy/v3/model/3mfDownload avec {"id": <profileId>}
-# et reçoit une URL signée temporaire. Les en-têtes d'authentification reprennent les cookies de session
-# (model_token / model_user_id).
 CREALITY_3MF_API = "https://www.crealitycloud.com/api/cxy/v3/model/3mfDownload"
 
 
@@ -17902,7 +17980,6 @@ def crealitycloud_get_model_files(page_url, cookie):
     parsed = urlparse(page_url)
     profile_id = (parse_qs(parsed.query).get('profileId') or [None])[0]
     if not profile_id:
-        # Repli : cherche l'identifiant du profil affiché dans la page
         try:
             r0 = requests.get(page_url, headers={"User-Agent": _MODEL_PAGE_UA, "Cookie": ck_header}, timeout=30)
             m = re.search(r'profileId["\']?\s*[:=]\s*["\']?([0-9a-f]{24})', (r0.text or '').replace('\\"', '"'))
@@ -17959,9 +18036,6 @@ def crealitycloud_get_model_files(page_url, cookie):
     return [{'name': name, 'url': url, 'size': 0}]
 
 
-# --- Snapmaker Space : API de téléchargement ---
-# GET https://api-models.snapmaker.com/api/model/download/<id> avec « Authorization: Bearer <JWT> » renvoie
-# les fichiers du modèle (modelFiles) et ceux de chaque profil d'impression (printProfiles), avec des URL signées.
 SNAPMAKER_DOWNLOAD_API = "https://api-models.snapmaker.com/api/model/download/{model_id}"
 
 
@@ -18014,7 +18088,7 @@ def snapmaker_get_model_files(page_url, stored):
     profiles = [p for p in (data.get('printProfiles') or []) if isinstance(p, dict) and p.get('downloadUrl')]
     if profile_id:
         chosen = [p for p in profiles if str(p.get('profileId')) == profile_id]
-        profiles = chosen or profiles   # profil introuvable : on prend tous les profils
+        profiles = chosen or profiles
     for p in profiles:
         key = p['downloadUrl'].split('?')[0]
         if key in seen:
@@ -18099,6 +18173,8 @@ def _download_model_page_platform(download_id, url, save_dir, label, account_pla
                             base_pct = int(idx * 100 / total_files)
                             file_pct = int(downloaded_bytes * 100 / total_bytes / total_files) if total_bytes else 0
                             active_downloads[download_id]['percentage'] = base_pct + file_pct
+                            active_downloads[download_id]['current'] = downloaded_bytes
+                            active_downloads[download_id]['total'] = total_bytes
             file_ok = download_id not in cancelled_downloads and os.path.getsize(dest_path) > 0
         except Exception as file_err:
             app_logger.warning(f"[Download][{label}] Échec sur {fname_item}: {file_err}")
@@ -18317,7 +18393,7 @@ def api_download_preview():
     if model_id:
         token = _makerworld_token_for_user()
         if not token:
-            return jsonify({"choices": []})             # le téléchargement donnera lui-même le message « compte non configuré »
+            return jsonify({"choices": []})
         try:
             choices = makerworld_get_model_files(model_id, token, list_only=True, diag={})
         except Exception as err:
@@ -18325,7 +18401,7 @@ def api_download_preview():
             choices = []
         if not isinstance(choices, list) or not choices:
             return jsonify({"choices": []})
-        if profile_in_url:                              # profil déjà visé : un seul fichier, nommé d'après le titre sans numéro
+        if profile_in_url:
             one = [c for c in choices if c['id'] == str(profile_in_url)]
             if not one:
                 return jsonify({"choices": []})
@@ -18335,7 +18411,7 @@ def api_download_preview():
             return jsonify({"choices": [c], "param": "profile_ids"} if c['exists'] else {"choices": []})
         for n, c in enumerate(choices):
             c['exists'] = _dl_file_name(c.get('name')) in existing
-            c['checked'] = (n == 0 and not c['exists'])  # profils : un seul coché par défaut (ce sont des variantes de la même pièce)
+            c['checked'] = (n == 0 and not c['exists'])
         if len(choices) < 2 and not any(c['exists'] for c in choices):
             return jsonify({"choices": []})
         return jsonify({"choices": choices, "param": "profile_ids"})
@@ -18383,7 +18459,6 @@ def api_download_file():
         except Exception:
             pass
 
-    # Sous-dossier de destination (relatif à la source, ex. dossier créé depuis le popup)
     sub_rel = (data.get('target_subfolder') or '').replace('\\', '/').strip('/')
     if save_dir and sub_rel:
         parts = [p for p in sub_rel.split('/') if p]
@@ -18467,7 +18542,7 @@ def api_download_file():
                 results = []
                 for idx, (fname_item, dl_url) in enumerate(download_files_list):
                     fname_item = re.sub(r'[<>:"/\\|?*]', '_', fname_item)
-                    dest_path = _unique_file_path(save_dir, *os.path.splitext(fname_item))      # jamais d'écrasement : nom libre (_2, _3…)
+                    dest_path = _unique_file_path(save_dir, *os.path.splitext(fname_item))
                     fname_item = os.path.basename(dest_path)
                     active_downloads[download_id]['filename'] = fname_item
                     currently_downloading_paths.add(dest_path.replace('\\', '/'))
@@ -18488,6 +18563,8 @@ def api_download_file():
                                         base_pct = int(idx * 100 / total_files)
                                         file_pct = int(downloaded_bytes * 100 / total_bytes / total_files) if total_bytes else 0
                                         active_downloads[download_id]['percentage'] = base_pct + file_pct
+                                        active_downloads[download_id]['current'] = downloaded_bytes
+                                        active_downloads[download_id]['total'] = total_bytes
                         file_ok = download_id not in cancelled_downloads
                     except Exception as file_err:
                         app_logger.warning(f"[Download][Thingiverse] Échec sur {fname_item}: {file_err}")
@@ -18559,7 +18636,7 @@ def api_download_file():
                         continue
 
                     fname_item = re.sub(r'[<>:"/\\|?*]', '_', pf['name']) or f"printables_{model_id}_{idx}.stl"
-                    dest_path = _unique_file_path(save_dir, *os.path.splitext(fname_item))      # jamais d'écrasement : nom libre (_2, _3…)
+                    dest_path = _unique_file_path(save_dir, *os.path.splitext(fname_item))
                     fname_item = os.path.basename(dest_path)
                     active_downloads[download_id]['filename'] = fname_item
                     currently_downloading_paths.add(dest_path.replace('\\', '/'))
@@ -18580,6 +18657,8 @@ def api_download_file():
                                         base_pct = int(idx * 100 / total_files)
                                         file_pct = int(downloaded_bytes * 100 / total_bytes / total_files) if total_bytes else 0
                                         active_downloads[download_id]['percentage'] = base_pct + file_pct
+                                        active_downloads[download_id]['current'] = downloaded_bytes
+                                        active_downloads[download_id]['total'] = total_bytes
                         file_ok = download_id not in cancelled_downloads
                     except Exception as file_err:
                         app_logger.warning(f"[Download][Printables] Échec sur {fname_item}: {file_err}")
@@ -18678,7 +18757,7 @@ def api_download_file():
             results = []
             for idx, nf in enumerate(nx_files):
                 fname_item = re.sub(r'[<>:"/\\|?*]', '_', nf['name']) or f"nexprint_{model_id}_{idx}.3mf"
-                dest_path = _unique_file_path(save_dir, *os.path.splitext(fname_item))      # jamais d'écrasement : nom libre (_2, _3…)
+                dest_path = _unique_file_path(save_dir, *os.path.splitext(fname_item))
                 fname_item = os.path.basename(dest_path)
                 active_downloads[download_id]['filename'] = fname_item
                 currently_downloading_paths.add(dest_path.replace('\\', '/'))
@@ -18699,6 +18778,8 @@ def api_download_file():
                                     base_pct = int(idx * 100 / total_files)
                                     file_pct = int(downloaded_bytes * 100 / total_bytes / total_files) if total_bytes else 0
                                     active_downloads[download_id]['percentage'] = base_pct + file_pct
+                                    active_downloads[download_id]['current'] = downloaded_bytes
+                                    active_downloads[download_id]['total'] = total_bytes
                     file_ok = download_id not in cancelled_downloads and os.path.getsize(dest_path) > 0
                 except Exception as file_err:
                     app_logger.warning(f"[Download][Nexprint] Échec sur {fname_item}: {file_err}")
@@ -18815,7 +18896,7 @@ def api_download_file():
                     continue
 
                 fname_item = re.sub(r'[<>:"/\\|?*]', '_', mf['name']) or f"makerworld_{model_id}_{idx}.3mf"
-                dest_path = _unique_file_path(save_dir, *os.path.splitext(fname_item))      # jamais d'écrasement : nom libre (_2, _3…)
+                dest_path = _unique_file_path(save_dir, *os.path.splitext(fname_item))
                 fname_item = os.path.basename(dest_path)
                 active_downloads[download_id]['filename'] = fname_item
                 currently_downloading_paths.add(dest_path.replace('\\', '/'))
@@ -18836,6 +18917,8 @@ def api_download_file():
                                 base_pct = int(idx * 100 / total_files)
                                 file_pct = int(downloaded_bytes * 100 / total_bytes / total_files) if total_bytes else 0
                                 active_downloads[download_id]['percentage'] = base_pct + file_pct
+                                active_downloads[download_id]['current'] = downloaded_bytes
+                                active_downloads[download_id]['total'] = total_bytes
 
                     if fname_item.lower().endswith('.zip') and zipfile.is_zipfile(dest_path):
                         app_logger.info(f"[MakerWorld] ZIP détecté, extraction des fichiers 3D...")
@@ -18956,7 +19039,7 @@ def api_download_file():
                 fname = os.path.basename(urlparse(r.url).path) or f'thingiverse_{thing_id if "thingiverse" in url else "model"}.zip'
 
             fname = re.sub(r'[<>:"/\\|?*]', '_', fname) or 'fichier_3d.stl'
-            dest_path = _unique_file_path(save_dir, *os.path.splitext(fname))      # jamais d'écrasement : nom libre (_2, _3…)
+            dest_path = _unique_file_path(save_dir, *os.path.splitext(fname))
             fname = os.path.basename(dest_path)
 
             total = int(r.headers.get('Content-Length', 0))
@@ -19163,7 +19246,6 @@ def _follow_model_notes(old_path, new_path):
         conn = get_db()
         try:
             for o in olds:
-                # le client envoie ses chemins avec des barres obliques : c'est la forme stockée pour la nouvelle note
                 target = slash(new_path)
                 for r in conn.execute("SELECT user_id, body, updated FROM model_notes WHERE file_path = ?", (o,)).fetchall():
                     conn.execute("INSERT OR REPLACE INTO model_notes (user_id, file_path, body, updated) VALUES (?, ?, ?, ?)", (r['user_id'], target, r['body'], r['updated']))
@@ -19507,7 +19589,7 @@ def _toast_worker():
             _send_native_notification_now(title, message)
         except Exception as e:
             app_logger.debug(f"[Notif] Worker toast: {e}")
-        time.sleep(1.0)   # espace les toasts : pas de salve de 20 notifications d'un coup
+        time.sleep(1.0)
 
 
 def _send_native_notification(title, message):
@@ -19570,7 +19652,6 @@ def _server_t(key, default):
     return data.get(key) or default
 
 
-# ── webhooks sortants (modules/webhooks.py) — passerelles tolérantes appelées par les autres modules ──
 def _webhook_emit(event, data=None, user_id=None):
     """Met un évènement en file pour les webhooks abonnés (plugin intégré « Webhooks », s'il est activé) et pour les plugins ; ne lève jamais
     (un webhook en panne ne doit pas gêner une impression)."""
@@ -19585,7 +19666,7 @@ def _webhook_emit(event, data=None, user_id=None):
         except Exception:
             pass
     try:
-        from modules import plugins as _pl       # les plugins reçoivent les mêmes évènements
+        from modules import plugins as _pl
         n += _pl.dispatch(event, data, user_id)
     except Exception:
         pass
@@ -19603,7 +19684,6 @@ def _webhook_active():
         return False
 
 
-# ── notifications push (ntfy, Telegram, Discord, webhook) : plugin intégré « push-notify » (bundled_plugins/), appelé par la passerelle ci-dessous ──
 def _push_notify_async(notif_type, title, message):
     """Passerelle vers le plugin intégré « Notifications push » : sans effet s'il n'est pas activé (jamais d'erreur pour l'appelant)."""
     _pn = _hosted('push_notify')
@@ -19617,7 +19697,7 @@ def _push_wanted():
     return bool(_pn and (load_settings() or {}).get('push_enabled') and _pn._server_ok())
 
 
-from modules import print_events   # surveillance des imprimantes (évènements print.finished / print.failed / hors ligne) : reste dans le cœur
+from modules import print_events
 
 
 
@@ -19626,13 +19706,11 @@ _NOTIF_CONTENT_DEDUP_SECONDS = 300
 
 
 def _normalize_dedup_key(key):
-    # Retire un éventuel suffixe de date (_AAAA-MM-JJ) : le sujet seul identifie la notification.
     key = (key or '').strip()
     return re.sub(r'_\d{4}-\d{2}-\d{2}$', '', key) or None
 
 
 def _dedupe_notifications_once():
-    # Nettoyage unique : fusionne les doublons « même sujet, dates différentes » déjà en base.
     try:
         conn = get_db()
         try:
@@ -19675,8 +19753,6 @@ def api_create_notification():
         conn = get_db()
         try:
             if dedup_key:
-                # Même sujet = une seule notification, quelle que soit sa date (y compris
-                # les anciennes lignes dont la clé se terminait par la date du jour).
                 existing = conn.execute(
                     "SELECT id, message FROM notifications WHERE user_id = ? AND "
                     "(dedup_key = ? OR dedup_key GLOB ?) ORDER BY id DESC LIMIT 1",
@@ -19752,7 +19828,7 @@ def _notif_source(ntype, dedup_key):
     '@license' et '@digest' sont traduits par l'interface."""
     k = (dedup_key or '')
     low = k.lower()
-    for tag, label in (('_spoolman_', 'Spoolman'), ('_tigertag_', 'TigerTag')):     # low_stock_<source>_<id>, drying_due_<source>_<id>
+    for tag, label in (('_spoolman_', 'Spoolman'), ('_tigertag_', 'TigerTag')):
         if tag in low:
             return label
     if low.startswith('obico'):
@@ -19961,7 +20037,6 @@ def api_get_project(project_id):
         d = dict(f)
         fp = d['file_path']
         if _is_hidden_plate_path(fp):
-            # plateau séparé : absent de la bibliothèque, ses infos viennent donc d'ici
             real = fp.replace('/', '\\') if os.name == 'nt' else fp
             d['hidden'] = True
             d['name'] = os.path.basename(fp)
@@ -20104,7 +20179,7 @@ def api_add_project_files(project_id):
         for i, (file_path, qty) in enumerate(_expand_project_file_items(data.get('files', []), session['user_id'])):
             conn.execute(
                 "INSERT INTO project_files (project_id, file_path, quantity_needed, position) VALUES (?, ?, ?, ?) "
-                "ON CONFLICT(project_id, file_path) DO UPDATE SET quantity_needed = quantity_needed + excluded.quantity_needed",   # même pièce ajoutée à nouveau : quantité cumulée
+                "ON CONFLICT(project_id, file_path) DO UPDATE SET quantity_needed = quantity_needed + excluded.quantity_needed",
                 (project_id, file_path, qty, max_pos + 1 + i)
             )
             added += 1
@@ -20157,7 +20232,6 @@ def api_update_project_file(project_id):
     finally:
         conn.close()
 
-# ── Archive G-code d'un projet : module séparé `modules/gcode_archive.py` (services fournis par `gcode_archive.init(globals())`) ──
 from modules import gcode_archive
 from modules.gcode_archive import (
     GCODE_ARCHIVE_EXTS,
@@ -20181,14 +20255,6 @@ from modules.gcode_archive import (
     api_remove_project_file,
 )
 
-# ═══════════════════════════════════════════════════════════════════════════
-#  Mes likes / Mes créations : modèles des comptes externes
-#  MakerWorld et Thingiverse : endpoints connus. Creality Cloud, Snapmaker Space et Nexprint : endpoints NON documentés,
-#  plusieurs variantes sont essayées (la première qui répond est retenue) et CHAQUE requête est journalisée
-#  ([Comptes] … dans les logs + rapport Paramètres → Diagnostic) pour pouvoir corriger les adresses d'après les vrais retours.
-#  Les listes sont mises en cache en base (miniature, créateur, lien) puis rafraîchies en arrière-plan.
-#  Une plateforme n'apparaît dans l'interface que si son compte est connecté ET qu'elle a au moins un modèle.
-# ═══════════════════════════════════════════════════════════════════════════
 ACCT_MODELS_KINDS = ('likes', 'creations')
 _acct_blank_resynced = set()
 ACCT_MODELS_MAX_ITEMS = 600
@@ -20197,9 +20263,9 @@ ACCT_MODELS_AUTO_SYNC_SECONDS = 6 * 3600
 ACCT_MODELS_EXPERIMENTAL_RETRY_SECONDS = 24 * 3600
 ACCT_MODELS_MIN_SYNC_GAP = 30
 _acct_models_lock = threading.Lock()
-_acct_models_running = set()   # (user_id, platform)
+_acct_models_running = set()
 _acct_probe_log = collections.deque(maxlen=500)
-_acct_endpoint_memo = {}       # (platform, kind) -> libellé du dernier endpoint qui a fonctionné
+_acct_endpoint_memo = {}
 
 
 def _acct_redact(text):
@@ -20272,7 +20338,7 @@ def _acct_extract_list(js):
 
 
 _ACCT_ID_KEYS = ('id', 'modelId', 'model_id', 'designId', 'bizId', 'modelID', 'groupId')
-_ACCT_TITLE_KEYS = ('name', 'title', 'modelName', 'modelTitle', 'model_name', 'designTitle', 'groupName')   # groupName : Creality Cloud
+_ACCT_TITLE_KEYS = ('name', 'title', 'modelName', 'modelTitle', 'model_name', 'designTitle', 'groupName')
 
 
 def _acct_deep_items(js, depth=0):
@@ -20370,7 +20436,7 @@ def _acct_norm_generic(it, url_builder):
         thumb = _acct_first(thumb, ('url', 'src', 'path'))
     if isinstance(thumb, list):
         thumb = (thumb[0].get('url') if thumb and isinstance(thumb[0], dict) else (thumb[0] if thumb else ''))
-    if not thumb:   # Creality Cloud : covers / appCovers / editCovers (liste d'images, objets ou simples adresses)
+    if not thumb:
         for _ck in ('covers', 'appCovers', 'editCovers', 'coverList', 'images'):
             _cv = d.get(_ck)
             if isinstance(_cv, dict):
@@ -20469,7 +20535,6 @@ def _acct_cands(label_prefix, paths, **kw):
     return [{'label': f"{label_prefix}{p}", 'path': p, **kw} for p in paths]
 
 
-# ── Plateformes de comptes (Thingiverse, MakerWorld, Creality Cloud, Printables, Nexprint, Snapmaker) : likes et créations : module séparé `modules/account_platforms.py` (services fournis par `account_platforms.init(globals())`) ──
 from modules import account_platforms
 from modules.account_platforms import (
     ACCT_MODELS_AUTO_DAILY_SECONDS,
@@ -20510,8 +20575,7 @@ from modules.account_platforms import (
     api_account_models_sync,
 )
 
-# ── Lecture d'un maillage pour conversion / contrôle d'intégrité : service du cœur (le plugin « outils de fichiers » et le contrôle d'intégrité s'en servent) ──
-CONVERT_SUPPORTED_FORMATS = ('stl', '3mf', 'obj')   # formats relus par le contrôle d'intégrité (rapides à charger)
+CONVERT_SUPPORTED_FORMATS = ('stl', '3mf', 'obj')
 
 CONVERT_SOURCE_FORMATS = ('stl', '3mf', 'obj', 'ply', 'amf', 'step', 'stp')
 
@@ -20538,7 +20602,6 @@ def _load_mesh_for_conversion(file_path):
 
     return mesh
 
-# ── Vérification d'intégrité des fichiers (état, progression, annulation) : module séparé `modules/integrity_check.py` (services fournis par `integrity_check.init(globals())`) ──
 from modules import integrity_check
 from modules.integrity_check import (
     INTEGRITY_CHECKSUM_MAX_MB,
@@ -20556,7 +20619,6 @@ from modules.integrity_check import (
     integrity_check_lock,
 )
 
-# ── Sauvegarde : export, import, restauration, planification automatique (helpers) : module séparé `modules/backup_restore.py` (services fournis par `backup_restore.init(globals())`) ──
 from modules import backup_restore
 from modules.backup_restore import (
     AUTO_BACKUP_DEFAULTS,
@@ -20591,7 +20653,6 @@ from modules.backup_restore import (
     run_auto_backup,
 )
 
-# ── sauvegarde automatique : routes de configuration, liste, restauration : module séparé `modules/auto_backup_routes.py` (services fournis par `auto_backup_routes.init(globals())`) ──
 from modules import auto_backup_routes
 from modules.auto_backup_routes import (
     api_auto_backup_delete,
@@ -20731,7 +20792,7 @@ def api_feedback_config():
 def api_system_modules():
     """État des modules Python requis (contrôle au lancement, y compris après une mise à jour)."""
     missing = []
-    for r in (_MODULES_REPORT or []):
+    for r in (_modules_report_get() or []):
         if not r.get('installed'):
             missing.append({'module': r.get('pip'), 'feature': _MODULE_FEATURES.get(r.get('pip')), 'reason': r.get('reason')})
     return jsonify({'version': CURRENT_VERSION, 'frozen': bool(getattr(sys, 'frozen', False)),
@@ -20740,7 +20801,6 @@ def api_system_modules():
                     'still_missing': _MODULES_STARTUP_REPORT['still_missing']}), 200
 
 
-# ── suggestions et signalements envoyés comme issues GitHub : module séparé `modules/feedback.py` (services fournis par `feedback.init(globals())`) ──
 from modules import feedback
 from modules.feedback import (
     api_feedback_close,
@@ -20879,7 +20939,7 @@ def _collect_diagnostic_info():
     except Exception as e:
         info['stellio_db_error'] = str(e)
 
-    info['printers'] = _printers_tech_summary()     # toujours présent (liste vide s'il n'y en a aucune)
+    info['printers'] = _printers_tech_summary()
 
     try:
         info['settings'] = _redact_secrets(load_settings() or {})
@@ -20940,7 +21000,7 @@ def _log_tail_counts(max_bytes=400_000):
     return out
 
 
-_APP_STARTED = time.time()      # instant de démarrage de Stellio (durée de fonctionnement du diagnostic ; le plugin MQTT le republie)
+_APP_STARTED = time.time()
 
 
 def _collect_health_info():
@@ -21065,8 +21125,6 @@ def api_export_logs_native():
         return jsonify({"success": False, "error": str(e)}), 500
 
 
-# ── devis : module séparé `modules/pro_quotes.py` (services fournis par `pro_quotes.init(globals())`) ──
-
 
 
 LOG_TAIL_INITIAL_BYTES = 50 * 1024
@@ -21143,7 +21201,7 @@ def api_get_settings():
             settings.setdefault('lang', _system_ui_lang())
         settings.setdefault('ai_enabled', False)
         if _hosted('ai_features') is None:
-            settings['ai_enabled'] = False        # plugin « Assistant IA » absent : les fonctions IA sont inactives (le réglage stocké est conservé)
+            settings['ai_enabled'] = False
         settings.setdefault('auto_scan_enabled', True)
         settings.setdefault('auto_scan_interval_minutes', 5)
         settings.setdefault('manual_inventory_enabled', True)
@@ -21225,7 +21283,7 @@ def api_save_settings():
             if str(data.get('thumb_perf_mode') or '') not in THUMB_PERF_MODES:
                 return jsonify({"error": "Mode de performance invalide", "code": "invalid_thumb_perf"}), 400
             data['thumb_perf_mode'] = str(data['thumb_perf_mode'])
-            _thumb_perf_cache['t'] = 0.0   # pris en compte immédiatement
+            _thumb_perf_cache['t'] = 0.0
 
         for _lk, _lmax in (('low_stock_threshold_percent', 100), ('low_stock_threshold_g', 5000), ('restock_threshold_g', 20000), ('restock_forecast_days', 180)):
             if _lk in data:
@@ -21298,7 +21356,7 @@ from packaging import version
 
 GITHUB_REPO = "stellio-app/stellio"
 GITHUB_API_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
-CURRENT_VERSION = "1.3.1"
+CURRENT_VERSION = "1.3.2"
 
 CHANGELOG_FILE = os.path.join(BASE_DIR, 'languages', 'changelog.json')
 
@@ -21553,7 +21611,7 @@ def get_current_app_language():
 def get_current_version():
     return CURRENT_VERSION
 
-UPDATE_MIN_RELEASE_AGE_MIN = 10   # garde-fou : une release publiée depuis moins de 10 min n'est pas proposée automatiquement (laisse le temps de la corriger / de voir passer les builds)
+UPDATE_MIN_RELEASE_AGE_MIN = 10
 
 
 def _release_age_minutes(published_at):
@@ -21643,7 +21701,7 @@ def check_for_updates(force=False):
             'download_url': download_url,
             'update_type': update_type,
             'release_notes': localized_notes,
-            'release_notes_all': raw_body,   # texte complet (toutes les langues) pour la fenêtre de mise à jour
+            'release_notes_all': raw_body,
             'published_at': release_data.get('published_at', ''),
             'release_url': release_data.get('html_url', ''),
             'expected_sha256': expected_sha256
@@ -22020,7 +22078,7 @@ def api_check_update():
             'current_version': get_current_version()
         }), 200
 
-STELLIO_BOOT_ID = uuid.uuid4().hex   # change à chaque démarrage du serveur : le navigateur s'en sert pour se recharger après une mise à jour
+STELLIO_BOOT_ID = uuid.uuid4().hex
 
 
 @app.route('/api/update/version', methods=['GET'])
@@ -22040,7 +22098,7 @@ def api_download_update():
         return jsonify({'error': 'URL manquante'}), 400
 
     expected_sha256 = None
-    current_update = check_for_updates(force=True)   # l'utilisateur a déjà vu la proposition : pas de délai ici
+    current_update = check_for_updates(force=True)
     if current_update and current_update.get('download_url') == download_url:
         expected_sha256 = current_update.get('expected_sha256')
     else:
@@ -22202,7 +22260,7 @@ def api_discover_printers():
         threading.Thread(target=_run, args=(_discover_flashforge,), daemon=True),
         threading.Thread(target=_run, args=(_scan_lan_for_printers,), daemon=True),
         threading.Thread(target=_run, args=(_discover_photon,), daemon=True),
-        threading.Thread(target=_run, args=(_discover_usb_if_loaded,), daemon=True),   # imprimantes branchées en USB
+        threading.Thread(target=_run, args=(_discover_usb_if_loaded,), daemon=True),
     ]
     for t in threads:
         t.start()
@@ -22219,7 +22277,6 @@ def api_discover_printers():
     return jsonify({"printers": filtered}), 200
 
 
-# --- Miniature du fichier en cours pour les impressions lancées hors Stellio (Klipper / Moonraker) ---
 def _klipper_fetch_job_thumbnail(base, filename):
     """Miniature intégrée au G-code (slicer) via Moonraker : (octets, type MIME) ou None."""
     from urllib.parse import quote
@@ -22227,7 +22284,6 @@ def _klipper_fetch_job_thumbnail(base, filename):
     thumbs = [t for t in ((meta.get('result') or {}).get('thumbnails') or []) if t.get('relative_path')]
     if not thumbs:
         return None
-    # plus grande miniature de 400 px de large maximum, sinon la plus petite disponible
     small = [t for t in thumbs if (t.get('width') or 0) <= 400]
     best = max(small, key=lambda t: (t.get('width') or 0) * (t.get('height') or 0)) if small \
         else min(thumbs, key=lambda t: (t.get('width') or 0) * (t.get('height') or 0))
@@ -22439,6 +22495,12 @@ def api_printer_camera_stream(pid):
             mimetype='multipart/x-mixed-replace; boundary=frame'
         )
 
+    if model in BAMBU_CAMERA_AUTO_MODELS:
+        return Response(
+            _generate_bambu_auto_stream(ip, access_code),
+            mimetype='multipart/x-mixed-replace; boundary=frame'
+        )
+
     return Response(
         _generate_bambu_mjpeg_stream(ip, access_code),
         mimetype='multipart/x-mixed-replace; boundary=frame'
@@ -22553,9 +22615,6 @@ def api_delete_printer(pid):
     finally:
         conn.close()
 
-# ══════════════════════════════════════════════════════════════════════════════════════════════
-# Bambuddy (passerelle Bambu Lab auto-hébergée) : état, caméra, instantané
-# ══════════════════════════════════════════════════════════════════════════════════════════════
 BAMBUDDY_DEFAULT_PORT = 8000
 _BAMBUDDY_ARCHIVE_NAMES = {}
 
@@ -22744,7 +22803,6 @@ def _resolve_printer_camera(printer, pid, host_url=''):
                         snapshot_url = cam.get('snapshot_url', '')
 
                         if _pbase_is_external(ip, port):
-                            # accès externe : tout passe par l'adresse publique (reverse proxy), pas de ports de caméra à tester
                             ext_base = _pbase(ip, port)
                             if stream_url and stream_url.startswith('/'):
                                 stream_url = ext_base + stream_url
@@ -22861,9 +22919,6 @@ def _resolve_printer_camera(printer, pid, host_url=''):
     return camera_info
 
 
-# ══════════════════════════════════════════════════════════════════════════════════════════════
-# Timelapse automatique, lien d'état partageable, alertes de dérive qualité
-# ══════════════════════════════════════════════════════════════════════════════════════════════
 _V086_TABLES_READY = False
 _V086_LOCK = threading.Lock()
 
@@ -22907,7 +22962,6 @@ def _ensure_v086_tables():
         _V086_TABLES_READY = True
 
 
-# ── Statut des imprimantes avec cache court (partage, timelapse) ────────────────────────────
 _PRINTER_STATUS_CACHE = {}
 _PRINTER_STATUS_LOCK = threading.Lock()
 
@@ -22930,7 +22984,6 @@ def _printer_status_cached(printer, ttl=5.0):
     return status
 
 
-# ── Image JPEG d'une caméra d'imprimante : service du cœur (suivi de session, plugin timelapse…) ──
 def _extract_jpeg(data):
     if not data:
         return None
@@ -22974,7 +23027,7 @@ def _timelapse_grab_frame(printer):
         if not code or not ip:
             return None
         model = (cfg.get('model') or 'A1').upper()
-        gen = _generate_bambu_rtsp_mjpeg_stream(ip, code) if model in BAMBU_RTSP_PORT322_MODELS else _generate_bambu_mjpeg_stream(ip, code)
+        gen = _generate_bambu_rtsp_mjpeg_stream(ip, code) if model in BAMBU_RTSP_PORT322_MODELS else (_generate_bambu_auto_stream(ip, code) if model in BAMBU_CAMERA_AUTO_MODELS else _generate_bambu_mjpeg_stream(ip, code))
         try:
             return _extract_jpeg(next(gen, None))
         finally:
@@ -22996,7 +23049,7 @@ def _timelapse_grab_frame(printer):
     candidates = []
     if snap:
         candidates.append(snap)
-    if stream and 'action=stream' in stream:          # mjpg-streamer / crowsnest : l'instantané se déduit du flux
+    if stream and 'action=stream' in stream:
         candidates.append(stream.replace('action=stream', 'action=snapshot'))
     for url in dict.fromkeys(candidates):
         try:
@@ -23007,7 +23060,7 @@ def _timelapse_grab_frame(printer):
                     return jpg
         except Exception:
             pass
-    if stream and re.match(r'^https?://', stream):    # flux MJPEG lu directement : fonctionne même sans ffmpeg
+    if stream and re.match(r'^https?://', stream):
         jpg = _grab_mjpeg_frame(stream)
         if jpg:
             return jpg
@@ -23024,11 +23077,6 @@ def _timelapse_grab_frame(printer):
 
 
 
-# ══════════════════════════════════════════════════════════════════════════════════════════════
-# Suivi des sessions d'impression : module séparé `modules/print_session.py`
-# (prise connectée / consommation réelle, photo de fin d'impression, surveillance IA).
-# Les services de main.py lui sont fournis par `print_session.init(globals())` (juste avant le démarrage).
-# ══════════════════════════════════════════════════════════════════════════════════════════════
 _APP_DIR = os.path.dirname(os.path.abspath(__file__)) if '__file__' in globals() else os.getcwd()
 if _APP_DIR not in sys.path:
     sys.path.insert(0, _APP_DIR)
@@ -23038,9 +23086,6 @@ from modules.print_session import (
 )
 
 
-# ── lien d'état partageable (lecture seule, sans compte) : module séparé `modules/share_link.py` (services fournis par `share_link.init(globals())`) ──
-
-# ── Alertes de dérive de qualité ────────────────────────────────────────────────────────────
 def _compute_quality_drift(user_id, recent_days=30, baseline_days=120):
     """Compare le taux d'échec des 30 derniers jours à celui de la période précédente,
     par imprimante, matériau et profil de réglages. Retourne les dérives les plus marquées."""
@@ -23428,8 +23473,6 @@ def api_printer_maintenance_due():
 
 
 
-# ───────────────────────── Atelier : commandes, alertes, maintenance prédictive ─────────────────────────
-
 _JOB_STATUSES = ('queued', 'printing', 'done', 'cancelled')
 
 
@@ -23498,13 +23541,8 @@ def _num(v):
         return 0.0
 
 
-# ── commandes : module séparé `modules/pro_orders.py` (services fournis par `pro_orders.init(globals())`) ──
 
 
-
-# ── page de suivi client (un lien public par commande) : module séparé `modules/order_tracking.py` (services fournis par `order_tracking.init(globals())`) ──
-
-# ── Surveillance atelier : maintenance prédictive, dérive, alertes d'impression : module séparé `modules/workshop_watch.py` (services fournis par `workshop_watch.init(globals())`) ──
 from modules import workshop_watch
 from modules.workshop_watch import (
     _WS_DRIFT_DELTA_C,
@@ -23577,7 +23615,6 @@ def api_save_cache():
         return jsonify({"error": "Une erreur interne est survenue lors du traitement de la requête"}), 500
 
 
-# ── Fournisseurs IA (Ollama, Anthropic, OpenAI, Gemini), clés, modèles recommandés : module séparé `modules/ai_providers.py` (services fournis par `ai_providers.init(globals())`) ──
 from modules import ai_providers
 from modules.ai_providers import (
     AIDisabledError,
@@ -23612,11 +23649,7 @@ from modules.ai_providers import (
     is_ai_enabled,
 )
 
-# ── Fonctions IA : correction du temps d'impression, étiquettes auto, descriptions : module séparé `modules/ai_features.py` (services fournis par `ai_features.init(globals())`) ──
-
-# ── les fonctions IA sont des plugins intégrés (Assistant IA : ai-assistant ; fournisseurs : ai-ollama, ai-openai, ai-anthropic, ai-gemini).
-# Le cœur ne les appelle que par ces passerelles : plugin absent → « IA désactivée », jamais d'erreur.
-_visual_call_lock = threading.Lock()        # un seul appel au modèle de vision à la fois (partagé avec le plugin Assistant IA)
+_visual_call_lock = threading.Lock()
 
 
 def _visual_ollama_opts(mode):
@@ -23639,7 +23672,6 @@ def _autofill_actual_print_time(*a, **k):
     return _af._autofill_actual_print_time(*a, **k) if _af else None
 
 
-# ── S.O.S Print : conversations, cas de référence, réglages : module séparé `modules/sosprint_helpers.py` (services fournis par `sosprint_helpers.init(globals())`) ──
 from modules import sosprint_helpers
 from modules.sosprint_helpers import (
     SOSPRINT_HARD_MAX_QUESTIONS,
@@ -23882,7 +23914,7 @@ def api_ollama_sos_print_next_question():
         _lk = _sosprint_section(raw_text, 'LIKELIHOOD:', None if is_done else 'QUESTION:')
         hypotheses = [h for h in _sosprint_parse_hypotheses(_lk)
                       if not any(h['cause'].lower() == e.lower() for e in eliminated)]
-        for h in hypotheses:      # une hypothèse citée par l'IA mais absente de la liste y est ajoutée
+        for h in hypotheses:
             if not any(h['cause'].lower() == c.lower() for c in remaining_causes) and len(remaining_causes) < 10 and not is_done:
                 remaining_causes.append(h['cause'])
 
@@ -24429,10 +24461,7 @@ def api_ollama_semantic_search():
         return jsonify({"results": [f['path'] for f in candidates], "fallback": True}), 200
 
 
-# ── Recherche par photo (modèle de vision local) : module séparé `modules/photo_search.py` (services fournis par `photo_search.init(globals())`) ──
 
-
-# ── Profils de slicer : lecture, normalisation, import (base de slicer_profiles) : module séparé `modules/slicer_import.py` (services fournis par `slicer_import.init(globals())`) ──
 from modules import slicer_import
 from modules.slicer_import import (
     SLICER_EXT_TYPE_HINTS,
@@ -24467,7 +24496,6 @@ from modules.slicer_import import (
     save_slicer_profiles,
 )
 
-# ── profils de slicer (import, affectation, détection automatique, synchronisation) : module séparé `modules/slicer_profiles.py` (services fournis par `slicer_profiles.init(globals())`) ──
 from modules import slicer_profiles
 from modules.slicer_profiles import (
     PROFILE_SYNC_MIN_INTERVAL,
@@ -25144,7 +25172,6 @@ def api_ollama_recommend_profile_batch():
 
 
 
-# ── Spoolman est un plugin intégré (bobines lues sur le serveur Spoolman, découverte du réseau) ; le cœur garde l'assignation de bobines.
 def _get_spoolman_slots(url):
     _sp = _hosted('spoolman')
     return _sp.get_slots(url) if _sp else ([], None)
@@ -25228,7 +25255,7 @@ def _get_required_weight_for_file(file_path):
 
     if is_virtual_archive_path(file_path):
         return None, None
-    try:                                                   # fichier déjà tranché : le poids est écrit dans le G-code
+    try:
         _gp = file_path.replace('\\', '/')
         _gl = _gp.lower()
         if os.path.isfile(_gp) and (_gl.endswith('.gcode.3mf') or _gl.endswith('.gcode')):
@@ -25237,7 +25264,7 @@ def _get_required_weight_for_file(file_path):
                 return _parsed['weight_g'], 'gcode'
     except Exception:
         pass
-    try:                                                   # base de données d'abord : ne relit pas les 20 Mo du fichier cache
+    try:
         _meta, _failed = analysis_db_get(file_path)
         if _meta and (_meta.get('weights') or {}).get('pla') is not None:
             return _meta['weights']['pla'], 'geometric'
@@ -25312,7 +25339,7 @@ def _compute_estimated_cost(file_path, weight_g_hint=None):
                                     conn.close()
                                 if row and row['power_w'] is not None:
                                     printer_power = float(row['power_w'])
-                                _measured_w = _measured_avg_power_w(printer_id)   # puissance réellement mesurée (prise connectée)
+                                _measured_w = _measured_avg_power_w(printer_id)
                                 if _measured_w:
                                     printer_power = _measured_w
                         if printer_power is None:
@@ -25476,7 +25503,6 @@ def _get_manual_filament_slots(user_id):
     return slots
 
 
-# ── inventaire TigerTag (session Firebase, références, étiquettes) : module séparé `modules/tigertag.py` (services fournis par `tigertag.init(globals())`) ──
 from modules import tigertag
 from modules.tigertag import (
     TIGERTAG_FIREBASE_CONFIG_URL,
@@ -25523,9 +25549,6 @@ _TIGERTAG_STUDIO_MAX_FILE_SIZE = 80 * 1024 * 1024
 
 TIGERTAG_STUDIO_EXTRA_ROOT_MAX_FILES = 20000
 
-# Connexion par e-mail + mot de passe (méthode documentée par TigerTag pour les intégrations tierces :
-# Firebase Auth « signInWithPassword »). Édition serveur uniquement. Le mot de passe n'est jamais stocké ni
-# journalisé : seul le jeton de rafraîchissement obtenu est conservé, chiffré, comme pour TigerTag Studio.
 TIGERTAG_FIREBASE_SIGNIN_URL = "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword"
 TIGERTAG_LOGIN_MAX_ATTEMPTS = 5
 TIGERTAG_LOGIN_WINDOW_SECONDS = 600
@@ -25818,8 +25841,6 @@ def api_filament_spools():
     return jsonify({"slots": slots, "spoolman_error": spoolman_err}), 200
 
 USEFUL_LINKS_FILE = os.path.join(BASE_DIR, 'languages', 'useful_links.json')
-# Liste de secours : copie de languages/useful_links.json (utilisée seulement si ce fichier est absent ou invalide).
-# À garder synchronisée avec ce fichier.
 _DEFAULT_USEFUL_LINKS = [
     {"id": "atome3d", "name": "Atome3D", "group": "Boutiques généralistes", "url": "https://www.atome3d.com", "icon": "fa-solid fa-store", "search_url": "https://www.atome3d.com/search?q={q}&type=product"},
     {"id": "amazon", "name": "Amazon", "group": "Boutiques généralistes", "url": "https://www.amazon.fr", "icon": "fa-brands fa-amazon", "search_url": "https://www.amazon.fr/s?k={q}"},
@@ -25908,7 +25929,6 @@ def _merge_ofd_shops(links):
         host = s.get('host') or key
         entry = {'id': s['id'], 'name': s['name'], 'group': OFD_SHOPS_GROUP, 'url': s['url'],
                  'icon': 'fa-solid fa-store',
-                 # l'OFD ne donne pas d'adresse de recherche : on cherche dans la boutique via « site: »
                  'search_url': 'https://www.google.com/search?q=site%3A' + host + '+{q}',
                  'ofd': True, 'ships_to': s.get('ships_to') or []}
         if s.get('brands'):
@@ -26028,7 +26048,7 @@ def _shop_matches_brand(shop, vendor, query=''):
         if vk and (a == vk or a in vk or (len(vk) >= 4 and vk in a)):
             return True
     if qk:
-        for a in explicit:           # marque citée dans le nom de la bobine (ex. « PolyLite PLA »)
+        for a in explicit:
             if len(a) >= 4 and a in qk:
                 return True
         if not vk:
@@ -26067,11 +26087,9 @@ def _spool_buy_info(brand, material, color):
         search_url = str(s.get('search_url', ''))
         is_brand = _shop_matches_brand(s, brand, query)
         sid = s.get('id') or s['name']
-        # Boutiques OFD : on ne propose que celles qui livrent dans le pays de l'utilisateur (sauf boutique du fabricant)
         if s.get('ofd') and country and s.get('ships_to') and country not in s['ships_to'] and not is_brand:
             continue
         if '{q}' not in search_url:
-            # Boutique du fabricant sans recherche configurée : on propose au moins sa page d'accueil
             if is_brand and str(s.get('url', '')).lower().startswith(('http://', 'https://')):
                 shops.append({'id': sid, 'name': s['name'], 'url': s['url'], 'brand': True, 'search': False})
             continue
@@ -26083,7 +26101,7 @@ def _spool_buy_info(brand, material, color):
         else:
             link = search_url.replace('{q}', q)
         shops.append({'id': sid, 'name': s['name'], 'url': link, 'brand': is_brand, 'search': True})
-    shops.sort(key=lambda x: not x.get('brand'))   # boutique du fabricant en premier (tri stable)
+    shops.sort(key=lambda x: not x.get('brand'))
     return {'vendor': brand or '', 'material': material or '', 'color': color or '',
             'search_query': query, 'shops': shops}
 
@@ -26097,7 +26115,6 @@ def api_filament_buy_links():
     return jsonify(_spool_buy_info(_arg('vendor'), _arg('material'), _arg('color'))), 200
 
 
-# ── séchage des bobines, calibrations et pièces d'usure (1.2.2) : module séparé `modules/workshop_logs.py` (services fournis par `workshop_logs.init(globals())`) ──
 from modules import workshop_logs
 from modules.workshop_logs import (
     _CAL_LIMITS,
@@ -27252,7 +27269,7 @@ def load_filament_shops():
     shops, seen = [], set()
     for s in load_useful_links():
         if not isinstance(s, dict) or '{q}' not in str(s.get('search_url', '')) or s.get('ofd'):
-            continue   # boutiques OFD : recherche via moteur (pas de vérification automatique du stock)
+            continue
         sid = s.get('id') or s.get('name')
         if not sid or sid in seen:
             continue
@@ -27280,7 +27297,6 @@ def _search_spool_in_shops(vendor, material, color, color_hex):
         if vendors and not any(str(v).lower() in low for v in vendors) and not _shop_matches_brand(s, vendor, low_query):
             continue
         candidates.append(s)
-    # Boutique(s) du fabricant : toujours proposée(s), même sans recherche configurée ou sans stock trouvé automatiquement
     brand_shops = [s for s in load_useful_links()
                    if isinstance(s, dict) and s.get('name') and _shop_matches_brand(s, vendor, low_query)
                    and ('{q}' in str(s.get('search_url', '')) or str(s.get('url', '')).lower().startswith(('http://', 'https://')))]
@@ -27370,7 +27386,6 @@ def _search_spool_in_shops(vendor, material, color, color_hex):
     q_manual = quote_plus(low_query)
     manual = [{'id': s.get('id') or s['name'], 'name': s['name'], 'url': str(s['search_url']).replace('{q}', q_manual)}
               for s in failed if (s.get('id') or s['name']) not in brand_ids]
-    # Boutiques de l'Open Filament Database : liens de recherche manuels (livrant dans le pays de l'utilisateur)
     try:
         country = _LANG_COUNTRY.get(str((load_settings() or {}).get('lang', 'fr')), '')
     except Exception:
@@ -27558,7 +27573,7 @@ def _forecast_daily_use(user_id, src_to_key):
     out = {}
     now = datetime.datetime.now()
     for key, g in used.items():
-        if g < 20:       # trop peu de données pour une prévision fiable
+        if g < 20:
             continue
         span = (now - first[key]).total_seconds() / 86400 if key in first else FORECAST_WINDOW_DAYS
         window = max(14.0, min(float(FORECAST_WINDOW_DAYS), span))
@@ -27596,7 +27611,6 @@ def api_filament_restock():
         g['total_g'] += max(rem, 0.0)
         g['spool_count'] += 1
 
-    # Filaments cochés « à commander » à la main : listés même sans bobine ni stock bas
     for mk, meta in manual.items():
         if mk not in groups and isinstance(meta, dict):
             groups[mk] = {'key': mk, 'name': meta.get('name') or '', 'vendor': meta.get('vendor') or '',
@@ -27682,7 +27696,6 @@ def api_filament_restock_snooze():
                if isinstance(v, (int, float)) and v > now}
     if days > 0:
         snoozed[key] = now + days * 86400
-        # « Commandé » : le filament coché à la main sort aussi de la liste
         manual = dict(settings.get('restock_manual') or {})
         if manual.pop(key, None) is not None:
             settings['restock_manual'] = manual
@@ -28040,7 +28053,7 @@ def api_filament_printable_now():
         ok_printers = []
         for pname, cfg in printers:
             res = _bed_fit(dims, cfg)
-            if res is None or res[0]:  # volume non renseigné : on ne l'exclut pas
+            if res is None or res[0]:
                 ok_printers.append(pname)
         if ok_printers:
             printable[path] = ok_printers[:6]
@@ -28316,8 +28329,6 @@ def api_manual_spools_import():
 
 def _consume_filament_slot(source_type, source_id, weight_g, user_id):
     if source_type == 'spoolman':
-        # Spoolman décompte lui-même la consommation réelle (Moonraker, OctoPrint…) : Stellio n'écrit plus jamais dans son stock,
-        # sinon la bobine serait débitée deux fois (à l'envoi au slicer, puis après l'impression).
         app_logger.info(f"[FilamentBridge] Spoolman bobine {source_id} : décrément laissé à Spoolman (aucune écriture).")
         return False
     elif source_type == 'manual':
@@ -28936,12 +28947,9 @@ def api_remote_access_disable_fixed():
 
 
 
-# ── nouveaux modules (portail client des devis, export comptable ZIP, stock de pièces, répartition des
-# imprimantes, résumé périodique, pesées de bobines, partage de profils). Leurs services sont fournis par `X.init(globals())`
-# (juste avant le démarrage) ; voir docs/ARCHITECTURE.md. ──
 from modules import printer_dispatch, filament_weighing, openprinttag, open_filament_db
 
-print_session.init(globals())   # fournit ses services au module et enregistre ses routes
+print_session.init(globals())
 
 
 
@@ -28949,10 +28957,10 @@ tigertag.init(globals())
 
 print_events.init(globals())
 
-from modules import production_flow   # flux de production assisté (proposer, valider, envoyer, vérifier) : après print_events
+from modules import production_flow
 production_flow.init(globals())
 
-from modules import plugin_security   # durcissement des plugins externes : signature, audit, restrictions (Linux)
+from modules import plugin_security
 plugin_security.init(globals())
 
 auto_backup_routes.init(globals())
@@ -28973,7 +28981,6 @@ trash_routes.init(globals())
 printer_dispatch.init(globals())
 
 
-# ── versions de modèle, tarif heures creuses, Obico, imprimantes Duet / Repetier, statistiques d'échecs, collections ──
 from modules import model_versions, printers_extra, failure_stats, collections_sets, intelligence
 
 model_versions.init(globals())
@@ -29001,20 +29008,19 @@ globals().update(ai_providers.init(globals()))
 workshop_watch.init(globals())
 
 
-from modules import print_traceability   # modèle → version → profil → résultat
+from modules import print_traceability
 print_traceability.init(globals())
-from modules import public_api   # API publique (jetons, /api/v1, OpenAPI, journal)
+from modules import public_api
 public_api.init(globals())
-from modules import extras131   # 1.3.1 : étiquettes QR, commandes en ligne, slicer sans interface
+from modules import extras131
 extras131.init(globals())
-from modules import federation   # fédération minimale (flux public signé en lecture seule, suivi d'instances)
+from modules import federation
 federation.init(globals())
 
 globals().update(backup_restore.init(globals()))
 
 globals().update(integrity_check.init(globals()))
 
-# ── Dernières miniatures (fonction pure `recent_items`, 1.2.6) : module séparé `modules/thumb_recent.py` ──
 from modules import thumb_recent
 thumb_recent.init(globals())
 
@@ -29027,47 +29033,47 @@ trash_core.init(globals())
 
 file_origin_delete.init(globals())
 
-from modules import login_log   # journal des connexions
+from modules import login_log
 login_log.init(globals())
-from modules import session_manager   # sessions actives (liste, révocation)
+from modules import session_manager
 session_manager.init(globals())
-from modules import print_gcode_archive   # archive du G-code de chaque impression (historique)
+from modules import print_gcode_archive
 print_gcode_archive.init(globals())
-from modules import plugins   # plugins et SDK
+from modules import plugins
 plugins.init(globals())
-from modules import model_lighten   # version allégée d'un STL géant (copie simplifiée à côté de l'original)
+from modules import model_lighten
 model_lighten.init(globals())
-from modules import shape_search   # recherche de pièces similaires par empreinte de forme
+from modules import shape_search
 shape_search.init(globals())
-from modules import model_diff   # diff 3D visuel entre deux versions
+from modules import model_diff
 model_diff.init(globals())
-from modules import auto_organize   # règles d'auto-organisation de la bibliothèque
+from modules import auto_organize
 auto_organize.init(globals())
-from modules import compat   # compatibilité modèle ↔ imprimante
+from modules import compat
 compat.init(globals())
-from modules import part_dossier   # fiche pièce (assemble versions, impressions, licence, G-code, photos)
+from modules import part_dossier
 part_dossier.init(globals())
-from modules import print_check   # vérification avant impression + orientation conseillée (surplombs, base, supports estimés)
+from modules import print_check
 print_check.init(globals())
-from modules import access_control   # équipes, rôles et permissions
+from modules import access_control
 access_control.init(globals())
-from modules import audit_log   # journal d'audit général
+from modules import audit_log
 audit_log.init(globals())
-from modules import filament_spools   # stocks de bobines manuelles + affectation à un fichier (1.2.1, extrait de main.py)
+from modules import filament_spools
 filament_spools.init(globals())
-from modules import report_csv   # export CSV du bilan d'impression (1.2.2)
+from modules import report_csv
 report_csv.init(globals())
-from modules import license_watch   # alertes d'expiration de licence
+from modules import license_watch
 license_watch.init(globals())
-from modules import print_enrich   # températures et version du slicer dans l'historique
+from modules import print_enrich
 print_enrich.init(globals())
-from modules import migrations   # migrations de base versionnées
+from modules import migrations
 migrations.init(globals())
-from modules import job_manager   # gestionnaire central des tâches de fond
+from modules import job_manager
 job_manager.init(globals())
-run_view_async = job_manager.run_view_async   # service offert aux plugins : traitement lourd en tâche de fond (202 + /api/jobs/<id>)
+run_view_async = job_manager.run_view_async
 
-from modules import plugin_host   # plugins intégrés (BigPrint, MQTT, timelapse…) : migration invisible puis chargement de ceux qui sont activés
+from modules import plugin_host
 plugin_host.init(globals())
 
 
@@ -29159,8 +29165,8 @@ if __name__ in ('__main__', 'stellio_main'):
             threading.Thread(target=_auto_scan_scheduler, daemon=True).start()
             threading.Thread(target=print_events._push_watcher_loop, daemon=True).start()
             threading.Thread(target=_workshop_watch_loop, daemon=True, name='stellio-workshop').start()
-            threading.Thread(target=license_watch._loop, daemon=True, name='stellio-licenses').start()   # alertes d'expiration de licence
-            plugin_host.autostart()   # tâches de fond des plugins intégrés activés
+            threading.Thread(target=license_watch._loop, daemon=True, name='stellio-licenses').start()
+            plugin_host.autostart()
             if os.path.exists(CACHE_FILE):
                 try:
                     with open(CACHE_FILE, 'r', encoding='utf-8') as f: json.load(f)
@@ -29175,8 +29181,6 @@ if __name__ in ('__main__', 'stellio_main'):
                 on_status('server')
 
             def _server_watchdog():
-                # Ping local toutes les 60 s. Si le serveur ne répond plus 3 fois de suite, on écrit la pile de tous
-                # les threads dans le journal pour identifier ce qui bloque (puis on continue de surveiller).
                 import traceback
                 time.sleep(90)
                 fails = 0
@@ -29185,7 +29189,6 @@ if __name__ in ('__main__', 'stellio_main'):
                         urllib.request.urlopen(f"http://127.0.0.1:{SERVER_PORT}/api/ping", timeout=10).read()
                         fails = 0
                     except urllib.error.HTTPError:
-                        # Une réponse HTTP (même 403 : accès navigateur bloqué sur PC) prouve que le serveur répond
                         fails = 0
                     except Exception as e:
                         fails += 1
@@ -29197,7 +29200,7 @@ if __name__ in ('__main__', 'stellio_main'):
                                 for tid, frame in sys._current_frames().items():
                                     stack = ''.join(traceback.format_stack(frame))
                                     if 'queue_cv.wait' in stack:
-                                        continue  # worker waitress inactif : sans intérêt
+                                        continue
                                     buf.write(f"\n--- Thread {tid} ---\n")
                                     buf.write(stack)
                                 app_logger.warning("[WATCHDOG] Piles des threads:" + buf.getvalue()[:20000])
@@ -29210,8 +29213,6 @@ if __name__ in ('__main__', 'stellio_main'):
             def run_server():
                 try:
                     from waitress import serve
-                    # asyncore_use_poll : évite la limite de 1024 descripteurs de select() sous Linux (gel après longue durée)
-                    # cleanup_interval/channel_timeout : ferment les connexions inactives (veille, onglets abandonnés)
                     serve(app, host='0.0.0.0', port=SERVER_PORT, threads=32, channel_timeout=120,
                           cleanup_interval=15, connection_limit=300, asyncore_use_poll=True)
                 except ImportError:
@@ -29233,7 +29234,7 @@ if __name__ in ('__main__', 'stellio_main'):
 
                 def _background_library_prep():
                     try:
-                        _sweep_thumb_tmp(min_age_s=0)      # au démarrage rien ne tourne encore : toute copie temporaire est un reste
+                        _sweep_thumb_tmp(min_age_s=0)
                         cached_count = 0
                         if os.path.exists(CACHE_FILE):
                             with open(CACHE_FILE, 'r', encoding='utf-8') as f:
@@ -29353,8 +29354,6 @@ if __name__ in ('__main__', 'stellio_main'):
             app_logger.info("[*] macOS : démarrage backend sans splash Tkinter (évite le conflit Tk/Cocoa avec pywebview)...")
             run_backend_startup(on_status=lambda key: app_logger.info(f"[STARTUP] {key}..."))
         else:
-            # Le splash a déjà été affiché tout en haut du fichier (_EARLY_SPLASH) : on lance simplement
-            # le démarrage backend dans le thread principal en lui envoyant les statuts, puis on le ferme.
             ready = run_backend_startup(on_status=_early_splash_status)
             if _EARLY_SPLASH is not None:
                 _EARLY_SPLASH.close(delay=1.5 if ready else 5)
@@ -29443,7 +29442,7 @@ if __name__ in ('__main__', 'stellio_main'):
                         return {"success": False, "error": str(e)}
 
             try:
-                webview.settings['ALLOW_DOWNLOADS'] = True   # sans ce réglage, un lien de téléchargement (G-code, vidéo timelapse…) ne fait rien dans la fenêtre
+                webview.settings['ALLOW_DOWNLOADS'] = True
             except Exception:
                 pass
             _window_kwargs = dict(
@@ -29535,8 +29534,8 @@ if __name__ in ('__main__', 'stellio_main'):
                         return
                     time.sleep(0.4)
                     if user32.IsIconic(hwnd):
-                        user32.ShowWindow(hwnd, 9)   # SW_RESTORE
-                    user32.keybd_event(0x12, 0, 0, 0)    # Alt appuyé/relâché : autorise SetForegroundWindow
+                        user32.ShowWindow(hwnd, 9)
+                    user32.keybd_event(0x12, 0, 0, 0)
                     user32.keybd_event(0x12, 0, 2, 0)
                     user32.SetForegroundWindow(hwnd)
                     time.sleep(0.8)
@@ -29590,7 +29589,7 @@ if __name__ in ('__main__', 'stellio_main'):
 
             _webview_options = {'debug': False, 'private_mode': False}
             if _portable_data_dir():
-                _wv_storage = os.path.join(DATA_DIR, 'webview')   # cookies / stockage local du mode portable
+                _wv_storage = os.path.join(DATA_DIR, 'webview')
                 try:
                     os.makedirs(_wv_storage, exist_ok=True)
                     _wv_probe = os.path.join(_wv_storage, '.write_test')
@@ -29613,8 +29612,6 @@ if __name__ in ('__main__', 'stellio_main'):
             _wv_recovered = False
             try:
                 if _webview_options.get('storage_path'):
-                    # Mode portable : le dossier de données du navigateur intégré a pu poser problème
-                    # (dossier protégé, antivirus, chemin accentué…) : nouvel essai avec le dossier par défaut de Windows.
                     app_logger.info("[Window] Nouvel essai avec le dossier par défaut du navigateur intégré...")
                     _webview_options.pop('storage_path', None)
                     try:
@@ -29634,16 +29631,15 @@ if __name__ in ('__main__', 'stellio_main'):
             if not _wv_recovered:
                 app_logger.info("[INFO] Ouverture de secours dans le navigateur par défaut...")
                 if _open_app_window_fallback(_desktop_url(SERVER_URL)):
-                    # La fenêtre « application » (Edge/Chrome) s'est fermée : on arrête Stellio proprement.
                     app_logger.info("[Window] Fenêtre de secours fermée : arrêt de Stellio.")
                     try:
                         _cleanup_before_exit()
                     except Exception:
                         pass
                     os._exit(0)
-                _tell_window_fallback()   # message seulement si la fenêtre de secours n'a pas pu s'ouvrir
+                _tell_window_fallback()
                 import webbrowser
-                webbrowser.open(_desktop_url(SERVER_URL))   # repli : la fenêtre n'a pas pu s'ouvrir, le navigateur reçoit le jeton
+                webbrowser.open(_desktop_url(SERVER_URL))
                 try:
                     while True:
                         time.sleep(1)

@@ -13,7 +13,7 @@ def test_hashing_shim_matches_hashlib():
 def test_no_direct_md5_sha1_calls():
     bad = []
     for p in list(ROOT.glob("*.py")) + list((ROOT / "modules").glob("*.py")) + list((ROOT / "bundled_plugins").rglob("*.py")):
-        if p.name in ("_hashing.py", "file_convert.py"):  # helpers avec repli Python 3.8
+        if p.name in ("_hashing.py", "file_convert.py"):
             continue
         if re.search(r"hashlib\.(md5|sha1)\(", p.read_text(encoding="utf-8", errors="replace")):
             bad.append(str(p.relative_to(ROOT)))

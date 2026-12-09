@@ -37,3 +37,8 @@ The session cookie then travels over HTTPS only; HSTS is added automatically whe
 ## Signaler une faille / Reporting a vulnerability
 Ouvrez un signalement privé : onglet **Security → Report a vulnerability** du dépôt GitHub (pas d'issue publique).
 Open a private report: **Security → Report a vulnerability** on the GitHub repository (no public issue).
+
+## Ajouts 1.3.2 / Added in 1.3.2
+- **Secrets enregistrés** : chiffrement AES-256-GCM (authentifié, nonce aléatoire par valeur, format `v2:`) ; l'ancien format AES-CFB reste lisible et est converti au démarrage après une copie de la base (`stellio.db.avant-gcm`) · Stored secrets: authenticated AES-256-GCM; legacy AES-CFB still readable and converted at startup after a database copy
+- **Mots de passe** : scrypt (N=2^15, r=8, p=2) ; les anciens hash PBKDF2 et SHA-256 sont acceptés puis remplacés à la prochaine connexion · Passwords: scrypt; legacy hashes accepted then replaced at next sign-in
+- **Limites connues / Known limits** : CSP avec `unsafe-inline` ; cookie `Secure` selon `STELLIO_COOKIE_SECURE` ; clé de chiffrement stockée dans le dossier de données (`encryption.key`) · CSP allows `unsafe-inline`; `Secure` cookie depends on `STELLIO_COOKIE_SECURE`; encryption key lives in the data folder

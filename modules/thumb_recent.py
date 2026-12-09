@@ -11,7 +11,7 @@ import hashlib
 from modules._hashing import md5 as _hl_md5, sha1 as _hl_sha1
 
 _REQUIRED = ()
-_ROUTES = []   # fonction pure : aucune route pour l'instant (le widget « Dernières miniatures » l'appellera depuis main.py)
+_ROUTES = []
 
 _EXTS = ('.webp', '.png', '.jpg')
 

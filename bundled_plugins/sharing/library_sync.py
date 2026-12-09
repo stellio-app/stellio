@@ -274,8 +274,6 @@ def summarize(acts):
     return c
 
 
-# ── base de données ──
-
 def _ensure(conn):
     conn.executescript("""
         CREATE TABLE IF NOT EXISTS sync_pairs (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, name TEXT NOT NULL, instance_id INTEGER NOT NULL,
@@ -298,8 +296,6 @@ def _owner_guard():
         return jsonify({'error': 'Réservé au compte propriétaire.', 'code': 'viewer_forbidden'}), 403
     return None
 
-
-# ── côté « instance distante » (clé d'appairage) ──
 
 def _peer_root(root):
     uid = _get_primary_user_id()
@@ -346,7 +342,7 @@ def api_peer_sync_file_put():
         return jsonify({'error': 'Chemin refusé.'}), 400
     expect = request.headers.get('X-Stellio-Expect', '')
     if os.path.exists(dest):
-        if not expect or file_sig(dest) != expect:                   # le fichier distant n'est plus celui que le plan a vu : on n'écrase pas
+        if not expect or file_sig(dest) != expect:
             return jsonify({'error': 'Le fichier a changé.', 'code': 'conflict'}), 409
     elif expect:
         return jsonify({'error': 'Le fichier a disparu.', 'code': 'conflict'}), 409
@@ -361,8 +357,6 @@ def api_peer_sync_file_put():
     os.replace(tmp, dest)
     return jsonify({'ok': True})
 
-
-# ── côté « propriétaire » ──
 
 def _pair(conn, pid):
     return conn.execute("SELECT p.*, i.url AS url, i.peer_key AS peer_key FROM sync_pairs p JOIN remote_instances i ON i.id = p.instance_id AND i.user_id = p.user_id "
@@ -436,7 +430,7 @@ def run_pair(pair, uid, apply=False, ctx=None, client=None):
                'same': sum(1 for p in plan if p['op'] == 'same'), 'local': len(local), 'remote': len(remote)}
         if apply:
             out = execute(acts, pair['local_root'], pair['remote_root'], client, local, remote, base, progress=progress)
-            for p in plan:                                       # les fichiers identiques deviennent l'accord de référence
+            for p in plan:
                 if p['op'] == 'same':
                     base[p['rel']] = local[p['rel']]['sig']
             conn.execute("DELETE FROM sync_base WHERE pair_id = ?", (pair['id'],))

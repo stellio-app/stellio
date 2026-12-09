@@ -76,20 +76,20 @@ def test_installation_refusee_sans_cle_ou_sans_signature_valide(env):
     data = _zip({'plugin.json': json.dumps(MAN), 'ext_demo.py': CODE})
     k, pub = _key()
     with pytest.raises(m.PluginRefused) as e:
-        m.install_bytes(data, signature=_sign(k, 'ext-demo', '1.0.0', data))     # signé, mais AUCUNE clé de confiance configurée
+        m.install_bytes(data, signature=_sign(k, 'ext-demo', '1.0.0', data))
     assert e.value.code == 'host_no_key'
     os.environ['STELLIO_PLUGIN_PUBKEYS'] = pub
     try:
         with pytest.raises(m.PluginRefused) as e:
-            m.install_bytes(data)                                                # clé configurée, archive non signée
+            m.install_bytes(data)
         assert e.value.code == 'host_unsigned'
         with pytest.raises(m.PluginRefused):
-            m.install_bytes(data, signature='00' * 64)                           # signature invalide
+            m.install_bytes(data, signature='00' * 64)
         with pytest.raises(m.PluginRefused) as e:
-            m.install_bytes(data, signature=_sign(_key()[0], 'ext-demo', '1.0.0', data))   # signée par une AUTRE clé
+            m.install_bytes(data, signature=_sign(_key()[0], 'ext-demo', '1.0.0', data))
         assert e.value.code in ('signature_invalid', 'host_unsigned')
         with pytest.raises(m.PluginRefused) as e:
-            m.install_bytes(data, accept_risk=True)                              # « accepter le risque » ne contourne pas la règle
+            m.install_bytes(data, accept_risk=True)
         assert e.value.code == 'host_unsigned'
     finally:
         os.environ.pop('STELLIO_PLUGIN_PUBKEYS', None)
@@ -107,12 +107,10 @@ def test_signe_installe_liste_et_charge_puis_toute_modification_le_neutralise(en
     assert [p for p, _d in ph.external_dirs()] == ['ext-demo']
     mf = {p: x for p, _d, x in ph.manifests()}['ext-demo']
     assert mf['_external'] is True
-    # un plugin du catalogue ne s'active jamais tout seul : `default_on` et `migrate` de son manifeste sont ignorés
     assert not ph.is_enabled('ext-demo') and 'ext-demo' not in ph.migrate({}, None, str(tmp), True)
     ph.set_enabled('ext-demo', True)
     ns = {'app_logger': None, 'DATA_DIR': str(tmp)}
     assert 'ext-demo' in ph.load_enabled(ns) and ns['EXT_LOADED'] is True
-    # modification d'un fichier après installation : ni listé, ni chargé
     ph._LOADED.clear()
     p = os.path.join(m._root(), 'ext-demo', 'ext_demo.py')
     open(p, 'a').write("\nimport os\n")
@@ -128,14 +126,14 @@ def test_fichier_ajoute_cle_retiree_ou_preuve_supprimee_neutralisent_le_plugin(e
     m.install_bytes(data, signature=_sign(k, 'ext-demo', '1.0.0', data))
     d = os.path.join(m._root(), 'ext-demo')
     assert ph.verify_external('ext-demo', d)[0]
-    open(os.path.join(d, 'extra.py'), 'w').write('x = 1\n')                      # fichier ajouté
+    open(os.path.join(d, 'extra.py'), 'w').write('x = 1\n')
     assert not ph.verify_external('ext-demo', d)[0]
     os.remove(os.path.join(d, 'extra.py'))
     assert ph.verify_external('ext-demo', d)[0]
-    monkeypatch.delenv('STELLIO_PLUGIN_PUBKEYS')                                  # plus aucune clé de confiance : refus par défaut
+    monkeypatch.delenv('STELLIO_PLUGIN_PUBKEYS')
     assert ph.verify_external('ext-demo', d) == (False, 'aucune clé de confiance configurée')
     monkeypatch.setenv('STELLIO_PLUGIN_PUBKEYS', pub)
-    os.remove(ph._proof_paths('ext-demo')[0])                                     # preuve supprimée
+    os.remove(ph._proof_paths('ext-demo')[0])
     assert not ph.verify_external('ext-demo', d)[0]
 
 
@@ -184,9 +182,9 @@ def test_catalogue_github_lu_sans_cache_pour_que_signature_et_fichier_restent_co
         return sig if '.sig' in url.split('?')[0] else raw
     monkeypatch.setattr(m, 'http_get', fake)
     assert m._fetch_catalog(m.DEFAULT_CATALOG_URL) == []
-    assert len(seen) == 2 and all('?t=' in u for u in seen)                               # catalogue ET signature : appels sans cache
+    assert len(seen) == 2 and all('?t=' in u for u in seen)
     assert seen[1].split('?')[0].endswith('catalog.json.sig')
-    assert m._fresh('https://exemple.org/catalog.json') == 'https://exemple.org/catalog.json'   # hôtes tiers inchangés
+    assert m._fresh('https://exemple.org/catalog.json') == 'https://exemple.org/catalog.json'
 
 
 def test_catalogue_signature_en_retard_est_relue_une_fois_puis_acceptee(env, monkeypatch):
@@ -203,18 +201,17 @@ def test_catalogue_signature_en_retard_est_relue_une_fois_puis_acceptee(env, mon
     def fake(url, limit, timeout=15):
         base = url.split('?')[0]
         if base.endswith('.sig'):
-            return sig_old if calls['n'] <= 1 else sig_new      # 1re lecture : signature en cache (ancienne) ; relecture : à jour
+            return sig_old if calls['n'] <= 1 else sig_new
         calls['n'] += 1
         return new
     monkeypatch.setattr(m, 'http_get', fake)
-    assert m._fetch_catalog(m.DEFAULT_CATALOG_URL) == []         # relue puis acceptée : plus de message
-    # une signature réellement fausse reste refusée après la relecture
+    assert m._fetch_catalog(m.DEFAULT_CATALOG_URL) == []
     monkeypatch.setattr(m, 'http_get', lambda url, limit, timeout=15: b'00' * 64 if url.split('?')[0].endswith('.sig') else new)
     got = m._fetch_catalog(m.DEFAULT_CATALOG_URL)
-    assert got == [] or got[0].get('catalog_stale')                                    # vraie signature fausse : on garde la dernière version vérifiée (ici, aucun plugin)
+    assert got == [] or got[0].get('catalog_stale')
     os.remove(m._cache_path(m.DEFAULT_CATALOG_URL))
     with pytest.raises(ValueError):
-        m._fetch_catalog(m.DEFAULT_CATALOG_URL)                                        # sans version mémorisée : refus
+        m._fetch_catalog(m.DEFAULT_CATALOG_URL)
 
 
 def test_le_plugin_signe_reste_installe_apres_son_chargement_et_un_redemarrage(env, monkeypatch):
@@ -228,13 +225,12 @@ def test_le_plugin_signe_reste_installe_apres_son_chargement_et_un_redemarrage(e
     m.install_bytes(data, signature=_sign(k, 'ext-demo', '1.0.0', data))
     ph.set_enabled('ext-demo', True)
     d = os.path.join(m._root(), 'ext-demo')
-    for _ in range(3):                                   # trois « démarrages » successifs
+    for _ in range(3):
         ph._LOADED.clear(); ph._VERIFIED.clear()
         ns = {'app_logger': None, 'DATA_DIR': str(tmp)}
         assert 'ext-demo' in ph.load_enabled(ns) and ns['EXT_LOADED'] is True
         assert [x['id'] for _d, x in m.installed()] == ['ext-demo'] and ph.verify_external('ext-demo', d)[0]
-    assert not os.path.isdir(os.path.join(d, '__pycache__'))              # aucun bytecode écrit
-    # un faux bytecode déposé dans __pycache__ ne change rien : il n'est jamais lu, le code vient des sources vérifiées
+    assert not os.path.isdir(os.path.join(d, '__pycache__'))
     os.makedirs(os.path.join(d, '__pycache__'), exist_ok=True)
     open(os.path.join(d, '__pycache__', 'ext_demo.cpython-312.pyc'), 'wb').write(b'\x00' * 64)
     ph._LOADED.clear(); ph._VERIFIED.clear()
@@ -255,7 +251,7 @@ def test_signature_du_catalogue_en_retard_message_rassurant_cote_page(env, monke
     monkeypatch.setattr(m, 'http_get', lambda url, limit, timeout=15: b'00' * 64 if url.split('?')[0].endswith('.sig') else raw)
     with pytest.raises(ValueError) as e:
         m._fetch_catalog(m.DEFAULT_CATALOG_URL)
-    assert str(e.value).startswith('Signature du catalogue')                        # c'est ce préfixe qui déclenche le code `catalog_signature`
+    assert str(e.value).startswith('Signature du catalogue')
     src = open(os.path.join(ROOT, 'modules', 'plugins.py'), encoding='utf-8').read()
     assert "'catalog_signature' if str(e).startswith('Signature du catalogue')" in src
     js = open(os.path.join(ROOT, 'interface', 'suite.js'), encoding='utf-8').read()
@@ -281,9 +277,8 @@ def test_catalogue_reste_consultable_hors_connexion_avec_la_derniere_version_ver
     def down(url, limit, timeout=15):
         raise ValueError('Téléchargement impossible : hors connexion')
     monkeypatch.setattr(m, 'http_get', down)
-    off = m._fetch_catalog(m.DEFAULT_CATALOG_URL)                                       # plus d'internet : le catalogue reste là
+    off = m._fetch_catalog(m.DEFAULT_CATALOG_URL)
     assert off[0]['id'] == 'demo' and off[0]['catalog_stale'] is True and off[0]['catalog_signature'] == 'valid'
-    # fichier mémorisé altéré, ou clé de confiance retirée : il n'est plus montré
     p = m._cache_path(m.DEFAULT_CATALOG_URL)
     d = json.load(open(p)); d['raw'] = __import__('base64').b64encode(raw.replace(b'1.0', b'9.9')).decode(); json.dump(d, open(p, 'w'))
     with pytest.raises(ValueError):
@@ -292,8 +287,7 @@ def test_catalogue_reste_consultable_hors_connexion_avec_la_derniere_version_ver
     assert m._fetch_catalog(m.DEFAULT_CATALOG_URL)[0]['id'] == 'demo'
     monkeypatch.delenv('STELLIO_PLUGIN_PUBKEYS')
     sec._status_cache.clear()
-    assert m._fetch_catalog(m.DEFAULT_CATALOG_URL)[0]['catalog_signature'] == 'unverified'   # sans clé : comme avant, non vérifié
-    # le dossier du cache n'est pas pris pour un plugin
+    assert m._fetch_catalog(m.DEFAULT_CATALOG_URL)[0]['catalog_signature'] == 'unverified'
     assert [x['id'] for _d, x in m.installed()] == []
 
 
@@ -308,11 +302,11 @@ def test_installation_directe_non_signee_exige_acceptation_explicite(env):
     m, ph, sec, tmp = env
     data = _zip({'plugin.json': json.dumps(MAN), 'ext_demo.py': CODE})
     with pytest.raises(m.PluginRefused) as e:
-        m.install_bytes(data)                                                    # par défaut : refus
+        m.install_bytes(data)
     assert e.value.code in ('host_no_key', 'host_unsigned')
     with pytest.raises(m.PluginRefused):
-        m.install_bytes(data, accept_unsigned=True, origin='official')           # jamais depuis le catalogue officiel
-    m.install_bytes(data, accept_unsigned=True)                                  # .zip direct + acceptation : installé
+        m.install_bytes(data, accept_unsigned=True, origin='official')
+    m.install_bytes(data, accept_unsigned=True)
     assert ph.external_dirs() != []
     proof = json.load(open(os.path.join(m._root(), '.host-proofs', 'ext-demo.json'))) if os.path.exists(os.path.join(m._root(), '.host-proofs', 'ext-demo.json')) else {}
     assert proof.get('unsigned') is True
@@ -332,5 +326,5 @@ def test_plugin_signe_ne_recoit_que_ses_services_et_ne_remplace_rien(env, monkey
     ns = {'app_logger': None, 'DATA_DIR': str(tmp), 'SECRET_KEY': 's3cret', 'get_db': object()}
     assert 'ext-demo' in ph.load_enabled(ns)
     seen = sys.modules['stellio_ext_ext_demo_ext_demo'].SEEN
-    assert set(seen) == {'DATA_DIR'}                       # ni SECRET_KEY ni get_db
+    assert set(seen) == {'DATA_DIR'}
     assert ns['DATA_DIR'] == str(tmp) and ns['AJOUT'] == 1

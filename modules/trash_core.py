@@ -19,11 +19,10 @@ _REQUIRED = (
     'app_logger',
     'get_db',
 )
-_OPTIONAL = ()   # fournis seulement s'ils existent dans main.py (import facultatif)
+_OPTIONAL = ()
 _OVERRIDABLE = ('json', 'os', 'shutil', 'sqlite3', 'time', )
 
-_MAIN = {}   # globals de main.py (vue vivante) : pour les noms définis plus tard, ex. _MAIN.get('SERVER_PORT')
-# Valeurs réelles posées par init() (None tant que le module n'est pas branché).
+_MAIN = {}
 TRASH_ITEMS_DIR = None
 _ensure_quote_columns = None
 _trash_registry = None
@@ -77,7 +76,7 @@ def _trash_insert(conn, table, row, keep_id=True):
     except sqlite3.IntegrityError:
         if 'id' not in data:
             raise
-        data.pop('id')   # id déjà repris entre-temps : on en attribue un nouveau
+        data.pop('id')
         names = list(data.keys())
         cur = conn.execute(f"INSERT INTO {table} ({','.join(names)}) VALUES ({','.join('?' * len(names))})", [data[n] for n in names])
     return data.get('id') or cur.lastrowid
@@ -104,7 +103,7 @@ def trash_record(conn, user_id, kind, label, payload, detail='', files=()):
             continue
         try:
             os.makedirs(dest_dir, exist_ok=True)
-            _base = os.path.basename(p.rstrip('/\\'))   # hors de l'f-string : un antislash y est interdit avant Python 3.12
+            _base = os.path.basename(p.rstrip('/\\'))
             stored = os.path.join(dest_dir, f"{i}_{_base}")
             shutil.move(p, stored)
             moved.append({'orig': p, 'stored': stored})
@@ -177,7 +176,7 @@ def _trash_restore_row(conn, item):
         for r in p.get('gcodes', []):
             r = dict(r); r['project_id'] = new_id
             _trash_insert(conn, 'project_gcodes', r, keep_id=False)
-        for f in p.get('files', []):   # dossier des G-codes : suit le nouvel identifiant du projet
+        for f in p.get('files', []):
             if f.get('orig') and old_id is not None and os.path.basename(f['orig'].rstrip('/\\')) == str(old_id):
                 f['orig'] = os.path.join(os.path.dirname(f['orig'].rstrip('/\\')), str(new_id))
         _trash_restore_files_of(p)

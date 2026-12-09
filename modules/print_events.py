@@ -93,7 +93,7 @@ def _push_job_message(printer_name, job):
     d = _push_fmt_duration((job or {}).get('elapsed'))
     return f"{msg} ({d})" if d else msg
 
-_PUSH_OFFLINE_AFTER_SECONDS = 180      # une imprimante injoignable depuis 3 min (après avoir été vue en ligne) = alerte « hors ligne »
+_PUSH_OFFLINE_AFTER_SECONDS = 180
 _push_seen_online = set()
 _push_offline_since = {}
 
@@ -103,7 +103,7 @@ def _push_check_offline(pid, name, online, now, types):
         _push_offline_since.pop(pid, None)
         return
     if pid not in _push_seen_online:
-        return                             # jamais vue en ligne depuis le démarrage : pas d'alerte (machine éteinte volontairement)
+        return
     since = _push_offline_since.setdefault(pid, {'ts': now, 'notified': False})
     if not since['notified'] and now - since['ts'] >= _PUSH_OFFLINE_AFTER_SECONDS:
         since['notified'] = True
@@ -134,7 +134,7 @@ def _push_watch_once(cfg):
                                       'elapsed': tm.get('elapsed') or 0, 'progress': status.get('progress')}
         elif st in ('idle', 'error'):
             if prev and prev['status'] == 'printing' and now - prev['ts'] < 600:
-                if _webhook_emit:      # indépendant des réglages push
+                if _webhook_emit:
                     try:
                         _webhook_emit('print.finished' if st == 'idle' else 'print.failed',
                                       {'printer': {'id': pid, 'name': p['name']}, 'file': prev.get('file') or '',

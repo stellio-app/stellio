@@ -4,8 +4,6 @@ Chaque module regroupe une fonction de l'application (routes + code associé) et
 appelé par main.py une fois ses services définis. Voir CODEMAP.md (section « Modules séparés ») et tools/split_module.py.
 Ajouter un module : `python tools/split_module.py <nom> <ligne_début> <ligne_fin> "<description>"`.
 """
-# Plugins intégrés (1.1.7) : leurs modules vivent dans bundled_plugins/<id>/ mais restent importables comme `modules.<nom>` ;
-# main.py ne les initialise que si le plugin est activé (voir plugin_host.py).
 import os as _os
 _BUNDLED = _os.environ.get('STELLIO_BUNDLED_PLUGINS') or _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'bundled_plugins')
 if _os.path.isdir(_BUNDLED):

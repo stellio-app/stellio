@@ -23,7 +23,7 @@ def sphere(tmp_path):
 
 def test_stats_en_flux_exactes(sphere):
     ref = trimesh.load(sphere, force='mesh', process=True)
-    st = main.stl_stream_stats(sphere, chunk=1000)      # petits morceaux : exerce la boucle
+    st = main.stl_stream_stats(sphere, chunk=1000)
     assert st['triangles'] == len(ref.faces)
     assert st['volume_mm3'] == pytest.approx(abs(ref.volume), rel=1e-4)
     assert st['area_mm2'] == pytest.approx(ref.area, rel=1e-4)
@@ -73,13 +73,13 @@ def test_autres_formats_refuses_si_la_memoire_ne_suffit_pas(tmp_path, monkeypatc
     monkeypatch.setattr(psutil, 'virtual_memory', lambda: VM)
     with pytest.raises(main.ModelTooLargeError):
         main.load_model_mesh(str(p))
-    VM.available = 64 * 1024 ** 3                                  # assez de mémoire : on tente le chargement (échec du contenu, pas de la taille)
+    VM.available = 64 * 1024 ** 3
     try:
         main.load_model_mesh(str(p))
     except main.ModelTooLargeError:
         pytest.fail('refusé alors que la mémoire suffit')
     except Exception:
-        pass                                                       # contenu minimal : une autre erreur est sans importance ici
+        pass
 
 
 def test_seuil_stl_geant_adaptatif_a_la_memoire_libre(monkeypatch):
@@ -101,7 +101,7 @@ def test_stl_ascii_lu_par_blocs_comme_le_binaire(sphere, tmp_path):
     orig = main._stl_ascii_chunks
     st = main.stl_stream_stats(pa, chunk=700)
     assert st['triangles'] == len(ref.faces) and st['volume_mm3'] == pytest.approx(abs(ref.volume), rel=1e-3)
-    blocs = list(main._stl_ascii_chunks(pa, chunk=500, block=20000))          # petits blocs : exerce la coupe sur « endfacet »
+    blocs = list(main._stl_ascii_chunks(pa, chunk=500, block=20000))
     assert sum(len(b) for b in blocs) == len(ref.faces) and max(len(b) for b in blocs) <= 500
     m = main.stl_cluster_decimate(pa, target_faces=2000, chunk=700)
     assert 0 < len(m.faces) < 8000 and np.allclose(m.bounds[1] - m.bounds[0], [40, 40, 40], atol=3)
@@ -109,6 +109,6 @@ def test_stl_ascii_lu_par_blocs_comme_le_binaire(sphere, tmp_path):
 
 def test_stl_binaire_au_compteur_faux_est_reconnu_par_sa_taille(sphere, tmp_path):
     raw = bytearray(open(sphere, 'rb').read()); n = (len(raw) - 84) // 50
-    raw[80:84] = (0).to_bytes(4, 'little')                                    # compteur nul (certains exportateurs)
+    raw[80:84] = (0).to_bytes(4, 'little')
     p = tmp_path / 'zero.stl'; p.write_bytes(bytes(raw))
     assert main._stl_binary_count(str(p)) == n and not main._stl_is_ascii(str(p))

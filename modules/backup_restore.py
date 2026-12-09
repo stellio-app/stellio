@@ -35,12 +35,11 @@ _REQUIRED = (
     'request',
     'send_file',
 )
-_OPTIONAL = ('webview', )   # fournis seulement s'ils existent dans main.py (import facultatif)
+_OPTIONAL = ('webview', )
 _OVERRIDABLE = ('Path', 'datetime', 'io', 'json', 'os', 're', 'secrets', 'shutil', 'sqlite3', 'tempfile', 'threading', 'time', 'zipfile', )
 
-_MAIN = {}   # globals de main.py (vue vivante) : pour les noms définis plus tard, ex. _MAIN.get('SERVER_PORT')
+_MAIN = {}
 webview = None
-# Valeurs réelles posées par init() (None tant que le module n'est pas branché).
 DATA_DIR = None
 DB_PATH = None
 KEY_FILE = None

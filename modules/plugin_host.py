@@ -31,13 +31,13 @@ _REQUIRED = (
     'get_db',
     'load_settings',
 )
-_ROUTES = ()          # les routes sont celles de plugins.py (/api/plugins/…) ; chaque plugin intégré enregistre les siennes dans son init()
+_ROUTES = ()
 
 BUNDLED_DIR = os.environ.get('STELLIO_BUNDLED_PLUGINS') or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'bundled_plugins')
 STATE_VERSION = 1
 
 _MAIN = {}
-_LOADED = {}        # id -> [modules Python initialisés]
+_LOADED = {}
 
 
 def _say(level, msg):
@@ -95,7 +95,7 @@ def drop_external_proof(pid):
     _VERIFIED.pop(pid, None)
 
 
-_VERIFIED = {}      # pid -> (empreinte des fichiers de preuve, résultat) : évite de relire l'archive à chaque appel de manifests()
+_VERIFIED = {}
 
 
 def _zip_files(data):
@@ -249,7 +249,7 @@ def _forced():
 
 def enabled_map(data_dir=None):
     en = dict(read_state(data_dir)['enabled'])
-    for pid, _d, m in manifests():                       # « default_on » : actif d'office (installation neuve comprise) tant que l'utilisateur ne l'a pas désactivé lui-même
+    for pid, _d, m in manifests():
         if m['host'].get('default_on') and not m.get('_external') and pid not in en:
             en[pid] = True
     for pid in _forced() or ():
@@ -292,8 +292,6 @@ def loaded(pid):
     return pid in _LOADED
 
 
-# ── migration invisible ───────────────────────────────────────────────────────────────────────────
-
 def _val_in(val, want):
     wants = want if isinstance(want, list) else [want]
     return any((val in (None, '') if w is None else val == w) for w in wants)
@@ -311,7 +309,7 @@ def _used(rule, settings, conn, data_dir):
     for pre in rule.get('settings_prefix') or []:
         if any(str(k).startswith(pre) and v not in (None, '', False, 0, [], {}) for k, v in settings.items()):
             return True
-    for cond in rule.get('settings_match') or []:               # [{réglage: valeur | [valeurs]}] : toutes les conditions d'un bloc, un bloc suffit (None = absent ou vide)
+    for cond in rule.get('settings_match') or []:
         if isinstance(cond, dict) and cond and all(_val_in(settings.get(k), v) for k, v in cond.items()):
             return True
     for t in rule.get('tables') or []:
@@ -327,7 +325,7 @@ def _used(rule, settings, conn, data_dir):
                 return True
         except OSError:
             pass
-    for like in rule.get('printer_config_like') or []:          # réglage stocké dans la configuration JSON d'une imprimante
+    for like in rule.get('printer_config_like') or []:
         try:
             if conn.execute("SELECT 1 FROM printers WHERE config LIKE ? LIMIT 1", (f"%{like}%",)).fetchone():
                 return True
@@ -371,8 +369,6 @@ def existing_install(settings, conn):
         return False
 
 
-# ── chargement ────────────────────────────────────────────────────────────────────────────────────
-
 _SENSITIVE = ('secret', 'password', 'passwd', 'credential', 'token', 'private_key', 'api_key', 'encrypt', 'decrypt')
 
 
@@ -406,10 +402,10 @@ def load_enabled(ns):
                 sys.path.append(d)
             for name in m['host']['modules']:
                 if m.get('_external'):
-                    if not verify_external(pid, d)[0]:          # revérification juste avant d'exécuter du code
+                    if not verify_external(pid, d)[0]:
                         raise RuntimeError('signature ou contenu invalide')
                     path = os.path.join(d, name + '.py')
-                    src = open(path, 'rb').read()                     # compilé depuis les sources vérifiées : ni bytecode lu, ni bytecode écrit dans le dossier du plugin
+                    src = open(path, 'rb').read()
                     modname = f"stellio_ext_{pid.replace('-', '_')}_{name}"
                     mod = types.ModuleType(modname)
                     mod.__file__ = path
@@ -420,10 +416,10 @@ def load_enabled(ns):
                 if m.get('_external'):
                     given = scoped_services(mod, ns, m)
                     _say('info', f"[PLUGINS] « {pid} » reçoit {len(given)} service(s) : {', '.join(sorted(given))}")
-                    r = mod.init(given)                  # plugin tiers : services déclarés seulement
+                    r = mod.init(given)
                     if isinstance(r, dict):
                         for k, v in r.items():
-                            if k not in ns:              # il peut ajouter des services, jamais remplacer ceux de l'application
+                            if k not in ns:
                                 ns[k] = v
                             else:
                                 _say('warning', f"[PLUGINS] « {pid} » : remplacement du service « {k} » refusé")
@@ -432,7 +428,7 @@ def load_enabled(ns):
                     if isinstance(r, dict):
                         ns.update(r)
                 mods.append(mod)
-        except Exception as e:           # un plugin cassé ne doit pas empêcher Stellio de démarrer
+        except Exception as e:
             _say('error', f"[PLUGINS] plugin intégré « {pid} » non chargé : {e}")
             continue
         _LOADED[pid] = mods
@@ -459,7 +455,7 @@ def init(ns, routes=True):
     if missing:
         raise RuntimeError(f"plugin_host.init : services manquants : {missing}")
     _MAIN.update(ns)
-    _LOADED.clear()          # un démarrage = un état neuf (tests : plusieurs applications dans le même processus)
+    _LOADED.clear()
     try:
         conn = ns['get_db']()
         if conn is not None:

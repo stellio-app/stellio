@@ -13,7 +13,7 @@ def test_interface_interroge_chaque_minute_et_affiche_un_badge():
     assert 'renderBadge(data)' in js and "id = 'update-badge'" in js and "this.showUpdateModal(info)" in js
     assert "visibilitychange" in js
     body = js[js.index('async checkForUpdates(showModal = true)'):js.index('renderBadge(data) {')]
-    assert 'this.renderBadge(null)' in body and '_toastedVersion' in body       # déconnecté ou à jour : badge retiré ; une seule bulle par version
+    assert 'this.renderBadge(null)' in body and '_toastedVersion' in body
     assert '.update-badge' in _read('interface', 'style.css')
 
 
@@ -32,10 +32,10 @@ def test_cache_github_de_trois_minutes_mais_verification_manuelle_toujours_direc
     exec(src[a:b], ns)
     f = ns['_check_for_updates_cached']
     assert f() == {'version': '9.9.9'} and f() == {'version': '9.9.9'} and f() == {'version': '9.9.9'}
-    assert calls == [False]                                  # trois appels, un seul contact avec GitHub
+    assert calls == [False]
     f(force=True)
-    assert calls == [False, True]                            # « Vérifier les mises à jour » : jamais mis en cache
+    assert calls == [False, True]
     ns['_update_poll_cache']['ts'] -= 181
     f()
-    assert len(calls) == 3                                   # le cache expire au bout de 3 minutes
+    assert len(calls) == 3
     assert "_check_for_updates_cached(force=request.args.get('force') == '1')" in src

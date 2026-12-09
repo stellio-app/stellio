@@ -1,6 +1,3 @@
-/* Stellio — v1.1.4 : page « BigPrint » (Outils).
-   Mise à l'échelle grandeur nature + découpe en pièces, avec le moteur open source bigprint (PooterTF/bigprint, AGPL-3.0).
-   Dépend des fonctions globales de script.js (I18N, openModal, closeModal, showToast, escapeHtml, loadDownloadSources, allFiles, API). */
 (function () {
 'use strict';
 
@@ -21,9 +18,9 @@ const MODEL_EXT = ['.stl', '.3mf', '.obj', '.ply'];
 
 let cfg = null;
 let cfgLang = '';
-let model = null;          // {id, name, stem, extents, triangles, watertight, median_edge}
+let model = null;
 let pollTimer = null;
-let lastPreviewKey = null; // réglages du dernier aperçu terminé (l'enregistrement exige les mêmes)
+let lastPreviewKey = null;
 let busy = false;
 let wired = false;
 let lastKind = null;
@@ -70,7 +67,6 @@ function updateDerived() {
     $('bp-smooth-opts').hidden = !$('bp-smooth').checked;
     const pr = cfg && cfg.presets[$('bp-purpose').value];
     $('bp-purpose-hint').textContent = pr ? (pr.describe + '. ' + pr.why) : '';
-    // taille finale estimée
     const note = $('bp-size-note');
     note.textContent = '';
     if (model) {
@@ -119,13 +115,12 @@ function showModel(info) {
     updateDerived();
 }
 
-// Premier choix du sélecteur de destination : « à côté du fichier source » pour un modèle de la bibliothèque, sinon le dossier de données de Stellio.
 function syncDestLabel() {
     const sel = $('bp-source'); const o = sel && sel.options[0]; if (!o || o.value !== '') return;
     o.textContent = ' ' + (model && model.from_library ? T('dest_beside', 'À côté du fichier source') : T('dest_default', 'Dossier de données de Stellio'));
 }
 
-function isViewer() { return document.body.classList.contains('role-viewer'); }   // invité / démo : aperçu seulement
+function isViewer() { return document.body.classList.contains('role-viewer'); }
 
 function curLang() { try { return (window.I18N && I18N.lang) || 'fr'; } catch (e) { return 'fr'; } }
 
@@ -198,11 +193,11 @@ async function poll(sentKey) {
             v.src = API + '/api/bigprint/preview.html?lang=' + encodeURIComponent(curLang()) + '&t=' + Date.now();
             v.hidden = false;
             setStatus(T('done_preview', 'Aperçu prêt. Vérifiez le résultat puis enregistrez les fichiers.'), 'ok');
-            setTimeout(() => { try { $('bp-result').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) { /* ignore */ } }, 150);
+            setTimeout(() => { try { $('bp-result').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) { } }, 150);
         } else {
             setStatus(T('done_save', 'Fichiers enregistrés dans {folder}', { folder: job.out || '' }), 'ok');
             if (typeof showToast === 'function') showToast(T('done_save', 'Fichiers enregistrés dans {folder}', { folder: job.out || '' }), 'success');
-            if (typeof loadFiles === 'function') setTimeout(() => { try { loadFiles(); } catch (e) { /* ignore */ } }, 800);
+            if (typeof loadFiles === 'function') setTimeout(() => { try { loadFiles(); } catch (e) { } }, 800);
         }
     } else if (job.state === 'cancelled') {
         setStatus(T('cancelled', 'Annulé.'));
@@ -258,7 +253,7 @@ async function runSave() {
 }
 
 async function cancel() {
-    try { await api('/api/bigprint/cancel', {}); } catch (e) { /* ignore */ }
+    try { await api('/api/bigprint/cancel', {}); } catch (e) { }
     stopPolling();
     busy = false;
     lastPreviewKey = null;
@@ -278,7 +273,6 @@ async function chooseFromLibrary(path) {
 
 const PICK_PER_PAGE = 10;
 let pickPage = 1;
-/* Numéros de page à afficher : tout si peu de pages, sinon première, dernière et une fenêtre autour de la page courante (« … » entre les deux). */
 function pickPages(cur, total) {
     if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
     const out = new Set([1, total, cur - 1, cur, cur + 1]);
@@ -334,7 +328,7 @@ function wire() {
         const el = $('bp-' + f);
         el.addEventListener('input', updateDerived);
         el.addEventListener('change', () => {
-            if (f === 'printer') { try { localStorage.setItem('bp_printer', el.value); } catch (e) { /* ignore */ } }
+            if (f === 'printer') { try { localStorage.setItem('bp_printer', el.value); } catch (e) { } }
             updateDerived();
         });
     });
@@ -360,7 +354,7 @@ async function onShow() {
     wire();
     try { await loadConfig(); } catch (e) { setStatus(e.message, 'err'); }
     if (typeof loadDownloadSources === 'function') {
-        try { await loadDownloadSources('bp-source', T('dest_default', 'Dossier de données de Stellio')); } catch (e) { /* liste de sources : sans incidence */ }
+        try { await loadDownloadSources('bp-source', T('dest_default', 'Dossier de données de Stellio')); } catch (e) { }
     }
     syncDestLabel();
     updateDerived();
@@ -368,7 +362,7 @@ async function onShow() {
 
 async function loadPath(path) {
     wire();
-    try { await loadConfig(); } catch (e) { /* géré par onShow */ }
+    try { await loadConfig(); } catch (e) { }
     if (cfg) await chooseFromLibrary(path);
 }
 

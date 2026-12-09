@@ -21,7 +21,7 @@ def test_chemins_surs(tmp_path):
         with pytest.raises(ValueError): m.safe_rel(bad)
     with pytest.raises(ValueError): m.safe_join(str(tmp_path), '../dehors')
     os.symlink('/tmp', str(tmp_path / 'lien'))
-    with pytest.raises(ValueError): m.safe_join(str(tmp_path), 'lien/x')                # un lien ne permet pas de sortir du dossier
+    with pytest.raises(ValueError): m.safe_join(str(tmp_path), 'lien/x')
 
 
 def test_plan_trois_voies():
@@ -42,9 +42,9 @@ def test_resolution_selon_sens_et_strategie():
     assert A('pull', 'newer') == {'c': 'conflict_remote_wins', 'p': 'pull', 'u': 'skip', 'd': 'note'}
     assert A('push', 'newer')['c'] == 'skip' and A('push', 'newer')['u'] == 'push' and A('push', 'newer')['p'] == 'skip'
     assert A('both', 'keep_both')['c'] == 'conflict_copy_remote' and A('both', 'skip')['c'] == 'skip'
-    local['c'] = E('L', 300)                                                           # local plus récent
+    local['c'] = E('L', 300)
     assert A('both', 'newer')['c'] == 'conflict_local_wins' and A('pull', 'newer')['c'] == 'conflict_copy_remote'
-    assert A('pull', 'newer')['d'] == 'note'                                           # une suppression n'est jamais propagée
+    assert A('pull', 'newer')['d'] == 'note'
 
 
 def test_empreintes_et_nom_de_conflit(tmp_path):
@@ -68,7 +68,6 @@ def test_manifeste_ignore_caches_liens_et_reutilise_le_cache(tmp_path):
     assert m.local_manifest(str(tmp_path), cache)['a.stl']['sig'] == 'h:marqueur'
 
 
-# ── bout en bout : deux « instances » (deux apps Flask) reliées par un client HTTP simulé ──
 class _Resp:
     def __init__(self, r): self.r = r; self.status_code = r.status_code; self.headers = {'content-type': r.mimetype or ''}
     def json(self): return self.r.get_json()
@@ -111,17 +110,16 @@ def test_synchronisation_bout_en_bout(tmp_path):
     pair = {'id': 1, 'name': 'test', 'local_root': str(liba), 'remote_root': str(libb), 'direction': 'both', 'strategy': 'keep_both', 'url': 'http://b', 'peer_key': 'clé'}
     c = dba(); ma._ensure(c); c.commit(); c.close()
     plan = ma.run_pair(pair, 1, apply=False, client=client)
-    assert plan['summary'] == {'pull': 2, 'push': 1} and plan['applied'] is False and not (liba / 'nouveau_distant.stl').exists()      # le plan n'écrit rien
+    assert plan['summary'] == {'pull': 2, 'push': 1} and plan['applied'] is False and not (liba / 'nouveau_distant.stl').exists()
     done = ma.run_pair(pair, 1, apply=True, client=client)
     assert done['result']['done'] == 3 and not done['result']['errors']
     assert (liba / 'nouveau_distant.stl').read_bytes() == b'nd' and (liba / 'dossier' / 'sous.3mf').read_bytes() == b'sous' and (libb / 'nouveau_local.stl').read_bytes() == b'nl'
-    assert not os.path.exists(liba / ma.TMP) and not [f for f in os.listdir(libb) if f.endswith('.stellio-part')]                        # aucun fichier temporaire
-    again = ma.run_pair(pair, 1, apply=True, client=client); assert again['summary'] == {} and again['same'] == 4                          # idempotent
-    # modification locale seule → poussée ; suppression locale → jamais propagée
+    assert not os.path.exists(liba / ma.TMP) and not [f for f in os.listdir(libb) if f.endswith('.stellio-part')]
+    again = ma.run_pair(pair, 1, apply=True, client=client); assert again['summary'] == {} and again['same'] == 4
     (liba / 'commun.stl').write_bytes(b'v2'); os.remove(liba / 'nouveau_local.stl')
     r = ma.run_pair(pair, 1, apply=True, client=client)
     assert (libb / 'commun.stl').read_bytes() == b'v2' and (libb / 'nouveau_local.stl').exists() and r['summary'].get('push') == 1 and r['summary'].get('note') == 1
-    assert not (liba / 'nouveau_local.stl').exists()                                                                                         # et la suppression n'a pas été « réparée » en local
+    assert not (liba / 'nouveau_local.stl').exists()
 
 
 def test_conflit_aucune_version_perdue(tmp_path):
@@ -134,10 +132,9 @@ def test_conflit_aucune_version_perdue(tmp_path):
     (liba / 'p.stl').write_bytes(b'LOCAL'); (libb / 'p.stl').write_bytes(b'REMOTE')
     r = ma.run_pair(pair, 1, True, client=client)
     kept = r['result']['conflicts']; assert len(kept) == 1
-    assert (liba / 'p.stl').read_bytes() == b'LOCAL' and (liba / kept[0]['kept_as']).read_bytes() == b'REMOTE'                              # les DEUX versions existent
-    r2 = ma.run_pair(pair, 1, True, client=client)                                                                                           # la copie de conflit part au distant au tour suivant
+    assert (liba / 'p.stl').read_bytes() == b'LOCAL' and (liba / kept[0]['kept_as']).read_bytes() == b'REMOTE'
+    r2 = ma.run_pair(pair, 1, True, client=client)
     assert any(f.startswith('p (conflit') for f in os.listdir(libb)) and (libb / 'p.stl').read_bytes() == b'REMOTE'
-    # stratégie « le plus récent » : le distant gagne, la version locale est gardée à côté
     pair2 = dict(pair, id=2, strategy='newer'); c = dba(); c.commit(); c.close()
     (liba / 'q.stl').write_bytes(b'x1'); (libb / 'q.stl').write_bytes(b'x1'); ma.run_pair(pair2, 1, True, client=client)
     (liba / 'q.stl').write_bytes(b'LOC'); os.utime(liba / 'q.stl', (1000, 1000)); (libb / 'q.stl').write_bytes(b'REM'); os.utime(libb / 'q.stl', (2000, 2000))
@@ -153,9 +150,9 @@ def test_pair_refuse_ecrasement_si_le_distant_a_change_depuis_le_plan(tmp_path):
     r = cl.post('/api/peer/sync/file', query_string={'root': str(libb), 'rel': 'f.stl'}, data=b'nouveau', headers=H); assert r.status_code == 409
     assert (libb / 'f.stl').read_bytes() == b'modifie entre-temps'
     r = cl.post('/api/peer/sync/file', query_string={'root': str(libb), 'rel': 'g.stl'}, data=b'x', headers={'X-Stellio-Peer-Key': 'clé', 'X-Stellio-Sig': 'h:00'}); assert r.status_code == 422
-    assert not (libb / 'g.stl').exists() and not (libb / 'g.stl.stellio-part').exists()                                                    # empreinte fausse : rien écrit
+    assert not (libb / 'g.stl').exists() and not (libb / 'g.stl.stellio-part').exists()
     r = cl.post('/api/peer/sync/file', query_string={'root': str(libb), 'rel': '../evil.stl'}, data=b'x', headers={'X-Stellio-Peer-Key': 'clé'}); assert r.status_code == 400
-    assert cl.get('/api/peer/sync/manifest', query_string={'root': str(libb)}).status_code == 403                                           # sans clé d'appairage
+    assert cl.get('/api/peer/sync/manifest', query_string={'root': str(libb)}).status_code == 403
 
 
 def test_edition_serveur_obligatoire_et_proprietaire(tmp_path):
@@ -172,5 +169,5 @@ def test_edition_serveur_obligatoire_et_proprietaire(tmp_path):
     assert cl.post('/api/sync/pairs', json={'name': 'x', 'instance_id': 1, 'local_root': str(libb), 'remote_root': '/r', 'direction': 'pull', 'strategy': 'invalide'}).status_code == 400
     assert cl.post('/api/sync/pairs', json={'name': 'x', 'instance_id': 9, 'local_root': str(libb), 'remote_root': '/r'}).status_code == 404
     ok = cl.post('/api/sync/pairs', json={'name': 'x', 'instance_id': 1, 'local_root': str(libb), 'remote_root': '/r'}).get_json(); assert ok['ok']
-    assert cl.post(f"/api/sync/pairs/{ok['id']}/apply", json={}).status_code == 400                                                         # confirmation obligatoire
+    assert cl.post(f"/api/sync/pairs/{ok['id']}/apply", json={}).status_code == 400
     assert cl.delete(f"/api/sync/pairs/{ok['id']}").status_code == 200 and cl.get('/api/sync/pairs').get_json()['pairs'] == []

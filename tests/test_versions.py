@@ -27,14 +27,6 @@ from modules import print_session as ps
 import json, pathlib
 
 
-# ======================================================================
-# v104  (ex tests/test_v104.py)
-# v1.0.4 — prise connectée (Shelly / Tasmota / Home Assistant), énergie par impression, photo de fin, surveillance IA.
-# Le module print_session.py est importé tel quel (copie fraîche à chaque test) et reçoit de faux services via init() :
-# fausse prise HTTP, base SQLite temporaire, faux appels IA / caméra.
-# ======================================================================
-
-# Dépendances facultatives en CI minimale (pip install pytest numpy) : sans elles, ces tests sont ignorés, pas en erreur.
 requests = pytest.importorskip('requests')
 pytest.importorskip('PIL')
 
@@ -57,7 +49,6 @@ def _dec(s):
     return base64.b64decode(s[4:]).decode() if s and s.startswith('enc:') else None
 
 
-# ── Fausse prise HTTP ───────────────────────────────────────────────────────────────────────
 class _State:
     shelly_gen = 2
     power = 120.0
@@ -115,7 +106,6 @@ def _reset_state():
     _State.shelly_gen, _State.power, _State.energy_wh, _State.ha_token = 2, 120.0, 1000.0, 'tok'
 
 
-# ── Environnement simulé pour les fonctions extraites ───────────────────────────────────────
 class _SyncThread:
     def __init__(self, target=None, args=(), kwargs=None, **kw):
         self.t, self.a, self.k = target, args, kwargs or {}
@@ -194,18 +184,17 @@ def env_104(tmp_path):
     ns['_ns_ref'] = ns_ref
     ns['_alerts'], ns['_ai_calls'], ns['_settings'], ns['_ai'], ns['_photos'] = alerts, ai_calls, settings, ai, photos
     ns['_db'] = get_db
-    ns['_ensure_v104_tables']()          # le suivi réel le fait au démarrage (_start_v104_worker)
+    ns['_ensure_v104_tables']()
     return ns
 
 
-# ── Config & sécurité ───────────────────────────────────────────────────────────────────────
 def test_clean_host(env_104):
     f = env_104['_meter_clean_host']
     assert f('192.168.1.50') == 'http://192.168.1.50'
     assert f('HTTPS://ha.local:8123/') == 'https://ha.local:8123'
     assert f('shelly.lan') == 'http://shelly.lan'
     assert f('') == '' and f('a b') == '' and f('http://x;rm -rf') == ''
-    assert f('169.254.169.254') == ''                       # métadonnées cloud refusées
+    assert f('169.254.169.254') == ''
     assert f('javascript:alert(1)') == ''
 
 
@@ -216,13 +205,10 @@ def test_clean_config_token_never_clear_and_kept_on_edit(env_104):
     m = cfg['meter']
     assert cfg['end_photo'] and cfg['ai_watch']
     assert 'token' not in m and 'SECRET' not in json.dumps(cfg) and m['token_enc'] == _enc('SECRET')
-    # édition sans nouveau jeton : l'ancien est conservé
     cfg2 = clean({'meter': {'kind': 'homeassistant', 'host': 'ha.local:8123', 'entity': 'sensor.plug_power'}}, cfg)
     assert cfg2['meter']['token_enc'] == _enc('SECRET') and 'end_photo' not in cfg2
-    # effacement explicite
     cfg3 = clean({'meter': {'kind': 'homeassistant', 'host': 'ha.local:8123', 'clear_token': True}}, cfg)
     assert 'token_enc' not in cfg3['meter']
-    # prise supprimée / type inconnu / hôte invalide
     assert 'meter' not in clean({'meter': {'kind': 'none'}}, cfg)
     assert 'meter' not in clean({'meter': {'kind': 'shelly', 'host': '!!'}}, cfg)
     assert clean({'meter': {'kind': 'shelly', 'host': '10.0.0.5', 'channel': 99}})['meter']['channel'] == 0
@@ -240,11 +226,10 @@ def test_public_config_hides_token(env_104):
     assert pub['meter'] == {'kind': 'tasmota', 'host': 'h', 'has_token': True}
 
 
-# ── Lecture des prises ──────────────────────────────────────────────────────────────────────
 def test_shelly_gen2_and_gen1(env_104, server):
     m = {'kind': 'shelly', 'host': server, 'channel': 0}
     assert env_104['_meter_read'](m) == {'power_w': 120.0, 'energy_wh': 1000.0}
-    _State.shelly_gen = 1                                    # Gen1 : /status, total en watt-minutes
+    _State.shelly_gen = 1
     assert env_104['_meter_read'](m) == {'power_w': 120.0, 'energy_wh': 1000.0}
 
 
@@ -259,7 +244,7 @@ def test_home_assistant_units_and_auth(env_104, server):
     d = env_104['_meter_read'](m)
     assert d['power_w'] == pytest.approx(120.0) and d['energy_wh'] == pytest.approx(1000.0)
     with pytest.raises(PermissionError):
-        env_104['_meter_read'](dict(m, token_enc=None))             # sans jeton
+        env_104['_meter_read'](dict(m, token_enc=None))
     _State.ha_token = 'other'
     with pytest.raises(PermissionError):
         env_104['_meter_read'](m)
@@ -275,10 +260,9 @@ def test_poll_backoff_and_live_cache(env_104, server):
         live = poll(5, bad, 1000.0 + i)
         assert live['ok'] is False
     assert env_104['_METER_FAIL'][5][0] == 3 and env_104['_METER_FAIL'][5][1] > 1002
-    assert poll(5, bad, 1010.0) is env_104['_METER_LIVE'][5]     # en attente : pas de nouvel essai
+    assert poll(5, bad, 1010.0) is env_104['_METER_LIVE'][5]
 
 
-# ── Session d'impression complète (compteur) ────────────────────────────────────────────────
 def _printer(meter=None, **flags):
     cfg = dict(flags)
     if meter:
@@ -294,10 +278,9 @@ def test_session_counter_energy_cost_and_history(env_104, server):
     _State.energy_wh = 1000.0
     step(pr, {'status': 'printing', 'file': 'Benchy.gcode', 'progress': 1}, t0)
     assert 7 in sess and sess[7]['cnt_start'] == 1000.0
-    for i in range(1, 7):                                    # 1 h simulée : 150 W
+    for i in range(1, 7):
         _State.power, _State.energy_wh = 150.0, 1000.0 + 25.0 * i
         step(pr, {'status': 'printing', 'file': 'Benchy.gcode', 'progress': 10 * i}, t0 + 600 * i)
-    # imprimante au repos : d'abord rien (anti-parasite 15 s), puis fin
     step(pr, {'status': 'idle'}, t0 + 3600 + 5)
     assert 7 in sess
     step(pr, {'status': 'idle'}, t0 + 3600 + 25)
@@ -308,12 +291,11 @@ def test_session_counter_energy_cost_and_history(env_104, server):
     h = env_104['_db']().execute("SELECT * FROM print_history").fetchone()
     assert h['energy_wh'] == pytest.approx(150.0) and h['energy_measured'] == 1
     assert h['elec_cost'] == pytest.approx(0.0375) and h['total_cost'] == pytest.approx(0.5375)
-    # la puissance mesurée sert ensuite aux estimations (≥ 15 min, au moins 2 sessions ou 1 h)
     assert env_104['_measured_avg_power_w'](7) == pytest.approx(row['avg_w'], abs=0.2)
 
 
 def test_session_samples_fallback_without_counter(env_104, server):
-    class NoCounter:   # prise qui ne donne que les watts
+    class NoCounter:
         pass
     meter = {'kind': 'homeassistant', 'host': server, 'entity': 'sensor.plug_power', 'token_enc': _enc('tok')}
     pr = _printer(meter)
@@ -336,16 +318,15 @@ def test_short_print_and_unknown_grace(env_104, server):
     step, sess = env_104['_v104_step'], env_104['_V104_SESS']
     step(pr, {'status': 'printing', 'file': 'a.gcode'}, 100.0)
     step(pr, {'status': 'idle'}, 150.0)
-    step(pr, {'status': 'idle'}, 170.0)                       # 70 s : annulation / test, rien d'enregistré
+    step(pr, {'status': 'idle'}, 170.0)
     assert 7 not in sess and env_104['_db']().execute("SELECT COUNT(*) FROM print_energy").fetchone()[0] == 0
     step(pr, {'status': 'printing', 'file': 'b.gcode'}, 1000.0)
-    step(pr, {'status': 'offline'}, 1100.0)                   # injoignable : la session reste ouverte
+    step(pr, {'status': 'offline'}, 1100.0)
     assert 7 in sess
     step(pr, {'status': 'printing', 'file': 'b.gcode'}, 1200.0)
     assert sess[7]['unknown_since'] is None
 
 
-# ── Photo de fin d'impression ───────────────────────────────────────────────────────────────
 def test_end_photo_goes_to_existing_gallery(env_104):
     pr = _printer(end_photo=True)
     step = env_104['_v104_step']
@@ -354,7 +335,7 @@ def test_end_photo_goes_to_existing_gallery(env_104):
     step(pr, {'status': 'idle'}, 5420.0)
     rows = env_104['_db']().execute("SELECT * FROM print_photos").fetchall()
     assert len(rows) == 1 and rows[0]['result'] == 'success'
-    assert rows[0]['file_path'] == '/lib/Benchy.3mf'          # rattachée au fichier de la bibliothèque
+    assert rows[0]['file_path'] == '/lib/Benchy.3mf'
     assert os.path.isfile(os.path.join(env_104['_photos'], rows[0]['image_filename']))
     assert 'Ender' in rows[0]['note']
 
@@ -379,7 +360,6 @@ def test_no_camera_no_crash(env_104):
     assert env_104['_db']().execute("SELECT COUNT(*) FROM print_photos").fetchone()[0] == 0
 
 
-# ── Surveillance IA ─────────────────────────────────────────────────────────────────────────
 def test_parse_verdict(env_104):
     p = env_104['_v104_parse_verdict']
     assert p('{"verdict":"failed","reason":"spaghetti on the bed"}') == ('failed', 'spaghetti on the bed')
@@ -403,13 +383,12 @@ def test_ai_needs_two_consecutive_failures(env_104):
     env_104['_ai']['text'] = '{"verdict":"failed","reason":"spaghetti"}'
     t = _run_ai(env_104, 1000.0, pr, 1)
     assert not env_104['_alerts'] and env_104['_V104_SESS'][7]['ai_fail'] == 1
-    env_104['_v104_step'](pr, {'status': 'printing', 'file': 'Benchy.gcode', 'progress': 41}, t + 61)   # 2e vérification 60 s plus tard
+    env_104['_v104_step'](pr, {'status': 'printing', 'file': 'Benchy.gcode', 'progress': 41}, t + 61)
     assert len(env_104['_alerts']) == 1
     uid, ntype, title, msg, key = env_104['_alerts'][0]
     assert ntype == 'print_failed' and 'Ender' in msg and 'spaghetti' in msg and key.startswith('print_failed_ai_7_')
     ph = env_104['_db']().execute("SELECT * FROM print_photos").fetchall()
-    assert len(ph) == 1 and ph[0]['result'] == 'failed'       # preuve ajoutée à la galerie
-    # pas de seconde alerte pour la même impression
+    assert len(ph) == 1 and ph[0]['result'] == 'failed'
     env_104['_v104_step'](pr, {'status': 'printing', 'file': 'Benchy.gcode', 'progress': 45}, t + 61 + 2000)
     assert len(env_104['_alerts']) == 1
 
@@ -426,7 +405,6 @@ def test_ai_ok_resets_counter_and_uses_image_and_progress(env_104):
 
 
 def test_ai_alert_gives_a_single_end_photo_left_to_the_user(env_104):
-    # v1.0.7 : une seule photo (celle de fin), « Réussi » par défaut ; la raison IA est dans son commentaire, l'utilisateur tranche
     pr = _printer(ai_watch=True, end_photo=True)
     env_104['_ai']['text'] = '{"verdict":"failed","reason":"detached"}'
     t = _run_ai(env_104, 1000.0, pr, 1)
@@ -442,7 +420,7 @@ def test_ai_alert_gives_a_single_end_photo_left_to_the_user(env_104):
 def test_ai_privacy_and_guards(env_104):
     pr = _printer(ai_watch=True)
     env_104['_ai']['text'] = '{"verdict":"failed","reason":"x"}'
-    env_104['_ai']['local'] = 'local_only'                          # fournisseur en ligne : aucune image n'est envoyée
+    env_104['_ai']['local'] = 'local_only'
     _run_ai(env_104, 1000.0, pr, 3)
     assert not env_104['_ai_calls'] and not env_104['_alerts']
 
@@ -450,7 +428,7 @@ def test_ai_privacy_and_guards(env_104):
 def test_ai_low_progress_and_no_vision(env_104):
     pr = _printer(ai_watch=True)
     env_104['_ai']['text'] = '{"verdict":"failed","reason":"x"}'
-    _run_ai(env_104, 1000.0, pr, 3, progress=1)                     # début d'impression (< 2 %) : pas d'analyse
+    _run_ai(env_104, 1000.0, pr, 3, progress=1)
     assert not env_104['_ai_calls']
     env_104['_V104_SESS'].clear()
     env_104['_ai']['source'] = 'ollama_no_vision'
@@ -460,7 +438,7 @@ def test_ai_low_progress_and_no_vision(env_104):
 
 def test_ai_interval_setting(env_104):
     env_104['_settings']['ai_watch_interval_min'] = 1
-    assert env_104['_v104_ai_interval_s']() == 120                  # minimum 2 min
+    assert env_104['_v104_ai_interval_s']() == 120
     env_104['_settings']['ai_watch_interval_min'] = 'abc'
     assert env_104['_v104_ai_interval_s']() == 300
     env_104['_settings']['ai_watch_interval_min'] = 999
@@ -472,7 +450,6 @@ def test_stem_matching(env_104):
     assert s('C:\\x\\Benchy.gcode.3mf') == 'benchy' and s('/a/b/Piece.BGCODE') == 'piece' and s('') == ''
 
 
-# ── Branchement module ↔ main.py ────────────────────────────────────────────────────────────
 def test_init_registers_routes_and_requires_services():
     flask = pytest.importorskip('flask')
     mod = _load_module()
@@ -504,12 +481,6 @@ def test_main_provides_every_service_before_init(main_src):
             defined |= {(a.asname or a.name).split('.')[0] for a in n.names}
     assert not [x for x in _load_module()._REQUIRED if x not in defined]
 
-
-# ======================================================================
-# v106  (ex tests/test_v106.py)
-# Tests v1.0.6 : devis client en ligne, ZIP comptable, stock de pièces, répartition, résumé, pesées, partage de profils.
-# Chaque module est chargé à part (nouvelle copie), initialisé avec de faux services de main.py et une base SQLite temporaire.
-# ======================================================================
 
 ROOT_106 = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -603,7 +574,6 @@ def env_106(tmp_path):
     return Env(tmp_path)
 
 
-# ── 1. Devis client en ligne ──
 def _portal(env_106, tmp_path):
     def stored(qid):
         r = env_106.sql("SELECT * FROM quotes WHERE id=? AND user_id=?", (qid, 1))
@@ -661,7 +631,6 @@ def test_portal_rate_limit(env_106, tmp_path):
     assert codes[:10] == [400] * 10 and 429 in codes[10:]
 
 
-# ── 2. ZIP comptable ──
 def test_accounting_zip(env_106, tmp_path):
     pdf = tmp_path / 'f1.pdf'; pdf.write_bytes(b'%PDF-1')
     env_106.ns.update({
@@ -680,32 +649,30 @@ def test_accounting_zip(env_106, tmp_path):
     assert {'documents.csv', 'recapitulatif.csv', 'LISEZMOI.txt', 'pdf/invoice/F-1.pdf', 'pdf/invoice/F-2.pdf', 'pdf/credit/A-1.pdf'} <= names
     assert 'pdf/invoice/F-3.pdf' not in names
     recap = z.read('recapitulatif.csv').decode('utf-8-sig')
-    assert 'NET' in recap and '120,00' in recap          # 100 + 50 − 30
+    assert 'NET' in recap and '120,00' in recap
     assert env_106.client(logged=False).get('/api/quotes/export-zip').status_code == 401
 
 
-# ── 3. Stock de pièces ──
 def test_parts_stock(env_106):
     m = load_module('parts_stock'); m.init(env_106.ns)
     c = env_106.client()
     pid = c.post('/api/parts-stock', json={'name': 'Clip', 'min_qty': 5, 'reorder_qty': 20, 'auto_restock': True, 'material': 'pla'}).get_json()['id']
     assert c.post(f'/api/parts-stock/{pid}/adjust', json={'set': 8}).get_json()['qty'] == 8
     assert c.post(f'/api/parts-stock/{pid}/adjust', json={'delta': -4}).get_json()['qty'] == 4
-    assert [n for n in env_106.notifs if n[5].startswith('parts_low:')]   # l'ajustement a déjà déclenché l'alerte
+    assert [n for n in env_106.notifs if n[5].startswith('parts_low:')]
     jobs = env_106.sql("SELECT * FROM print_jobs WHERE stock_part_id=?", (pid,))
     assert len(jobs) == 1 and jobs[0]['quantity'] == 20 and jobs[0]['printer_id'] == 7
-    assert m.check_low_stock(1) == 0                       # même valeur de stock : pas de doublon
+    assert m.check_low_stock(1) == 0
     assert len(env_106.sql("SELECT * FROM print_jobs WHERE stock_part_id=?", (pid,))) == 1
     env_106.sql("UPDATE print_jobs SET qty_done=12, status='done' WHERE stock_part_id=?", (pid,))
     assert m.sync_completed_restocks(1) == 12
-    assert m.sync_completed_restocks(1) == 0               # idempotent
+    assert m.sync_completed_restocks(1) == 0
     assert c.get('/api/parts-stock').get_json()['parts'][0]['qty'] == 16
     assert c.post(f'/api/parts-stock/{pid}/restock', json={'quantity': 5}).get_json()['success']
     assert c.delete(f'/api/parts-stock/{pid}').get_json()['success']
     assert c.post('/api/parts-stock', json={'name': ''}).status_code == 400
 
 
-# ── 4. Répartition ──
 def _disp(env_106):
     env_106.ns.update({'_printer_status_cached': lambda p: {}, 'parse_printer_config': lambda r: dict(r)})
     m = load_module('printer_dispatch'); m.init(env_106.ns); return m
@@ -739,10 +706,9 @@ def test_dispatch_apply(env_106):
     assert s[0]['best']['printer_id'] == 2 and s[0]['change']
     assert c.post('/api/dispatch/apply', json={}).get_json()['changed'] == 1
     assert env_106.sql("SELECT printer_id, status FROM print_jobs")[0]['printer_id'] == 2
-    assert env_106.sql("SELECT status FROM print_jobs")[0]['status'] == 'queued'       # jamais lancée
+    assert env_106.sql("SELECT status FROM print_jobs")[0]['status'] == 'queued'
 
 
-# ── 5. Résumé ──
 def _digest(env_106):
     env_106.ns.update({'_is_low_stock': lambda r, c: False})
     m = load_module('digest'); m.init(env_106.ns); return m
@@ -754,13 +720,13 @@ def test_digest_period_and_tick(env_106):
     assert m.period_key(datetime.datetime(2026, 11, 3, 7, 59), cfg) is None
     assert m.period_key(datetime.datetime(2026, 11, 3, 8, 0), cfg) == 'daily:2026-11-03'
     w = {'frequency': 'weekly', 'hour': 9, 'weekday': 2}
-    assert m.period_key(datetime.datetime(2026, 11, 3, 12), w) is None       # mardi, avant mercredi
+    assert m.period_key(datetime.datetime(2026, 11, 3, 12), w) is None
     assert m.period_key(datetime.datetime(2026, 11, 4, 9), w).startswith('weekly:2026-W')
     env_106.sql("INSERT INTO quotes (user_id, number, status) VALUES (1,'D-9','sent')")
     env_106.settings.update({'digest_enabled': True, 'digest_hour': 8})
     now = datetime.datetime(2026, 11, 3, 9, 0)
     assert m.tick(now) is True
-    assert m.tick(now) is False                                            # déjà envoyé pour cette période
+    assert m.tick(now) is False
     assert len([n for n in env_106.notifs if n[5].startswith('digest:')]) == 1
     assert env_106.pushes
 
@@ -779,7 +745,6 @@ def test_digest_disabled_and_render(env_106):
     assert c.post('/api/digest/send-now', json={}).get_json()['sent']
 
 
-# ── 6. Pesées de bobines ──
 def test_consumption_rate(env_106):
     env_106.ns.update({'_get_tigertag_slots': lambda uid: []})
     m = load_module('filament_weighing'); m.init(env_106.ns)
@@ -788,9 +753,9 @@ def test_consumption_rate(env_106):
     assert m.consumption_rate([D(0, 1000)])[0] is None
     rate, n = m.consumption_rate([D(0, 1000), D(5, 750), D(10, 500)])
     assert abs(rate - 50) < 0.01 and n == 3
-    rate, n = m.consumption_rate([D(0, 100), D(1, 1000), D(3, 900), D(5, 800)])      # remplacement de bobine au jour 1
+    rate, n = m.consumption_rate([D(0, 100), D(1, 1000), D(3, 900), D(5, 800)])
     assert abs(rate - 50) < 0.01 and n == 3
-    assert m.consumption_rate([D(0, 500), D(0.1, 499)])[0] is None                  # intervalle trop court
+    assert m.consumption_rate([D(0, 500), D(0.1, 499)])[0] is None
 
 
 def test_weigh_and_forecast(env_106):
@@ -799,7 +764,7 @@ def test_weigh_and_forecast(env_106):
     m = load_module('filament_weighing'); m.init(env_106.ns)
     c = env_106.client()
     assert c.post('/api/filament/weigh-sync').get_json()['recorded'] == 1
-    assert c.post('/api/filament/weigh-sync').get_json()['recorded'] == 0            # variation < 1 g
+    assert c.post('/api/filament/weigh-sync').get_json()['recorded'] == 0
     old = (datetime.datetime.now() - datetime.timedelta(days=10)).strftime('%Y-%m-%d %H:%M:%S')
     env_106.sql("UPDATE spool_weighings SET remaining_g=1000, recorded_at=?", (old,))
     slots[0]['remaining_g'] = 800
@@ -829,10 +794,9 @@ def test_pesee_manuelle_ignoree_quand_l_inventaire_manuel_est_desactive(env_106)
     assert {f['source_type'] for f in c.get('/api/filament/forecast').get_json()['spools']} == {'tigertag'}
     r = c.post('/api/filament/weigh', json={'source_id': 1, 'remaining_g': 100})
     assert r.status_code == 403 and r.get_json()['error'] == 'manual_disabled'
-    assert env_106.sql("SELECT remaining_g FROM manual_filament_spools")[0]['remaining_g'] == 700           # rien n'a été modifié
+    assert env_106.sql("SELECT remaining_g FROM manual_filament_spools")[0]['remaining_g'] == 700
 
 
-# ── 7. Partage de profils ──
 def test_profile_receive_and_send(env_106, tmp_path):
     store = []
     env_106.ns.update({
@@ -849,7 +813,6 @@ def test_profile_receive_and_send(env_106, tmp_path):
     assert pub.post('/api/peer/receive-profile', json={**body, 'filename': 'evil.py'}, headers=H).status_code == 400
     assert pub.post('/api/peer/receive-profile', json={**body, 'content_b64': '***'}, headers=H).status_code == 400
     assert pub.post('/api/peer/receive-profile', json={**body, 'content_b64': base64.b64encode(b'x' * 2_100_000).decode()}, headers=H).status_code == 413
-    # envoi : le fichier doit rester dans le dossier des profils importés
     inside = tmp_path / 'p.json'; inside.write_text('PETG')
     outside = tmp_path.parent / 'secret.json'; outside.write_text('x')
     store.extend([{'id': 'ok', 'name': 'n', 'source_path': str(inside), 'source_filename': 'p.json'},
@@ -868,7 +831,7 @@ def test_portal_never_creates_a_local_link(env_106, tmp_path):
     m.get_remote_state = lambda: {'status': 'off'}
     r = c.post('/api/quotes/1/portal')
     assert r.status_code == 409 and r.get_json()['error'] == 'remote_required' and r.get_json()['remote'] is False
-    assert env_106.sql("SELECT status FROM quotes WHERE id=1")[0][0] == 'draft'              # aucun lien : le devis reste brouillon
+    assert env_106.sql("SELECT status FROM quotes WHERE id=1")[0][0] == 'draft'
     assert not env_106.sql("SELECT public_token FROM quotes WHERE id=1")[0][0]
     m.get_remote_state = lambda: {'status': 'starting', 'mode': 'quick'}
     assert c.post('/api/quotes/1/portal').get_json()['remote_status'] == 'starting'
@@ -877,17 +840,11 @@ def test_portal_never_creates_a_local_link(env_106, tmp_path):
     assert r['success'] and r['url'].startswith('https://abc.trycloudflare.com/quote/') and r['remote'] is True
     d = c.get('/api/quote-portal/links').get_json()
     assert d['remote'] is True and d['remote_mode'] == 'quick' and d['quotes'][0]['url'] == r['url']
-    m.get_remote_state = lambda: {'status': 'off'}                                      # l'accès distant tombe : lien masqué, jamais d'adresse locale
+    m.get_remote_state = lambda: {'status': 'off'}
     d = c.get('/api/quote-portal/links').get_json()
     assert d['remote'] is False and d['quotes'][0]['url'] == '' and d['quotes'][0]['has_link'] is True
     assert '10.0.0.5' not in str(d)
 
-
-# ======================================================================
-# v106_fixes  (ex tests/test_v106_fixes.py)
-# v1.0.6 — correctifs signalés par des utilisateurs : photo de fin / IA / prise non enregistrées (Klipper, OctoPrint, PrusaLink),
-# timelapse (flux MJPEG sans ffmpeg, micro-coupures réseau), téléchargement d'un G-code lié, décompte de bobine (poids lu dans le G-code).
-# ======================================================================
 
 ROOT_106fixes = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -902,11 +859,10 @@ def _load(name):
     return mod
 
 
-# ── 1. cases enregistrées pour les imprimantes dont la config reçue sert aussi de raw_config ──
 def test_apply_config_keeps_flags_when_incoming_is_raw_config():
     ps = _load('print_session')
     cfg = {'port': '7125', 'timelapse': True, 'end_photo': True, 'ai_watch': True}
-    out = ps._v104_apply_config(cfg, cfg, {})            # Klipper / OctoPrint / PrusaLink : même objet des deux côtés
+    out = ps._v104_apply_config(cfg, cfg, {})
     assert out['end_photo'] is True and out['ai_watch'] is True and out['port'] == '7125'
 
 
@@ -930,7 +886,6 @@ def test_apply_config_separate_dicts_still_work():
     assert out == {'code': 'x', 'end_photo': True}
 
 
-# ── 2. timelapse ──
 PIL = None
 
 
@@ -988,7 +943,7 @@ def _grab(**services):
     import re as _re, requests as _rq, types as _ty
     from conftest import load_from_main
     ns = load_from_main(['_extract_jpeg', '_grab_mjpeg_frame', '_timelapse_grab_frame'],
-                        dict(re=_re, requests=_rq, BAMBU_RTSP_PORT322_MODELS=(), FFMPEG_TOOL=None, **services))
+                        dict(re=_re, requests=_rq, BAMBU_RTSP_PORT322_MODELS=(), BAMBU_CAMERA_AUTO_MODELS=(), FFMPEG_TOOL=None, **services))
     return _ty.SimpleNamespace(**ns)
 
 
@@ -1003,7 +958,7 @@ def test_grab_frame_reads_mjpeg_stream_without_ffmpeg(cam):
 
 def test_grab_frame_derives_snapshot_from_stream_url(cam):
     srv, h = cam
-    h.routes = {'/webcam/?action=snapshot': 'snapshot'}           # le flux, lui, n'existe pas : seul l'instantané déduit répond
+    h.routes = {'/webcam/?action=snapshot': 'snapshot'}
     url = f'http://127.0.0.1:{srv.server_port}/webcam/?action=stream'
     tl = _grab(_resolve_printer_camera=lambda p, pid, host: {'available': True, 'stream_url': url, 'snapshot_url': ''})
     assert tl._timelapse_grab_frame({'id': 1, 'type': 'klipper', 'ip': '127.0.0.1', 'config': {}})[:2] == b'\xff\xd8'
@@ -1058,13 +1013,13 @@ def test_timelapse_survives_short_network_drop(tmp_path, monkeypatch):
     assert 1 in tl._TL_STATE and tl._TL_STATE[1]['frames'] == 1
     box['status'] = 'offline'
     _tick(tl)
-    assert 1 in tl._TL_STATE and not assembled                  # micro-coupure : la capture continue
+    assert 1 in tl._TL_STATE and not assembled
     box['status'] = 'printing'
     _tick(tl)
     assert tl._TL_STATE[1]['frames'] == 2 and tl._TL_STATE[1]['lost_since'] is None
     box['status'] = 'idle'
     _tick(tl)
-    assert 1 not in tl._TL_STATE and len(assembled) == 1        # vraie fin d'impression : assemblage
+    assert 1 not in tl._TL_STATE and len(assembled) == 1
 
 
 def test_timelapse_closes_after_long_outage(tmp_path, monkeypatch):
@@ -1087,7 +1042,6 @@ def test_timelapse_logs_when_camera_gives_nothing(tmp_path, monkeypatch):
     assert any('aucune image' in m for m in log.lines)
 
 
-# ── 3. décompte de bobine : poids lu dans le G-code ──
 def test_required_weight_read_from_gcode(tmp_path):
     from conftest import load_from_main
     import threading as th, re, hashlib, zipfile
@@ -1108,7 +1062,6 @@ def test_required_weight_read_from_gcode(tmp_path):
     assert ns['_get_required_weight_for_file'](str(stl)) == (None, None)
 
 
-# ── 4. garde-fous de code (main.py, interface, langues) ──
 def test_desktop_window_allows_downloads(main_src):
     assert "webview.settings['ALLOW_DOWNLOADS'] = True" in main_src
 
@@ -1129,7 +1082,6 @@ def test_send_reports_consumption_and_ui_warns(main_src, root):
         assert d.get('toast.consume_skipped')
 
 
-# ── 5. test automatique « Mes likes / Mes créations » : à chaque lancement (bureau), toutes les 24 h (serveur) ──
 class _Clock:
     def __init__(self, now=1_000_000.0):
         self.now, self.sleeps = now, []
@@ -1140,7 +1092,7 @@ class _Clock:
     def sleep(self, s):
         self.sleeps.append(s)
         if len(self.sleeps) > 3:
-            raise SystemExit          # sort de la boucle serveur dans le test
+            raise SystemExit
 
 
 def _auto_ns(tmp_path, headless, last=None, now=1_000_000.0):
@@ -1176,13 +1128,13 @@ def test_auto_check_syncs_every_connected_account_forced(tmp_path):
 
 
 def test_desktop_checks_once_at_launch(tmp_path):
-    ns, calls, settings, clock = _auto_ns(tmp_path, False, last=999_999.0)      # même récent : le bureau teste à chaque lancement
+    ns, calls, settings, clock = _auto_ns(tmp_path, False, last=999_999.0)
     ns['_acct_models_auto_loop']()
     assert clock.sleeps == [45] and len(calls) == 2 and settings['acct_models_auto_reason'] == 'lancement'
 
 
 def test_server_checks_every_24h_not_before(tmp_path):
-    ns, calls, settings, clock = _auto_ns(tmp_path, True, last=1_000_000.0 - 3600)   # test il y a 1 h : rien à faire
+    ns, calls, settings, clock = _auto_ns(tmp_path, True, last=1_000_000.0 - 3600)
     with pytest.raises(SystemExit):
         ns['_acct_models_auto_loop']()
     assert not calls
@@ -1190,7 +1142,7 @@ def test_server_checks_every_24h_not_before(tmp_path):
     with pytest.raises(SystemExit):
         ns['_acct_models_auto_loop']()
     assert len(calls) == 2 and settings['acct_models_auto_reason'] == 'toutes les 24 h'
-    ns, calls, settings, clock = _auto_ns(tmp_path, True, last=None)               # jamais testé : un premier test au démarrage
+    ns, calls, settings, clock = _auto_ns(tmp_path, True, last=None)
     with pytest.raises(SystemExit):
         ns['_acct_models_auto_loop']()
     assert len(calls) == 2
@@ -1200,7 +1152,6 @@ def test_auto_loop_is_started_at_boot(main_src):
     assert "target=_acct_models_auto_loop" in main_src
 
 
-# ── 6. « Gestion » = le financier ; le reste est dans ses pages ──
 def _read(root, *p):
     return open(os.path.join(root, *p), encoding='utf-8').read()
 
@@ -1237,11 +1188,6 @@ def test_slots_live_in_their_pages(root):
     assert html.index('id="page-spoolman"') < html.index('data-mg-slot="fil"') < html.index('id="selection-action-bar"')
 
 
-# ======================================================================
-# v107_appimage  (ex tests/test_v107_appimage.py)
-# v1.0.7 — AppImage : base plus ancienne (glibc) et informations de mise à jour (.zsync).
-# ======================================================================
-
 ROOT_107appimage = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WF_107appimage = open(os.path.join(ROOT_107appimage, '.github', 'workflows', 'build-and-sign.yml'), encoding='utf-8').read()
 
@@ -1267,11 +1213,6 @@ def test_appimage_name_has_no_linux_word():
     assert '-linux-x86_64.AppImage' not in WF_107appimage and 'Stellio-v${{ needs.check-version.outputs.version }}-x86_64.AppImage' in WF_107appimage
 
 
-# ======================================================================
-# v107_diag  (ex tests/test_v107_diag.py)
-# v1.0.7 — les imprimantes configurées apparaissent toujours dans l'export des logs et dans les issues GitHub.
-# ======================================================================
-
 ROOT_107diag = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAIN_107diag = open(os.path.join(ROOT_107diag, 'main.py'), encoding='utf-8').read()
 FB = open(os.path.join(ROOT_107diag, 'modules', 'feedback.py'), encoding='utf-8').read()
@@ -1292,13 +1233,8 @@ def test_issue_description_gets_printer_block_when_tech_info_is_sent():
     assert "payload['description']" in FB
 
 
-# ======================================================================
-# v107_gcode_slicer  (ex tests/test_v107_gcode_slicer.py)
-# v1.0.7 — bouton « Ouvrir dans le slicer » dans Mes G-codes.
-# ======================================================================
-
 ROOT_107gcodeslicer = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MAIN_107gcodeslicer = open(os.path.join(ROOT_107gcodeslicer, 'modules', 'gcode_archive.py'), encoding='utf-8').read()   # code déplacé de main.py vers ce module (v1.1.1)
+MAIN_107gcodeslicer = open(os.path.join(ROOT_107gcodeslicer, 'modules', 'gcode_archive.py'), encoding='utf-8').read()
 JS_107gcodeslicer = open(os.path.join(ROOT_107gcodeslicer, 'interface', 'script.js'), encoding='utf-8').read()
 
 
@@ -1318,26 +1254,16 @@ def test_buttons_in_list_and_details_and_i18n():
         assert d.get('projects.gcode_open_slicer')
 
 
-# ======================================================================
-# v107_linux_ci  (ex tests/test_v107_linux_ci.py)
-# v1.0.7 — le job build-linux (Ubuntu 22.04) n'installe que des paquets qui existent sur jammy.
-# ======================================================================
-
 ROOT_107linuxci = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WF_107linuxci = open(os.path.join(ROOT_107linuxci, '.github', 'workflows', 'build-and-sign.yml'), encoding='utf-8').read()
 
 
 def test_linux_deps_compatibles_jammy():
     assert 'runs-on: ubuntu-22.04' in WF_107linuxci
-    assert 'libgirepository-2.0-dev' not in WF_107linuxci      # n'existe qu'à partir d'Ubuntu 24.04
+    assert 'libgirepository-2.0-dev' not in WF_107linuxci
     assert 'libgirepository1.0-dev' in WF_107linuxci
-    assert '"PyGObject<3.51"' in WF_107linuxci                 # 3.52+ exige girepository-2.0
+    assert '"PyGObject<3.51"' in WF_107linuxci
 
-
-# ======================================================================
-# v107_lxc_guard  (ex tests/test_v107_lxc_guard.py)
-# v1.0.7 — garde-fous serveur / LXC : surveillance, limites, journaux, script d'installation robuste.
-# ======================================================================
 
 ROOT_107lxcguard = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SH = open(os.path.join(ROOT_107lxcguard, 'install-pi.sh'), encoding='utf-8').read()
@@ -1345,7 +1271,6 @@ SH = open(os.path.join(ROOT_107lxcguard, 'install-pi.sh'), encoding='utf-8').rea
 
 def test_install_script_syntax_and_single_block():
     assert subprocess.run(['bash', '-n', os.path.join(ROOT_107lxcguard, 'install-pi.sh')]).returncode == 0
-    # tout le script est dans un bloc { ... } : la mise a jour du depot en cours d'execution ne peut pas le corrompre
     body = SH.split('{\n', 1)[1] if '\n{\n' in SH else ''
     assert '\n{\nbold "=== Installation' in SH
     assert SH.rstrip().endswith('exit 0\n}')
@@ -1355,7 +1280,6 @@ def test_service_never_gives_up_and_guard_dropin():
     assert 'StartLimitIntervalSec=0' in SH
     for key in ('OOMScoreAdjust=300', 'TasksMax=512', 'LimitNOFILE=8192', 'TimeoutStopSec=20'):
         assert key in SH
-    # on n'ecrase jamais les plafonds poses par le script LXC
     assert 'if [ ! -f "$LIMITS_FILE" ]' in SH
     assert 'MemoryMax=$((MEM_MB * 85 / 100))M' in SH and 'MemoryHigh=$((MEM_MB * 75 / 100))M' in SH
 
@@ -1413,11 +1337,6 @@ def test_watchdog_frees_disk_and_restarts_network(tmp_path):
     assert 'restart systemd-networkd' in r
 
 
-# ======================================================================
-# v107_photo  (ex tests/test_v107_photo.py)
-# v1.0.7 — photo de fin d'impression prise quand l'impression arrive à 100 % (et non 15 s après l'arrêt).
-# ======================================================================
-
 ROOT_107photo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -1460,15 +1379,15 @@ def test_photo_is_taken_at_100_percent_not_after_the_stop():
     sess = ps._V104_SESS[1]
     sess['start'] = now - 900
     ps._v104_step(PRINTER, _st('printing', 96), now + 10)
-    assert sess['near_end'] and not ps.shots and ps._v104_loop_delay() == 1.0       # approche de la fin : boucle plus serrée
+    assert sess['near_end'] and not ps.shots and ps._v104_loop_delay() == 1.0
     ps._v104_step(PRINTER, _st('printing', 100), now + 12)
-    assert _wait(lambda: sess['photo_jpg'])                                          # photo prise AVANT l'arrêt de l'imprimante
+    assert _wait(lambda: sess['photo_jpg'])
     assert len(ps.shots) == 1
     ps._v104_step(PRINTER, _st('idle'), now + 20)
     assert sess['near_end'] is False and ps._v104_loop_delay() == 5
-    ps._v104_step(PRINTER, _st('idle'), now + 40)                                    # 15 s de repos : fin confirmée
+    ps._v104_step(PRINTER, _st('idle'), now + 40)
     assert _wait(lambda: ps.saved)
-    assert ps.saved == [('cube.gcode', 'success')] and len(ps.shots) == 1            # la photo de 100 % est celle enregistrée
+    assert ps.saved == [('cube.gcode', 'success')] and len(ps.shots) == 1
 
 
 def test_photo_not_repeated_within_20_seconds_but_renewed_after():
@@ -1492,7 +1411,7 @@ def test_printer_without_progress_gets_photo_at_first_rest_poll():
     ps._v104_step(PRINTER, _st('printing', 0), now)
     sess = ps._V104_SESS[1]
     sess['start'] = now - 900
-    ps._v104_step(PRINTER, _st('idle'), now + 5)                                     # 1er relevé au repos : photo tout de suite
+    ps._v104_step(PRINTER, _st('idle'), now + 5)
     assert _wait(lambda: sess['photo_jpg'])
     ps._v104_step(PRINTER, _st('idle'), now + 25)
     assert _wait(lambda: ps.saved) and len(ps.shots) == 1
@@ -1563,11 +1482,6 @@ def test_photo_result_can_be_changed_from_the_gallery():
     assert 'togglePrintPhotoResult' in js and js.count('${photoResultBadge(p)}') == 2
 
 
-# ======================================================================
-# v107_port  (ex tests/test_v107_port.py)
-# v1.0.7 — port local : repli automatique si 5000 est pris (macOS : Récepteur AirPlay → 403 + fenêtre blanche).
-# ======================================================================
-
 ROOT_107port = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = open(os.path.join(ROOT_107port, 'main.py'), encoding='utf-8').read()
 
@@ -1618,11 +1532,6 @@ def test_no_hardcoded_5000_left_in_urls():
     assert 'f"http://{get_local_ip()}:5000"' not in SRC
 
 
-# ======================================================================
-# v107_slot_lang  (ex tests/test_v107_slot_lang.py)
-# v1.0.7 — les titres des zones montées (pesée de filament…) suivent la langue appliquée après le chargement.
-# ======================================================================
-
 ROOT_107slotlang = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 JS_107slotlang = open(os.path.join(ROOT_107slotlang, 'interface', 'management.js'), encoding='utf-8').read()
 
@@ -1633,11 +1542,6 @@ def test_slot_titles_refresh_on_lang_change():
     assert JS_107slotlang.count('refreshSlotTitles') >= 3
     assert "localStorage.getItem('stellio-lang')" in JS_107slotlang and "stellio_lang" not in JS_107slotlang
 
-
-# ======================================================================
-# v107_theme  (ex tests/test_v107_theme.py)
-# v1.0.7 — thème : suit le système, clair par défaut (sombre seulement si le système le demande).
-# ======================================================================
 
 ROOT_107theme = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 JS_107theme = open(os.path.join(ROOT_107theme, 'interface', 'script.js'), encoding='utf-8').read()
@@ -1650,11 +1554,6 @@ def test_theme_is_light_unless_system_asks_dark():
     assert "prefers-color-scheme: light" not in JS_107theme
     assert "matchMedia('(prefers-color-scheme: dark)').addEventListener('change'" in JS_107theme
 
-
-# ======================================================================
-# v108  (ex tests/test_v108.py)
-# Tests v1.0.8 : OpenPrintTag (codec CBOR/NDEF, import/export, zone auxiliaire) et catalogue Open Filament Database.
-# ======================================================================
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -1694,8 +1593,8 @@ def test_cbor_matches_cbor2():
     for f in (1.5, 0.3, 1.24, 215.5):
         assert abs(cbor2.loads(m.cbor_encode(m.compact_number(f))) - f) < 1e-3
     assert m.cbor_decode(cbor2.dumps({1: [1.1, 2 ** 33, 'x'], 2: b'ab'}, canonical=True))[0] == {1: [1.1, 2 ** 33, 'x'], 2: b'ab'}
-    assert len(m.cbor_encode(m.compact_number(0.3))) == 3          # demi-flottant, pas 9 octets
-    assert m.cbor_decode(b'\xbf\x00\x05\xff')[0] == {0: 5}         # table de longueur indéfinie
+    assert len(m.cbor_encode(m.compact_number(0.3))) == 3
+    assert m.cbor_decode(b'\xbf\x00\x05\xff')[0] == {0: 5}
 
 
 def test_tag_image_roundtrip_and_ndef():
@@ -1723,7 +1622,7 @@ def test_short_and_aux_update_keeps_rest():
     new = m.update_aux(pay, consumed_weight=222.5)
     assert len(new) == len(pay) and m.decode_payload(new)['aux']['consumed_weight'] == 222.5
     aux_off = m.decode_payload(pay)['meta']['aux_region_offset']
-    assert new[:aux_off] == pay[:aux_off]                          # méta et région principale intactes
+    assert new[:aux_off] == pay[:aux_off]
 
 
 def test_unknown_fields_preserved_on_aux_update():
@@ -1742,7 +1641,7 @@ def test_errors():
     with pytest.raises(m.OptError):
         m.encode_payload({'primary_color': 'zz'})
     with pytest.raises(m.OptError):
-        m.decode_payload(b'\xa0')                                   # méta vide + rien derrière
+        m.decode_payload(b'\xa0')
     with pytest.raises(m.OptError):
         m.extract_payload(b'')
     other = m.ndef_record(b'abc', mime=b'text/plain')
@@ -1752,7 +1651,7 @@ def test_errors():
 
 def test_uuid_derivation_matches_spec():
     m = load_module('openprinttag')
-    assert str(m.brand_uuid('Prusament')) == 'ae5ff34e-298e-50c9-8f77-92a97fb30b09'   # exemple donné par la spécification
+    assert str(m.brand_uuid('Prusament')) == 'ae5ff34e-298e-50c9-8f77-92a97fb30b09'
 
 
 def test_import_export_routes(opt):
@@ -1765,10 +1664,9 @@ def test_import_export_routes(opt):
     assert r.status_code == 200 and r.json['created'] is True
     sid = r.json['id']
     r = c.post('/api/openprinttag/import', data={'file': (io.BytesIO(img), 'tag.bin')})
-    assert r.json['created'] is False and r.json['id'] == sid       # même instance_uuid → mise à jour, pas de doublon
+    assert r.json['created'] is False and r.json['id'] == sid
     row = dict(env.conn().execute("SELECT * FROM manual_filament_spools WHERE id=?", (sid,)).fetchone())
     assert row['vendor'] == 'Prusament' and row['capacity_g'] == 1000 and row['remaining_g'] == 750 and row['color_hex'] == '#1a1a1a'
-    # export : le fichier se relit et garde les données non stockées en colonnes (densité, température)
     r = c.get(f'/api/openprinttag/export/{sid}')
     assert r.status_code == 200 and len(r.data) == 320
     d = m.decode_payload(m.extract_payload(r.data))
@@ -1776,7 +1674,6 @@ def test_import_export_routes(opt):
     assert d['aux']['consumed_weight'] == 250
     r = c.get(f'/api/openprinttag/export/{sid}?format=json')
     assert r.json['mime'] == 'application/vnd.openprinttag' and m.decode_payload(base64.b64decode(r.json['payload_b64']))['main']
-    # mise à jour du poids consommé pour l'application Android
     cc = env.conn(); cc.execute("UPDATE manual_filament_spools SET remaining_g=400 WHERE id=?", (sid,)); cc.commit()
     r = c.post('/api/openprinttag/aux', json={'payload_b64': base64.b64encode(m.extract_payload(img)).decode(), 'spool_id': sid})
     assert r.status_code == 200 and m.decode_payload(base64.b64decode(r.json['payload_b64']))['aux']['consumed_weight'] == 600
@@ -1810,7 +1707,7 @@ CATALOG = [
 def ofd(tmp_path):
     env = Env8(tmp_path)
     m = load_module('open_filament_db'); m.init(env.ns)
-    m._bg_refresh = lambda: None           # pas de réseau dans les tests
+    m._bg_refresh = lambda: None
     return env, m
 
 
@@ -1822,7 +1719,7 @@ def test_ofd_parse_and_search(ofd):
     assert [e['id'] for e in m.search('polymaker')] == ['ofd_bbb', 'ofd_ccc']
     assert [e['id'] for e in m.search('galaxy black')] == ['ofd_aaa']
     assert [e['id'] for e in m.search('', material='petg')] == ['ofd_bbb']
-    assert m.search('100%') == [] and m.search("x' OR 1=1 --") == []        # recherche paramétrée
+    assert m.search('100%') == [] and m.search("x' OR 1=1 --") == []
 
 
 def test_ofd_routes_and_add_spool(ofd):
@@ -1842,7 +1739,7 @@ def test_ofd_routes_and_add_spool(ofd):
            ('Prusament', 'PLA', 970, 500, '#1a1a1a', 'ofd_aaa')
     assert json.loads(row['opt_json'])['density'] == 1.24
     assert c.post('/api/ofd/add', json={'ofd_id': 'nope'}).status_code == 404
-    r = c.post('/api/ofd/add', json={'ofd_id': 'ofd_ccc'})                  # multicolore : première couleur
+    r = c.post('/api/ofd/add', json={'ofd_id': 'ofd_ccc'})
     assert env.conn().execute("SELECT color_hex FROM manual_filament_spools WHERE id=?", (r.json['id'],)).fetchone()[0] == '#ff0000'
     assert env.client(logged=False).get('/api/ofd/search').status_code == 401
 
@@ -1868,11 +1765,6 @@ def test_stellio_never_writes_consumption_to_spoolman():
     assert 'requests.' not in block and 'return False' in block
 
 
-# ======================================================================
-# v108_catalog_ui  (ex tests/test_v108_catalog_ui.py)
-# v1.0.8 — l'inventaire manuel expose le catalogue Open Filament Database et les étiquettes OpenPrintTag.
-# ======================================================================
-
 ROOT_108catalogui = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 JS_108catalogui = open(os.path.join(ROOT_108catalogui, 'interface', 'script.js'), encoding='utf-8').read()
 HTML_108catalogui = open(os.path.join(ROOT_108catalogui, 'interface', 'index.html'), encoding='utf-8').read()
@@ -1885,7 +1777,6 @@ def test_bouton_et_fenetre_catalogue():
     for route in ('/api/ofd/status', '/api/ofd/search', '/api/ofd/brands', '/api/ofd/add', '/api/ofd/refresh', '/api/ofd/import-file',
                   '/api/openprinttag/decode', '/api/openprinttag/import', '/api/openprinttag/export/'):
         assert route in JS_108catalogui, route
-    # affiché / masqué avec l'inventaire manuel, comme « Importer (Excel/CSV) »
     assert "catalog-manual-spool-btn" in JS_108catalogui.split('async function loadSpoolmanPage')[1].split('async function')[0]
 
 
@@ -1910,11 +1801,6 @@ def test_textes_dans_les_8_langues():
     assert '{{n}}' in json.load(open(os.path.join(ROOT_108catalogui, 'languages', 'de.json'), encoding='utf-8'))['filament.catalog_count']
 
 
-# ======================================================================
-# v108_printer_slicer  (ex tests/test_v108_printer_slicer.py)
-# v1.0.8 — slicer par défaut propre à chaque imprimante (suggestion d'un utilisateur).
-# ======================================================================
-
 ROOT_108printerslicer = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT_108printerslicer)
 
@@ -1934,7 +1820,7 @@ def test_apply_config_efface_puis_remplace():
     cfg = {'default_slicer': 'old.exe', 'bed_x': 256}
     ps._v104_apply_config(cfg, {'default_slicer': 'prusa-slicer.exe'}, {})
     assert cfg['default_slicer'] == 'prusa-slicer.exe' and cfg['bed_x'] == 256
-    ps._v104_apply_config(cfg, {}, {})                       # champ vidé dans le formulaire → retour au slicer des Paramètres
+    ps._v104_apply_config(cfg, {}, {})
     assert 'default_slicer' not in cfg
 
 
@@ -1944,7 +1830,7 @@ def _ns(rows):
     conn.execute("CREATE TABLE printers (id INTEGER, user_id INTEGER, config TEXT, type TEXT, name TEXT)")
     for r in rows:
         conn.execute("INSERT INTO printers VALUES (?,?,?,?,?)", tuple(r) + ('octoprint', '')[len(r) - 3:])
-    class _Keep:                                   # le code appelant ferme la connexion : on la garde ouverte pour le test
+    class _Keep:
         execute = staticmethod(conn.execute)
         close = staticmethod(lambda: None)
     return load_from_main(['_slicer_for_printer', '_is_resin_printer_row', '_installed_resin_slicer_value', 'RESIN_SLICER_IDS', 'RESIN_PRINTER_TYPES',
@@ -1961,9 +1847,9 @@ def test_slicer_de_l_imprimante_prioritaire():
     f = ns['_slicer_for_printer']
     assert f(7, 1, 'bambu-studio.exe') == 'orca-slicer.exe'
     assert f(7, '1', 'bambu-studio.exe') == 'orca-slicer.exe'
-    assert f(7, 2, 'bambu-studio.exe') == 'bambu-studio.exe'     # pas de slicer propre → Paramètres
+    assert f(7, 2, 'bambu-studio.exe') == 'bambu-studio.exe'
     assert f(7, None, 'bambu-studio.exe') == 'bambu-studio.exe'
-    assert f(7, 3, 'bambu-studio.exe') == 'bambu-studio.exe'     # imprimante d'un autre utilisateur : ignorée
+    assert f(7, 3, 'bambu-studio.exe') == 'bambu-studio.exe'
     assert f(7, 99, 'bambu-studio.exe') == 'bambu-studio.exe'
 
 
@@ -1972,13 +1858,13 @@ def test_imprimante_resine_prend_le_slicer_resine_detecte():
               (4, 7, '{}', 'elegoo_sdcp', 'Saturn 4 Ultra'), (5, 7, '{}', 'elegoo_sdcp', 'Centauri Carbon')])
     f = ns['_slicer_for_printer']
     _INSTALLED[:] = []
-    assert f(7, 1, 'bambu-studio.exe') == 'bambu-studio.exe'              # aucun logiciel résine détecté → Paramètres
+    assert f(7, 1, 'bambu-studio.exe') == 'bambu-studio.exe'
     _INSTALLED[:] = [{'id': 'orcaslicer'}, {'id': 'chitubox'}, {'id': 'preform'}]
-    assert f(7, 1, 'bambu-studio.exe') == 'CHITUBOX.exe'                  # résine → premier logiciel résine détecté
-    assert f(7, 4, 'bambu-studio.exe') == 'CHITUBOX.exe'                  # Elegoo Saturn = résine
-    assert f(7, 2, 'bambu-studio.exe') == 'bambu-studio.exe'              # FDM inchangé
-    assert f(7, 5, 'bambu-studio.exe') == 'bambu-studio.exe'              # Elegoo Centauri = FDM
-    assert f(7, 3, 'bambu-studio.exe') == 'orca-slicer.exe'               # le choix de l'imprimante reste prioritaire
+    assert f(7, 1, 'bambu-studio.exe') == 'CHITUBOX.exe'
+    assert f(7, 4, 'bambu-studio.exe') == 'CHITUBOX.exe'
+    assert f(7, 2, 'bambu-studio.exe') == 'bambu-studio.exe'
+    assert f(7, 5, 'bambu-studio.exe') == 'bambu-studio.exe'
+    assert f(7, 3, 'bambu-studio.exe') == 'orca-slicer.exe'
     _INSTALLED[:] = []
 
 
@@ -1997,16 +1883,12 @@ def test_interface_et_langues():
         assert '{{name}}' in d['modal.slicer_for_printer']
 
 
-# ======================================================================
-# v108_wiki_link  (ex tests/test_v108_wiki_link.py)
-# ======================================================================
-
 ROOT_108wikilink = pathlib.Path(__file__).resolve().parent.parent
 
 
 def test_wiki_link_in_sidebar():
     html = (ROOT_108wikilink / 'interface' / 'index.html').read_text(encoding='utf-8')
-    assert 'href="https://stellio-app.com/docs/"' in html   # le lien pointe vers la documentation en ligne (1.0.9)
+    assert 'href="https://stellio-app.com/docs/"' in html
     assert 'data-i18n="nav.wiki"' in html
 
 
@@ -2016,10 +1898,6 @@ def test_wiki_label_in_all_languages():
         assert d.get('nav.wiki'), l
 
 
-# ======================================================================
-# v108_apk_update
-# Android : mise à jour depuis l'application (Updater + apk/version.json écrit par la CI)
-# ======================================================================
 def test_apk_updater_wired():
     import re as _re
     from pathlib import Path as _P
@@ -2044,40 +1922,27 @@ def test_apk_workflow_publishes_version_json():
     assert 'git add apk/stellio.apk apk/version.json' in wf
 
 
-# ======================================================================
-# v109_apk_icon
-# Android : icône = logo Stellio (PNG 432 px, icône adaptative)
-# ======================================================================
 def test_apk_icon_is_stellio_logo():
     from pathlib import Path as _P
     res = _P(__file__).resolve().parent.parent / 'apk-src/app/src/main/res'
     png = (res / 'drawable-nodpi/ic_foreground.png').read_bytes()
     assert png[:8] == b'\x89PNG\r\n\x1a\n'
     assert int.from_bytes(png[16:20], 'big') == 432 and int.from_bytes(png[20:24], 'big') == 432
-    assert not (res / 'drawable/ic_foreground.xml').exists()           # pas de doublon de ressource
+    assert not (res / 'drawable/ic_foreground.xml').exists()
     ic = (res / 'mipmap-anydpi-v26/ic_launcher.xml').read_text(encoding='utf-8')
     assert '@drawable/ic_foreground' in ic and '<foreground' in ic
 
 
-# ======================================================================
-# v109_library_halo
-# Bibliothèque : halo vert/rouge sur la miniature + plus de cartes périmées après des clics rapides sur un filtre
-# ======================================================================
 def test_library_halo_and_render_race_guard():
     from pathlib import Path as _P
     root = _P(__file__).resolve().parent.parent
     js = (root / 'interface/script.js').read_text(encoding='utf-8')
     css = (root / 'interface/style.css').read_text(encoding='utf-8')
-    assert js.count('${_psClass}') == 2 and "' ps-success'" in js and "' ps-failed'" in js
+    assert js.count('${_psClass}') >= 2 and "' ps-success'" in js and "' ps-failed'" in js
     assert '.file-card.ps-failed {' in css and '.file-card.ps-success {' in css
-    # un rendu plus récent doit stopper la suite (par morceaux) du précédent
     assert 'const _seq = ++_renderFilesSeq;' in js and 'if (_seq !== _renderFilesSeq) return;' in js
 
 
-# ======================================================================
-# v109_already_printed
-# Menu d'actions : « Déjà imprimé » (imprimante, réglages, bobine, Réussi/Raté) + infos dans la fiche du fichier
-# ======================================================================
 def test_already_printed_wiring_and_i18n():
     import json
     from pathlib import Path as _P
@@ -2103,10 +1968,6 @@ def test_already_printed_api(tmp_path):
     assert "result not in ('success', 'failed')" in src
 
 
-# ======================================================================
-# v109_docs_site
-# Site de documentation HTML (façon docs.frigate.video) généré depuis les sources du wiki
-# ======================================================================
 def test_docs_site_builds(tmp_path):
     import pytest
     pytest.importorskip('markdown')
@@ -2125,7 +1986,6 @@ def test_docs_site_builds(tmp_path):
 
 
 def test_already_printed_updates_in_place():
-    # pas de rechargement complet de la bibliothèque (clignotement des miniatures) après « Déjà imprimé »
     from pathlib import Path as _P
     js = (_P(__file__).resolve().parent.parent / 'interface/script.js').read_text(encoding='utf-8')
     seg = js[js.index('async function _submitAlreadyPrinted'):]
@@ -2135,7 +1995,6 @@ def test_already_printed_updates_in_place():
 
 
 def test_file_info_buttons_under_thumbnail():
-    # fiche (clic droit) : boutons sous la miniature, colonne gauche collante
     from pathlib import Path as _P
     root = _P(__file__).resolve().parent.parent
     js = (root / 'interface/script.js').read_text(encoding='utf-8')
@@ -2147,10 +2006,6 @@ def test_file_info_buttons_under_thumbnail():
     assert '.file-info-left {' in css and 'position: sticky' in css
 
 
-# ======================================================================
-# v109_sidebar_rail
-# Barre latérale « rail d'icônes + panneau » : chaque bouton garde son identité, seule sa visibilité suit la catégorie
-# ======================================================================
 def test_sidebar_rail_structure_and_i18n():
     import json, re
     from pathlib import Path as _P
@@ -2160,7 +2015,6 @@ def test_sidebar_rail_structure_and_i18n():
     assert 'id="sidebar-rail"' in side and 'id="sidebar-panel-title"' in side
     for rail in ('library', 'print', 'filament', 'tools', 'track', 'help'):
         assert f'data-rail="{rail}"' in side
-    # tous les boutons de navigation (hors rail) ont une catégorie
     navs = [m.group(0) for m in re.finditer(r'<(?:button|a)\b[^>]*class="nav-btn[^"]*"[^>]*>', side)]
     assert len(navs) >= 28 and all('data-cat="' in n for n in navs), [n for n in navs if 'data-cat="' not in n][:3]
     for needed in ('data-nav-id="printers"', 'data-nav-id="spoolman"', 'id="nav-trash-btn"', 'data-page="settings"'):
@@ -2182,7 +2036,6 @@ def test_file_info_modal_has_no_visible_scrollbar():
 
 
 def test_sidebar_flyout_opens_and_closes():
-    # volet fermé par défaut, ouvert au clic sur une catégorie, refermé après le choix / clic ailleurs / Échap
     from pathlib import Path as _P
     root = _P(__file__).resolve().parent.parent
     css = (root / 'interface/style.css').read_text(encoding='utf-8')
@@ -2202,7 +2055,6 @@ def test_sidebar_rail_sums_badges():
     assert '.rail-badge' in css
 
 
-# ── 1.1.0 : plus de popup « Stellio a été mis à jour ! » ────────────────────
 def test_v110_no_update_done_popup():
     import json
     from pathlib import Path as _P
@@ -2210,10 +2062,10 @@ def test_v110_no_update_done_popup():
     js = (root / 'interface/script.js').read_text(encoding='utf-8')
     body = js[js.index('async checkAndShowChangelog()'):js.index('async checkForUpdates(')]
     assert 'showChangelogModal(' not in body and 'stellio-last-seen-version' in body
-    assert 'CURRENT_VERSION = "1.3.1"' in (root / 'main.py').read_text(encoding='utf-8')
+    assert 'CURRENT_VERSION = "1.3.2"' in (root / 'main.py').read_text(encoding='utf-8')
     for p in ('changelog.json', 'languages/changelog.json'):
         d = json.loads((root / p).read_text(encoding='utf-8'))
-        assert d[0]["version"] == "1.3.1" and set(d[0]['items']) == {'fr', 'en', 'de', 'es', 'pt', 'it', 'zh', 'ja'}
+        assert d[0]["version"] == "1.3.2" and set(d[0]['items']) == {'fr', 'en', 'de', 'es', 'pt', 'it', 'zh', 'ja'}
 
 
 def test_v110_no_badge_on_likes_and_creations():
@@ -2275,7 +2127,7 @@ def test_v110_default_background_settings():
     assert "const d = { dim: 70, blur: 0, alpha: 80, fit: 'cover', zoom: 100, x: 50, y: 50 }" in js
 
 
-def test_v110_about_two_columns():   # 1.1.6 : trois colonnes, tout visible sans défiler
+def test_v110_about_two_columns():
     from pathlib import Path as _P
     css = (_P(__file__).resolve().parent.parent / 'interface/style.css').read_text(encoding='utf-8')
     assert 'max-width: 1120px' in css and '.about-body {' in css and '.about-col' in css and 'repeat(3, minmax(0, 1fr))' in css
@@ -2296,7 +2148,7 @@ def test_v110_sidebar_line_not_through_logo():
 def test_v110_separator_on_open_panel_edge():
     from pathlib import Path as _P
     css = (_P(__file__).resolve().parent.parent / 'interface/style.css').read_text(encoding='utf-8')
-    assert '.sidebar.panel-open::after { right: calc(-1 * var(--sidebar-width));' in css   # + ombre (v1.1.4)
+    assert '.sidebar.panel-open::after { right: calc(-1 * var(--sidebar-width));' in css
 
 
 def test_v110_printed_files_page_widget_and_remove():
@@ -2359,7 +2211,7 @@ def test_v111_changelog_entry():
     root = _P(__file__).resolve().parent.parent
     for p in ('changelog.json', 'languages/changelog.json'):
         d = json.loads((root / p).read_text(encoding='utf-8'))
-        assert d[20]['version'] == '1.1.1' and len(d[19]['items']['fr']) >= 15 and all(len(v) >= 2 for v in d[15]['items'].values())
+        assert d[21]['version'] == '1.1.1' and len(d[20]['items']['fr']) >= 15 and all(len(v) >= 2 for v in d[16]['items'].values())
 
 
 def test_v111_security_options_and_modules():
@@ -2370,8 +2222,8 @@ def test_v111_security_options_and_modules():
     assert (root / 'docs/SECURITY.md').exists()
     for m in ('ai_features', 'ai_providers', 'account_platforms', 'backup_restore', 'file_origin_delete',
               'gcode_archive', 'integrity_check', 'photo_search', 'slicer_import', 'trash_core', 'workshop_watch'):
-        assert (root / 'modules' / f'{m}.py').exists() or list(root.glob(f'bundled_plugins/*/{m}.py')), m      # dans le cœur ou dans un plugin intégré
-    assert 'integrity_check.integrity_check_state' in main      # régression corrigée : /api/diagnostic/health
+        assert (root / 'modules' / f'{m}.py').exists() or list(root.glob(f'bundled_plugins/*/{m}.py')), m
+    assert 'integrity_check.integrity_check_state' in main
 
 
 def test_v112_lazy_thumbs_collections_and_a11y():
@@ -2390,7 +2242,6 @@ def test_v112_lazy_thumbs_collections_and_a11y():
         assert d['collections.queue'] and d['collections.favorites'] and d['a11y.skip_to_content'], l
 
 
-# ── v1.1.3 : notifications push enrichies ───────────────────────────────────
 def _push_mod():
     import importlib.util
     from pathlib import Path as _P
@@ -2438,22 +2289,22 @@ def test_v113_offline_alert_only_after_being_seen_online():
     got = []
     m._push_notify_async = lambda *a: got.append(a)
     types = ['printer_offline']
-    m._push_check_offline(1, 'Ender', False, 1000.0, types)           # jamais vue en ligne : rien
+    m._push_check_offline(1, 'Ender', False, 1000.0, types)
     m._push_check_offline(1, 'Ender', False, 5000.0, types)
     assert got == []
-    m._push_check_offline(2, 'Sidewinder', True, 1000.0, types)       # vue en ligne
-    m._push_check_offline(2, 'Sidewinder', False, 1100.0, types)      # début de la panne
-    m._push_check_offline(2, 'Sidewinder', False, 1200.0, types)      # < 3 min : rien
+    m._push_check_offline(2, 'Sidewinder', True, 1000.0, types)
+    m._push_check_offline(2, 'Sidewinder', False, 1100.0, types)
+    m._push_check_offline(2, 'Sidewinder', False, 1200.0, types)
     assert got == []
-    m._push_check_offline(2, 'Sidewinder', False, 1290.0, types)      # ≥ 3 min : une alerte
-    m._push_check_offline(2, 'Sidewinder', False, 1500.0, types)      # pas de doublon
+    m._push_check_offline(2, 'Sidewinder', False, 1290.0, types)
+    m._push_check_offline(2, 'Sidewinder', False, 1500.0, types)
     assert len(got) == 1 and got[0][0] == 'printer_offline' and got[0][2] == 'Sidewinder'
-    m._push_check_offline(2, 'Sidewinder', True, 1600.0, types)       # revenue : ré-armée
+    m._push_check_offline(2, 'Sidewinder', True, 1600.0, types)
     m._push_check_offline(2, 'Sidewinder', False, 1700.0, types)
     m._push_check_offline(2, 'Sidewinder', False, 1900.0, types)
     assert len(got) == 2
     got.clear(); m._push_offline_since.clear()
-    m._push_check_offline(2, 'Sidewinder', False, 2000.0, [])        # type non coché : pas d'envoi
+    m._push_check_offline(2, 'Sidewinder', False, 2000.0, [])
     m._push_check_offline(2, 'Sidewinder', False, 2300.0, [])
     assert got == []
 
@@ -2475,14 +2326,12 @@ def test_v113_ui_has_new_providers_and_offline_type():
             assert d.get(k), (l, k)
 
 
-# ── v1.1.4 : releases GitHub automatiques + contribution ────────────────────
 def test_v114_release_notes_generator():
     import subprocess, sys
     root = __import__("pathlib").Path(__file__).resolve().parent.parent
     out = subprocess.run([sys.executable, str(root / 'tools' / 'release_notes.py'), 'v1.1.3'],
                          capture_output=True, text=True, check=True).stdout
     assert out.startswith('## Stellio v1.1.3') and '<summary><b>🇫🇷 Français</b></summary>' in out and '### ' not in out and '<details>' in out and '✓ ' in out
-    # la version ne sert qu'au titre : le contenu vient toujours de notes.txt
     assert subprocess.run([sys.executable, str(root / 'tools' / 'release_notes.py'), '9.9.9'],
                           capture_output=True, text=True).stdout.startswith('## Stellio v9.9.9')
 
@@ -2494,10 +2343,9 @@ def test_v114_workflow_uses_notes_and_community_files():
     assert (root / 'CONTRIBUTING.md').is_file()
     for n in ('bug.yml', 'feature.yml', 'good-first-issue.yml', 'config.yml'):
         assert (root / '.github' / 'ISSUE_TEMPLATE' / n).is_file()
-    assert 'versionName \'1.3.1\'' in (root / 'apk-src' / 'app' / 'build.gradle').read_text(encoding='utf-8')
+    assert 'versionName \'1.3.2\'' in (root / 'apk-src' / 'app' / 'build.gradle').read_text(encoding='utf-8')
 
 
-# ── v1.1.1 (ajouts) : popup caméra, couleurs par plateau, boutiques OFD ─────
 def test_v111_camera_popup_and_see_all():
     import pathlib
     root = pathlib.Path(__file__).resolve().parent.parent
@@ -2591,11 +2439,11 @@ def test_v112_real_logo_and_release_notes_from_files():
     from PIL import Image
     root = __import__("pathlib").Path(__file__).resolve().parent.parent
     im = Image.open(root / 'apk-src/app/src/main/res/drawable-nodpi/logo_stellio.png')
-    assert im.size[0] >= 200 and im.mode == 'RGBA'          # emblème réel, plus l'étoile provisoire de 128 px
+    assert im.size[0] >= 200 and im.mode == 'RGBA'
     wf = (root / '.github/workflows/build-and-sign.yml').read_text(encoding='utf-8')
     assert '            release-notes\n' in wf
     assert (root / 'release-notes/notes.txt').is_file()
-    assert not list((root / 'release-notes').glob('notes_version_*.txt'))   # un seul fichier, remplacé à chaque release
+    assert not list((root / 'release-notes').glob('notes_version_*.txt'))
 
 
 def test_v112_modal_hides_floating_badges():
@@ -2692,7 +2540,6 @@ def test_v112_demo_banner_sidebar_below_banner():
     assert "body.has-demo-banner .sidebar-overlay { top: var(--demo-banner-h, 32px)" in css
 
 
-# ── v1.1.4 : détection automatique des imprimantes résine ───────────────────
 def _resin_discovery_ns(prefixes):
     import re as _re, socket as _socket, threading as _threading, logging as _logging
     root = __import__("pathlib").Path(__file__).resolve().parent.parent

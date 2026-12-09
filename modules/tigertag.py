@@ -14,11 +14,10 @@ _REQUIRED = (
     'encrypt_password',
     'get_db',
 )
-_OPTIONAL = ()   # fournis seulement s'ils existent dans main.py (import facultatif)
+_OPTIONAL = ()
 _OVERRIDABLE = ('requests', 'threading', 'time', )
 
-_MAIN = {}   # globals de main.py (vue vivante) : pour les noms définis plus tard, ex. _MAIN.get('SERVER_PORT')
-# Valeurs réelles posées par init() (None tant que le module n'est pas branché).
+_MAIN = {}
 app_logger = None
 decrypt_account_secret = None
 encrypt_password = None

@@ -1,5 +1,3 @@
-/* Stellio — v1.1.7 : API publique (Paramètres › API publique) — jetons, droits, révocation, journal.
-   Données : /api/tokens, /api/tokens/log (modules/public_api.py). Dépend de script.js (I18N, escapeHtml, showToast, API). */
 (function () {
 'use strict';
 

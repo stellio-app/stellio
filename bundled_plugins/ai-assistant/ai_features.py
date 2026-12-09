@@ -22,11 +22,10 @@ _REQUIRED = (
     'request',
     'session',
 )
-_OPTIONAL = ()   # fournis seulement s'ils existent dans main.py (import facultatif)
+_OPTIONAL = ()
 _OVERRIDABLE = ('os', 're', )
 
-_MAIN = {}   # globals de main.py (vue vivante) : pour les noms définis plus tard, ex. _MAIN.get('SERVER_PORT')
-# Valeurs réelles posées par init() (None tant que le module n'est pas branché).
+_MAIN = {}
 AIDisabledError = None
 LANG_NAMES = None
 _call_ai = None

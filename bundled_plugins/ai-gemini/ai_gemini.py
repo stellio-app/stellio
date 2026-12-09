@@ -7,7 +7,7 @@ import re
 import requests
 
 _REQUIRED = ('app_logger',)
-_ROUTES = ()          # pas de route propre : les clés et la liste des modèles passent par le hub ai_providers
+_ROUTES = ()
 PID = 'gemini'
 META = {'label': 'Gemini (Google)', 'default_model': 'gemini-2.5-flash', 'key_url': 'https://aistudio.google.com/apikey'}
 _hub = None

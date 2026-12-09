@@ -34,7 +34,7 @@ def test_ecriture_refusee_meme_en_demo_et_lecture_refusee_hors_demo():
     j = _load('job_manager')
     cl = _app(j, True)
     assert cl.get('/api/jobs').status_code == 200
-    assert cl.post('/api/jobs/abc/cancel').status_code == 403                      # une écriture reste interdite en démo
+    assert cl.post('/api/jobs/abc/cancel').status_code == 403
     j2 = _load('job_manager'); cl2 = _app(j2, False)
     assert cl2.post('/api/jobs/abc/cancel').status_code == 403
 
@@ -44,9 +44,9 @@ def test_demo_plateau_calcul_oui_export_non(tmp_path):
     trimesh.creation.box(extents=(20, 20, 5)).export(str(tmp_path / 'a.stl'))
     p = _load('plate_studio'); cl = _app(p, True)
     r = cl.post('/api/plate/arrange', json={'paths': [str(tmp_path / 'a.stl')]}); assert r.status_code == 200 and r.get_json()['ok']
-    assert cl.post('/api/plate/export', json={'paths': [str(tmp_path / 'a.stl')]}).status_code == 403     # pas de récupération de fichiers
+    assert cl.post('/api/plate/export', json={'paths': [str(tmp_path / 'a.stl')]}).status_code == 403
     p2 = _load('plate_studio'); cl2 = _app(p2, False)
-    assert cl2.post('/api/plate/arrange', json={'paths': [str(tmp_path / 'a.stl')]}).status_code == 403   # invité ordinaire : toujours refusé
+    assert cl2.post('/api/plate/arrange', json={'paths': [str(tmp_path / 'a.stl')]}).status_code == 403
 
 
 def test_audit_demo_masque_ip_et_acteurs_et_csv_ferme():

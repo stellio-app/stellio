@@ -25,8 +25,8 @@
                         })
                         .catch(function () { clearTimeout(timer); });
                 })
-                .catch(function () { /* réseau indisponible au tout premier chargement : on continue normalement */ });
-        } catch (e) { /* navigateur trop ancien : on continue normalement */ }
+                .catch(function () { });
+        } catch (e) { }
     })();
     </script>
     <meta charset="UTF-8">
@@ -569,7 +569,8 @@
 						  <option value="tag-desc" data-i18n="sort.tag_desc">Tag (Z → A)</option>
 						</select>
 					<div class="view-modes">
-                        <button class="view-btn active" data-view="gallery" data-i18n-title="view.gallery" title="Galerie"><i class="fa-solid fa-th-large"></i></button>
+                        <button class="view-btn active" data-view="gallery" data-i18n-title="view.gallery" title="Grille"><i class="fa-solid fa-th-large"></i></button>
+                        <button class="view-btn" data-view="list" data-i18n-title="view.list" title="Liste"><i class="fa-solid fa-bars"></i></button>
                         <button class="view-btn" data-view="details" data-i18n-title="view.details" title="Détails"><i class="fa-solid fa-list-ul"></i></button>
                     </div>
                     <button id="header-filters-btn" class="btn btn-sm header-filters-btn" onclick="openFiltersModal()" data-i18n-title="nav.filters" title="Filtres" aria-label="Filtres" type="button">
@@ -3216,6 +3217,8 @@
 						<option value="ply">PLY</option>
 						<option value="off">OFF</option>
 						<option value="glb">GLB (glTF)</option>
+						<option value="step">STEP (.step)</option>
+						<option value="stp">STP (.stp)</option>
 					  </select>
 					</div>
 					<div class="converter-toolbar-group">
@@ -3253,6 +3256,7 @@
 				  </div>
 
 				  <p class="settings-hint" style="margin:6px 0 0;" data-i18n="converter.cancel_hint">Une conversion en lot peut être annulée à tout moment : les fichiers déjà convertis sont conservés.</p>
+				  <p id="converter-step-note" class="settings-hint hidden" style="margin:6px 0 0;" data-i18n="converter.step_note">Export STEP/STP : le maillage est écrit en solide à facettes (chaque triangle devient une face). Il s'ouvre dans les logiciels de CAO pour l'échange, la mesure ou l'impression, mais ne contient ni cylindres, ni congés, ni fonctions modifiables. Maximum 200 000 facettes.</p>
 				  <div id="converter-grid" class="repair-grid"></div>
 				  <div id="converter-empty" class="empty-state hidden">
 					<i class="fa-solid fa-folder-open"></i>
@@ -4989,7 +4993,7 @@
 							<option value="octoprint">OctoPrint</option>
 							<option value="klipper">Klipper (Moonraker)</option>
 							<option value="prusalink">PrusaLink (Prusa MK4 / MK3.9 / MK3.5 / MINI+ / XL / CORE One)</option>
-							<option value="bambu">Bambu Lab (X1 / X2D / P1 / P2S / A1 / H2)</option>
+							<option value="bambu">Bambu Lab (X1 / X2D / P1 / P2S / P3C / A1 / A2L / H2 / H3C)</option>
 							<option value="bambuddy">Bambuddy (Bambu Lab via Bambuddy)</option>
 							<option value="elegoo_sdcp" data-i18n="printers.elegoo_sdcp_model">Elegoo (résine Saturn/Mars, ou Centauri Carbon 1)</option>
 							<option value="elegoo_cc2">Elegoo Centauri Carbon 2</option>
@@ -5085,6 +5089,7 @@
 							<select id="printer-bambu-model">
 								<option value="A1" data-i18n="printers.bambu_model_a1">A1</option>
 								<option value="A1_MINI" data-i18n="printers.bambu_model_a1_mini">A1 mini</option>
+								<option value="A2L" data-i18n="printers.bambu_model_a2l">A2L</option>
 								<option value="P1P" data-i18n="printers.bambu_model_p1p">P1P</option>
 								<option value="P1S" data-i18n="printers.bambu_model_p1s">P1S</option>
 								<option value="X1" data-i18n="printers.bambu_model_x1">X1</option>
@@ -5092,9 +5097,12 @@
 								<option value="X1E" data-i18n="printers.bambu_model_x1e">X1E</option>
 								<option value="X2D" data-i18n="printers.bambu_model_x2d">X2D</option>
 								<option value="P2S" data-i18n="printers.bambu_model_p2s">P2S</option>
+								<option value="P3C" data-i18n="printers.bambu_model_p3c">P3C</option>
 								<option value="H2D" data-i18n="printers.bambu_model_h2d">H2D</option>
+								<option value="H2D_PRO" data-i18n="printers.bambu_model_h2d_pro">H2D Pro</option>
 								<option value="H2S" data-i18n="printers.bambu_model_h2s">H2S</option>
 								<option value="H2C" data-i18n="printers.bambu_model_h2c">H2C</option>
+								<option value="H3C" data-i18n="printers.bambu_model_h3c">H3C</option>
 							</select>
 							<small style="color:var(--text-muted);font-size:calc(11px * var(--fs, 1));" data-i18n="printers.bambu_model_hint">Détermine le protocole utilisé pour le flux caméra (port 6000 pour A1/P1, RTSPS port 322 pour X1/X2/H2)</small>
 						</div>

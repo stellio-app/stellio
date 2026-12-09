@@ -101,7 +101,7 @@ def build_suggestions(uid):
         except Exception as e:
             statuses[p['id']] = {'status': 'offline', 'error': str(e)}
     out = []
-    pending = dict(load)       # charge simulée : chaque suggestion alourdit l'imprimante choisie
+    pending = dict(load)
     for job in jobs:
         cands = []
         for p in printers:

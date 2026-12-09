@@ -168,7 +168,6 @@ def check_low_stock(uid):
     return alerts
 
 
-# ── Routes ──────────────────────────────────────────────────────────────────────────────────
 def api_pstock_list():
     ensure_tables()
     uid = session['user_id']

@@ -1,6 +1,3 @@
-/* Stellio — v1.1.6 : traçabilité d'impression ; v1.1.7 : rattacher une impression à une version, associer un G-code à son modèle, empreinte du profil (page « Traçabilité » + encart dans « Versions du modèle »).
-   Modèle → version → profil de slicer → résultat ; meilleure combinaison par modèle.
-   Données : /api/trace/overview, /api/trace/model (modules/print_traceability.py). Dépend de script.js (I18N, escapeHtml, API). */
 (function () {
 'use strict';
 
@@ -31,7 +28,6 @@ function bestLine(b) {
     return `<b>v${b.version}</b>${prof} — <span class="tr-rate ${rateCls(b.rate)}">${b.success}/${b.total} (${pct(b.rate)})</span>`;
 }
 
-/* ---------- page ---------- */
 let timer = null, wired = false;
 async function loadPage() {
     const box = $('tr-list');
@@ -65,13 +61,11 @@ function onShow() {
     loadPage();
 }
 
-/* ---------- encart dans « Versions du modèle » ---------- */
 async function decorate(mb, path) {
     let d;
     try { d = await getJson('/api/trace/model?path=' + encodeURIComponent(path)); } catch (e) { return; }
     const old = mb.querySelector('.tr-box');
     if (old) old.remove();
-    // badge de réussite sur chaque version
     mb.querySelectorAll('.v13-row').forEach(row => {
         const v = d.versions.find(x => x.id === Number(row.dataset.id));
         const main = row.querySelector('.v13-row-main .v13-muted');
@@ -96,7 +90,6 @@ async function decorate(mb, path) {
         <p class="v13-muted">${esc(T('hint', 'Une version automatique « Avant impression » est enregistrée quand le fichier a changé depuis la dernière version.'))}</p></div>`);
 }
 
-/* ---------- rattacher une impression / associer un G-code ---------- */
 const MODEL_EXT = /\.(stl|3mf|obj|ply|off)$/i;
 let dlg = null;
 
@@ -126,7 +119,7 @@ function ensureDialog() {
 }
 
 function openAttach(opts) {
-    const link = !opts.historyId;          // sans ligne d'historique : on associe un G-code à son modèle
+    const link = !opts.historyId;
     const el = ensureDialog();
     const $d = (sel) => el.querySelector(sel);
     $d('#tr-dlg-title').textContent = link ? T('link_title', 'Associer à un modèle') : T('attach_title', 'Rattacher à une version du modèle');

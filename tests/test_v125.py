@@ -26,7 +26,6 @@ def _read(p):
     return open(os.path.join(ROOT, p), encoding='utf-8').read()
 
 
-# ── MCP ──
 def test_mcp_read_only_by_default(monkeypatch):
     m = _mcp()
     monkeypatch.delenv('STELLIO_MCP_WRITE', raising=False)
@@ -89,7 +88,6 @@ def test_mcp_against_fake_server(monkeypatch):
         srv.shutdown()
 
 
-# ── règles ET / OU / NON ──
 def test_rules_and_or_not():
     from modules import auto_organize as ao
     f = {'name': 'vase.stl', 'type': 'stl', 'size': 5 * 1024 * 1024, 'path': '/a/vase.stl'}
@@ -113,7 +111,6 @@ def test_validate_rule_extra_limits():
     assert err
 
 
-# ── application réelle ──
 @pytest.fixture(scope='module')
 def real():
     from conftest import boot_main
@@ -160,14 +157,13 @@ def test_real_pagination_param_validation(real):
         assert set(d) >= {'files', 'total', 'offset', 'limit'}
 
 
-# ── sources ──
 def test_version_and_changelog():
-    assert 'CURRENT_VERSION = "1.3.1"' in _read('main.py')
+    assert 'CURRENT_VERSION = "1.3.2"' in _read('main.py')
     for p in ('changelog.json', 'languages/changelog.json'):
         d = json.load(open(os.path.join(ROOT, p), encoding='utf-8'))
-        assert d[6]['version'] == '1.2.5' and set(d[4]['items']) == set(LANGS)
-        assert len({len(v) for v in d[5]['items'].values()}) == 1
-    assert "versionName '1.3.1'" in _read('apk-src/app/build.gradle')
+        assert d[7]['version'] == '1.2.5' and set(d[5]['items']) == set(LANGS)
+        assert len({len(v) for v in d[6]['items'].values()}) == 1
+    assert "versionName '1.3.2'" in _read('apk-src/app/build.gradle')
 
 
 def test_i18n_keys_everywhere():

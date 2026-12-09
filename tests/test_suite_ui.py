@@ -10,7 +10,7 @@ def test_branchement():
     main, html, js = rd('main.py'), rd('interface', 'index.html'), rd('interface', 'suite.js')
     assert "@app.route('/suite.js')" in main and '<script src="suite.js">' in html and 'data-suite-tab="jobs"' in html and 'id="page-suite"' in html and 'data-page="suite"' in html
     from modules import plugin_host
-    assert 'sharing' in {pid for pid, _d, m in plugin_host.manifests() if {'library_sync', 'community'} <= set(m['host']['modules'])}      # chargés par le plugin intégré « sharing »
+    assert 'sharing' in {pid for pid, _d, m in plugin_host.manifests() if {'library_sync', 'community'} <= set(m['host']['modules'])}
     for lg in ('fr', 'en', 'de', 'es', 'pt', 'it', 'zh', 'ja'):
         d = json.loads(rd('languages', f'{lg}.json'))
         assert d['suite.title'] and all(d.get('suite.tab_' + t) for t in ('jobs', 'db', 'audit', 'team', 'compat', 'organize', 'diff', 'similar', 'plugins', 'sync', 'plate', 'community', 'fab', 'sessions', 'gcode', 'licenses', 'part', 'check', 'needs', 'admin'))
@@ -21,9 +21,9 @@ def test_les_routes_appelees_par_le_panneau_existent():
     js = rd('interface', 'suite.js')
     rules = []
     import glob
-    for f in glob.glob(os.path.join(ROOT, 'modules', '*.py')) + glob.glob(os.path.join(ROOT, 'bundled_plugins', '*', '*.py')):      # + modules des plugins intégrés
+    for f in glob.glob(os.path.join(ROOT, 'modules', '*.py')) + glob.glob(os.path.join(ROOT, 'bundled_plugins', '*', '*.py')):
         rules += re.findall(r"\(\s*'(/api/[^']+)'\s*,\s*\[", open(f, encoding='utf-8').read())
-    rules += re.findall(r"@app\.route\('(/api/[^']+)'", rd('main.py'))        # routes de main.py (miniatures, sources) utilisées par le sélecteur de modèle
+    rules += re.findall(r"@app\.route\('(/api/[^']+)'", rd('main.py'))
     pats = [re.compile('^' + re.sub(r'<[^>]+>', '[^/]+', r) + '$') for r in rules]
     urls = set(re.findall(r"[`'](/api/[A-Za-z0-9_/\-\.${}()]+)", js))
     assert len(urls) >= 20
@@ -49,15 +49,12 @@ def test_buttons_moved_out_of_toolbar():
     import re
     html = open('interface/index.html', encoding='utf-8').read()
     js = open('interface/script.js', encoding='utf-8').read()
-    # Atelier avancé : dans le groupe Outils, plus dans la barre de la bibliothèque
-    # Chaque outil de l'Atelier avancé a son entrée dans le volet, rangée dans sa catégorie ; « Administration » regroupe les outils d'exploitation
     cats = {m.group(1): m.group(2) for m in re.finditer(r'<button[^>]*data-suite-tab="(\w+)"[^>]*data-cat="(\w+)"', html)}
     assert cats == {'organize': 'library', 'collections': 'library', 'bigprintproj': 'library', 'diff': 'library', 'similar': 'library', 'licenses': 'library', 'part': 'library', 'compat': 'print', 'check': 'print', 'gcode': 'track', 'needs': 'filament',
                     'plate': 'tools', 'sync': 'tools', 'fab': 'tools', 'jobs': 'admin', 'db': 'admin', 'admin': 'admin'}, cats
     assert 'data-rail="admin"' in html and "'admin'" in js and 'id="suite-btn"' not in html and 'id="assistant-btn"' not in html
-    for tab in cats:                                                              # chaque entrée a son interrupteur dans les réglages de la barre latérale
+    for tab in cats:
         assert f'data-nav-id="suite-{tab}"' in html
-    # Assistant : première puce des collections, seulement si l'IA est activée
     i = js.index('function renderSmartCollections')
     body = js[i:i + 2500]
     assert 'window.aiEnabled' in body and 'el.innerHTML = ai + chips' in body
@@ -67,12 +64,11 @@ def test_buttons_moved_out_of_toolbar():
 
 def test_page_et_selecteur():
     html, js, script = rd('interface', 'index.html'), rd('interface', 'suite.js'), rd('interface', 'script.js')
-    assert "window.StellioSuite?.onShow()" in script                       # la navigation appelle la page
-    assert "modal-suite'" not in js.replace("modal-suite-picker", "")      # plus de popup « modal-suite »
-    for f in ('su-cp', 'su-dp', 'su-sp', 'su-pp', 'su-ck', 'su-lp'):        # chaque champ « chemin » propose la bibliothèque
+    assert "window.StellioSuite?.onShow()" in script
+    assert "modal-suite'" not in js.replace("modal-suite-picker", "")
+    for f in ('su-cp', 'su-dp', 'su-sp', 'su-pp', 'su-ck', 'su-lp'):
         assert f"pfield('{f}'" in js
-    assert "mfield('su-pp'" in js and "mfield('su-cf'" in js                # plateau et communauté : sélection multiple
-    # la langue a sa propre section, juste après Apparence
+    assert "mfield('su-pp'" in js and "mfield('su-cf'" in js
     a = html.index('data-i18n="settings.appearance"'); b = html.index('fa-language"></i> <span data-i18n="settings.language"')
     assert a < b and 'id="language-selector"' in html[b:b + 1500] and html.count('id="language-selector"') == 1
 
@@ -127,13 +123,13 @@ def test_rail_ne_lit_pas_le_style_calcule_des_categories_inactives():
     js = open(os.path.join(ROOT, 'interface', 'script.js'), encoding='utf-8').read()
     i = js.index('const _any = [...sidebar.querySelectorAll(')
     ligne = js[i:js.index('\n', i)]
-    assert 'getComputedStyle' not in ligne and "data-admin-net" in ligne      # le CSS du panneau masque les autres catégories : ne pas s'y fier
+    assert 'getComputedStyle' not in ligne and "data-admin-net" in ligne
 
 
 def test_annuler_changement_parametres_est_dans_l_en_tete():
     html = rd('interface', 'index.html'); css = rd('interface', 'style.css')
     hr = html[html.index('<div class="header-right">'):]
-    assert hr.index('id="settings-undo-btn"') < hr.index('id="spool-header-material"')          # dans l'en-tête, pas dans la colonne
+    assert hr.index('id="settings-undo-btn"') < hr.index('id="spool-header-material"')
     assert 'settings-undo-banner' not in html
     assert 'html.settings-undo-ready body:has(#page-settings.active) .settings-undo-btn' in css
 
@@ -173,7 +169,7 @@ def test_champs_des_pages_notifications_et_collections_au_style_de_l_application
     su = rd('interface', 'suite.js')
     for ident in ('su-nq', 'su-cname'):
         tag = re.search(r'<input[^>]*id="%s"[^>]*>' % ident, su).group(0)
-        assert 'class="settings-select"' in tag, ident              # « settings-input » n'a pas de style dans cette page : champ blanc
+        assert 'class="settings-select"' in tag, ident
 
 
 def test_source_des_notifications_spoolman_tigertag_et_autres():
@@ -193,9 +189,9 @@ def test_source_dialogs_sit_above_the_sources_list_and_work_indicator_exists():
     css = (root / 'interface/style.css').read_text(encoding='utf-8')
     m = re.search(r'#modal-select-type[^{]*\{\s*z-index:\s*(\d+)', css)
     z = re.search(r'#accord-backdrop[^}]*z-index:\s*(\d+)', css) ; pop = re.search(r'position: fixed; inset: 0; margin: auto; z-index: (\d+)', css)
-    assert m and pop and int(m.group(1)) > int(pop.group(1)) > int(z.group(1))   # « Ajouter une source » passe devant la liste des sources (popup de réglages)
+    assert m and pop and int(m.group(1)) > int(pop.group(1)) > int(z.group(1))
     js = (root / 'interface/suite.js').read_text(encoding='utf-8')
-    assert 'su-work-auto' in js and 'su-btn-busy' in js   # repère visuel pendant un calcul (Diff 3D, etc.)
+    assert 'su-work-auto' in js and 'su-btn-busy' in js
 
 
 def test_project_picker_quantity_field_keeps_its_size_inside_checkbox_rows():
@@ -261,8 +257,8 @@ console.log(window.StellioBigPrintFiles.length);
     r = subprocess.run([node, '-e', js], capture_output=True, text=True, timeout=30)
     assert r.returncode == 0, r.stderr
     l = r.stdout.strip().splitlines()
-    assert json.loads(l[0]) == [['/lib/a.stl', '/lib/b_bigprint.stl'], 2]   # un fichier dont seul le NOM finit par _bigprint reste dans la bibliothèque
-    assert json.loads(l[1]) == [3, 2] and l[2] == '0'   # ajout partiel : conservé ; rechargement complet : remplacé
+    assert json.loads(l[0]) == [['/lib/a.stl', '/lib/b_bigprint.stl'], 2]
+    assert json.loads(l[1]) == [3, 2] and l[2] == '0'
 
 
 def test_widgets_de_l_accueil_repliables():
@@ -295,7 +291,6 @@ def test_profils_d_usage_maker_atelier_tout():
     assert 'const USAGE_PROFILES' in js and 'function applyUsageProfile' in js and 'usage-profile-banner' in js
     for p in ('maker', 'workshop', 'all'):
         assert f'data-usage-profile="{p}"' in html
-    # un profil ne peut masquer que des entrées / widgets qui existent
     import re
     nav_ids = set(re.findall(r'nav-toggle-row" draggable="true" data-nav-id="([^"]+)"', html))
     widgets = set(re.findall(r"'([a-z_]+)'", re.search(r"const DASHBOARD_WIDGET_IDS = \[(.*?)\]", js, re.S).group(1)))

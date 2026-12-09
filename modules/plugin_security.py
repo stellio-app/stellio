@@ -45,15 +45,12 @@ jsonify = None
 login_required = None
 session = None
 
-# Clé publique officielle (64 caractères hex) à renseigner après `python tools/plugin_sign.py keygen` (la clé privée ne quitte JAMAIS la machine de l'éditeur).
 OFFICIAL_PUBLIC_KEYS = (
-    '01573098fb48f9f90291fda0b89b99309cb62ef2be47c728ede667fbc30d2b7a',     # clé de l'éditeur : catalogue officiel et plugins officiels signés
+    '01573098fb48f9f90291fda0b89b99309cb62ef2be47c728ede667fbc30d2b7a',
 )
 SIG_RE = re.compile(r'^[0-9a-f]{128}$')
 KEY_RE = re.compile(r'^[0-9a-f]{64}$')
 
-
-# ── 1. signature ─────────────────────────────────────────────────────────
 
 def plugin_message(pid, version, sha256_hex):
     return f"stellio-plugin-v1\n{pid}\n{version}\n{str(sha256_hex).lower()}".encode('utf-8')
@@ -69,7 +66,7 @@ def fingerprint(pub_hex):
 
 def trusted_keys(extra=()):
     """Clés publiques de confiance (hex), sans doublon, uniquement les clés bien formées."""
-    builtin = [] if os.environ.get('STELLIO_PLUGIN_NO_BUILTIN_KEY') == '1' else list(OFFICIAL_PUBLIC_KEYS)      # variable réservée aux tests (aucune clé intégrée)
+    builtin = [] if os.environ.get('STELLIO_PLUGIN_NO_BUILTIN_KEY') == '1' else list(OFFICIAL_PUBLIC_KEYS)
     keys = builtin + [k.strip().lower() for k in (os.environ.get('STELLIO_PLUGIN_PUBKEYS') or '').split(',') if k.strip()] + list(extra)
     try:
         path = os.path.join(DATA_DIR, 'plugins', 'trusted_keys.json') if DATA_DIR else ''
@@ -131,9 +128,6 @@ def signature_policy(sig, official, keys_configured, previous=None, accept_key_c
     return True, 'ok'
 
 
-# ── 2. audit statique ────────────────────────────────────────────────────
-
-# module racine → (catégorie, gravité). `network` : permission « network » ou « api:* » requise. `process`/`dynamic` : jamais déclarables.
 RISKY_IMPORTS = {
     'socket': ('network', 'high'), 'ssl': ('network', 'high'), 'urllib': ('network', 'high'), 'http': ('network', 'high'), 'requests': ('network', 'high'),
     'httpx': ('network', 'high'), 'aiohttp': ('network', 'high'), 'ftplib': ('network', 'high'), 'smtplib': ('network', 'high'), 'telnetlib': ('network', 'high'),
@@ -150,7 +144,7 @@ RISKY_CALLS = {
     'os.getenv': ('environment', 'low'), 'os.environ.get': ('environment', 'low'),
     'os.path.expanduser': ('filesystem', 'medium'), 'pathlib.Path.home': ('filesystem', 'medium'),
 }
-BLOCKING = {'network', 'process', 'dynamic'}           # catégories qui bloquent (réseau : seulement si non déclaré)
+BLOCKING = {'network', 'process', 'dynamic'}
 MAX_AUDIT_BYTES = 512 * 1024
 HTML_EXT = ('.html', '.htm')
 EXT_URL_RE = re.compile(r'''(?:src|href)\s*=\s*["']\s*(?:https?:)?//''', re.I)
@@ -247,7 +241,7 @@ def audit_dir(plugin_dir, manifest):
             except OSError:
                 continue
     seen, uniq = set(), []
-    for f in findings:                                     # un constat par (id, fichier) : pas de bruit répété
+    for f in findings:
         k = (f['id'], f['file'])
         if k not in seen:
             seen.add(k)
@@ -255,8 +249,6 @@ def audit_dir(plugin_dir, manifest):
     blocking = sum(1 for f in uniq if f['blocking'])
     return {'level': 'danger' if blocking else ('warn' if uniq else 'ok'), 'findings': uniq[:60], 'blocking': blocking, 'files': files}
 
-
-# ── mémoire des vérifications (signature, audit) par plugin ─────────────
 
 def _store_path():
     return os.path.join(DATA_DIR, 'plugins', '.security.json')
@@ -291,17 +283,15 @@ def drop_record(pid):
         os.replace(tmp, _store_path())
 
 
-# ── 3. restrictions à l'exécution ────────────────────────────────────────
-
 LL_EXEC, LL_WRITE, LL_READ, LL_READDIR = 1 << 0, 1 << 1, 1 << 2, 1 << 3
 LL_RMDIR, LL_RMFILE, LL_MKCHAR, LL_MKDIR, LL_MKREG, LL_MKSOCK, LL_MKFIFO, LL_MKBLOCK, LL_MKSYM = (1 << i for i in range(4, 13))
 LL_REFER, LL_TRUNC, LL_IOCTL = 1 << 13, 1 << 14, 1 << 15
 FILE_RIGHTS = LL_EXEC | LL_WRITE | LL_READ | LL_TRUNC | LL_IOCTL
 SYS_LL_CREATE, SYS_LL_ADD, SYS_LL_RESTRICT = 444, 445, 446
 PR_SET_NO_NEW_PRIVS, PR_SET_SECCOMP, SECCOMP_MODE_FILTER = 38, 22, 2
-ARCH = {'x86_64': (0xC000003E, 41), 'aarch64': (0xC00000B7, 198)}       # (AUDIT_ARCH, numéro de l'appel socket)
+ARCH = {'x86_64': (0xC000003E, 41), 'aarch64': (0xC00000B7, 198)}
 SYS_IO_URING_SETUP = 425
-BLOCKED_FAMILIES = (2, 10, 17)                                          # AF_INET, AF_INET6, AF_PACKET
+BLOCKED_FAMILIES = (2, 10, 17)
 
 _status_cache = {}
 
@@ -352,18 +342,18 @@ def build_seccomp_filter(arch=None):
 
     def ins(code, jt, jf, k):
         prog.append((code, jt, jf, k))
-    ins(LD, 0, 0, 4)                                        # arch
-    ins(JEQ, 1, 0, audit_arch)                              # bonne architecture : on saute le refus
+    ins(LD, 0, 0, 4)
+    ins(JEQ, 1, 0, audit_arch)
     ins(RET, 0, 0, EPERM_RET)
-    ins(LD, 0, 0, 0)                                        # numéro d'appel
-    ins(JEQ, 0, 1, SYS_IO_URING_SETUP)                      # io_uring permettrait de créer des sockets sans passer par socket()
+    ins(LD, 0, 0, 0)
+    ins(JEQ, 0, 1, SYS_IO_URING_SETUP)
     ins(RET, 0, 0, EPERM_RET)
-    ins(JEQ, 1, 0, nr_socket)                               # socket(domain, …)
+    ins(JEQ, 1, 0, nr_socket)
     ins(RET, 0, 0, ALLOW)
-    ins(LD, 0, 0, 16)                                       # args[0] (octets bas, petit-boutiste)
+    ins(LD, 0, 0, 16)
     for i, fam in enumerate(BLOCKED_FAMILIES):
         remaining = len(BLOCKED_FAMILIES) - i - 1
-        ins(JEQ, remaining + 1, 0, fam)                     # famille bloquée : saute au refus (placé après les comparaisons)
+        ins(JEQ, remaining + 1, 0, fam)
     ins(RET, 0, 0, ALLOW)
     ins(RET, 0, 0, EPERM_RET)
     return b''.join(struct.pack('=HBBI', *i) for i in prog)
@@ -388,7 +378,7 @@ def _apply_landlock(libc, abi, ro, rw, rw_files=(), ro_files=()):
                 try:
                     pfd = os.open(p, os.O_PATH | os.O_CLOEXEC)
                 except OSError:
-                    continue                                 # chemin absent sur cette machine : rien à autoriser
+                    continue
                 try:
                     acc = (access & FILE_RIGHTS & handled) if files else (access & handled)
                     rule = _Rule(acc, pfd)
@@ -453,8 +443,6 @@ def make_preexec(plugin_dir, data_dir, allow_network, python_exe=None, extra=Non
             _apply_landlock(libc, abi, ro_all, rw, rw_files, ro_files)
     return apply, st
 
-
-# ── routes ───────────────────────────────────────────────────────────────
 
 def api_plugins_security():
     keys = trusted_keys()

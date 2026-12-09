@@ -25,8 +25,7 @@ _REQUIRED = (
 )
 _OVERRIDABLE = ('secrets', 'time', )
 
-_MAIN = {}   # globals de main.py (vue vivante) : pour les noms définis plus tard, ex. _MAIN.get('SERVER_PORT')
-# Valeurs réelles posées par init() (None tant que le module n'est pas branché).
+_MAIN = {}
 Response = None
 _JOB_STATUSES = None
 _printer_status_cached = None
@@ -42,7 +41,6 @@ request = None
 session = None
 
 
-# ── Page de suivi client : un lien public par commande ──────────────────────────────────────
 def _share_base_url():
     remote_state = get_remote_state()
     if remote_state.get('status') == 'ready' and remote_state.get('url'):
@@ -81,7 +79,6 @@ def api_orders_track_revoke(jid):
     return jsonify({'success': True})
 
 def _order_by_track_token(token):
-    # Un jeton vide ne doit jamais correspondre : les commandes sans lien ont track_token = ''
     if not token or len(token) < 10 or len(token) > 80:
         return None
     conn = get_db()

@@ -46,7 +46,7 @@ _printer_status_cached = None
 _insert_notification_once = None
 _push_notify_async = None
 _send_native_notification = None
-_webhook_emit = None           # évènements order.late / printer.overload pour les webhooks
+_webhook_emit = None
 _server_t = None
 app = None
 app_logger = None
@@ -63,8 +63,6 @@ HORIZONS = (7, 14, 30)
 _OFFLINE = ('offline', 'error', 'unavailable', 'timeout', 'corrupted', 'unknown')
 _MAX_DAYS = 366
 
-
-# ── fonctions pures ───────────────────────────────────────────────────────
 
 def parse_days(value, default=DEFAULT_DAYS):
     """Jours travaillés (0 = lundi … 6 = dimanche) depuis une liste ou une chaîne « 0,1,2 »."""
@@ -187,7 +185,6 @@ def plan(jobs, printers, statuses, settings, now, horizon_days=14):
     open_jobs = [j for j in jobs if j['status'] in ('queued', 'printing') and remaining_pieces(j) > 0]
     today = now.date().isoformat()
 
-    # imprimantes : état et temps restant de l'impression en cours
     state = {}
     for p in plist:
         st = (statuses or {}).get(p['id']) or {}
@@ -216,12 +213,10 @@ def plan(jobs, printers, statuses, settings, now, horizon_days=14):
 
     def _job_hours(j, pid):
         h = hours_per_piece(j) * remaining_pieces(j)
-        # une impression en cours sur la machine : sa pièce en cours est déjà comptée dans le temps restant lu sur l'imprimante
         if j['status'] == 'printing' and state[pid]['busy'] > 0 and remaining_pieces(j) > 0:
             h -= hours_per_piece(j)
         return max(h, 0.0)
 
-    # commandes sans imprimante : sur celle qui se libère le plus tôt (à titre indicatif)
     if active:
         for j in unassigned:
             def _free(pid):
@@ -321,8 +316,6 @@ def on_time_rate(done_rows, since_iso):
     return {'rate': round(100.0 * on_time / total, 1) if total else None, 'on_time': on_time, 'total': total}
 
 
-# ── coût, rendement, retards constatés ───────────────────────────
-
 def _num(v):
     try:
         f = float(v)
@@ -394,7 +387,7 @@ def order_cost(job, labor_rate=0.0):
     est = _split(m['m'] * qty, m['e'] * qty, m['w'] * qty, m['f'] * qty)
     real = _split((mat_pieces + scrap) * m['m'], (time_pieces + scrap) * m['e'], (time_pieces + scrap) * m['w'], m['f'] * done)
     if clean_rate(labor_rate) > 0 and (labor_minutes(job, 'est') > 0 or labor_minutes(job, 'real') > 0):
-        for part, basis in ((est, 'est'), (real, 'real')):       # le temps de travail s'ajoute au coût (clé « labor » seulement s'il y en a)
+        for part, basis in ((est, 'est'), (real, 'real')):
             part['labor'] = labor_cost(job, labor_rate, basis)
             part['total'] = round(part['total'] + part['labor'], 2)
     return {'est': est, 'real': real, 'waste': round(scrap * (m['m'] + m['e'] + m['w']), 2), 'scrap': scrap, 'done': done,
@@ -440,7 +433,7 @@ def printer_profit(jobs, quote_totals, printers, since_iso, labor_rate=0.0):
         if h <= 0:
             h = _num(_g(j, 'est_hours')) * done
         r['hours'] += h
-        r['labor_hours'] += labor_minutes(j, 'real') / 60.0      # le temps humain est compté même sans devis chiffré (c'est du temps réel)
+        r['labor_hours'] += labor_minutes(j, 'real') / 60.0
         c = order_cost(j, labor_rate)
         if not c:
             r['unpriced'] += 1
@@ -512,8 +505,6 @@ def production_stats(jobs, since_iso, today_iso):
     }
 
 
-# ── accès base ────────────────────────────────────────────────────────────
-
 def _ensure_tables():
     conn = get_db()
     if conn is None:
@@ -529,7 +520,7 @@ def _ensure_tables():
         )""")
         pc = {r['name'] for r in conn.execute("PRAGMA table_info(planning_capacity)").fetchall()}
         if 'labor_rate' not in pc:
-            conn.execute("ALTER TABLE planning_capacity ADD COLUMN labor_rate REAL DEFAULT 0")     # taux horaire du temps de travail humain
+            conn.execute("ALTER TABLE planning_capacity ADD COLUMN labor_rate REAL DEFAULT 0")
         cols = {r['name'] for r in conn.execute("PRAGMA table_info(print_jobs)").fetchall()}
         if cols and 'est_hours' not in cols:
             conn.execute("ALTER TABLE print_jobs ADD COLUMN est_hours REAL DEFAULT 0")
@@ -611,8 +602,6 @@ def build_plan(uid, horizon=14, now=None):
     return result
 
 
-# ── routes ────────────────────────────────────────────────────────────────
-
 def api_planning():
     try:
         horizon = int(request.args.get('horizon') or 14)
@@ -650,7 +639,7 @@ def api_planning_settings_put():
         d = data.get('default') if isinstance(data.get('default'), dict) else None
         old_row = conn.execute("SELECT * FROM planning_capacity WHERE user_id=? AND printer_id=0", (uid,)).fetchone()
         rate = clean_rate(data['labor_rate']) if 'labor_rate' in data else clean_rate(old_row['labor_rate'] if old_row else 0)
-        if d is None and 'labor_rate' in data:                    # seul le taux change : on garde les heures et les jours déjà réglés
+        if d is None and 'labor_rate' in data:
             d = {'hours_per_day': old_row['hours_per_day'] if old_row else None, 'days': (old_row['days'] if old_row else '') or None}
         if d is not None:
             conn.execute("INSERT OR REPLACE INTO planning_capacity (user_id, printer_id, hours_per_day, days, enabled, labor_rate) VALUES (?,?,?,?,1,?)",
@@ -675,8 +664,6 @@ def api_planning_settings_put():
     return jsonify({'success': True})
 
 
-# ── alertes (notifications) ───────────────────────────────────────────────
-
 def _tx(key, default):
     try:
         return _server_t(key, default) if _server_t else default
@@ -686,7 +673,7 @@ def _tx(key, default):
 
 def _notify(uid, ntype, title, message, key, event=None, data=None):
     if _insert_notification_once and _insert_notification_once(uid, ntype, title, message, 'planning', key):
-        if event and _webhook_emit:        # même dédoublonnage que la notification : une fois par commande / par jour
+        if event and _webhook_emit:
             try:
                 _webhook_emit(event, data or {}, uid)
             except Exception:

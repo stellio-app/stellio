@@ -4,14 +4,14 @@ import ast, os, sys
 import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-os.environ.setdefault('STELLIO_ENABLE_PLUGINS', 'all')   # les tests exercent les routes des plugins intégrés (activés d'office ici)
-os.environ.setdefault('STELLIO_THUMB_ISOLATE', '0')   # les tests de rendu appellent le rendu intégré ; l'isolation a ses propres tests
-os.environ.setdefault('STELLIO_PLUGIN_NO_BUILTIN_KEY', '1')   # la clé de l'éditeur est intégrée : les tests partent d'un état sans clé (ils posent leurs propres clés)
+os.environ.setdefault('STELLIO_ENABLE_PLUGINS', 'all')
+os.environ.setdefault('STELLIO_THUMB_ISOLATE', '0')
+os.environ.setdefault('STELLIO_PLUGIN_NO_BUILTIN_KEY', '1')
 MAIN = os.path.join(ROOT, 'main.py')
 
 
 import glob as _glob
-for _d in sorted(_glob.glob(os.path.join(ROOT, 'bundled_plugins', '*'))):     # plugins intégrés : leurs modules et paquets s'importent comme en production
+for _d in sorted(_glob.glob(os.path.join(ROOT, 'bundled_plugins', '*'))):
     if os.path.isfile(os.path.join(_d, 'plugin.json')) and _d not in sys.path:
         sys.path.append(_d)
 
@@ -42,7 +42,7 @@ def load_from_main(names, extra_ns=None):
             elif isinstance(node, ast.Assign):
                 ids = {t.id for t in node.targets if isinstance(t, ast.Name)}
                 if path != MAIN and isinstance(node.value, ast.Constant) and node.value.value is None:
-                    continue    # marqueur `nom = None` posé par init() dans les modules : pas la vraie définition
+                    continue
                 if ids & want:
                     parts.append(ast.get_source_segment(src, node)); want -= ids
     assert not want, f"introuvable dans main.py : {sorted(want)}"
@@ -83,7 +83,7 @@ def boot_main(data_dir=None, skip_on_error=True):
         sys.modules.setdefault('pyrender', types.ModuleType('pyrender'))
         sys.path.insert(0, ROOT); os.chdir(ROOT)
         ns = runpy.run_path(tmp, run_name='pytest_boot')
-    except BaseException as e:      # dépendances absentes (CI minimale) : on saute plutôt que d'échouer
+    except BaseException as e:
         if not skip_on_error:
             raise
         pytest.skip(f"main.py ne se charge pas dans cet environnement : {type(e).__name__}: {e}")

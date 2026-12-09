@@ -47,8 +47,8 @@ def test_production_proposer_valider_envoyer_resultat(page):
     page.wait_for_selector('.v13-modal [data-a="validate"]')
     txt = page.inner_text('.v13-modal')
     assert 'Standard 215' in txt and 'confiance élevée' in txt and 'Favorisé : suivi 3 fois, 3 réussites' in txt and 'Imprimante occupée' in txt and 'rien n\'est envoyé sans votre clic' in txt
-    assert page.locator('.v13-modal i', has_text='x').count() == 0                            # le nom d'une imprimante n'est jamais interprété comme du HTML
-    assert page.locator('[data-a="send"]').count() == 0                                        # pas d'envoi avant validation
+    assert page.locator('.v13-modal i', has_text='x').count() == 0
+    assert page.locator('[data-a="send"]').count() == 0
     page.click('[data-a="validate"]')
     page.wait_for_selector('[data-a="send"]')
     assert page.locator('[data-a="validate"]').count() == 0

@@ -39,13 +39,12 @@ def test_app_loads_logs_in_and_opens_pages(server):
         page.add_init_script("try{localStorage.setItem('stellio_tour_done_v2','1')}catch(e){}")
         page.goto(server)
         page.wait_for_selector('#register-form, #login-username', timeout=20000)
-        # création du premier compte par l'API (même chemin que le formulaire), puis rechargement connecté
         page.evaluate("""() => fetch('/api/auth/register', {method:'POST', headers:{'Content-Type':'application/json'},
             body: JSON.stringify({username:'e2e', password:'e2e-pass', security_question_key:'custom', security_question_custom:'q', security_answer:'a'})})""")
         page.reload()
         page.wait_for_selector('#page-dashboard.active', state='attached', timeout=30000)
         page.wait_for_timeout(2000)
-        for name in ('library', 'printed'):      # clic sur le bouton de navigation (le volet peut être replié : clic via JS)
+        for name in ('library', 'printed'):
             page.evaluate("n => document.querySelector(`.nav-btn[data-page=\"${n}\"]`).click()", name)
             page.wait_for_selector(f'#page-{name}.active', state='attached', timeout=10000)
         assert not errors, errors

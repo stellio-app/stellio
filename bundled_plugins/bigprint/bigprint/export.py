@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Michael Christopher Stone
 """Write a finished Result to an output folder (shared by the CLI and GUI)."""
 
 from __future__ import annotations

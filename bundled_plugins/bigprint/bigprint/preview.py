@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Michael Christopher Stone
 """Self-contained HTML preview: assembled / exploded view of the pieces (three.js)."""
 
 from __future__ import annotations
@@ -50,7 +48,7 @@ def write_preview(result: Result, path: str | Path) -> None:
     total = sum(fp.final.num_tri() for fp in result.pieces)
     tol = 0.0
     if total > MAX_PREVIEW_TRIS:
-        tol = max(result.size) / 2000  # coarse enough to keep the page light
+        tol = max(result.size) / 2000
     items = []
     for i, fp in enumerate(result.pieces):
         m = fp.final.simplify(tol) if tol else fp.final

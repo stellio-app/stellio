@@ -18,9 +18,10 @@
 </p>
 
 <p align="center">
-  <a href="https://stellio-app.com/download.html?os=windows"><img src="https://img.shields.io/badge/Windows-%E4%B8%8B%E8%BD%BD-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="下载 Windows"></a>
-  <a href="https://stellio-app.com/download.html?os=mac"><img src="https://img.shields.io/badge/macOS-%E4%B8%8B%E8%BD%BD-000000?style=for-the-badge&logo=apple&logoColor=white" alt="下载 macOS"></a>
-  <a href="https://stellio-app.com/download.html?os=linux"><img src="https://img.shields.io/badge/Linux-%E4%B8%8B%E8%BD%BD-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="下载 Linux"></a>
+  <a href="https://stellio-app.com/download.html?os=windows"><img src="buttons/download-windows.zh.svg" width="480" alt="下载 Windows"></a><br>
+  <a href="https://stellio-app.com/download.html?os=mac"><img src="buttons/download-macos.zh.svg" width="480" alt="下载 macOS"></a><br>
+  <a href="https://stellio-app.com/download.html?os=linux"><img src="buttons/download-linux.zh.svg" width="480" alt="下载 Linux"></a><br>
+  <a href="https://github.com/stellio-app/stellio/releases/latest"><img src="https://img.shields.io/github/v/release/stellio-app/stellio?label=Latest&color=ff7a1a&style=flat-square" alt="Latest release"></a>
 </p>
 <p align="center"><sub>Windows：安装程序或便携版 · macOS：Apple Silicon 和 Intel（.dmg）· Linux：AppImage · <a href="https://github.com/stellio-app/stellio/releases/latest">最新版本的全部文件</a></sub></p>
 

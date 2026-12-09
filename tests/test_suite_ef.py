@@ -23,7 +23,6 @@ def _svc(app, get_db, **extra):
                 request=flask.request, session=flask.session, **extra)
 
 
-# ───────── compatibilité ─────────
 SPEC = {'bed_x': 220, 'bed_y': 220, 'bed_z': 250, 'nozzle_diameter': 0.4, 'nozzle_max_temp': 260, 'bed_max_temp': 100, 'enclosed': False, 'hardened_nozzle': False}
 
 
@@ -33,10 +32,10 @@ def _st(res, cid): return next(c['status'] for c in res['checks'] if c['id'] == 
 def test_compat_tient_ou_non():
     c = _mod('compat')
     assert _st(c.check({'x': 100, 'y': 100, 'z': 100}, '', SPEC), 'fit') == 'ok'
-    assert _st(c.check({'x': 100, 'y': 100, 'z': 240}, '', dict(SPEC, bed_z=120, bed_x=250, bed_y=250)), 'fit') == 'warn'     # en le couchant
+    assert _st(c.check({'x': 100, 'y': 100, 'z': 240}, '', dict(SPEC, bed_z=120, bed_x=250, bed_y=250)), 'fit') == 'warn'
     assert _st(c.check({'x': 400, 'y': 10, 'z': 10}, '', SPEC), 'fit') == 'fail'
     assert _st(c.check(None, '', SPEC), 'fit') == 'unknown'
-    assert _st(c.check({'x': 1, 'y': 1, 'z': 1}, '', {}), 'fit') == 'unknown'                                                    # volume inconnu : jamais présumé
+    assert _st(c.check({'x': 1, 'y': 1, 'z': 1}, '', {}), 'fit') == 'unknown'
 
 
 def test_compat_matieres_buse_plateau_caisson():
@@ -45,7 +44,7 @@ def test_compat_matieres_buse_plateau_caisson():
     assert _st(r, 'nozzle_temp') == 'warn' and _st(r, 'bed_temp') == 'warn' and _st(r, 'enclosure') == 'fail' and r['status'] == 'fail'
     r = c.check({'x': 10, 'y': 10, 'z': 10}, 'PLA', SPEC); assert r['status'] == 'ok' and not any(x['id'] == 'enclosure' for x in r['checks'])
     r = c.check({'x': 10, 'y': 10, 'z': 10}, 'ABS', dict(SPEC, enclosed=True)); assert _st(r, 'enclosure') == 'ok'
-    assert _st(c.check({'x': 1, 'y': 1, 'z': 1}, 'ABS', dict(SPEC, enclosed=False)), 'enclosure') == 'warn'                      # conseillé seulement
+    assert _st(c.check({'x': 1, 'y': 1, 'z': 1}, 'ABS', dict(SPEC, enclosed=False)), 'enclosure') == 'warn'
     assert _st(c.check({'x': 1, 'y': 1, 'z': 1}, 'PLA', dict(SPEC, nozzle_max_temp=180)), 'nozzle_temp') == 'fail'
     assert _st(c.check({'x': 1, 'y': 1, 'z': 1}, 'PLA', dict(SPEC, nozzle_max_temp=None)), 'nozzle_temp') == 'unknown'
 
@@ -76,15 +75,14 @@ def test_compat_routes(tmp_path):
     app = flask.Flask('t'); app.secret_key = 'x'; c.init(_svc(app, get_db)); cl = app.test_client()
     with cl.session_transaction() as s: s['user_id'] = 1
     r = cl.get('/api/compat/model?path=/a/m.stl&material=PLA').get_json()
-    assert [(p['printer'], p['status']) for p in r['printers']] == [('Grande', 'ok'), ('Petite', 'fail')] and r['compatible'] == 1       # imprimante d'un autre compte absente
+    assert [(p['printer'], p['status']) for p in r['printers']] == [('Grande', 'ok'), ('Petite', 'fail')] and r['compatible'] == 1
     assert cl.put('/api/compat/printers/2', json={'bed_max_temp': 120, 'enclosed': True}).status_code == 200
     spec = {p['id']: p['specs'] for p in cl.get('/api/compat/printers').get_json()['printers']}
-    assert spec[2]['bed_max_temp'] == 120 and spec[2]['enclosed'] is True and spec[2]['bed_x'] == 100              # fusionné, le reste conservé
+    assert spec[2]['bed_max_temp'] == 120 and spec[2]['enclosed'] is True and spec[2]['bed_x'] == 100
     assert cl.put('/api/compat/printers/3', json={'bed_max_temp': 90}).status_code == 404
     assert cl.put('/api/compat/printers/1', json={'nozzle_max_temp': 5}).status_code == 400
 
 
-# ───────── auto-organisation ─────────
 def F(path, **kw):
     d = {'path': path, 'name': os.path.basename(path), 'ext': os.path.splitext(path)[1].lstrip('.'), 'size_mb': 1.0, 'license_commercial': 'unknown',
          'materials': [], 'printers': [], 'printed': False}
@@ -118,7 +116,7 @@ def test_organize_plan_sans_doublon_ni_existant():
              {'name': 'c', 'field': 'ext', 'op': 'is', 'value': 'stl', 'action': 'suggest_folder', 'target': 'STL'}]
     files = [F('/a/x.stl'), F('/a/y.stl')]
     out = a.plan(rules, files, existing_tags={('/a/y.stl', 'maillage')})
-    assert sorted((i['path'], i['action']) for i in out) == [('/a/x.stl', 'suggest_folder'), ('/a/x.stl', 'tag'), ('/a/y.stl', 'suggest_folder')]   # doublon et déjà posé écartés
+    assert sorted((i['path'], i['action']) for i in out) == [('/a/x.stl', 'suggest_folder'), ('/a/x.stl', 'tag'), ('/a/y.stl', 'suggest_folder')]
 
 
 def _org_env(tmp_path):
@@ -144,18 +142,18 @@ def test_organize_apercu_application_et_annulation(tmp_path):
     assert cl.post('/api/organize/rules', json={'field': 'material', 'op': 'is', 'value': 'petg', 'action': 'collection', 'target': 'PETG'}).status_code == 200
     assert cl.post('/api/organize/rules', json={'field': 'ext', 'op': 'is', 'value': 'stl', 'action': 'suggest_folder', 'target': 'Maillages'}).status_code == 200
     p = cl.post('/api/organize/preview').get_json()
-    assert p['counts'] == {'tag': 1, 'collection': 1, 'suggest_folder': 2} and all(i['path'].startswith('/src/') for i in p['items'])   # fichier hors sources ignoré
-    assert get_db().execute("SELECT COUNT(*) FROM file_tags").fetchone()[0] == 0                                                          # aperçu : rien d'écrit
-    assert cl.post('/api/organize/apply', json={}).status_code == 400                                                                    # confirmation obligatoire
+    assert p['counts'] == {'tag': 1, 'collection': 1, 'suggest_folder': 2} and all(i['path'].startswith('/src/') for i in p['items'])
+    assert get_db().execute("SELECT COUNT(*) FROM file_tags").fetchone()[0] == 0
+    assert cl.post('/api/organize/apply', json={}).status_code == 400
     r = cl.post('/api/organize/apply', json={'confirm': True}).get_json()
     assert r['applied'] == 2 and r['skipped_suggestions'] == 2
     db = get_db()
     assert db.execute("SELECT t.name FROM file_tags f JOIN tags t ON t.id=f.tag_id").fetchone()[0] == 'Déjà imprimé'
     assert db.execute("SELECT COUNT(*) FROM collection_files").fetchone()[0] == 1
-    assert cl.post('/api/organize/apply', json={'confirm': True}).get_json()['applied'] == 0                                              # idempotent
+    assert cl.post('/api/organize/apply', json={'confirm': True}).get_json()['applied'] == 0
     u = cl.post('/api/organize/undo', json={'batch': r['batch']}).get_json(); assert u['undone'] == 2
     assert get_db().execute("SELECT COUNT(*) FROM file_tags").fetchone()[0] == 0 and get_db().execute("SELECT COUNT(*) FROM collection_files").fetchone()[0] == 0
-    assert cl.post('/api/organize/undo', json={'batch': r['batch']}).status_code == 404                                                  # déjà annulé
+    assert cl.post('/api/organize/undo', json={'batch': r['batch']}).status_code == 404
 
 
 def test_organize_invites_refuses(tmp_path):
@@ -164,7 +162,6 @@ def test_organize_invites_refuses(tmp_path):
     assert cl.post('/api/organize/apply', json={'confirm': True}).status_code == 403 and cl.get('/api/organize/rules').status_code == 403
 
 
-# ───────── diff 3D ─────────
 trimesh = pytest.importorskip('trimesh')
 np = pytest.importorskip('numpy')
 
@@ -182,11 +179,11 @@ def test_diff_identiques_et_determinisme():
 
 
 def test_diff_ajout_de_matiere():
-    md = _mod('model_diff'); a = _box((10, 10, 10)); b = _box((10, 10, 20), (0, 0, 5))        # plus haut de 10 mm, base commune
+    md = _mod('model_diff'); a = _box((10, 10, 10)); b = _box((10, 10, 20), (0, 0, 5))
     r = md.diff_meshes(a.vertices, a.faces, b.vertices, b.faces, n=3000)
     assert not r['identical'] and r['added_pct'] > 20 and r['delta']['size_mm'][2] == 10.0
     assert r['delta']['volume_mm3'] == pytest.approx(1000, rel=0.01) and r['volume_a_mm3'] == pytest.approx(1000, rel=0.01)
-    assert len(r['points']['added']) > 0 and all(p[2] > 4.9 for p in r['points']['added'][:50])   # l'ajout est bien au-dessus (z > 5 environ)
+    assert len(r['points']['added']) > 0 and all(p[2] > 4.9 for p in r['points']['added'][:50])
 
 
 def test_diff_alignement_centre():
@@ -222,17 +219,16 @@ def test_diff_route_asynchrone(tmp_path):
     r = cl.post('/api/model-diff', json={'path': p, 'a': 1, 'b': 'current'})
     assert r.status_code in (200, 202)
     if r.status_code == 200:
-        res = r.get_json()['result']                                    # repli synchrone si le gestionnaire n'est pas importable
+        res = r.get_json()['result']
     else:
         job = jm.MANAGER.get(r.get_json()['job_id']) if jm.MANAGER.get(r.get_json()['job_id']) else None
-        if job is None:                                                 # le module de test et md importent deux copies de job_manager : on ne teste que l'accès
+        if job is None:
             return
         res = job.result
     assert cl.post('/api/model-diff', json={'path': p, 'a': 99, 'b': 0}).status_code == 404
     assert cl.post('/api/model-diff', json={'path': p, 'tolerance': 'x'}).status_code == 400
 
 
-# ───────── recherche de formes ─────────
 def _desc(mesh): return _mod('shape_search').descriptor(mesh.vertices, mesh.faces)
 
 
@@ -267,7 +263,7 @@ def test_index_status_et_construction(tmp_path):
         def progress(self, d, t=None, m=None): self.calls += 1
     ctx = Ctx(); r = ss.build_index(ctx, 1)
     assert r == {'indexed': 3, 'unchanged': 0, 'failed': 0, 'total': 3} and ctx.calls == 3
-    assert ss.build_index(Ctx(), 1)['unchanged'] == 3                         # rien à refaire tant que les fichiers ne changent pas
+    assert ss.build_index(Ctx(), 1)['unchanged'] == 3
     cl = app.test_client()
     with cl.session_transaction() as s: s['user_id'] = 1
     st = cl.get('/api/similar/status').get_json(); assert st['indexed'] == 3 and st['missing'] == 0 and st['index_bytes'] > 0
@@ -275,10 +271,10 @@ def test_index_status_et_construction(tmp_path):
     assert len(res['results']) == 2 and paths[0] not in [x['path'] for x in res['results']] and res['note'] is None
     assert cl.get('/api/similar').status_code == 404
     cache['files'].append({'path': str(tmp_path / 'absent.stl'), 'mtime': 1, 'size': 1})
-    r2 = ss.build_index(Ctx(), 1); assert r2['failed'] == 1                    # fichier illisible : compté, l'index continue
-    r3 = ss.build_index(Ctx(), 1); assert r3['failed'] == 0 and r3['unchanged'] == 4                    # l'illisible n'est plus réessayé à chaque indexation
+    r2 = ss.build_index(Ctx(), 1); assert r2['failed'] == 1
+    r3 = ss.build_index(Ctx(), 1); assert r3['failed'] == 0 and r3['unchanged'] == 4
     ss._TOTAL.clear(); st = cl.get('/api/similar/status').get_json()
-    assert st['skipped'] == 1 and st['missing'] == 0 and st['indexed'] == 3                              # « ignoré » ≠ « reste à indexer » : plus de « reste environ 2 min » fantôme
+    assert st['skipped'] == 1 and st['missing'] == 0 and st['indexed'] == 3
 
 
 def test_fichiers_ignores_causes_et_reessayer(tmp_path):
@@ -304,9 +300,9 @@ def test_fichiers_ignores_causes_et_reessayer(tmp_path):
     assert 'ok.stl' not in codes
     assert cl.post('/api/similar/skipped/retry', json={'paths': [str(bad)]}).get_json()['retried'] == 1
     assert cl.get('/api/similar/skipped').get_json()['count'] == 3
-    assert cl.post('/api/similar/skipped/retry', json={}).get_json()['retried'] == 3                  # sans liste : tout est réessayé
+    assert cl.post('/api/similar/skipped/retry', json={}).get_json()['retried'] == 3
     assert cl.get('/api/similar/skipped').get_json()['count'] == 0
-    assert ss.build_index(Ctx(), 1)['failed'] == 4                                                     # la nouvelle indexation les réessaie
+    assert ss.build_index(Ctx(), 1)['failed'] == 4
 
 
 def test_organize_auteur_categorie_date():
@@ -329,12 +325,12 @@ def test_diff_version_par_numero_et_table_absente(tmp_path):
     md.init(_svc(app, get_db, DATA_DIR=str(tmp_path), _is_path_within_sources=lambda pth, uid: True))
     cl = app.test_client()
     with cl.session_transaction() as s: s['user_id'] = 1
-    assert cl.post('/api/model-diff', json={'path': p, 'a': 1, 'b': 'current'}).status_code == 404      # aucune table model_versions
+    assert cl.post('/api/model-diff', json={'path': p, 'a': 1, 'b': 'current'}).status_code == 404
     db = get_db()
     db.execute("CREATE TABLE model_versions (id INTEGER PRIMARY KEY, user_id INT, path TEXT, version INT, stored_name TEXT)")
     os.makedirs(tmp_path / 'model_versions'); _box((10, 10, 14), (0, 0, 2)).export(str(tmp_path / 'model_versions' / 'v1.stl'))
     db.execute("INSERT INTO model_versions VALUES (7, 1, ?, 1, 'v1.stl')", (p.replace('\\', '/'),)); db.commit(); db.close()
-    assert cl.post('/api/model-diff', json={'path': p, 'a': 7, 'b': 'current'}).status_code == 404      # 7 est l'id interne, pas un numéro de version
+    assert cl.post('/api/model-diff', json={'path': p, 'a': 7, 'b': 'current'}).status_code == 404
     assert cl.post('/api/model-diff', json={'path': p, 'a': 1, 'b': 'current'}).status_code in (200, 202)
 
 

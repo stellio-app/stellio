@@ -46,12 +46,11 @@ _REQUIRED = (
     'session',
     'trimesh',
 )
-_OPTIONAL = ('pymeshfix', )   # fournis seulement s'ils existent dans main.py (import facultatif)
+_OPTIONAL = ('pymeshfix', )
 _OVERRIDABLE = ('hashlib', 'os', 'shutil', 'threading', 'time', 'uuid', )
 
-_MAIN = {}   # globals de main.py (vue vivante) : pour les noms définis plus tard, ex. _MAIN.get('SERVER_PORT')
+_MAIN = {}
 pymeshfix = None
-# Valeurs réelles posées par init() (None tant que le module n'est pas branché).
 FuturesTimeoutError = None
 HAS_PYMESHFIX = None
 SUPPORTED_EXTENSIONS = None
@@ -195,7 +194,7 @@ def api_repair_file():
         return jsonify({"success": True, "watertight": True, "message": "Réparé avec succès", "before": before_stats, "after": after_stats})
 
     except Exception as e:
-        if type(e).__name__ == 'ModelTooLargeError':       # trop gros pour la mémoire : l'interface propose la version allégée
+        if type(e).__name__ == 'ModelTooLargeError':
             app_logger.info(f"[Repair] Refusé : {e}")
             low = file_path.lower().endswith('.stl')
             return jsonify({"error": str(e) + (" Créez d'abord une version allégée du fichier." if low else ''), "code": "model_too_large", "lightenable": low}), 413
@@ -204,11 +203,130 @@ def api_repair_file():
 
 
 
-# format de sortie demandé → (type d'export trimesh, extension du fichier créé)
 CONVERT_TARGET_FORMATS = {
     'stl': ('stl', 'stl'), 'stl_ascii': ('stl_ascii', 'stl'), 'obj': ('obj', 'obj'), '3mf': ('3mf', '3mf'),
     'ply': ('ply', 'ply'), 'off': ('off', 'off'), 'glb': ('glb', 'glb'),
+    'step': ('step', 'step'), 'stp': ('step', 'stp'),
 }
+STEP_EXTS = ('step', 'stp')
+
+
+def _step_text(value, limit=60):
+    """Chaîne ASCII sûre pour un champ STEP (apostrophes doublées, caractères non ASCII remplacés)."""
+    txt = ''.join(c if 32 <= ord(c) < 127 else '_' for c in str(value))[:limit]
+    return txt.replace("'", "''")
+
+
+STEP_MAX_FACES = 200000
+
+
+def _write_step_faceted(mesh, out_path, name):
+    """Écrit un maillage en STEP (ISO 10303-21, AP214) : chaque triangle devient une face plane (ADVANCED_FACE + PLANE) d'un solide fermé
+    (MANIFOLD_SOLID_BREP), avec des arêtes partagées entre faces voisines, comme le lit n'importe quel logiciel de CAO.
+    Ce n'est PAS un solide paramétrique : pas de cylindres, de congés ni de cotes, seulement des facettes. Utilisable pour
+    l'échange, la mesure et l'impression ; la modification de fonctions, elle, n'est pas possible."""
+    import datetime
+    import numpy as np
+    verts = np.asarray(mesh.vertices, dtype=float)
+    faces = np.asarray(mesh.faces, dtype=np.int64)
+    tri = verts[faces]
+    n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    area2 = np.linalg.norm(n, axis=1)
+    keep = area2 > 1e-12
+    faces, tri, n, area2 = faces[keep], tri[keep], n[keep], area2[keep]
+    nf = len(faces)
+    if nf == 0:
+        raise ValueError("Maillage vide : rien à écrire en STEP")
+    if nf > STEP_MAX_FACES:
+        raise ValueError(f"Trop de facettes pour un STEP ({nf:,}; maximum {STEP_MAX_FACES:,}). Allégez d'abord le modèle.".replace(',', ' '))
+    n = n / area2[:, None]
+    ref = tri[:, 1] - tri[:, 0]
+    ref = ref / np.linalg.norm(ref, axis=1)[:, None]
+
+    used = np.unique(faces)
+    vid = {int(v): i for i, v in enumerate(used.tolist())}
+    nm = _step_text(name)
+    stamp = datetime.datetime.now().strftime('%Y-%m-%dT%H:%M:%S')
+    nid = [100]
+
+    def new_id():
+        nid[0] += 1
+        return nid[0] - 1
+
+    def f(x):
+        return f"{x:.6f}"
+
+    def vec3(a):
+        return f"({f(a[0])},{f(a[1])},{f(a[2])})"
+
+    out = []
+    pt_id, vx_id = {}, {}
+    for v in used.tolist():
+        p, q = new_id(), new_id()
+        pt_id[v], vx_id[v] = p, q
+        out.append(f"#{p}=CARTESIAN_POINT('',{vec3(verts[v])});\n#{q}=VERTEX_POINT('',#{p});\n")
+    edges = {}
+
+    def edge_for(a, b):
+        key = (a, b) if a < b else (b, a)
+        e = edges.get(key)
+        if e is None:
+            d = verts[key[1]] - verts[key[0]]
+            ln = float(np.linalg.norm(d))
+            dd, vv, ll, ec = new_id(), new_id(), new_id(), new_id()
+            u = d / ln if ln > 0 else np.array([1.0, 0.0, 0.0])
+            out.append(f"#{dd}=DIRECTION('',{vec3(u)});\n#{vv}=VECTOR('',#{dd},{f(ln)});\n"
+                       f"#{ll}=LINE('',#{pt_id[key[0]]},#{vv});\n"
+                       f"#{ec}=EDGE_CURVE('',#{vx_id[key[0]]},#{vx_id[key[1]]},#{ll},.T.);\n")
+            e = edges[key] = ec
+        return e, (a < b)
+
+    face_ids = []
+    for i in range(nf):
+        a, b, c = (int(x) for x in faces[i])
+        ents = []
+        for (p, q) in ((a, b), (b, c), (c, a)):
+            ec, fwd = edge_for(p, q)
+            oe = new_id()
+            out.append(f"#{oe}=ORIENTED_EDGE('',*,*,#{ec},{'.T.' if fwd else '.F.'});\n")
+            ents.append(oe)
+        dn, dr, ax, pl, lp, bd, fc = (new_id() for _ in range(7))
+        out.append(f"#{dn}=DIRECTION('',{vec3(n[i])});\n#{dr}=DIRECTION('',{vec3(ref[i])});\n"
+                   f"#{ax}=AXIS2_PLACEMENT_3D('',#{pt_id[a]},#{dn},#{dr});\n#{pl}=PLANE('',#{ax});\n"
+                   f"#{lp}=EDGE_LOOP('',(" + ','.join(f"#{e}" for e in ents) + "));\n"
+                   f"#{bd}=FACE_OUTER_BOUND('',#{lp},.T.);\n#{fc}=ADVANCED_FACE('',(#{bd}),#{pl},.T.);\n")
+        face_ids.append(fc)
+    shell, brep = new_id(), new_id()
+    out.append(f"#{shell}=CLOSED_SHELL('',(" + ','.join(f"#{x}" for x in face_ids) + "));\n"
+               f"#{brep}=MANIFOLD_SOLID_BREP('{nm}',#{shell});\n")
+
+    with open(out_path, 'w', encoding='ascii', newline='\n') as o:
+        o.write("ISO-10303-21;\nHEADER;\n")
+        o.write("FILE_DESCRIPTION(('Stellio : maillage exporte en solide a facettes'),'2;1');\n")
+        o.write(f"FILE_NAME('{nm}.step','{stamp}',('Stellio'),(''),'Stellio','Stellio','');\n")
+        o.write("FILE_SCHEMA(('AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }'));\nENDSEC;\nDATA;\n")
+        o.write("#1=APPLICATION_CONTEXT('core data for automotive mechanical design processes');\n")
+        o.write("#2=APPLICATION_PROTOCOL_DEFINITION('international standard','automotive_design',2000,#1);\n")
+        o.write("#3=MECHANICAL_CONTEXT('none',#1,'mechanical');\n")
+        o.write(f"#4=PRODUCT('{nm}','{nm}','',(#3));\n")
+        o.write("#5=PRODUCT_RELATED_PRODUCT_CATEGORY('part','',(#4));\n")
+        o.write("#6=PRODUCT_DEFINITION_FORMATION('','',#4);\n")
+        o.write("#7=PRODUCT_DEFINITION_CONTEXT('part definition',#1,'design');\n")
+        o.write("#8=PRODUCT_DEFINITION('design','',#6,#7);\n")
+        o.write("#9=PRODUCT_DEFINITION_SHAPE('','',#8);\n")
+        o.write("#10=SHAPE_DEFINITION_REPRESENTATION(#9,#11);\n")
+        o.write(f"#11=ADVANCED_BREP_SHAPE_REPRESENTATION('',(#12,#{brep}),#20);\n")
+        o.write("#12=AXIS2_PLACEMENT_3D('',#13,#14,#15);\n")
+        o.write("#13=CARTESIAN_POINT('',(0.,0.,0.));\n#14=DIRECTION('',(0.,0.,1.));\n#15=DIRECTION('',(1.,0.,0.));\n")
+        o.write("#20=(GEOMETRIC_REPRESENTATION_CONTEXT(3) GLOBAL_UNCERTAINTY_ASSIGNED_CONTEXT((#21)) GLOBAL_UNIT_ASSIGNED_CONTEXT((#22,#23,#24)) REPRESENTATION_CONTEXT('Stellio','3D'));\n")
+        o.write("#21=UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE(1.E-05),#22,'distance_accuracy_value','');\n")
+        o.write("#22=(LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.));\n")
+        o.write("#23=(NAMED_UNIT(*) PLANE_ANGLE_UNIT() SI_UNIT($,.RADIAN.));\n")
+        o.write("#24=(NAMED_UNIT(*) SI_UNIT($,.STERADIAN.) SOLID_ANGLE_UNIT());\n")
+        for k in range(0, len(out), 5000):
+            o.write(''.join(out[k:k + 5000]))
+        o.write("ENDSEC;\nEND-ISO-10303-21;\n")
+
 
 CONVERT_UNIT_TO_MM = {
     'mm': 1.0,
@@ -258,6 +376,8 @@ def _convert_single_file(file_path, target_format, delete_original, repair=False
     export_type, target_ext = CONVERT_TARGET_FORMATS[target_format]
     if src_ext == target_ext and target_format != 'stl_ascii':
         return {"success": False, "path": file_path, "error": "Le fichier est déjà dans ce format"}
+    if src_ext in STEP_EXTS and target_ext in STEP_EXTS:
+        return {"success": False, "path": file_path, "error": "Le fichier est déjà au format STEP (renommez simplement l'extension)"}
 
     try:
         mesh = _load_mesh_for_conversion(file_path)
@@ -279,7 +399,10 @@ def _convert_single_file(file_path, target_format, delete_original, repair=False
             out_path = os.path.join(base_dir, f"{base_name} ({counter}).{target_ext}")
             counter += 1
 
-        mesh.export(out_path, file_type=export_type)
+        if export_type == 'step':
+            _write_step_faceted(mesh, out_path, base_name)
+        else:
+            mesh.export(out_path, file_type=export_type)
 
         original_size = os.path.getsize(file_path)
         new_size = os.path.getsize(out_path) if os.path.exists(out_path) else 0

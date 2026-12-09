@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Michael Christopher Stone
 """Minimal 3MF writer with PrusaSlicer per-object settings.
 
 PrusaSlicer reads `Metadata/Slic3r_PE_model.config`, so each piece opens with
@@ -54,7 +52,6 @@ def write_3mf(path: str | Path, objects: list[dict]) -> None:
             f'  <object id="{i}" name={name} type="model">\n   <mesh>\n    <vertices>\n{vtxt}\n    </vertices>\n'
             f"    <triangles>\n{ttxt}\n    </triangles>\n   </mesh>\n  </object>\n"
         )
-        # Lay objects out in a row so they don't overlap; use the slicer's Arrange.
         x0, y0, z0 = verts.min(0)
         x1 = verts.max(0)[0]
         tx = x_cursor - x0

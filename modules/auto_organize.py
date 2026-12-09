@@ -44,9 +44,9 @@ FIELDS = {
     'printer': ('is',),
     'size_mb': ('gt', 'lt'),
     'printed': ('is',),
-    'author': ('is', 'contains'),          # auteur déclaré dans l'origine du fichier
-    'category': ('is',),                   # catégorie = étiquette déjà posée sur le fichier
-    'age_days': ('gt', 'lt'),              # date : ancienneté du fichier en jours (date de modification)
+    'author': ('is', 'contains'),
+    'category': ('is',),
+    'age_days': ('gt', 'lt'),
 }
 ACTIONS = ('tag', 'collection', 'suggest_folder')
 MAX_RULES = 50
@@ -59,7 +59,7 @@ def _norm(p):
     return str(p or '').strip().replace('\\', '/')
 
 
-MAX_EXTRA = 4          # conditions supplémentaires par règle (1.2.5) : en plus de la condition principale
+MAX_EXTRA = 4
 
 
 def _validate_cond(d):
@@ -89,7 +89,7 @@ def rule_matches(rule, f):
     par ET ou OU (`join`, sinon `logic` de la règle, ET par défaut). Comme partout, ET est prioritaire sur OU :
     A ET B OU C = (A ET B) OU C. Une règle sans condition supplémentaire se comporte exactement comme avant."""
     base = {'field': rule['field'], 'op': rule['op'], 'value': rule['value']}
-    runs = [[matches(base, f) != bool(rule.get('negate'))]]      # OU de suites ET
+    runs = [[matches(base, f) != bool(rule.get('negate'))]]
     default = 'or' if rule.get('logic') == 'or' else 'and'
     for c in rule.get('extra') or ():
         r = matches(c, f) != bool(c.get('not'))
@@ -250,7 +250,7 @@ def _ensure(conn):
         try:
             conn.execute(f"ALTER TABLE organize_rules ADD COLUMN {col} {ddl}")
         except Exception:
-            pass        # colonne déjà présente
+            pass
 
 
 def _existing(conn, uid):

@@ -1,5 +1,3 @@
-/* Stellio — v1.1.7 : assistant de bibliothèque. Pose une question qui croise bibliothèque, imprimantes, matières et historique.
-   Le modèle d'IA (si configuré) ne fait que choisir une requête prédéfinie ; sans IA, des règles prennent le relais (modules/library_assistant.py). */
 (function () {
 'use strict';
 const $ = (id) => document.getElementById(id);
@@ -29,7 +27,6 @@ function chips() {
     list.push({ k: 'chip_recent', fb: 'Impressions des 30 derniers jours', q: 'Mes impressions récentes' });
     return list;
 }
-// la 3e pastille ne passe pas par la question libre : requête directe du catalogue (pas d'ambiguïté de langue)
 const DIRECT = { chip_never: { query: 'find_models', params: { printed: 'no' } }, chip_failed: { query: 'most_failed', params: {} },
                  chip_reliable: { query: 'most_reliable', params: {} }, chip_recent: { query: 'recent_prints', params: { days: 30 } },
                  chip_petg: { query: 'find_models', params: { material: 'PETG', printed: 'yes' } } };

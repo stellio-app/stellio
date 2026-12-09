@@ -246,7 +246,6 @@ def layer_png(path, index, max_width=480, header=None):
     img = decode_layer(read_layer(path, index, h)['data'], w, hh)
     step = max(1, -(-w // max_width))
     if step > 1:
-        # réduction « maximum » par blocs : conserve les fins détails au lieu de les faire disparaître
         nw, nh = w // step, hh // step
         out = bytearray(nw * nh)
         for y in range(nh):

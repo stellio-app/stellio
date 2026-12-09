@@ -10,12 +10,12 @@ import hashlib
 def md5(data=b""):
     try:
         return hashlib.md5(data, usedforsecurity=False)
-    except TypeError:  # Python 3.8
+    except TypeError:
         return hashlib.md5(data)  # nosec B324
 
 
 def sha1(data=b""):
     try:
         return hashlib.sha1(data, usedforsecurity=False)
-    except TypeError:  # Python 3.8
+    except TypeError:
         return hashlib.sha1(data)  # nosec B324

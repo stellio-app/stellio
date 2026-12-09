@@ -1,6 +1,3 @@
-/* Stellio — v1.1.5 : page « Planning » (Impression) ; v1.1.7 : coût des commandes, rendement, gaspillage, retards constatés.
-   Fin estimée par imprimante, capacité contre charge, alertes de surcharge / retard prévisible, respect des délais.
-   Données : GET /api/planning (calcul serveur, modules/production_planning.py). Dépend de script.js (I18N, openModal, closeModal, showToast, escapeHtml, API). */
 (function () {
 'use strict';
 
@@ -175,9 +172,8 @@ function renderProfit() {
 
 function render() { renderKpis(); renderAlerts(); renderGantt(); renderTable(); renderStats(); renderProfit(); }
 
-// ── réglages de capacité ──────────────────────────────────────────────────
 function dayChecks(prefix, selected) {
-    const base = new Date(2024, 0, 1);   // lundi
+    const base = new Date(2024, 0, 1);
     let html = '';
     for (let i = 0; i < 7; i++) {
         const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i);
@@ -237,7 +233,7 @@ function wire() {
     $('pl-open-orders').addEventListener('click', async () => {
         if (typeof openOrdersModal !== 'function') return;
         await openOrdersModal();
-        const m = $('modal-orders');   // à la fermeture des commandes, le planning est recalculé
+        const m = $('modal-orders');
         if (m && !m._plObs) {
             m._plObs = new MutationObserver(() => { if (m.classList.contains('hidden') && $('page-planning').classList.contains('active')) load(); });
             m._plObs.observe(m, { attributes: true, attributeFilter: ['class'] });

@@ -16,7 +16,6 @@ def _read(p):
     return open(os.path.join(ROOT, p), encoding='utf-8').read()
 
 
-# ── serveur ──
 @pytest.fixture(scope='module')
 def srv():
     os.environ.update(STELLIO_NO_AUTO_INSTALL='1')
@@ -40,7 +39,6 @@ def srv():
         files.append({'name': ('Éléphant %03d.stl' if i % 7 == 0 else 'Modèle %03d.3mf') % i, 'path': '/m130/lib/c%02d/f%03d' % (i % 9, i) + ('.stl' if i % 7 == 0 else '.3mf'),
                       'extension': '.stl' if i % 7 == 0 else '.3mf', 'size': 1000 + (i * 37) % 997, 'source': 'library', 'subdir': 'c%02d' % (i % 9),
                       'date_added': '2026-01-01 10:00:00', 'mtime': 1767000000 + (i * 101) % 389, 'has_thumb': False, 'has_metadata': False, 'multi_plate': False, 'plate_count': 1})
-    # un projet BigPrint, qui ne doit pas apparaître dans la liste normale
     files.append({'name': 'bp.stl', 'path': '/m130/lib/x_bigprint/bp.stl', 'extension': '.stl', 'size': 5, 'source': 'library', 'subdir': 'x_bigprint', 'date_added': '2026-01-01 10:00:00', 'mtime': 1767000001,
                   'has_thumb': False, 'has_metadata': False, 'multi_plate': False, 'plate_count': 1})
     with open(ns['CACHE_FILE'], 'w', encoding='utf-8') as f:
@@ -92,7 +90,7 @@ def test_server_sort_is_total_and_consistent(srv, sort):
         off += 60
         if off >= d['total']:
             break
-    assert len(pages) == 400 and len({f['path'] for f in pages}) == 400            # aucune perte, aucun doublon d'une page à l'autre
+    assert len(pages) == 400 and len({f['path'] for f in pages}) == 400
     kind, way = sort.split('-')
     keys = {'name': lambda f: ns['_fold'](f['name']), 'size': lambda f: f['size'], 'date': lambda f: f['mtime'], 'folder': lambda f: f['path'].rsplit('/', 1)[0].casefold()}
     ks = [keys[kind](f) for f in pages]
@@ -102,7 +100,7 @@ def test_server_sort_is_total_and_consistent(srv, sort):
 def test_sort_ignores_accents_like_a_person_would(srv):
     ns, c, uid = srv
     names = [f['name'] for f in c.get('/api/files?limit=400&sort=name-asc').get_json()['files']]
-    assert names.index('Éléphant 000.stl') < names.index('Modèle 001.3mf')        # « E » avant « M », accent ignoré
+    assert names.index('Éléphant 000.stl') < names.index('Modèle 001.3mf')
 
 
 def test_unknown_sort_and_tag_sort_keep_index_order(srv):
@@ -127,7 +125,7 @@ def test_tag_filter_with_pagination_still_works_and_sorts(srv):
     d = c.get('/api/files?limit=10&tags=t130&sort=size-desc').get_json()
     assert d['total'] == 3 and [f['path'] for f in d['files']] == paths
     fast = c.get('/api/files?limit=3&sort=size-desc').get_json()['files']
-    assert [t['name'] for t in fast[0]['tags']] == ['t130']                       # le chemin rapide complète aussi les étiquettes
+    assert [t['name'] for t in fast[0]['tags']] == ['t130']
 
 
 def test_invalid_paging_params_are_rejected_on_both_paths(srv):
@@ -186,7 +184,6 @@ def test_fast_path_follows_index_changes(srv):
     assert before == 400 and after == 100
 
 
-# ── interface (Chromium réel ; ignoré s'il est absent) ──
 def test_paged_grid_in_real_browser():
     import _ui_env as U
     env = U.start(1500, threshold=500)
@@ -195,15 +192,15 @@ def test_paged_grid_in_real_browser():
         pg = env.page
         st = pg.evaluate(U.STATE)
         assert st['paged'] and st['paged']['total'] == 1500 and st['all'] == 300 and st['footer'].startswith('1500')
-        assert '/api/files' not in [u.split(env.port.__str__())[-1] for u in env.requests]          # jamais la liste entière
-        for _ in range(10):                                          # défilement : pages suivantes jusqu'à la fin
+        assert '/api/files' not in [u.split(env.port.__str__())[-1] for u in env.requests]
+        for _ in range(10):
             if pg.evaluate(U.STATE)['all'] >= 1500:
                 break
             pg.evaluate("() => (document.getElementById('files-page-sentinel') || document.getElementById('files-more-sentinel'))?.scrollIntoView({block: 'center'})")
             pg.wait_for_timeout(1200)
         st = pg.evaluate(U.STATE)
         assert st['all'] == 1500 and st['paged']['offset'] == 1500 and pg.evaluate("() => !document.getElementById('files-page-sentinel')")
-        pg.fill('#global-search', 'Modèle 000123')                    # recherche faite par le serveur
+        pg.fill('#global-search', 'Modèle 000123')
         pg.wait_for_timeout(1800)
         st = pg.evaluate(U.STATE)
         assert st['paged']['q'] == 'Modèle 000123' and st['paged']['total'] == st['all'] == 1 and st['footer'].startswith('1 ')
@@ -225,7 +222,7 @@ def test_filter_or_folder_sort_switches_to_full_load_once():
     try:
         U.open_library(env)
         pg = env.page
-        pg.evaluate("() => { activeTypeFilters = ['.stl']; applyFilters(); }")        # filtre de type : fonction qui exige la liste entière
+        pg.evaluate("() => { activeTypeFilters = ['.stl']; applyFilters(); }")
         pg.wait_for_timeout(3000)
         st = pg.evaluate(U.STATE)
         assert st['paged']['full'] is True and st['all'] == 1200 and st['filtered'] == 300
@@ -238,7 +235,7 @@ def test_filter_or_folder_sort_switches_to_full_load_once():
 
 def test_small_library_stays_classic():
     import _ui_env as U
-    env = U.start(400)                                                # seuil par défaut : 30 000
+    env = U.start(400)
     try:
         U.open_library(env)
         st = env.page.evaluate(U.STATE)
@@ -248,7 +245,6 @@ def test_small_library_stays_classic():
         env.close()
 
 
-# ── fichiers et version ──
 def test_paged_js_is_wired_and_budgeted():
     assert '<script src="paged.js"></script>' in _read('interface/index.html') and '/paged.js' in _read('interface/sw.js')
     assert "@app.route('/paged.js')" in _read('main.py') and 'ui_paged_script' in _read('main.py')
@@ -262,9 +258,9 @@ def test_paged_js_is_wired_and_budgeted():
 
 
 def test_version_130():
-    assert 'CURRENT_VERSION = "1.3.1"' in _read('main.py')
+    assert 'CURRENT_VERSION = "1.3.2"' in _read('main.py')
     for p in ('changelog.json', 'languages/changelog.json'):
         d = json.load(open(os.path.join(ROOT, p), encoding='utf-8'))
-        assert d[1]['version'] == '1.3.0' and set(d[1]['items']) == set(LANGS) and len({len(v) for v in d[1]['items'].values()}) == 1
-    assert "versionName '1.3.1'" in _read('apk-src/app/build.gradle') and 'versionCode 131' in _read('apk-src/app/build.gradle')
+        assert d[2]['version'] == '1.3.0' and set(d[2]['items']) == set(LANGS) and len({len(v) for v in d[2]['items'].values()}) == 1
+    assert "versionName '1.3.2'" in _read('apk-src/app/build.gradle') and 'versionCode 132' in _read('apk-src/app/build.gradle')
     assert os.path.exists(os.path.join(ROOT, 'RELEASE.md'))

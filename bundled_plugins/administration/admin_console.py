@@ -59,7 +59,7 @@ _get_primary_user_id = None
 ROLES = ('user', 'operator', 'manager', 'admin')
 SETTING = 'supervision'
 TIMEOUT = 6
-LOCKED_PREFIXES = ('/api/auth/guests', '/api/team/')       # écritures verrouillées sur une instance supervisée
+LOCKED_PREFIXES = ('/api/auth/guests', '/api/team/')
 WRITE = ('POST', 'PUT', 'PATCH', 'DELETE')
 
 
@@ -138,8 +138,6 @@ def _lock():
             pass
     return None
 
-
-# ── côté instance principale ─────────────────────────────────────────────────────────────────────
 
 def _inst(conn, iid):
     return conn.execute("SELECT id, name, url, peer_key FROM remote_instances WHERE id = ? AND user_id = ?", (iid, session['user_id'])).fetchone()
@@ -249,7 +247,7 @@ def adm_instance_status(iid):
         if remote == 'supervised' and link['state'] != 'supervised':
             conn.execute("UPDATE supervision_links SET state='supervised', accepted_at=? WHERE instance_id=?", (time.time(), iid))
             conn.commit()
-        elif remote == 'none':                                  # refusée ou quittée côté instance visée
+        elif remote == 'none':
             conn.execute("DELETE FROM supervision_links WHERE instance_id=?", (iid,))
             conn.commit()
             return jsonify({'state': 'none', 'online': True, 'released': True})
@@ -291,15 +289,13 @@ def adm_release(iid):
         if not inst:
             return jsonify({'error': 'Instance introuvable.'}), 404
         if link:
-            _call(inst, 'POST', '/api/peer/supervision/release', link)       # au mieux : si injoignable, le lien est quand même supprimé ici
+            _call(inst, 'POST', '/api/peer/supervision/release', link)
             conn.execute("DELETE FROM supervision_links WHERE instance_id=?", (iid,))
             conn.commit()
         return jsonify({'ok': True})
     finally:
         conn.close()
 
-
-# ── côté instance supervisée (propriétaire local) ────────────────────────────────────────────────
 
 def adm_respond():
     r = _owner_only()
@@ -342,7 +338,7 @@ def adm_peer_request():
     conn = get_db()
     try:
         ensure(conn)
-        if conn.execute("SELECT COUNT(*) FROM supervision_links").fetchone()[0]:          # liens actifs OU demandes envoyées non encore tranchées
+        if conn.execute("SELECT COUNT(*) FROM supervision_links").fetchone()[0]:
             return jsonify({'error': "Cette instance supervise déjà d'autres instances.", 'code': 'is_primary'}), 409
     finally:
         conn.close()
@@ -354,7 +350,7 @@ def adm_peer_request():
 
 def adm_peer_status():
     st = _local()
-    if not _pending_token_ok():                                  # sans le jeton de CE lien : rien n'est révélé
+    if not _pending_token_ok():
         return jsonify({'state': 'none'})
     if st['state'] == 'pending':
         return jsonify({'state': 'pending'})
@@ -368,7 +364,7 @@ def adm_peer_status():
             out['sessions'] = conn.execute("SELECT COUNT(*) FROM active_sessions WHERE revoked = 0").fetchone()[0]
         except Exception:
             pass
-        if not st.get('keep_local', True):                      # totaux de contenu : seulement si le propriétaire local l'a permis
+        if not st.get('keep_local', True):
             def n(sql):
                 try:
                     return conn.execute(sql).fetchone()[0]

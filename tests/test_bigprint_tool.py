@@ -74,7 +74,6 @@ def test_apercu_puis_enregistrement_reels(tmp_path):
     c, mod = _client(tmp_path)
     info = c.post('/api/bigprint/model', json={'path': str(_sphere(tmp_path))}).get_json()
     assert info['triangles'] > 0 and info['stem'] == 'boule'
-    # réglage invalide refusé tout de suite
     assert c.post('/api/bigprint/preview', json={'settings': _settings(info['id'], wall='abc')}).status_code == 400
     s = _settings(info['id'])
     assert c.post('/api/bigprint/preview', json={'settings': s}).status_code == 200
@@ -83,14 +82,13 @@ def test_apercu_puis_enregistrement_reels(tmp_path):
     assert d['summary']['pieces'] >= 2 and d['summary']['size'][2] == 350
     html = c.get('/api/bigprint/preview.html')
     assert html.status_code == 200 and b'importmap' in html.data and 'data:' in html.headers['Content-Security-Policy']
-    # enregistrer avec d'autres réglages que ceux de l'aperçu → refusé
     assert c.post('/api/bigprint/save', json={'settings': _settings(info['id'], wall='5')}).status_code == 400
-    r = c.post('/api/bigprint/save', json={'settings': s, 'folder_name': 'ma_boule'})   # sans destination : à côté du fichier source
+    r = c.post('/api/bigprint/save', json={'settings': s, 'folder_name': 'ma_boule'})
     assert r.status_code == 200
     d = _wait(c)
     assert d['job']['state'] == 'done', d['job'].get('error')
-    out = os.path.join(str(tmp_path), 'BigPrint', 'ma_boule_bigprint')   # suffixe ajouté automatiquement ; le modèle est dans tmp_path
-    assert d['job']['out'] == out   # « terminé » n'est annoncé qu'une fois les fichiers copiés
+    out = os.path.join(str(tmp_path), 'BigPrint', 'ma_boule_bigprint')
+    assert d['job']['out'] == out
     assert os.path.exists(os.path.join(out, 'project.3mf')) and os.path.isdir(os.path.join(out, 'pieces')) and os.path.exists(os.path.join(out, 'report.md'))
     assert os.path.basename(d['job']['out']).endswith('_bigprint')
     assert c.post('/api/bigprint/close').status_code == 200
@@ -132,20 +130,20 @@ def test_demo_limites(tmp_path):
     mod._VIEWER_HITS.clear()
     with mod.app.test_request_context('/'):
         mod.session['bp_vid'] = 'a'
-        assert mod._viewer_preview_allowed() is None                      # 1er aperçu accepté
-        msg, code = mod._viewer_preview_allowed()                         # tout de suite après : délai
+        assert mod._viewer_preview_allowed() is None
+        msg, code = mod._viewer_preview_allowed()
         assert code == 429 and 'patientez' in msg
         mod._VIEWER_HITS[('v', ('viewer', 'a'))] = [mod.time.time() - mod.VIEWER_COOLDOWN_S - 1] * mod.VIEWER_PER_HOUR
-        assert 'limite' in mod._viewer_preview_allowed()[0]               # plafond horaire
+        assert 'limite' in mod._viewer_preview_allowed()[0]
         mod._VIEWER_HITS.clear()
         class Busy:
             def busy(self): return True
         for i in range(mod.VIEWER_MAX_ACTIVE):
             mod._SESSIONS[('viewer', f'x{i}')] = {'session': Busy(), 'touched': 0}
-        assert 'occupé' in mod._viewer_preview_allowed()[0]               # trop de calculs simultanés
+        assert 'occupé' in mod._viewer_preview_allowed()[0]
         mod._SESSIONS.clear()
         mod.session['bp_vid'] = 'a'; k1 = mod._sess_key(); mod.session['bp_vid'] = 'b'; k2 = mod._sess_key()
-        assert k1 != k2 and k1[0] == 'viewer'                             # visiteurs isolés
+        assert k1 != k2 and k1[0] == 'viewer'
     big = tmp_path / 'gros.stl'
     big.write_bytes(b'0' * (mod.VIEWER_MAX_MODEL_BYTES + 10))
     r = c.post('/api/bigprint/model', json={'path': str(big)})
@@ -164,7 +162,7 @@ def test_selecteur_pagine_par_10():
     assert ".slice(0, 200)" not in js[js.index('function renderPicker'):js.index('async function uploadFile')]
     for icon in ('fa-angles-left', 'fa-angle-left', 'fa-angle-right', 'fa-angles-right'):
         assert icon in js
-    assert "addEventListener('input', () => renderPicker())" in js         # une recherche revient à la page 1
+    assert "addEventListener('input', () => renderPicker())" in js
 
 
 
@@ -175,6 +173,5 @@ def test_destination_a_cote_du_fichier_source(tmp_path):
         mod.session = {'user_id': 1}
         f = mod._beside_dir(str(tmp_path / 'modeles'), 'boule_bigprint')
         assert f == os.path.join(str(tmp_path / 'modeles'), 'BigPrint', 'boule_bigprint') and os.path.isdir(f)
-        # modèle déjà dans un projet BigPrint : pas d'imbrication
         g = mod._beside_dir(os.path.join(f, 'pieces'), 'autre_bigprint')
         assert g == os.path.join(str(tmp_path / 'modeles'), 'BigPrint', 'autre_bigprint')

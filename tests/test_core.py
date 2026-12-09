@@ -20,7 +20,7 @@ def test_journal_can_undo(tmp_path):
     dst = tmp_path / 'b.stl'; dst.write_text('x'); src = tmp_path / 'a.stl'
     row = {'undone': 0, 'action': 'rename', 'from_path': str(src), 'to_path': str(dst)}
     assert f(row) is True
-    src.write_text('y')                      # ancien emplacement occupé
+    src.write_text('y')
     assert f(row) is False
     assert f({**row, 'undone': 1}) is False
     assert f({**row, 'action': 'convert'}) is False
@@ -31,7 +31,6 @@ def test_raster_basic_and_cancel():
     np = pytest.importorskip('numpy')
     ns = load_from_main(['RASTER_BATCH_PIXELS', '_raster_zbuffer'])
     w = h = 64
-    # deux triangles se recouvrant : le plus proche (z plus petit) doit gagner
     tx = np.array([[5, 55, 5], [5, 55, 5]], float); ty = np.array([[5, 5, 55], [5, 5, 55]], float)
     tz = np.array([[2, 2, 2], [1, 1, 1]], float)
     zb = np.full((h, w), np.inf, np.float32); fid = np.full((h, w), -1, np.int32)
@@ -85,9 +84,9 @@ def test_main_py_compiles_on_old_python():
     import io, tokenize
     src = open(os.path.join(ROOT, 'main.py'), encoding='utf-8').read()
     if not hasattr(tokenize, 'FSTRING_START'):
-        compile(src, 'main.py', 'exec')           # Python < 3.12 : le compilateur refuse lui-même
+        compile(src, 'main.py', 'exec')
         return
-    stack, bad = [], []                          # une pile de profondeurs d'accolades, une par f-string ouverte
+    stack, bad = [], []
     for tok in tokenize.generate_tokens(io.StringIO(src).readline):
         if tok.type == tokenize.FSTRING_START:
             stack.append(0)

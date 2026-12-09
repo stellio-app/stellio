@@ -31,7 +31,7 @@ def _load(name):
     mod = importlib.util.module_from_spec(spec)
     try:
         spec.loader.exec_module(mod)
-    except ImportError as e:      # dépendance absente de l'environnement de test (ex. requests en CI minimale)
+    except ImportError as e:
         pytest.skip(f'{name} : dépendance manquante ({e})')
     return mod
 
@@ -68,7 +68,7 @@ def test_init_registers_every_route(name):
 @pytest.mark.parametrize('name', MODULES)
 def test_main_provides_every_service_before_init(name, main_src):
     tree = ast.parse(main_src)
-    key = 'plugin_host' if name in HOSTED else name        # un module de plugin intégré est initialisé par plugin_host.init(globals())
+    key = 'plugin_host' if name in HOSTED else name
     call = next(n.lineno for n in tree.body if isinstance(n, ast.Expr) and f'{key}.init' in ast.get_source_segment(main_src, n))
     defined = set()
 
@@ -87,7 +87,7 @@ def test_main_provides_every_service_before_init(name, main_src):
                     walk(h.body)
 
     walk([n for n in tree.body if n.lineno < call])
-    if name in HOSTED:      # un module d'un plugin intégré reçoit aussi ce que les modules précédents du plugin rendent à `ns` (`_EXPORTS`)
+    if name in HOSTED:
         import conftest
         for h in HOSTED:
             for n in ast.parse(open(conftest.mod_path(h), encoding='utf-8').read()).body:

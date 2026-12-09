@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Michael Christopher Stone
 """Build-volume presets (width, depth, height in mm)."""
 
 PRINTERS: dict[str, tuple[int, int, int]] = {

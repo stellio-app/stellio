@@ -32,7 +32,7 @@ def test_pieces_cycle_et_stock_bas(c):
     assert r.status_code in (200, 201), r.get_json()
     parts = _items(c.get('/api/parts')); assert len(parts) == 1 and parts[0]['name'] == 'Buse 0.4'
     pid = parts[0]['id']
-    assert [p['id'] for p in _items(c.get('/api/parts/low'))] == [pid]                  # 1 ≤ seuil 2
+    assert [p['id'] for p in _items(c.get('/api/parts/low'))] == [pid]
     assert c.post(f'/api/parts/{pid}/adjust', json={'delta': 5}).status_code == 200
     assert _items(c.get('/api/parts/low')) == []
     assert c.put(f'/api/parts/{pid}', json={'name': 'Buse 0.6', 'stock_qty': 9}).status_code == 200
@@ -49,12 +49,12 @@ def test_calibrations_cycle(c):
     assert r.status_code in (200, 201), r.get_json()
     cal = _items(c.get('/api/calibrations'))
     assert len(cal) == 1 and cal[0]['material'] == 'PLA'
-    assert c.post('/api/calibrations', json={'material': ''}).status_code == 400            # matière requise
+    assert c.post('/api/calibrations', json={'material': ''}).status_code == 400
     assert c.delete(f"/api/calibrations/{cal[0]['id']}").status_code == 200 and _items(c.get('/api/calibrations')) == []
 
 
 def test_sechage_evenement(c):
     r = c.post('/api/filament/drying', json={'source_type': 'manual', 'source_id': '1', 'material': 'PA', 'kind': 'dried', 'temp_c': 70, 'duration_h': 8})
     assert r.status_code in (200, 201), r.get_json()
-    assert c.post('/api/filament/drying', json={'source_type': 'manual', 'source_id': '1', 'kind': 'dried', 'temp_c': 999}).status_code == 400   # hors limites
+    assert c.post('/api/filament/drying', json={'source_type': 'manual', 'source_id': '1', 'kind': 'dried', 'temp_c': 999}).status_code == 400
     assert c.get('/api/filament/drying/due').status_code == 200

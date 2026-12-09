@@ -59,9 +59,9 @@ REQUIRED_MODULES = [
     ("openpyxl",                                "openpyxl",               "load_workbook",      None),
     ("xlrd",                                    "xlrd",                   "open_workbook",      None),
     ("cascadio",                                "cascadio",               "step_to_glb",        None),
-    ("manifold3d",                              "manifold3d",             "Manifold",           None),   # BigPrint
-    ("scipy.ndimage",                           "scipy",                  None,                 None),   # BigPrint
-    ("skimage.measure",                         "scikit-image",           None,                 None),   # BigPrint
+    ("manifold3d",                              "manifold3d",             "Manifold",           None),
+    ("scipy.ndimage",                           "scipy",                  None,                 None),
+    ("skimage.measure",                         "scikit-image",           None,                 None),
 ]
 
 TELEGRAM_MODULES = [
@@ -78,7 +78,6 @@ def find_owning_packages(top_level_import_name):
         return []
 
 
-# paquets dont la dernière version casse Stellio : on installe une version bornée
 PIP_SPEC = {"flashforge-python-api": "flashforge-python-api<3"}
 
 
@@ -89,7 +88,7 @@ def deep_check_module(import_name, expected_attr):
         return False, f"échec d'import ({e})"
     try:
         has_attr = (not expected_attr) or hasattr(mod, expected_attr)
-    except Exception as e:      # ex. flashforge-python-api 3.x : l'accès lève RemovedInVersion3Error au lieu d'AttributeError
+    except Exception as e:
         return False, f"importé mais '{expected_attr}' inutilisable : version incompatible du paquet ({type(e).__name__})"
     if not has_attr:
         return False, f"importé mais '{expected_attr}' absent (mauvais paquet installé sous ce nom ?)"

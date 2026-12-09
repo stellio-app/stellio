@@ -27,18 +27,18 @@ def test_enregistrement_lecture_et_resume():
     assert m.record(c, 'login_ok', 'romain', 1, '1.1.1.1', 'UA', now=1000)
     assert m.record(c, 'login_fail', 'romain', 1, '2.2.2.2', 'UA', now=1100)
     assert m.record(c, 'logout', 'romain', 1, '1.1.1.1', 'UA', now=1200)
-    assert not m.record(c, 'pirate', 'x', 1, '', '')                            # événement inconnu refusé
+    assert not m.record(c, 'pirate', 'x', 1, '', '')
     rows = m.recent(c, 1)
-    assert [r['event'] for r in rows] == ['logout', 'login_fail', 'login_ok']   # plus récent d'abord
+    assert [r['event'] for r in rows] == ['logout', 'login_fail', 'login_ok']
     s = m.summary(rows, now=2000)
     assert s == {'ok': 1, 'fail': 1, 'ips': 2, 'hours': 24}
-    assert m.summary(rows, now=1000 + 90000)['ok'] == 0                         # hors fenêtre de 24 h
+    assert m.summary(rows, now=1000 + 90000)['ok'] == 0
 
 
 def test_isolation_et_conservation():
     m = _mod(); c = _conn()
     m.record(c, 'login_ok', 'a', 1, '1.1.1.1', '', now=1)
-    m.record(c, 'login_fail', 'inconnu', None, '9.9.9.9', '', now=2)           # nom inconnu : gardé sans propriétaire
+    m.record(c, 'login_fail', 'inconnu', None, '9.9.9.9', '', now=2)
     m.record(c, 'login_ok', 'b', 2, '3.3.3.3', '', now=3)
     assert [r['username'] for r in m.recent(c, 1)] == ['a'] and [r['username'] for r in m.recent(c, 2)] == ['b']
     for i in range(m.KEEP_PER_OWNER + 30):
@@ -54,7 +54,7 @@ def test_donnees_tronquees_et_jamais_bloquant():
     r = c.execute("SELECT username, ip, agent FROM auth_log").fetchone()
     assert len(r[0]) == 80 and len(r[1]) == 64 and len(r[2]) == 160
     c.close()
-    assert m.record(c, 'login_ok', 'a', 1, '', '') is False                      # base fermée : False, pas d'exception
+    assert m.record(c, 'login_ok', 'a', 1, '', '') is False
 
 
 def _app(rows_conn, role='user', uid=1):
@@ -70,7 +70,7 @@ def _app(rows_conn, role='user', uid=1):
 
 def test_route_proprietaire_et_invite_refuse():
     c = _conn()
-    class Keep:                      # la route ferme la connexion : on la garde ouverte pour le test
+    class Keep:
         def __getattr__(s, n): return getattr(c, n) if n != 'close' else (lambda: None)
     keep = Keep()
     m, cl = _app(keep)

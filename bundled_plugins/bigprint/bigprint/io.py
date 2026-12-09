@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Michael Christopher Stone
 """Mesh loading, repair, conversion between trimesh and manifold3d, and STL export."""
 
 from __future__ import annotations
@@ -46,8 +44,6 @@ def manifold_to_trimesh(m: Manifold) -> trimesh.Trimesh:
     return trimesh.Trimesh(vertices=verts, faces=faces, process=False)
 
 
-# Fraction of a model's triangles that may be dropped as unrepairable debris
-# before loading fails instead of silently losing visible parts.
 MAX_DROPPED_FRACTION = 0.02
 
 

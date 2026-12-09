@@ -122,12 +122,11 @@ def test_store_replaces_set_and_keeps_old_on_error(tmp_path):
     ns['_acct_sync_store'](c, 1, 'makerworld', 'likes', [item(1), item(2)])
     ns['_acct_sync_store'](c, 1, 'makerworld', 'likes', [item(3)])
     assert [r['model_id'] for r in c.execute("SELECT model_id FROM account_models")] == ['3']
-    ns['_acct_sync_store'](c, 1, 'makerworld', 'likes', [], 'HTTP 500')   # erreur : on garde l'ancien cache
+    ns['_acct_sync_store'](c, 1, 'makerworld', 'likes', [], 'HTTP 500')
     assert c.execute("SELECT COUNT(*) FROM account_models").fetchone()[0] == 1
     assert c.execute("SELECT error FROM account_models_sync").fetchone()[0] == 'HTTP 500'
 
 
-# ── Plateformes à endpoints devinés : cascade, schéma inconnu, journalisation ──
 def test_redact_masks_secrets():
     ns = make(lambda *a, **k: None)
     r = ns['_acct_redact']
@@ -165,7 +164,7 @@ def test_snapmaker_cascade_picks_working_endpoint_and_memoizes():
     assert [x['model_id'] for x in out] == ['7'] and out[0]['url'] == 'https://space.snapmaker.com/en/model/7'
     assert ns['_acct_endpoint_memo'][('snapmaker', 'likes')].endswith('/api/model/collect/list')
     seen.clear(); ns['_acct_fetch_snapmaker'](tok, 'likes')
-    assert seen[0].endswith('/api/model/collect/list')          # l'endpoint mémorisé passe en premier
+    assert seen[0].endswith('/api/model/collect/list')
 
 
 def test_snapmaker_all_fail_raises_with_hint_and_no_token_message():
@@ -208,7 +207,6 @@ def test_ref_from_url_extended():
     assert f('https://makerworld.com/en/models/55') == ('MakerWorld', '55')
 
 
-# ── Printables ──
 def test_printables_profile_parsing():
     ns = make(lambda *a, **k: None)
     f = ns['_printables_parse_profile']

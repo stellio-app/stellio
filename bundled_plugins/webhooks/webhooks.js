@@ -1,5 +1,3 @@
-/* Stellio — v1.1.7 : webhooks sortants (Paramètres › Webhooks) — création, test, relances, journal des envois.
-   Données : /api/webhooks, /api/webhooks/deliveries (modules/webhooks.py). Dépend de script.js (I18N, escapeHtml, showToast, API). */
 (function () {
 'use strict';
 
@@ -117,13 +115,12 @@ async function test(id) {
         load2();
     } catch (e) { row.firstElementChild.innerHTML = esc(e.message); }
 }
-// recharge le journal sans effacer le résultat du test affiché
 async function load2() {
     try {
         const l = await j('/api/webhooks/deliveries?limit=60' + (errorsOnly ? '&errors=1' : ''));
         const old = document.querySelector('#wh-box .api-log-wrap');
         if (old) old.querySelector('tbody').innerHTML = renderLog(l.log).match(/<tbody>([\s\S]*?)<\/tbody>/)?.[1] || '';
-    } catch (e) { /* ignoré */ }
+    } catch (e) { }
 }
 
 document.addEventListener('click', async (e) => {

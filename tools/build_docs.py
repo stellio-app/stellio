@@ -114,7 +114,7 @@ def render(lang, slug, md_text, base, used):
                            extension_configs={'toc': {'permalink': '#', 'toc_depth': '2-3', 'permalink_title': ''}})
     body = md.convert(prep_md(md_text))
     toc = [(t['level'], t['id'], re.sub(r'<[^>]+>', '', t['name'])) for t in _flat(md.toc_tokens)]
-    body = re.sub(r'<h1[^>]*>.*?</h1>', '', body, count=1, flags=re.S)           # le titre est rendu par le gabarit
+    body = re.sub(r'<h1[^>]*>.*?</h1>', '', body, count=1, flags=re.S)
     body = body.replace('<table>', '<div class="tbl"><table>').replace('</table>', '</table></div>')
     body = re.sub(r'<a href="(https?://[^"]+)"', r'<a href="\1" target="_blank" rel="noopener"', body)
     return body, toc
@@ -310,7 +310,6 @@ def build(out_dir, base):
         f'<script>var L={langs_js},l=(navigator.language||"en").slice(0,2);location.replace("{base}"+(L.indexOf(l)>=0?l:"en")+"/Home/")</script>'
         f'<noscript><a href="{base}en/Home/">Stellio docs</a></noscript>')
     open(os.path.join(out_dir, '.nojekyll'), 'w').close()
-    # liens internes
     broken = []
     for lang, _, _ in LANGS:
         for slug in order:

@@ -13,7 +13,7 @@ def timed(fn, repeat=REPEAT):
     runs = []
     for _ in range(repeat):
         t = time.perf_counter(); r = fn(); runs.append(time.perf_counter() - t)
-        if hasattr(r, 'status_code') and r.status_code != 200:       # une mesure sur une erreur ne vaut rien
+        if hasattr(r, 'status_code') and r.status_code != 200:
             raise RuntimeError(f"scénario en erreur ({r.status_code}) : {r.get_data(as_text=True)[:200]}")
     return {'median_s': round(statistics.median(runs), 4), 'min_s': round(min(runs), 4), 'runs': repeat}
 

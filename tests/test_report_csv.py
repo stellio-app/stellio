@@ -39,7 +39,7 @@ def test_csv_bilan_contenu_et_en_tetes():
     txt = r.get_data(as_text=True)
     assert txt.startswith('﻿') and 'prints;3' in txt and 'grams;41.5' in txt and 'total_cost;1.23' in txt
     assert 'P1S;3;1;41.5;7200;1.23' in txt and 'periode_precedente' in txt
-    assert [x[0] for x in cap['ranges']] == [5, 5] and cap['closed']                    # période courante + précédente, connexion fermée
+    assert [x[0] for x in cap['ranges']] == [5, 5] and cap['closed']
 
 
 def test_csv_neutralise_les_formules():

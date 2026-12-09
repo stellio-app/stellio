@@ -66,22 +66,18 @@ ID_RE = re.compile(r'^[a-z0-9][a-z0-9_-]{1,39}$')
 MAX_ZIP_BYTES = 2 * 1024 * 1024
 MAX_UNPACKED = 8 * 1024 * 1024
 MAX_FILES = 100
-# Un plugin est « officiel » s'il est hébergé sur le dépôt stellio-app/stellio-plugins ; tout le reste est « communautaire ».
-# L'origine est décidée ICI d'après l'adresse réelle de l'archive (jamais d'après un champ du catalogue ou du zip).
 OFFICIAL_PREFIXES = ('https://github.com/stellio-app/stellio-plugins/', 'https://raw.githubusercontent.com/stellio-app/stellio-plugins/')
 MAX_CATALOG_BYTES = 256 * 1024
 MAX_CATALOG_ENTRIES = 200
 MAX_LOGO_BYTES = 200 * 1024
 LANGS = ('fr', 'en', 'de', 'es', 'pt', 'it', 'zh', 'ja')
-# Catalogue officiel : un fichier JSON dans un dépôt GitHub public (les auteurs y ajoutent leur plugin par « pull request »).
-# Remplaçable par la variable d'environnement STELLIO_PLUGINS_CATALOG (https) ou, ponctuellement, depuis la page Plugins.
 DEFAULT_CATALOG_URL = 'https://raw.githubusercontent.com/stellio-app/stellio-plugins/main/catalog.json'
 SHA_RE = re.compile(r'^[0-9a-f]{64}$')
 TIMEOUT_S = 10
 MEMORY_BYTES = 512 * 1024 * 1024
 OUTPUT_MAX = 4000
 LOG_KEEP = 200
-_slots = threading.Semaphore(4)           # exécutions simultanées
+_slots = threading.Semaphore(4)
 
 
 def validate_manifest(m, allow_host=False):
@@ -107,7 +103,7 @@ def validate_manifest(m, allow_host=False):
     events = m.get('events') or []
     perms = m.get('permissions') or []
     ui_raw = m.get('ui')
-    if m.get('entry') is None and (ui_raw or host) and not events:      # plugin purement visuel ou à code intégré (`host`) : pas de script à lancer
+    if m.get('entry') is None and (ui_raw or host) and not events:
         entry = ''
     else:
         entry = str(m.get('entry') or 'main.py')
@@ -156,7 +152,7 @@ def safe_extract(zip_bytes, dest):
         raise ValueError('Contenu décompressé trop volumineux.')
     names = [i.filename.replace('\\', '/') for i in infos]
     prefix = ''
-    if 'plugin.json' not in names:                      # tolère un dossier racine unique
+    if 'plugin.json' not in names:
         tops = {n.split('/', 1)[0] for n in names}
         if len(tops) == 1 and f"{list(tops)[0]}/plugin.json" in names:
             prefix = list(tops)[0] + '/'
@@ -212,7 +208,7 @@ def build_env(manifest, config):
 
 def _python():
     exe = sys.executable
-    if getattr(sys, 'frozen', False) or not exe:           # application empaquetée : sys.executable est Stellio lui-même
+    if getattr(sys, 'frozen', False) or not exe:
         exe = shutil.which('python3') or shutil.which('python')
     return exe
 
@@ -264,8 +260,6 @@ def run_plugin(plugin_dir, manifest, event, payload, config, timeout=None):
     except Exception as e:
         return {'ok': False, 'ms': int((time.time() - t0) * 1000), 'output': '', 'error': f'{type(e).__name__}: {e}'[:300]}
 
-
-# ── base ──
 
 def _root():
     d = os.path.join(DATA_DIR, 'plugins')
@@ -321,7 +315,7 @@ def installed():
                 m, err = validate_manifest(json.load(open(mf, encoding='utf-8')), allow_host=True)
             except (OSError, ValueError):
                 continue
-            if m and m.get('host'):      # plugin signé à code intégré : listé seulement si l'archive signée est toujours intacte
+            if m and m.get('host'):
                 from modules import plugin_host
                 if not plugin_host.verify_external(name, d)[0]:
                     continue
@@ -404,7 +398,6 @@ def _run_logged(uid, d, m, event, data, cfg):
 
 
 
-# ── versions, mise à jour, catalogue ──
 def parse_version(v):
     """'1.2.10' -> (1, 2, 10, 0) ; ignore tout ce qui n'est pas numérique (pas de comparaison de pré-versions)."""
     nums = [int(x) for x in re.findall(r'\d+', str(v or ''))[:4]]
@@ -440,7 +433,7 @@ def check_url(url):
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        check_url(urllib.parse.urljoin(req.full_url, newurl))      # une redirection doit rester en https public
+        check_url(urllib.parse.urljoin(req.full_url, newurl))
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
@@ -471,7 +464,7 @@ def _https(v):
 def pick_description(entry, lang=None):
     """Description dans la langue demandée (repli : anglais, français, puis la première disponible)."""
     d = entry.get('description_i18n') or {}
-    if not d and isinstance(entry.get('description'), dict):          # plugins intégrés : description par langue directement dans le manifeste
+    if not d and isinstance(entry.get('description'), dict):
         d = entry['description']
     lg = str(lang or '').lower()
     for k in (lg, lg[:2], 'en', 'fr'):
@@ -481,7 +474,7 @@ def pick_description(entry, lang=None):
     return (desc if isinstance(desc, str) else '') or next(iter(d.values()), '')
 
 
-_manifest_cache = {}      # url du plugin.json -> (heure, description, descriptions par langue)
+_manifest_cache = {}
 
 
 def manifest_url(e):
@@ -592,8 +585,8 @@ def install_bytes(data, allow_downgrade=False, origin='community', signature='',
         keys = plugin_security.trusted_keys()
         sig = plugin_security.signature_status(signature, manifest['id'], manifest['version'], hashlib.sha256(data).hexdigest(), keys)
         unsigned_host = False
-        if manifest.get('host'):                     # code exécuté dans le processus de Stellio : signature de confiance obligatoire, SAUF installation directe depuis un .zip
-            if not keys or sig['status'] != 'valid':   # avec acceptation explicite (accept_unsigned) : jamais depuis le catalogue (origin officiel), jamais sans ce drapeau
+        if manifest.get('host'):
+            if not keys or sig['status'] != 'valid':
                 if accept_unsigned and origin == 'community':
                     unsigned_host = True
                 elif not keys:
@@ -632,7 +625,7 @@ def install_bytes(data, allow_downgrade=False, origin='community', signature='',
         if manifest.get('host'):
             plugin_host.save_external_proof(manifest['id'], manifest['version'], signature, data, unsigned=unsigned_host)
         else:
-            plugin_host.drop_external_proof(manifest['id'])     # une version sans code intégré remplace une version signée : la preuve n'a plus d'objet
+            plugin_host.drop_external_proof(manifest['id'])
         return {'manifest': manifest, 'action': action, 'previous_version': prev['version'] if prev else None, 'added_permissions': added,
                 'security': {'signature': 'unsigned_accepted' if unsigned_host else sig['status'], 'key': sig['key'], 'audit': audit['level'], 'findings': audit['findings'][:20], 'accepted_risk': bool(audit['blocking'])}}
     finally:
@@ -682,14 +675,14 @@ def api_plugins_list():
             s = st.get(m['id'])
             cfg = json.loads(s['config'] or '{}') if s else {}
             out.append(dict(m, security=_sec.get(m['id']), description=pick_description(m, request.args.get('lang')), origin=org.get(m['id']) if org.get(m['id']) == 'official' else 'community', enabled=bool(s and s['enabled']), config={k: ('••••' if k == 'token' and v else v) for k, v in cfg.items()}))
-            if m.get('host'):      # plugin signé à code intégré : activation à l'échelle de l'installation (comme les plugins intégrés), effective au redémarrage
+            if m.get('host'):
                 from modules import plugin_host as _ph
                 en_h = _ph.is_enabled(m['id'])
                 out[-1].update(enabled=en_h, host=True, loaded=_ph.loaded(m['id']), restart_required=en_h != _ph.loaded(m['id']))
         from modules import plugin_host
         builtin = []
         for pid, _d, m in plugin_host.manifests():
-            if m.get('_external') or not plugin_host.available(m):          # (signés du catalogue : listés avec les plugins installés) ; fournisseurs d'IA à clé d'API : édition serveur seulement
+            if m.get('_external') or not plugin_host.available(m):
                 continue
             en = plugin_host.is_enabled(pid)
             builtin.append({'id': pid, 'name': str(((m.get('name_i18n') or {}).get(str(request.args.get('lang') or '').lower()[:2])) or m.get('name') or pid)[:60], 'version': str(m.get('version') or '1.0.0')[:20], 'author': str(m.get('author') or 'Stellio')[:60],
@@ -851,12 +844,12 @@ def api_plugins_catalog():
         return r
     d = request.get_json(silent=True) or {}
     url = str(d.get('url') or '').strip() or default_catalog_url()
-    if d.get('refresh'):                                   # bouton « Actualiser » : on oublie les lectures en mémoire (catalogue, descriptions et logos)
+    if d.get('refresh'):
         _catalog_cache.pop(url, None)
         _logo_cache.clear()
         _manifest_cache.clear()
     fast = bool(d.get('cached')) and not d.get('refresh')
-    if fast:                                               # affichage immédiat : dernière lecture vérifiée (disque), aucune requête réseau ; la page relit ensuite en direct
+    if fast:
         entries = _cache_load(url)
         if entries is None:
             return jsonify({'stale': True, 'plugins': [], 'count': 0, 'updates': 0, 'fast': True})
@@ -866,7 +859,7 @@ def api_plugins_catalog():
         except (ValueError, TypeError) as e:
             code = 'catalog_signature' if str(e).startswith('Signature du catalogue') else 'catalog_error'
             return jsonify({'error': str(e), 'code': code}), 400
-        _catalog_cache[url] = (time.time(), [dict(e) for e in entries])     # les logos (une requête chacun) réutilisent cette lecture au lieu de relire GitHub
+        _catalog_cache[url] = (time.time(), [dict(e) for e in entries])
     apply_remote_descriptions(entries, network=not fast)
     have = {m['id']: m for _d, m in installed()}
     for e in entries:
@@ -897,8 +890,6 @@ def api_plugins_catalog_install():
         for _retry in range(2):
             if hashlib.sha256(data).hexdigest() == entry['sha256']:
                 break
-            # Juste après une publication, le catalogue et l'archive peuvent venir de deux versions (caches de GitHub) :
-            # on attend un peu, on relit le catalogue en direct et on retélécharge en contournant le cache avant de refuser.
             time.sleep(_SIG_RETRY_DELAY)
             try:
                 fresh = next((e for e in _fetch_catalog_live(str(d.get('url') or '').strip() or default_catalog_url()) if e['id'] == d.get('id')), None)
@@ -919,8 +910,8 @@ def api_plugins_catalog_install():
                     'added_permissions': res['added_permissions'], 'reack_required': res['reack_required'], 'note': res['note'], 'security': res['security']})
 
 
-_catalog_cache = {}        # url -> (heure, entrées) : la page lit le catalogue une fois, puis chaque logo réutilise cette lecture
-_logo_cache = {}           # url du logo -> (heure, octets, type MIME)
+_catalog_cache = {}
+_logo_cache = {}
 
 
 def _sniff_image(b):
@@ -976,7 +967,7 @@ def api_plugin_update(pid):
     if r:
         return r
     from modules import plugin_host
-    if plugin_host.manifest(pid):            # plugin intégré : activation à l'échelle de l'installation, effective au redémarrage
+    if plugin_host.manifest(pid):
         d = request.get_json(silent=True) or {}
         if 'enabled' not in d:
             return jsonify({'error': 'Champ « enabled » manquant.'}), 400
@@ -1089,7 +1080,7 @@ def api_plugin_ui(pid):
         row = conn.execute("SELECT enabled FROM plugin_state WHERE user_id = ? AND plugin_id = ?", (session['user_id'], pid)).fetchone()
     finally:
         conn.close()
-    if m.get('host'):                      # plugin signé à code intégré : actif seulement s'il est activé ET chargé (donc vérifié au démarrage)
+    if m.get('host'):
         from modules import plugin_host as _ph
         if _ph.is_enabled(pid) and not _ph.loaded(pid):
             return jsonify({'error': 'Plugin activé : redémarrez Stellio pour le charger.', 'code': 'plugin_restart_required'}), 403
@@ -1160,7 +1151,7 @@ def init(ns, routes=True):
     try:
         from modules import plugin_security
         if plugin_security.DATA_DIR is None:
-            plugin_security.DATA_DIR = ns['DATA_DIR']          # même dossier de données, même quand plugin_security n'a pas encore reçu ses services
+            plugin_security.DATA_DIR = ns['DATA_DIR']
     except Exception:
         pass
     if routes:

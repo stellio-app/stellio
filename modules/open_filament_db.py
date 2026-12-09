@@ -39,7 +39,7 @@ session = None
 SOURCE_URL = 'https://api.openfilamentdatabase.org/spoolman/filaments.json'
 ATTRIBUTION = 'Open Filament Database — https://openfilamentdatabase.org (MIT)'
 MAX_BYTES = 60 * 1024 * 1024
-REFRESH_AFTER = 7 * 86400          # secondes : au-delà, une actualisation en arrière-plan est lancée à la première recherche
+REFRESH_AFTER = 7 * 86400
 _LOCK = threading.Lock()
 _READY = False
 _REFRESHING = False
@@ -182,7 +182,7 @@ def _bg_refresh():
         except Exception as e:
             app_logger.info(f"[OFD] Actualisation du catalogue impossible : {e}")
             try:
-                store_catalog_touch()          # évite de réessayer à chaque recherche quand le réseau est coupé
+                store_catalog_touch()
             except Exception:
                 pass
         finally:
@@ -228,7 +228,6 @@ def spool_from_entry(e, remaining_g=None):
     }
 
 
-# ── Routes ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 def api_ofd_status():
     m = meta()
     if m['count'] == 0 or time.time() - m['fetched_at'] > REFRESH_AFTER:

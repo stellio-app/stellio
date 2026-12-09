@@ -42,17 +42,17 @@ def add_column(conn, table, column, decl):
         conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {decl}")
 
 
-def _m2(conn):       # historique d'impression enrichi : températures réelles et version du slicer
+def _m2(conn):
     add_column(conn, 'print_history', 'nozzle_temp', 'REAL')
     add_column(conn, 'print_history', 'bed_temp', 'REAL')
     add_column(conn, 'print_history', 'slicer_version', "TEXT DEFAULT ''")
 
 
-def _m3(conn):       # date d'expiration de la licence d'un modèle
+def _m3(conn):
     add_column(conn, 'file_origins', 'license_expires', 'TEXT')
 
 
-def _m4(conn):       # rôle d'équipe d'un compte invité (operator / manager / admin ; vide = lecture seule)
+def _m4(conn):
     add_column(conn, 'users', 'team_role', "TEXT DEFAULT ''")
 
 
@@ -63,7 +63,7 @@ def add_index(conn, name, table, cols):
         conn.execute(f"CREATE INDEX IF NOT EXISTS {name} ON {table}({cols})")
 
 
-def _m5(conn):       # index des requêtes les plus fréquentes (1.2.1) : étiquettes par tag, historique par utilisateur
+def _m5(conn):
     add_index(conn, 'idx_file_tags_tag', 'file_tags', 'tag_id')
     add_index(conn, 'idx_print_history_user_sent', 'print_history', 'user_id, sent_at DESC')
     add_index(conn, 'idx_print_history_user_path', 'print_history', 'user_id, file_path')

@@ -40,8 +40,7 @@ _REQUIRED = (
 )
 _OVERRIDABLE = ('datetime', 'os', 're', 'requests', 'shutil', 'subprocess', 'threading', 'time', )
 
-_MAIN = {}   # globals de main.py (vue vivante) : pour les noms définis plus tard, ex. _MAIN.get('SERVER_PORT')
-# Valeurs réelles posées par init() (None tant que le module n'est pas branché).
+_MAIN = {}
 BAMBU_RTSP_PORT322_MODELS = None
 DATA_DIR = None
 FFMPEG_TOOL = None
@@ -71,9 +70,9 @@ TIMELAPSE_DIR = None
 TIMELAPSE_MAX_FRAMES = 6000
 
 TIMELAPSE_MIN_FRAMES = 10
-TIMELAPSE_LOST_GRACE_S = 180   # imprimante injoignable : on garde la capture ouverte ce temps-là avant d'assembler
+TIMELAPSE_LOST_GRACE_S = 180
 
-_TL_STATE = {}   # printer_id -> {dir, frames, started, file, last_capture, user_id, name}
+_TL_STATE = {}
 
 def _timelapse_interval():
     try:
@@ -149,7 +148,6 @@ def _timelapse_tick():
         if st:
             st['last_poll'] = now
         if st and phase in ('offline', 'timeout', None, 'unknown', 'unavailable'):
-            # micro-coupure réseau : on ne ferme pas la capture (sinon la vidéo est hachée en morceaux trop courts, jetés)
             st['lost_since'] = st.get('lost_since') or now
             if now - st['lost_since'] < TIMELAPSE_LOST_GRACE_S:
                 continue
@@ -181,7 +179,6 @@ def _timelapse_tick():
         elif st:
             _TL_STATE.pop(pid, None)
             threading.Thread(target=_timelapse_assemble, args=(st,), daemon=True, name='stellio-timelapse-encode').start()
-    # imprimante dont le timelapse a été désactivé pendant une capture : on assemble ce qu'on a
     for pid in list(_TL_STATE.keys()):
         if pid not in active_ids:
             st = _TL_STATE.pop(pid)
@@ -201,7 +198,7 @@ def _start_timelapse_worker():
     _ensure_v086_tables()
     threading.Thread(target=_timelapse_loop, daemon=True, name='stellio-timelapse').start()
 
-autostart = _start_timelapse_worker     # appelé par plugin_host au démarrage du plugin
+autostart = _start_timelapse_worker
 
 def api_list_timelapses():
     _ensure_v086_tables()

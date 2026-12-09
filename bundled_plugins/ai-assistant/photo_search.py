@@ -38,11 +38,10 @@ _REQUIRED = (
     'request',
     'session',
 )
-_OPTIONAL = ()   # fournis seulement s'ils existent dans main.py (import facultatif)
+_OPTIONAL = ()
 _OVERRIDABLE = ('base64', 'json', 'math', 'os', 're', 'requests', 'threading', 'time', )
 
-_MAIN = {}   # globals de main.py (vue vivante) : pour les noms définis plus tard, ex. _MAIN.get('SERVER_PORT')
-# Valeurs réelles posées par init() (None tant que le module n'est pas branché).
+_MAIN = {}
 AIDisabledError = None
 CACHE_FILE = None
 Image = None
@@ -68,10 +67,6 @@ request = None
 session = None
 
 
-# ── Recherche par photo (modèle de vision local) ────────────────────────────────────────────
-# Principe économe : chaque miniature de la bibliothèque est décrite UNE fois en mots-clés par le modèle de vision
-# (indexation en arrière-plan, pausable, une image à la fois, interrompue si la mémoire manque). Ensuite une recherche
-# ne coûte qu'UN appel au modèle (la photo envoyée) : le classement se fait en local par recoupement de mots-clés.
 _VISUAL_PROMPT = ("Describe this 3D printed object (or photo of one) with 8 to 14 lowercase English keywords, comma-separated: "
                   "object type, shape, function, style, notable parts. Keywords only, no sentence.")
 
@@ -79,7 +74,7 @@ _VISUAL_SYSTEM = "You index a 3D model library. Reply only with comma-separated 
 
 _visual_state = {'running': False, 'stop': False, 'done': 0, 'total': 0, 'error': '', 'current': '', 'mode': 'gentle', 'waiting': ''}
 
-_visual_call_lock = threading.Lock()   # remplacé à l'init par le verrou du cœur (partagé avec print_session)
+_visual_call_lock = threading.Lock()
 
 def _visual_ollama_opts(mode):
     """Limite les threads du modèle : mode doux = la moitié des cœurs, rapide = tous sauf un."""
@@ -171,7 +166,7 @@ def _visual_index_worker(user_id, paths):
             if _visual_state['stop']:
                 break
             mode = _visual_state['mode']
-            while not _visual_state['stop']:   # patiente tant que l'utilisateur ou la machine a besoin du CPU
+            while not _visual_state['stop']:
                 if _thumb_paused:
                     why = 'paused'
                 elif mode == 'gentle' and _user_is_active():
@@ -217,7 +212,6 @@ def _visual_index_worker(user_id, paths):
                 finally:
                     conn.close()
             _visual_state['done'] += 1
-            # cycle de service : on dort aussi longtemps que l'appel (≈ 50 % de CPU max en mode doux, ≈ 25 % en rapide)
             time.sleep(max(0.5, (time.time() - t0) * (1.0 if mode == 'gentle' else 0.3)))
     finally:
         _visual_state['running'] = False
@@ -345,7 +339,7 @@ def init(ns, routes=True):
         if n in ns:
             g[n] = ns[n]
     if '_visual_call_lock' in ns:
-        g['_visual_call_lock'] = ns['_visual_call_lock']          # verrou du cœur, partagé avec print_session
+        g['_visual_call_lock'] = ns['_visual_call_lock']
     if routes:
         for rule, methods, fname, decos in _ROUTES:
             view = g[fname]

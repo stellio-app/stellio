@@ -20,7 +20,7 @@ def test_cartes_connues_et_inconnues():
     ports = [P('/dev/ttyACM0', 0x2C99, 0x0002, 'Original Prusa MK4'), P('COM4', 0x1A86, 0x7523, 'USB-SERIAL CH340 (COM4)'),
              P('/dev/ttyUSB0', 0x9999, 0x0001, 'Gadget inconnu', 'Acme')]
     r = m.detect(ports)
-    assert [x['ip'] for x in r] == ['/dev/ttyACM0', 'COM4', '/dev/ttyUSB0']        # probables d'abord
+    assert [x['ip'] for x in r] == ['/dev/ttyACM0', 'COM4', '/dev/ttyUSB0']
     assert r[0]['type'] == 'usb_serial' and r[0]['likely'] and 'Prusa' in r[0]['name'] and r[0]['source'] == 'usb'
     assert r[1]['likely'] and r[2]['likely'] is False and r[2]['model'] == 'Acme'
 
@@ -61,6 +61,6 @@ def test_present_pour_un_chemin_linux(tmp_path):
         return
     f = tmp_path / 'ttyACM9'
     f.write_text('')
-    assert m.is_present(str(f)) is False         # n'est pas sous /dev/ : on interroge la liste des ports
+    assert m.is_present(str(f)) is False
     assert m.is_present('') is False
     assert m.is_present('/dev/null') is True

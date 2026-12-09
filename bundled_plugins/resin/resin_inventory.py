@@ -35,7 +35,7 @@ _spool_buy_info = None
 
 KINDS = ('standard', 'abs_like', 'tough', 'flexible', 'water_washable', 'castable', 'dental', 'high_temp', 'other')
 MAX_ML = 100000.0
-RESTOCK_DEFAULT_ML = 200.0           # seuil « à commander » (total restant d'une même résine) ; 0 = désactivé
+RESTOCK_DEFAULT_ML = 200.0
 SNOOZE_DEFAULT_DAYS = 14
 _SEARCH_WORD = {'fr': 'résine', 'en': 'resin', 'de': 'Resin', 'es': 'resina', 'pt': 'resina', 'it': 'resina', 'zh': '树脂', 'ja': 'レジン'}
 
@@ -179,7 +179,6 @@ def api_resin_delete():
         conn.close()
 
 
-# ---------- À commander (même circuit que les filaments : seuil bas, case manuelle, boutiques, « commandé ») ----------
 def _key(brand, name, color):
     return f"{(brand or '').strip().lower()}|{(name or '').strip().lower()}|{(color or '').strip().lower()}"
 
@@ -214,7 +213,7 @@ def api_resin_restock():
         g['total_ml'] += max(float(r['remaining_ml'] or 0), 0.0)
         g['bottle_count'] += 1
         g['ids'].append(r['id'])
-    for mk, meta in manual.items():                      # cochée à la main : listée même sans flacon
+    for mk, meta in manual.items():
         if mk not in groups and isinstance(meta, dict):
             groups[mk] = {'key': mk, 'name': meta.get('name') or '', 'vendor': meta.get('vendor') or '', 'kind': 'standard',
                           'color_hex': meta.get('color_hex') or '#888888', 'total_ml': 0.0, 'bottle_count': 0, 'ids': []}

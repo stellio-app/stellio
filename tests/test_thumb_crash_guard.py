@@ -30,11 +30,11 @@ def test_rendu_note_puis_efface(guard):
 
 def test_rendu_interrompu_par_un_plantage_est_mis_de_cote(guard, monkeypatch):
     f, tmp = guard
-    main._thumb_inflight_mark(str(f), True)                    # le processus meurt ici : jamais effacé
-    monkeypatch.setattr(main, '_thumb_crash_state', {'init': False, 'inflight': {}, 'crashed': {}})   # « redémarrage »
+    main._thumb_inflight_mark(str(f), True)
+    monkeypatch.setattr(main, '_thumb_crash_state', {'init': False, 'inflight': {}, 'crashed': {}})
     assert main._thumb_crashed_before(str(f))
     assert json.load(open(tmp / 'inflight.json')) == {}
-    monkeypatch.setattr(main, '_thumb_crash_state', {'init': False, 'inflight': {}, 'crashed': {}})   # et il le reste
+    monkeypatch.setattr(main, '_thumb_crash_state', {'init': False, 'inflight': {}, 'crashed': {}})
     assert main._thumb_crashed_before(str(f))
 
 
@@ -43,7 +43,7 @@ def test_fichier_modifie_est_reessaye(guard, monkeypatch):
     main._thumb_inflight_mark(str(f), True)
     monkeypatch.setattr(main, '_thumb_crash_state', {'init': False, 'inflight': {}, 'crashed': {}})
     assert main._thumb_crashed_before(str(f))
-    f.write_bytes(b'y' * 200)                                   # remplacé par une autre version
+    f.write_bytes(b'y' * 200)
     assert not main._thumb_crashed_before(str(f))
 
 
@@ -66,7 +66,6 @@ def test_rendu_normal_laisse_aucune_trace(guard, monkeypatch):
     assert json.load(open(tmp / 'inflight.json')) == {}
 
 
-# ── Rendu isolé : un plantage du rendu ne doit jamais emporter l'application ────────────────────────────────────────
 import subprocess, textwrap
 
 
@@ -87,9 +86,9 @@ def test_isole_rendu_reussi(guard, monkeypatch):
 
 def test_isole_plantage_brutal_met_le_fichier_de_cote(guard, monkeypatch):
     f, tmp = guard
-    _fake_worker(monkeypatch, "import os; os._exit(0xC0000005 if os.name == 'nt' else 139)")     # violation d'accès
-    assert main.generate_thumbnail_pyrender(str(f), str(tmp / 't.webp'), timeout_s=30) is False     # l'application survit
-    assert main._thumb_crashed_before(str(f))                                                        # et n'y retouche plus
+    _fake_worker(monkeypatch, "import os; os._exit(0xC0000005 if os.name == 'nt' else 139)")
+    assert main.generate_thumbnail_pyrender(str(f), str(tmp / 't.webp'), timeout_s=30) is False
+    assert main._thumb_crashed_before(str(f))
     called = []
     monkeypatch.setattr(main, '_render_thumb_isolated', lambda *a: called.append(1))
     assert main.generate_thumbnail_pyrender(str(f), str(tmp / 't.webp'), timeout_s=30) is False
@@ -109,8 +108,8 @@ def test_isole_blocage_arrete_pour_de_bon(guard, monkeypatch):
     import time as _t
     t0 = _t.time()
     assert main.generate_thumbnail_pyrender(str(f), str(tmp / 't.webp'), timeout_s=1.5) is False
-    assert _t.time() - t0 < 20                                                                      # tué, pas attendu
-    assert not main._thumb_crashed_before(str(f))                                                    # un délai dépassé n'est pas un plantage
+    assert _t.time() - t0 < 20
+    assert not main._thumb_crashed_before(str(f))
 
 
 def test_isole_echec_normal_sans_mise_de_cote(guard, monkeypatch):
@@ -131,7 +130,7 @@ def test_isole_jeton_gros_fichier_rendu(guard, monkeypatch):
     f, tmp = guard
     _fake_worker(monkeypatch, "import os; os._exit(139 if os.name != 'nt' else 3221225477)")
     main.generate_thumbnail_pyrender(str(f), str(tmp / 't.webp'), timeout_s=30)
-    assert main._thumb_heavy_sem.acquire(timeout=1)                                                  # pas resté bloqué
+    assert main._thumb_heavy_sem.acquire(timeout=1)
     main._thumb_heavy_sem.release()
 
 
@@ -144,6 +143,6 @@ def test_vrai_processus_de_rendu_sur_un_stl(tmp_path):
     env = dict(os.environ, STELLIO_NO_AUTO_INSTALL='1', STELLIO_HEADLESS='1', STELLIO_DATA_DIR=str(tmp_path / 'data'))
     r = subprocess.run([sys.executable, os.path.join(ROOT, 'main.py'), '--stellio-thumb-worker', str(src), str(out)],
                        env=env, timeout=180, capture_output=True)
-    assert r.returncode in (0, 3), r.stderr[-500:]            # 3 = rendu impossible ici (pas de moteur 3D), jamais 4 (démarrage raté)
+    assert r.returncode in (0, 3), r.stderr[-500:]
     if r.returncode == 0:
         assert out.exists() and out.stat().st_size > 0

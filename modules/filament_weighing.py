@@ -37,8 +37,8 @@ session = None
 _READY = False
 _LOCK = threading.Lock()
 _LAST_SYNC = {}
-SYNC_MIN_INTERVAL = 600     # secondes entre deux lectures TigerTag pour un même utilisateur
-MIN_STEP_G = 1.0            # variation minimale (g) pour enregistrer une nouvelle pesée
+SYNC_MIN_INTERVAL = 600
+MIN_STEP_G = 1.0
 
 
 def ensure_tables():
@@ -122,7 +122,7 @@ def consumption_rate(points):
         return None, len(points)
     seg = [points[-1]]
     for p in reversed(points[:-1]):
-        if p[1] < seg[0][1] - 0.01:       # poids plus petit dans le passé : la bobine a été remplacée
+        if p[1] < seg[0][1] - 0.01:
             break
         seg.insert(0, p)
     if len(seg) < 2:
@@ -177,7 +177,6 @@ def build_forecast(uid, days_window=90):
     return out
 
 
-# ── Routes ──────────────────────────────────────────────────────────────────────────────────
 def api_filament_forecast():
     uid = session['user_id']
     sync_tigertag(uid)

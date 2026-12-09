@@ -39,11 +39,10 @@ _REQUIRED = (
     'smbclient',
     'split_virtual_archive_path',
 )
-_OPTIONAL = ()   # fournis seulement s'ils existent dans main.py (import facultatif)
+_OPTIONAL = ()
 _OVERRIDABLE = ('hashlib', 'os', 're', 'shutil', 'time', 'uuid', )
 
-_MAIN = {}   # globals de main.py (vue vivante) : pour les noms définis plus tard, ex. _MAIN.get('SERVER_PORT')
-# Valeurs réelles posées par init() (None tant que le module n'est pas branché).
+_MAIN = {}
 THUMBNAILS_DIR = None
 TRASH_DIR = None
 TRASH_UNDO_SECONDS = None
@@ -71,8 +70,6 @@ session = None
 split_virtual_archive_path = None
 
 
-# ── Origine du modèle : lien d'origine, auteur, licence, notes ──
-# Longueurs max par champ -> code d'erreur « <code>_too_long » attendu par script.js
 _ORIGIN_LIMITS = (('source_url', 'url', 500), ('author', 'author', 120), ('license', 'license', 120), ('notes', 'notes', 1000))
 
 def _origin_norm_path(p):
@@ -84,7 +81,6 @@ def _origin_path_allowed(raw_path, user_id):
     native = raw_path.replace('/', '\\') if os.name == 'nt' else raw_path.replace('\\', '/')
     return _is_path_within_sources(native, user_id)
 
-# ── Licence : usage commercial déduit du texte ──
 LICENSE_PRESETS = ('CC0', 'CC BY', 'CC BY-SA', 'CC BY-ND', 'CC BY-NC', 'CC BY-NC-SA', 'CC BY-NC-ND',
                    'Standard Digital File License', 'Personal use only', 'MIT', 'GPL-3.0', 'All rights reserved')
 
@@ -256,7 +252,6 @@ def _follow_file_origin(old_path, new_path):
     except Exception as e:
         app_logger.warning(f"[ORIGIN] Suivi de l'origine ignoré ({old_path} → {new_path}): {e}")
 
-# ── Fichiers sur un partage réseau (SMB) : accès avec les identifiants de la source, pas ceux de la session système ──
 def _is_unc(path):
     return path.startswith('//') or path.startswith('\\\\')
 
@@ -341,7 +336,7 @@ def api_delete_file():
 
         batch_id = uuid.uuid4().hex
         trashed_path = _trash_any(file_path, batch_id)
-        _drop_thumbs(file_path)      # les miniatures ne sont retirées qu'une fois le fichier réellement supprimé
+        _drop_thumbs(file_path)
         with _trash_registry_lock:
             _trash_registry[batch_id] = {
                 "created_at": time.time(),
@@ -411,7 +406,7 @@ def api_delete_files_batch():
 
                 filename = os.path.basename(norm_path.replace('\\', '/'))
                 trashed_path = _trash_any(norm_path, batch_id)
-                _drop_thumbs(norm_path)      # miniatures retirées seulement si la suppression a réussi
+                _drop_thumbs(norm_path)
                 trash_entries.append({"original": norm_path, "trashed": trashed_path})
                 deleted.append(filename)
                 try:

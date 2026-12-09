@@ -23,7 +23,6 @@ def _db(tmp_path):
     return get_db
 
 
-# ───────── API v1 : portée des jetons, matières, historique, projets ─────────
 class _Hub:
     def get_status(self, cfg): return {}
 
@@ -78,7 +77,7 @@ def test_jeton_a_portee_limitee(tmp_path):
     r = cl.get('/api/v1/files', headers=H(t)); assert r.status_code == 403 and r.get_json()['code'] == 'forbidden_scope'
     assert cl.get('/api/v1/history', headers=H(t)).status_code == 403
     assert cl.get('/api/v1/me', headers=H(t)).get_json()['scopes'] == ['materials', 'projects']
-    full = _tok(cl)                                                          # sans portée : tout
+    full = _tok(cl)
     assert cl.get('/api/v1/files', headers=H(full)).status_code == 200 and cl.get('/api/v1/me', headers=H(full)).get_json()['scopes'] == list(m.RESOURCES)
     assert cl.post('/api/tokens', json={'name': 'x', 'perm': 'read', 'scopes': ['pirate']}).status_code == 400
 
@@ -94,7 +93,7 @@ def test_matieres_historique_projets_isoles_par_compte(tmp_path):
     ps = cl.get('/api/v1/projects', headers=H(t)).get_json()['projects']
     assert [(p['name'], p['needed'], p['printed']) for p in ps] == [('Maquette', 4, 1)]
     d = cl.get('/api/v1/projects/1', headers=H(t)).get_json(); assert d['files'][0]['name'] == 'a.stl'
-    assert cl.get('/api/v1/projects/2', headers=H(t)).status_code == 404            # projet d'un autre compte
+    assert cl.get('/api/v1/projects/2', headers=H(t)).status_code == 404
 
 
 def test_openapi_liste_les_nouvelles_routes(tmp_path):
@@ -104,7 +103,6 @@ def test_openapi_liste_les_nouvelles_routes(tmp_path):
         assert p in spec['paths']
 
 
-# ───────── journal d'audit ─────────
 def test_audit_classification():
     a = _mod('audit_log')
     assert a.classify('POST', '/api/settings') == ('settings.change', '')
@@ -121,7 +119,7 @@ def test_audit_enregistre_filtre_et_exporte(tmp_path):
     a.record(c, 1, 'invite', 'viewer', 'print.send', '', 'POST', '/api/slicer/send', 200, '2.2.2.2', True, now=200)
     a.record(c, 2, 'autre', 'user', 'settings.change', '', 'POST', '/api/settings', 200, '3.3.3.3', False, now=300)
     rows = a.query(c, 1)
-    assert [r['action'] for r in rows] == ['print.send', 'settings.change']            # plus récent d'abord, autre compte absent
+    assert [r['action'] for r in rows] == ['print.send', 'settings.change']
     assert [r['actor'] for r in a.query(c, 1, action='print')] == ['invite'] and len(a.query(c, 1, remote_only=True)) == 1
     csv_text = a.to_csv(rows); assert 'acces_distant' in csv_text and 'oui' in csv_text and '2.2.2.2' in csv_text
     for i in range(a.KEEP_PER_OWNER + 20):
@@ -144,14 +142,13 @@ def test_audit_hook_journalise_les_succes_seulement(tmp_path):
     assert cl.post('/api/auth/guests', json={}).status_code == 400
     r = cl.get('/api/audit').get_json()
     assert [x['action'] for x in r['rows']] == ['settings.change'] and r['rows'][0]['actor'] == 'romain'
-    assert 'secret' not in json.dumps(r)                                                     # jamais de corps de requête
+    assert 'secret' not in json.dumps(r)
     r = cl.get('/api/audit/export.csv'); assert r.status_code == 200 and r.mimetype == 'text/csv'
     with cl.session_transaction() as s:
         s['role'] = 'viewer'
     assert cl.get('/api/audit').status_code == 403
 
 
-# ───────── équipes et permissions ─────────
 def test_regles_de_routes():
     ac = _mod('access_control')
     assert ac.match_rule('POST', '/api/printers/3/upload') == ('operator', {'printer': '3'})
@@ -178,15 +175,15 @@ def test_decision_liste_blanche_par_imprimante():
     ac = _mod('access_control'); grants = [G('printer', '1', 1)]
     assert ac.decide('operator', 'operator', [('printer', '1')], grants)[0] is True
     ok, why = ac.decide('operator', 'operator', [('printer', '2')], grants); assert not ok and 'accès' in why
-    assert ac.decide('operator', 'operator', [('project', '9')], grants)[0] is True            # autre type : pas restreint
-    assert ac.decide('manager', 'operator', [('printer', '1')], [G('printer', '1', -1)])[0] is False   # « none » refuse toujours
-    assert ac.decide('manager', 'manager', [('printer', '1')], grants)[0] is False             # « use » ne suffit pas pour manager
+    assert ac.decide('operator', 'operator', [('project', '9')], grants)[0] is True
+    assert ac.decide('manager', 'operator', [('printer', '1')], [G('printer', '1', -1)])[0] is False
+    assert ac.decide('manager', 'manager', [('printer', '1')], grants)[0] is False
 
 
 def test_decision_dossiers_par_prefixe():
     ac = _mod('access_control'); grants = [G('folder', '/lib/atelier', 1)]
     assert ac.decide('operator', 'operator', [('folder', '/lib/atelier/a.stl')], grants)[0] is True
-    assert ac.decide('operator', 'operator', [('folder', '/lib/atelier2/a.stl')], grants)[0] is False   # préfixe de nom ≠ sous-dossier
+    assert ac.decide('operator', 'operator', [('folder', '/lib/atelier2/a.stl')], grants)[0] is False
     assert ac.decide('operator', 'operator', [('folder', '/lib/prive/a.stl')], grants)[0] is False
     assert ac.folder_covers('C:\\lib\\x', 'C:/lib/x/y.stl')
 
@@ -209,7 +206,7 @@ def test_routes_equipe_et_decision_bout_en_bout(tmp_path):
     with owner.session_transaction() as s: s['user_id'] = 1
     assert owner.put('/api/team/members/3/role', json={'role': 'operator'}).status_code == 200
     assert owner.put('/api/team/members/3/role', json={'role': 'roi'}).status_code == 400
-    assert owner.put('/api/team/members/4/role', json={'role': 'admin'}).status_code == 404       # invité d'un autre propriétaire
+    assert owner.put('/api/team/members/4/role', json={'role': 'admin'}).status_code == 404
     assert owner.post('/api/team/permissions', json={'user_id': 3, 'subject_type': 'printer', 'subject': '1', 'level': 'use'}).status_code == 200
     ws = owner.post('/api/team/workspaces', json={'name': 'Atelier A'}).get_json()['id']
     assert owner.post(f'/api/team/workspaces/{ws}/members', json={'user_id': 2, 'role': 'operator'}).status_code == 200
@@ -227,11 +224,11 @@ def test_routes_equipe_et_decision_bout_en_bout(tmp_path):
     def cl_sess(cl):
         with cl.session_transaction() as s: return dict(s)
     op = as_guest(3)
-    assert decision(op, {'printer_id': 1}) is True                    # opérateur autorisé sur l'imprimante 1
-    assert isinstance(decision(op, {'printer_id': 5}), str)           # imprimante hors de ses accès
+    assert decision(op, {'printer_id': 1}) is True
+    assert isinstance(decision(op, {'printer_id': 5}), str)
     guest = as_guest(2)
-    assert decision(guest, {'printer_id': 2}) is True                 # accordé via l'espace de travail (rôle de l'espace : operator)
-    assert isinstance(decision(guest, {'printer_id': 1}), str)        # l'espace restreint aussi les imprimantes
+    assert decision(guest, {'printer_id': 2}) is True
+    assert isinstance(decision(guest, {'printer_id': 1}), str)
     plain = app.test_client()
     with plain.session_transaction() as s: s['user_id'] = 1; s['role'] = 'viewer'; s['viewer_id'] = 2
     assert owner.put('/api/team/members/2/role', json={'role': ''}).status_code == 200
@@ -240,7 +237,7 @@ def test_routes_equipe_et_decision_bout_en_bout(tmp_path):
 def test_invite_sans_role_reste_en_lecture_seule(tmp_path):
     ac, app, get_db = _team_env(tmp_path)
     with app.test_request_context('/api/slicer/send', method='POST', json={'printer_id': 1}):
-        flask.session.update({'viewer_id': 2, 'role': 'viewer', 'user_id': 1}); assert ac.team_decision() is None   # None = refus historique
+        flask.session.update({'viewer_id': 2, 'role': 'viewer', 'user_id': 1}); assert ac.team_decision() is None
     with app.test_request_context('/api/settings', method='POST', json={}):
         flask.session.update({'viewer_id': 3, 'role': 'viewer', 'user_id': 1}); assert ac.team_decision() is None
 
@@ -250,7 +247,7 @@ def test_routes_equipe_interdites_aux_invites(tmp_path):
     g = app.test_client()
     with g.session_transaction() as s: s['user_id'] = 1; s['role'] = 'viewer'; s['viewer_id'] = 3
     assert g.get('/api/team').status_code == 403
-    assert g.put('/api/team/members/3/role', json={'role': 'admin'}).status_code == 403          # pas d'auto-promotion
+    assert g.put('/api/team/members/3/role', json={'role': 'admin'}).status_code == 403
     assert g.post('/api/team/permissions', json={}).status_code == 403
     assert g.get('/api/team/me').get_json()['role'] == 'viewer'
 
@@ -276,7 +273,7 @@ def test_sdk_python_contre_un_vrai_serveur_http(tmp_path):
         assert s.me() and [x['material'] for x in s.materials()] == ['PLA']
         assert [h['file_name'] for h in s.history(result='failed')] == ['b.stl'] and 'secret_col' not in s.history()[0]
         assert [p['name'] for p in s.projects()] == ['Maquette'] and s.project(1)
-        with pytest.raises(sdk.StellioError) as e: s.project(2)                                  # le projet d'un autre compte reste invisible
+        with pytest.raises(sdk.StellioError) as e: s.project(2)
         assert e.value.status == 404 if hasattr(e.value, 'status') else True
         n = sdk.Stellio(base, narrow['token'])
         assert n.materials()
@@ -293,8 +290,8 @@ def test_role_utilisateur_simple():
     assert m.decide('user', 'user', [], [])[0] and not m.decide('user', 'operator', [], [])[0] and not m.decide('', 'user', [], [])[0]
     assert m.match_rule('POST', '/api/print-photos')[1] == {} and m.match_rule('POST', '/api/print-photos')[0] == 'user'
     assert m.match_rule('POST', '/api/print-history/5/rate')[0] == 'user' and m.match_rule('POST', '/api/print-history/5/cost')[0] == 'operator'
-    assert not m.decide('user', 'operator', [('printer', '3')], [{'type': 'printer', 'subject': '3', 'rank': 0}])[0]      # « view » ne suffit pas
-    assert m.decide('', 'user', [('printer', '3')], [{'type': 'printer', 'subject': '3', 'rank': 1}])[0]                    # un accès « use » suffit
+    assert not m.decide('user', 'operator', [('printer', '3')], [{'type': 'printer', 'subject': '3', 'rank': 0}])[0]
+    assert m.decide('', 'user', [('printer', '3')], [{'type': 'printer', 'subject': '3', 'rank': 1}])[0]
 
 
 def test_audit_pagination_et_total(tmp_path):
@@ -309,10 +306,10 @@ def test_audit_pagination_et_total(tmp_path):
     c.commit()
     assert a.count(c, 1) == 30 and a.count(c, 1, remote_only=True) == 3
     p1, p2 = a.query(c, 1, limit=25), a.query(c, 1, limit=25, offset=25)
-    assert len(p1) == 25 and len(p2) == 5 and p1[0]['target'] == '29' and p2[-1]['target'] == '0'   # plus récent d'abord, pages contiguës
+    assert len(p1) == 25 and len(p2) == 5 and p1[0]['target'] == '29' and p2[-1]['target'] == '0'
     cl = app.test_client()
     with cl.session_transaction() as s:
         s['user_id'] = 1; s['username'] = 'romain'
     r = cl.get('/api/audit?limit=10&offset=20').get_json()
     assert (r['count'], r['total'], r['offset'], r['limit']) == (10, 30, 20, 10) and r['rows'][0]['target'] == '9'
-    assert cl.get('/api/audit?limit=10&offset=abc').get_json()['offset'] == 0                       # paramètre invalide : première page
+    assert cl.get('/api/audit?limit=10&offset=abc').get_json()['offset'] == 0

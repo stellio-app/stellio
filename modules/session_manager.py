@@ -30,10 +30,10 @@ login_required = None
 request = None
 session = None
 
-CHECK_EVERY = 15          # secondes entre deux relectures de l'état « révoquée »
-TOUCH_EVERY = 60          # secondes entre deux mises à jour de « dernière activité »
+CHECK_EVERY = 15
+TOUCH_EVERY = 60
 KEEP_DAYS = 90
-MERGE_WINDOW = 30         # secondes : des requêtes simultanées d'un même navigateur (chargement de page) partagent UNE session
+MERGE_WINDOW = 30
 _reg_lock = threading.Lock()
 MAX_ROWS = 500
 
@@ -101,7 +101,7 @@ def _before():
                     session.clear()
                     conn.commit()
                     return jsonify({'error': 'Session révoquée : reconnectez-vous.', 'code': 'session_revoked'}), 401
-                if row is None:                                   # ligne purgée : on la recrée plutôt que de déconnecter
+                if row is None:
                     session['sid'] = register(conn, session['user_id'], 'viewer' if session.get('role') == 'viewer' else 'user', session.get('viewer_id'),
                                               request.remote_addr, request.headers.get('User-Agent', ''), now)
                 elif now - session.get('sid_touch', 0) >= TOUCH_EVERY:
@@ -111,7 +111,7 @@ def _before():
             conn.commit()
         finally:
             conn.close()
-    except Exception as e:      # le suivi est un confort de sécurité, il ne doit jamais bloquer l'appli
+    except Exception as e:
         try:
             app_logger.warning('session_manager: %s', e)
         except Exception:

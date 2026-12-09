@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Michael Christopher Stone
 """Local web GUI: `bigprint-gui` starts a server on 127.0.0.1 and opens the browser.
 
 The page (static/gui.html) uploads a model, sends settings as JSON, and polls a
@@ -47,16 +45,14 @@ from .project import LICENSE, SOURCE_URL, SUPPORT_LINKS
 from .scale import parse_length
 from .strategy import MATERIAL_DENSITY, PURPOSES
 
-MAX_UPLOAD = 1 << 30  # 1 GiB
-IDLE_MINUTES = 10  # quit when no page has been in touch this long (and nothing is running)
+MAX_UPLOAD = 1 << 30
+IDLE_MINUTES = 10
 UNITS = ("mm", "cm", "m", "in", "ft")
 
 
 class SettingsError(ValueError):
     pass
 
-
-# ---------------------------------------------------------------- settings
 
 
 def _num(d: dict, key: str, lo: float | None = None, hi: float | None = None) -> float:
@@ -168,20 +164,11 @@ def summarize(result: Result, price: float | None) -> dict:
     }
 
 
-# ---------------------------------------------------------------- worker process
-# Each preview runs in its own process, which keeps the Result in memory so a
-# later save is instant. Cancel kills that process outright, so it stops at
-# once even mid-way through a long geometry step, and a crash inside a native
-# library takes down only the worker, never the GUI server. A spare worker is
-# kept warm (libraries already imported) so the next run starts immediately.
-
 
 def _worker_main(cmd_q, evt_q) -> None:
     """Child process: run commands from the GUI until told to exit (or killed)."""
     from .export import write_outputs
 
-    # Windows doesn't end child processes with their parent, so exit on our own
-    # if the GUI goes away (terminal closed, process killed) instead of lingering.
     parent = mp.parent_process()
     if parent is not None:
         def watchdog() -> None:
@@ -242,8 +229,8 @@ class Worker:
 
 @dataclass
 class Job:
-    kind: str  # "preview" or "save"
-    state: str = "running"  # running | done | error | cancelled
+    kind: str
+    state: str = "running"
     fraction: float = 0.0
     stage: str = "Starting"
     log: list[str] = field(default_factory=list)
@@ -263,10 +250,10 @@ class Session:
         self.workdir = Path(tempfile.mkdtemp(prefix="bigprint-gui-"))
         self.models: dict[str, dict] = {}
         self.job: Job | None = None
-        self.worker: Worker | None = None  # holds the current preview's Result
+        self.worker: Worker | None = None
         self.spare: Worker | None = None
         self.warm_spare = warm_spare
-        self.result_key: str | None = None  # settings JSON that produced the worker's result
+        self.result_key: str | None = None
         self.summary: dict | None = None
         self.preview_path = self.workdir / "preview.html"
         self.last_contact = time.monotonic()
@@ -295,7 +282,7 @@ class Session:
         path.write_bytes(data)
         try:
             tm = trimesh.load(str(path), force="mesh")
-        except Exception as e:  # trimesh raises many types for bad files
+        except Exception as e:
             raise SettingsError(f"Could not read {safe}: {e}")
         if not isinstance(tm, trimesh.Trimesh) or len(tm.faces) == 0:
             raise SettingsError(f"No triangles found in {safe}")
@@ -318,7 +305,7 @@ class Session:
         model = self.models.get(settings.get("model_id", ""))
         if model is None:
             raise SettingsError("Choose a model first")
-        options_from_settings(settings)  # report bad input now, not from the worker
+        options_from_settings(settings)
         key = json.dumps(settings, sort_keys=True)
         self._drop_result()
         worker = self._take_worker()
@@ -354,7 +341,7 @@ class Session:
             job.state = "cancelled"
             if job.kind == "save":
                 job.log.append("Save cancelled; files already written to the folder may be incomplete.")
-            self._drop_result()  # the killed worker held the result
+            self._drop_result()
             if self.warm_spare and (self.spare is None or not self.spare.alive()):
                 self.spare = Worker()
 
@@ -377,10 +364,10 @@ class Session:
                             self._drop_result()
                         return
                 continue
-            except (OSError, ValueError, EOFError):  # queue closed by a kill
+            except (OSError, ValueError, EOFError):
                 return
             with self.lock:
-                if job.state != "running":  # cancelled while this event was in flight
+                if job.state != "running":
                     return
                 if ev[0] == "log":
                     job.log.append(ev[1])
@@ -428,18 +415,15 @@ def open_folder(path: str) -> None:
         subprocess.Popen(["xdg-open", str(p)])
 
 
-# ---------------------------------------------------------------- HTTP
-
 
 def make_handler(session: Session, port_ref: list[int], on_quit=None):
     """`on_quit`, if given, is called (from a request thread) when the page asks to quit."""
     page = resources.files("bigprint").joinpath("static/gui.html").read_bytes()
 
     class Handler(BaseHTTPRequestHandler):
-        def log_message(self, *args) -> None:  # keep the console quiet
+        def log_message(self, *args) -> None:
             pass
 
-        # -- helpers
         def _host_ok(self) -> bool:
             host = (self.headers.get("Host") or "").lower()
             return host in (f"127.0.0.1:{port_ref[0]}", f"localhost:{port_ref[0]}")
@@ -464,13 +448,12 @@ def make_handler(session: Session, port_ref: list[int], on_quit=None):
                 raise SettingsError("File is larger than 1 GB")
             return self.rfile.read(n)
 
-        # -- routes
         def do_GET(self) -> None:
             if not self._host_ok():
                 return self._error("Forbidden", HTTPStatus.FORBIDDEN)
             session.last_contact = time.monotonic()
             route = urlparse(self.path).path
-            if route == "/api/ping":  # page heartbeat; also lets a second launch find us
+            if route == "/api/ping":
                 return self._json({"app": "bigprint", "ok": True})
             if route == "/":
                 return self._send(200, page, "text/html; charset=utf-8")
@@ -554,7 +537,6 @@ def _running_instance(port: int) -> bool:
 
 def serve(port: int = 8765, open_browser: bool = True, idle_minutes: float = IDLE_MINUTES) -> None:
     if _running_instance(port):
-        # Launched again (e.g. a second double-click): just reopen the page.
         print(f"bigprint is already running at http://127.0.0.1:{port}/ - opening it.", flush=True)
         if open_browser:
             webbrowser.open(f"http://127.0.0.1:{port}/")
@@ -566,13 +548,12 @@ def serve(port: int = 8765, open_browser: bool = True, idle_minutes: float = IDL
 
     def quit_from_page() -> None:
         print("Quit requested from the GUI. Shutting down...", flush=True)
-        # shutdown() blocks until serve_forever returns, so run it off the request thread.
         threading.Thread(target=server.shutdown, daemon=True).start()
 
     handler = make_handler(session, port_ref, on_quit=quit_from_page)
     try:
         server = ThreadingHTTPServer(("127.0.0.1", port), handler)
-    except OSError:  # port busy: let the OS pick one
+    except OSError:
         server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
     port_ref[0] = server.server_address[1]
     url = f"http://127.0.0.1:{port_ref[0]}/"
@@ -581,8 +562,6 @@ def serve(port: int = 8765, open_browser: bool = True, idle_minutes: float = IDL
         webbrowser.open(url)
 
     if idle_minutes > 0:
-        # With no console window there's no Ctrl+C: if the tab is closed without
-        # Quit, stop once no page has been in touch for a while. Never mid-job.
         def watch_idle() -> None:
             while True:
                 time.sleep(min(15.0, idle_minutes * 30))
@@ -623,13 +602,13 @@ def _show_error(message: str) -> None:
     if sys.platform == "win32":
         import ctypes
 
-        ctypes.windll.user32.MessageBoxW(None, message, "bigprint", 0x10)  # MB_ICONERROR
+        ctypes.windll.user32.MessageBoxW(None, message, "bigprint", 0x10)
 
 
 def main() -> None:
     import argparse
 
-    mp.freeze_support()  # lets the packaged .exe start its worker processes
+    mp.freeze_support()
 
     ap = argparse.ArgumentParser(description="Start the bigprint GUI in your browser.")
     ap.add_argument("--port", type=int, default=8765)

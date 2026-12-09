@@ -37,7 +37,7 @@ _get_required_weight_for_file = None
 _restock_collect_spools = None
 analyze_3d_file_stored = None
 
-ROUGH_FACTOR = 0.35          # une pièce imprimée n'est pas pleine : ~35 % du poids géométrique (parois + remplissage moyen)
+ROUGH_FACTOR = 0.35
 SPOOL_G = 1000.0
 WINDOW_DAYS = 60
 DONE_STATUSES = ('done', 'archived', 'cancelled', 'canceled')
@@ -122,7 +122,7 @@ def weight_and_source(conn, uid, path):
                 return (float(w) * ROUGH_FACTOR, 'rough') if s == 'geometric' else (float(w), 'slicer')
         except Exception:
             pass
-    if analyze_3d_file_stored and os.path.isfile(path):          # pas encore analysé : on l'analyse (rapide) et on le garde en base
+    if analyze_3d_file_stored and os.path.isfile(path):
         try:
             meta = analyze_3d_file_stored(path)
             w = ((meta or {}).get('weights') or {}).get('pla')

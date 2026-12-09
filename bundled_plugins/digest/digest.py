@@ -31,7 +31,7 @@ _OPTIONAL = ('_system_ui_lang', 'IS_SERVER_EDITION')
 _OVERRIDABLE = ('datetime', 'threading', 'time')
 
 _MAIN = {}
-IS_SERVER_EDITION = None   # fourni par main.py
+IS_SERVER_EDITION = None
 
 
 def _server_ok():
@@ -86,7 +86,7 @@ def _one(conn, sql, args=()):
     try:
         return conn.execute(sql, args).fetchone()
     except Exception:
-        return None     # table ou colonne absente (fonction pas encore utilisée)
+        return None
 
 
 def collect(uid, days):
@@ -229,7 +229,6 @@ def _user_ids():
 def tick(now=None):
     """Une passe du planificateur (testable) : envoie le résumé s'il est dû et pas encore envoyé pour cette période."""
     cfg = get_config()
-    # tâches de fond liées : alertes de stock de pièces, comptage des réassorts terminés
     try:
         from modules import parts_stock
         for uid in _user_ids():
@@ -276,7 +275,6 @@ def start_worker():
     threading.Thread(target=_loop, daemon=True, name='stellio-digest').start()
 
 
-# ── Routes ──────────────────────────────────────────────────────────────────────────────────
 def api_digest_settings():
     if not _server_ok():
         return _server_only_response()
@@ -315,7 +313,7 @@ def api_digest_send_now():
     return jsonify({'success': True, 'sent': sent, 'title': title, 'text': text})
 
 
-autostart = start_worker      # appelé par plugin_host
+autostart = start_worker
 
 
 _ROUTES = (

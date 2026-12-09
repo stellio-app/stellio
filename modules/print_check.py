@@ -39,12 +39,12 @@ request = None
 session = None
 
 MESH_EXT = ('.stl', '.obj', '.3mf', '.ply', '.off', '.step', '.stp')
-DEFAULT_ANGLE = 45.0         # degrés par rapport à la verticale : au-delà, la face demande un support
-BASE_TOL = 0.2               # mm : une face « posée » est à moins de 0,2 mm du plateau
-FLAT_COS = 0.99              # face considérée horizontale (≈ 8°)
-OVERHANG_WARN = 0.15         # part de la surface en surplomb au-delà de laquelle on prévient
-SMALL_BASE_WARN = 0.15       # surface de contact / emprise
-TALL_THIN_WARN = 4.0         # hauteur / racine de l'emprise
+DEFAULT_ANGLE = 45.0
+BASE_TOL = 0.2
+FLAT_COS = 0.99
+OVERHANG_WARN = 0.15
+SMALL_BASE_WARN = 0.15
+TALL_THIN_WARN = 4.0
 MAX_FACES = 3_000_000
 HULL_CANDIDATES = 10
 
@@ -63,7 +63,7 @@ def rotation_to_down(d):
     c = float(np.dot(d, t))
     if c > 1 - 1e-9:
         return np.eye(3)
-    if c < -1 + 1e-9:                                   # opposé : demi-tour autour de X
+    if c < -1 + 1e-9:
         return np.array([[1.0, 0, 0], [0, -1.0, 0], [0, 0, -1.0]])
     v = np.cross(d, t)
     s = np.linalg.norm(v)
@@ -155,7 +155,6 @@ def analyze(mesh, angle=DEFAULT_ANGLE, bed=None):
     N = np.asarray(mesh.face_normals, dtype=float)
     A = np.asarray(mesh.area_faces, dtype=float)
     cur = evaluate(V, F, N, A, np.eye(3), angle)
-    # posé tel quel : on le descend au plateau, ce que fait un slicer ; l'orientation courante n'est pas modifiée
     ranked = []
     for d in candidates(V, N, A):
         R = rotation_to_down(d)

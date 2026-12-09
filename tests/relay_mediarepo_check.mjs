@@ -1,4 +1,3 @@
-// Les pièces jointes vont dans MEDIA_REPO (dépôt à part) ; les issues restent dans GITHUB_REPO. Faux GitHub, aucun accès réseau.
 import assert from 'node:assert/strict';
 import worker from '../relay/worker.js';
 const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 1, 2, 3, 4]);

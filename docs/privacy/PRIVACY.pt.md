@@ -18,7 +18,7 @@ Os seguintes itens são salvos apenas em seu dispositivo:
 - Sua biblioteca de arquivos 3D e seus metadados (tags, descrições, estatísticas).
 - Miniaturas 3D geradas localmente (via PyRender ou Matplotlib).
 - Suas configurações de impressoras e slicers.
-- Suas chaves de API e credenciais (armazenadas localmente e criptografadas via AES-CFB).
+- Suas chaves de API e credenciais (armazenadas localmente e criptografadas via AES-256-GCM).
 - Histórico de impressões e fotos associadas.
 - Logs de atividade para diagnóstico.
 
@@ -39,7 +39,7 @@ Para funcionar, certos recursos *opcionais* do Stellio podem se comunicar com se
 - **Outras instâncias do Stellio (opcional)**: Se você adicionar uma instância remota do Stellio ou usar a função de descoberta (que varre a sua rede local), o Stellio contata os endereços envolvidos. Os arquivos ou pastas que você escolher enviar vão diretamente para a instância selecionada, autenticados pela chave de acesso dela, e nunca passam pelos nossos servidores.
 
 ## 5. Segurança dos Dados
-- **Criptografia**: Dados sensíveis (como chaves de API ou senhas de impressoras) são criptografados localmente usando o algoritmo AES-CFB.
+- **Criptografia**: Dados sensíveis (como chaves de API ou senhas de impressoras) são criptografados localmente usando o algoritmo AES-256-GCM.
 - **Diagnóstico**: Se você encontrar um bug, pode exportar um log de diagnóstico nas configurações. O Stellio mascara automaticamente segredos e informações sensíveis antes da exportação. Não coletamos esses logs automaticamente.
 
 ## 6. Seus Direitos

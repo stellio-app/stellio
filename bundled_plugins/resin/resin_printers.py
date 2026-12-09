@@ -46,8 +46,7 @@ def _base_result():
             'last_print': {'filename': '', 'duration': 0, 'finished_at': ''}}
 
 
-# ── Formlabs (API web) ──────────────────────────────────────────────────────
-_TOKENS = {}                      # client_id -> (jeton, expiration)
+_TOKENS = {}
 _TOKENS_LOCK = threading.Lock()
 _RUN_STATES = {'PRINTING': 'printing', 'PREPRINT': 'printing', 'PREHEAT': 'printing', 'PRECOAT': 'printing', 'POSTCOAT': 'printing',
                'QUEUED': 'printing', 'PAUSING': 'paused', 'PAUSED': 'paused', 'WAITING_FOR_RESOLUTION': 'paused',
@@ -95,7 +94,7 @@ def formlabs_list(api_key, timeout=8):
         except requests.exceptions.RequestException:
             raise RuntimeError('unreachable')
         if r.status_code == 401 and not attempt:
-            continue                                   # jeton périmé : on le redemande une fois
+            continue
         if r.status_code in (401, 403):
             raise RuntimeError('unauthorized')
         if r.status_code != 200:
@@ -152,7 +151,6 @@ def formlabs_normalize(p):
     return out
 
 
-# ── Anycubic Photon (TCP 6000) ──────────────────────────────────────────────
 _PHOTON_LOCK = threading.Lock()
 _FILE_RE = re.compile(r'\.(pwmx|pwmb|pwms|pwma|pwmo|pws|pw0|pwx|photon|photons|pm3|pm3m|pm3r|pwc|dlp)$', re.I)
 
@@ -211,7 +209,6 @@ def photon_parse_status(text):
     return out
 
 
-# ── point d'entrée pour main.py ─────────────────────────────────────────────
 def connect(ptype, ip, api_key, config):
     try:
         if ptype == 'formlabs':

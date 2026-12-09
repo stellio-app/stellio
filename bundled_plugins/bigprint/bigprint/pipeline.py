@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Michael Christopher Stone
 """End-to-end: load -> scale -> plan cuts -> cut cells -> hollow -> pieces ->
 connectors -> orientation -> labels -> fill plan."""
 
@@ -34,17 +32,17 @@ class Options:
     width: float | None = None
     depth: float | None = None
     smooth: bool = False
-    smooth_angle: float = 60.0  # edges sharper than this stay crisp
-    smooth_edge: float = 5.0  # target triangle size after smoothing, mm
+    smooth_angle: float = 60.0
+    smooth_edge: float = 5.0
     optimise_cuts: bool = True
     manual_cuts: dict[int, list[float]] | None = None
     dowels: bool = True
     dowel: DowelSpec = field(default_factory=DowelSpec)
     labels: bool = True
-    repair: bool = True  # rebuild damaged models automatically
+    repair: bool = True
     merge_small: bool = True
-    hollow: str = "auto"  # auto | on | off
-    wall: float = 4.0  # hollow shell thickness
+    hollow: str = "auto"
+    wall: float = 4.0
     purpose: str = "display"
     nozzle: float = 0.4
     layer_height: float = 0.2
@@ -54,7 +52,7 @@ class Options:
 @dataclass
 class FinishedPiece:
     piece: Piece
-    final: Manifold  # model frame, with holes and label
+    final: Manifold
     placement: Placement
     fill: FillPlan
 
@@ -78,7 +76,7 @@ class Result:
     pins: Manifold | None
     pin_counts: dict[float, int]
     warnings: list[str]
-    dropped_cells: int = 0  # interior cells that hollowing removed entirely
+    dropped_cells: int = 0
 
     @property
     def fill_basis(self) -> str:
@@ -125,7 +123,6 @@ def run(path: str, opt: Options, log=print, progress: Callable[[float, str], Non
     log(f"Cuts: {plan.describe()}")
     cells = cut_cells(model, plan)
 
-    # Hollow each cell; remember its pre-hollowing volume for the solid comparison.
     solid_volume: dict[tuple, float] = {c.index: c.solid.volume() for c in cells}
     dropped = 0
     if opt.hollow != "off":
@@ -153,7 +150,6 @@ def run(path: str, opt: Options, log=print, progress: Callable[[float, str], Non
 
     tick(0.60, "Finding pieces")
     pieces = make_pieces(cells)
-    # Pre-hollowing volume per cell, shared among that cell's pieces by printed volume.
     cell_printed: dict[tuple, float] = {}
     for p in pieces:
         cell_printed[p.cell] = cell_printed.get(p.cell, 0.0) + p.solid.volume()
@@ -169,7 +165,6 @@ def run(path: str, opt: Options, log=print, progress: Callable[[float, str], Non
     link_neighbors(pieces, joints)
     log(f"{len(pieces)} pieces, {len(joints)} joints")
 
-    # A merged piece's solid-equivalent scales with its grown printed volume.
     piece_solid_volume = {p.id: piece_solid[id(p)] * p.solid.volume() / before[id(p)] for p in pieces}
 
     warnings: list[str] = []

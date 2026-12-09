@@ -56,7 +56,6 @@ def build(conn, uid, path, native):
         out['exists'] = True
     except OSError:
         out['size'], out['exists'] = None, False
-    # origine et licence
     o = _q(conn, "SELECT * FROM file_origins WHERE file_path = ? AND user_id = ?", (path, uid))
     origin = o[0] if o else {}
     lic = {'license': origin.get('license') or '', 'author': origin.get('author') or '', 'source_url': origin.get('source_url') or '',
@@ -69,11 +68,9 @@ def build(conn, uid, path, native):
         except Exception:
             pass
     out['origin'] = lic
-    # versions
     vers = _q(conn, "SELECT id, version, note, auto, created_at, size FROM model_versions WHERE path = ? ORDER BY version DESC", (path,))
     for v in vers:
         v['auto'] = bool(v['auto'])
-    # impressions rattachées (traçabilité) + meilleure combinaison
     rows = _q(conn, "SELECT t.history_id, t.model_version, t.profile_fp, h.result, h.slicer_profile_name AS profile, h.sent_at, h.printer_id, "
                     "h.spool_id, h.filament_material, h.actual_seconds FROM print_trace t JOIN print_history h ON h.id = t.history_id "
                     "WHERE t.user_id = ? AND h.user_id = ? AND t.model_path = ? ORDER BY h.sent_at DESC", (uid, uid, path))
@@ -96,7 +93,6 @@ def build(conn, uid, path, native):
     out['best'] = best
     out['prints'] = {'total': len(rows), 'success': sum(1 for r in rows if r['result'] == 'success'),
                      'failed': sum(1 for r in rows if r['result'] == 'failed'), 'recent': rows[:15]}
-    # G-code archivés des impressions de ce modèle
     ids = [r['history_id'] for r in rows]
     gc = []
     if ids:

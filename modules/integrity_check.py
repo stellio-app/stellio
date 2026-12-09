@@ -26,11 +26,10 @@ _REQUIRED = (
     'login_required',
     'request',
 )
-_OPTIONAL = ()   # fournis seulement s'ils existent dans main.py (import facultatif)
+_OPTIONAL = ()
 _OVERRIDABLE = ('hashlib', 'json', 'os', 'threading', 'time', )
 
-_MAIN = {}   # globals de main.py (vue vivante) : pour les noms définis plus tard, ex. _MAIN.get('SERVER_PORT')
-# Valeurs réelles posées par init() (None tant que le module n'est pas branché).
+_MAIN = {}
 CONVERT_SUPPORTED_FORMATS = None
 DATA_DIR = None
 FIRST_COMPLETED = None
@@ -165,7 +164,6 @@ def _run_integrity_check(paths):
     retry_paths = []
 
     def _timed_check(p):
-        # Le délai ne démarre qu'à la prise en charge réelle par un worker (pas pendant l'attente en file)
         started_at[p] = time.time()
         return check_single_file_integrity(p)
 
@@ -204,7 +202,6 @@ def _run_integrity_check(paths):
                 except Exception as e:
                     result = {'path': p, 'status': 'corrupted', 'error': str(e)[:300]}
             else:
-                # Fichier lent : on ne le déclare pas corrompu, on le retente à la fin, seul, avec un délai triplé
                 retry_paths.append(p)
                 fut.cancel()
                 _submit_next()
@@ -227,7 +224,6 @@ def _run_integrity_check(paths):
 
     executor.shutdown(wait=False)
 
-    # Seconde chance pour les fichiers lents : un seul à la fois (plus de contention CPU/disque), délai x3
     for p in retry_paths:
         if integrity_check_state.get('cancel'):
             break

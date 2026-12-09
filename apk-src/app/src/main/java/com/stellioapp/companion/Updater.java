@@ -27,14 +27,6 @@ import java.net.URL;
 import java.security.MessageDigest;
 import java.util.Locale;
 
-/**
- * Mise à jour de l'application depuis GitHub, sans passer par un store.
- * À chaque ouverture (puis au retour au premier plan si le dernier contrôle date de plus de 6 h), l'application lit
- * apk/version.json sur GitHub (écrit par la CI à chaque compilation de l'APK). Si le versionCode publié est plus récent,
- * une boîte de dialogue propose de mettre à jour : téléchargement par le gestionnaire de téléchargements d'Android,
- * vérification de la somme SHA-256, puis installation par l'installateur du système (confirmation de l'utilisateur).
- * Ne contacte que GitHub, et jamais votre serveur Stellio.
- */
 final class Updater {
     static final String INFO_URL = "https://raw.githubusercontent.com/stellio-app/stellio/main/apk/version.json";
     static final String APK_URL = "https://github.com/stellio-app/stellio/raw/main/apk/stellio.apk";
@@ -42,7 +34,6 @@ final class Updater {
     private static final String FILE_NAME = "stellio-update.apk";
     private static final String APK_MIME = "application/vnd.android.package-archive";
 
-    /** Informations publiées dans version.json. */
     static final class Info {
         int code;
         String name = "";
@@ -55,17 +46,15 @@ final class Updater {
     private long lastCheck = 0;
     private boolean checking = false;
     private boolean asking = false;
-    private Info pending;          // mise à jour acceptée, en attente de l'autorisation « sources inconnues »
+    private Info pending;
     private long downloadId = -1;
     private String wantSha = "";
     private BroadcastReceiver receiver;
 
     Updater(Activity a) { act = a; }
 
-    /** Contrôle au lancement de l'application. */
     void checkAtLaunch() { check(); }
 
-    /** Au retour au premier plan : reprend une mise à jour en attente, ou recontrôle si le dernier contrôle est ancien. */
     void onResume() {
         if (pending != null && canInstall()) {
             Info p = pending;
@@ -81,7 +70,6 @@ final class Updater {
         receiver = null;
     }
 
-    // ── Contrôle de version ──
     private void check() {
         if (checking || asking) return;
         checking = true;
@@ -132,7 +120,6 @@ final class Updater {
         catch (Exception e) { return ""; }
     }
 
-    // ── Dialogue ──
     private void ask(final Info info) {
         if (act.isFinishing() || asking) return;
         asking = true;
@@ -151,7 +138,6 @@ final class Updater {
 
     private void start(Info info) {
         if (!canInstall()) {
-            // Android demande d'autoriser Stellio à installer des applications ; on reprend au retour (onResume).
             pending = info;
             Toast.makeText(act, R.string.update_need_perm, Toast.LENGTH_LONG).show();
             try {
@@ -162,11 +148,10 @@ final class Updater {
         download(info);
     }
 
-    // ── Téléchargement + installation ──
     private void download(Info info) {
         try {
             File old = new File(act.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), FILE_NAME);
-            if (old.exists()) //noinspection ResultOfMethodCallIgnored
+            if (old.exists())
                 old.delete();
             DownloadManager dm = (DownloadManager) act.getSystemService(Context.DOWNLOAD_SERVICE);
             DownloadManager.Request r = new DownloadManager.Request(Uri.parse(info.url))

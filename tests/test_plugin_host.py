@@ -37,7 +37,7 @@ def test_les_onze_plugins_sont_livres_avec_un_manifeste_complet():
     ms = {pid: m for pid, _d, m in ph.manifests()}
     assert set(ms) == A_EXTRAIRE
     for pid, m in ms.items():
-        assert set(m['description']) >= set(LANGS), pid                         # une description dans chacune des 8 langues
+        assert set(m['description']) >= set(LANGS), pid
         for mod in m['host']['modules']:
             assert any(os.path.isfile(os.path.join(ROOT, 'bundled_plugins', pid, mod + '.py')) for _ in [0]), (pid, mod)
         assert isinstance(m['host'].get('migrate'), dict) and m['host']['migrate'], pid
@@ -47,7 +47,7 @@ def test_installation_neuve_n_active_rien(tmp_path):
     done = ph.migrate({}, _conn(users=False), str(tmp_path), ph.existing_install({}, _conn(users=False)))
     assert done == [] and ph.read_state(str(tmp_path))['enabled'] == {}
     assert ph.read_state(str(tmp_path))['migrated'] == ph.STATE_VERSION
-    assert {k for k, v in ph.features(str(tmp_path)).items() if v} == {'administration'}              # seul « Administration » est actif d'office
+    assert {k for k, v in ph.features(str(tmp_path)).items() if v} == {'administration'}
 
 
 def test_migration_active_ce_que_l_utilisateur_avait_configure(tmp_path):
@@ -57,16 +57,16 @@ def test_migration_active_ce_que_l_utilisateur_avait_configure(tmp_path):
     before = json.dumps(settings, sort_keys=True)
     done = ph.migrate(settings, conn, str(tmp_path), ph.existing_install(settings, conn))
     assert set(done) == {'mqtt', 'obico', 'digest', 'push-notify', 'webhooks', 'usb-printers', 'timelapse', 'resin',
-                         'bigprint', 'file-tools', 'plate-studio', 'sharing', 'ai-assistant', 'ai-openai', 'stellio-pro'}                       # + les outils sans réglage, conservés tels quels
-    assert json.dumps(settings, sort_keys=True) == before                                  # les réglages ne sont ni lus à la baisse ni réécrits
+                         'bigprint', 'file-tools', 'plate-studio', 'sharing', 'ai-assistant', 'ai-openai', 'stellio-pro'}
+    assert json.dumps(settings, sort_keys=True) == before
     ft = ph.features(str(tmp_path))
-    assert all(ft[k] for k in done) and not ft['ai-ollama'] and not ft['ai-anthropic'] and not ft['ai-gemini']      # seul le fournisseur d'IA réellement choisi
+    assert all(ft[k] for k in done) and not ft['ai-ollama'] and not ft['ai-anthropic'] and not ft['ai-gemini']
 
 
 def test_migration_ne_charge_pas_ce_qui_n_etait_pas_utilise(tmp_path):
     conn = _conn(printers=[('klipper', '{}')])
     done = ph.migrate({'lang': 'fr', 'mqtt_enabled': False, 'push_enabled': False}, conn, str(tmp_path), True)
-    assert set(done) == {'bigprint', 'file-tools', 'plate-studio'}                         # outils sans réglage : conservés ; le reste reste absent
+    assert set(done) == {'bigprint', 'file-tools', 'plate-studio'}
     ft = ph.features(str(tmp_path))
     assert ft['administration'] and not any(ft[k] for k in ('mqtt', 'obico', 'digest', 'push-notify', 'webhooks', 'usb-printers', 'timelapse', 'resin'))
 
@@ -75,8 +75,8 @@ def test_migration_une_seule_fois_et_choix_de_l_utilisateur_respecte(tmp_path):
     conn = _conn()
     ph.migrate({'mqtt_enabled': True, 'mqtt_host': 'b'}, conn, str(tmp_path), True)
     assert ph.is_enabled('mqtt', str(tmp_path))
-    ph.set_enabled('mqtt', False, str(tmp_path))                                           # l'utilisateur le désactive…
-    assert ph.migrate({'mqtt_enabled': True, 'mqtt_host': 'b'}, conn, str(tmp_path), True) == []      # …la migration ne repasse pas
+    ph.set_enabled('mqtt', False, str(tmp_path))
+    assert ph.migrate({'mqtt_enabled': True, 'mqtt_host': 'b'}, conn, str(tmp_path), True) == []
     assert not ph.is_enabled('mqtt', str(tmp_path))
 
 
@@ -130,8 +130,6 @@ def test_le_coeur_n_importe_plus_le_code_des_plugins():
         assert not os.path.exists(os.path.join(ROOT, 'modules', mod + '.py')), mod
 
 
-# ── démarrage réel de main.py : 1.1.6 → 1.1.7 ────────────────────────────────────────────────────
-
 _BOOT = """
 import json, os, sys
 sys.path.insert(0, %r)
@@ -166,19 +164,16 @@ def _boot(mode, data_dir):
 
 def test_demarrage_reel_installation_neuve_puis_mise_a_jour_depuis_la_116(tmp_path):
     pytest.importorskip('flask')
-    # 1) installation neuve : seul « Administration » (actif d'office) est chargé, aucune route des autres plugins
     r = _boot('fresh', tmp_path)
     assert r['loaded'] == ['administration'] and r['state']['enabled'] == {} and '/api/admin/overview' in r['rules']
     assert '/api/bigprint/config' not in r['rules'] and '/api/mqtt/status' not in r['rules'] and '/api/plugins/features' in r['rules']
-    assert not any(x in r['rules'] for x in ('/api/quotes', '/api/orders', '/api/tariff', '/api/clients', '/api/planning'))      # Stellio Pro : absent sur une installation neuve
-    # 2) l'utilisateur d'une 1.1.6 : compte, MQTT et Obico renseignés, imprimante USB ; pas de fichier d'état des plugins intégrés
+    assert not any(x in r['rules'] for x in ('/api/quotes', '/api/orders', '/api/tariff', '/api/clients', '/api/planning'))
     _boot('seed', tmp_path)
     os.remove(os.path.join(str(tmp_path), 'plugins', '.host.json'))
-    # 3) premier démarrage en 1.1.7 : tout est rechargé tout seul, réglages intacts
     r = _boot('upgrade', tmp_path)
     assert {'mqtt', 'obico', 'usb-printers', 'bigprint'} <= set(r['loaded'])
     assert '/api/mqtt/status' in r['rules'] and '/api/obico' in r['rules'] and '/api/bigprint/config' in r['rules']
-    assert 'timelapse' not in r['loaded'] and '/api/digest/settings' not in r['rules']           # ce qui n'était pas utilisé reste absent
+    assert 'timelapse' not in r['loaded'] and '/api/digest/settings' not in r['rules']
     assert r['settings']['mqtt_host'] == 'broker.local' and r['settings']['obico_url'] == 'http://obico.local' and r['settings']['mqtt_enabled'] is True
 
 
@@ -225,7 +220,7 @@ def test_fournisseurs_d_ia_a_cle_d_api_reserves_a_l_edition_serveur(tmp_path):
     cloud = {'ai-openai', 'ai-anthropic', 'ai-gemini'}
     mans = {pid: m for pid, _d, m in ph.manifests()}
     assert cloud <= set(mans) and all(mans[p].get('server_only') for p in cloud)
-    assert not mans['ai-ollama'].get('server_only')            # Ollama (local) reste dispo sous Windows
+    assert not mans['ai-ollama'].get('server_only')
     ancien = dict(ph._MAIN)
     try:
         ph._MAIN['IS_SERVER_EDITION'] = False

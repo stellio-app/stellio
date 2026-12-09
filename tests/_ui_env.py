@@ -45,7 +45,7 @@ def start(n, threshold=None):
     pw = sync_playwright().start()
     try:
         browser = pw.chromium.launch()
-    except Exception as e:      # Chromium absent
+    except Exception as e:
         pw.stop()
         srv.shutdown()
         pytest.skip(f'Chromium indisponible : {type(e).__name__}')

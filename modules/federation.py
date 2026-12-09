@@ -42,7 +42,6 @@ _lock = threading.Lock()
 _remote_cache = {}
 
 
-# ───────────────────────── Fonctions pures ─────────────────────────
 def canonical(obj):
     return json.dumps(obj, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
 
@@ -96,7 +95,6 @@ def check_public_url(url, allow_private=False, resolver=None):
     if p.username or p.password:
         raise ValueError("pas d'identifiants dans l'adresse")
     if p.scheme == 'http' and not allow_private:
-        # le HTTP en clair n'est accepté que pour un réseau local explicitement autorisé
         raise ValueError('https obligatoire')
     try:
         infos = (resolver or socket.getaddrinfo)(p.hostname, p.port or (443 if p.scheme == 'https' else 80))
@@ -129,7 +127,6 @@ def build_feed(files, shared_ids, name, instance_version, share_thumbs, base_thu
             'thumbnails': bool(share_thumbs), 'items': items}
 
 
-# ───────────────────────── Stockage ─────────────────────────
 def _store_path():
     return os.path.join(DATA_DIR, 'federation.json')
 
@@ -202,7 +199,6 @@ def fetch_remote(url, pinned=None):
             'items': safe}, pub
 
 
-# ───────────────────────── Routes ─────────────────────────
 def _admin():
     return 'user_id' in session and session.get('role') != 'viewer'
 

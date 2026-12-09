@@ -34,10 +34,9 @@ def test_suivi_liste_et_revocation(tmp_path):
     ls = a.get('/api/sessions').get_json(); assert len(ls['sessions']) == 2 and sum(1 for x in ls['sessions'] if x['current']) == 1
     other = next(x['sid'] for x in ls['sessions'] if not x['current'])
     assert a.post(f'/api/sessions/{other}/revoke').get_json()['ok']
-    # la session révoquée est coupée à la relecture suivante (on force l'échéance de contrôle)
     with b.session_transaction() as s: s['sid_chk'] = 0
     r = b.get('/api/ping'); assert r.status_code == 401 and r.get_json()['code'] == 'session_revoked'
-    assert b.get('/api/ping').status_code in (200, 401)                       # la session est vidée : plus de suivi
+    assert b.get('/api/ping').status_code in (200, 401)
     assert a.post(f'/api/sessions/{other}/revoke').status_code == 404
     assert a.post('/api/sessions/inconnue/revoke').status_code == 404
 
@@ -45,9 +44,9 @@ def test_suivi_liste_et_revocation(tmp_path):
 def test_revoquer_les_autres_et_delai(tmp_path):
     m, app, db = _env(tmp_path)
     cs = [_login(app) for _ in range(3)]
-    for i, c in enumerate(cs): c.get('/api/ping', headers={'User-Agent': f'Appareil {i}'})          # trois appareils distincts
+    for i, c in enumerate(cs): c.get('/api/ping', headers={'User-Agent': f'Appareil {i}'})
     assert cs[0].post('/api/sessions/revoke-others').get_json()['revoked'] == 2
-    with cs[1].session_transaction() as s: s['sid_chk'] = time.time()          # contrôle récent : pas de relecture avant l'échéance
+    with cs[1].session_transaction() as s: s['sid_chk'] = time.time()
     assert cs[1].get('/api/ping').status_code == 200
     with cs[1].session_transaction() as s: s['sid_chk'] = 0
     assert cs[1].get('/api/ping').status_code == 401 and cs[0].get('/api/ping').status_code == 200
@@ -59,11 +58,11 @@ def test_invites_statiques_et_non_bloquant(tmp_path):
     assert g.get('/api/ping').status_code == 200
     assert g.get('/api/sessions').status_code == 403 and g.post('/api/sessions/revoke-others').status_code == 403
     c = db(); n = c.execute("SELECT COUNT(*) FROM active_sessions WHERE kind='viewer'").fetchone()[0]; assert n == 1
-    anon = app.test_client(); assert anon.get('/api/ping').status_code == 200                                   # sans session : aucun suivi
+    anon = app.test_client(); assert anon.get('/api/ping').status_code == 200
     u = _login(app); u.get('/static/x.js')
-    c = db(); assert c.execute("SELECT COUNT(*) FROM active_sessions WHERE kind='user'").fetchone()[0] == 0     # hors /api/ : pas de suivi
+    c = db(); assert c.execute("SELECT COUNT(*) FROM active_sessions WHERE kind='user'").fetchone()[0] == 0
     m.get_db = lambda: (_ for _ in ()).throw(RuntimeError('base cassée'))
-    assert u.get('/api/ping').status_code == 200                                                                # une panne de suivi ne bloque jamais
+    assert u.get('/api/ping').status_code == 200
 
 
 def test_requetes_simultanees_d_un_meme_navigateur_partagent_une_session(tmp_path):
@@ -77,15 +76,15 @@ def test_requetes_simultanees_d_un_meme_navigateur_partagent_une_session(tmp_pat
         except Exception as e: errs.append(e)
     ts = [threading.Thread(target=go) for _ in range(30)]; [t.start() for t in ts]; [t.join() for t in ts]
     assert not errs and len(set(sids)) == 1 and db().execute("SELECT COUNT(*) FROM active_sessions").fetchone()[0] == 1
-    c = db(); other = m.register(c, 1, 'user', None, '10.0.0.2', 'Firefox', time.time()); c.close()           # autre adresse : autre appareil
+    c = db(); other = m.register(c, 1, 'user', None, '10.0.0.2', 'Firefox', time.time()); c.close()
     assert other != sids[0]
-    c = db(); late = m.register(c, 1, 'user', None, '10.0.0.1', 'Firefox', time.time() + m.MERGE_WINDOW + 5); c.close()   # plus tard : nouvelle session
+    c = db(); late = m.register(c, 1, 'user', None, '10.0.0.1', 'Firefox', time.time() + m.MERGE_WINDOW + 5); c.close()
     assert late != sids[0]
     c = db(); guest = m.register(c, 1, 'viewer', 7, '10.0.0.1', 'Firefox', time.time()); c.close(); assert guest != sids[0]
 
 
 def test_navigateur_qui_charge_une_page_n_enregistre_qu_une_session(tmp_path):
     m, app, db = _env(tmp_path)
-    cs = [_login(app) for _ in range(8)]                                  # 8 « requêtes parallèles » sans cookie de session suivie
+    cs = [_login(app) for _ in range(8)]
     for c in cs: c.get('/api/ping', headers={'User-Agent': 'Chrome'})
     assert db().execute("SELECT COUNT(*) FROM active_sessions").fetchone()[0] == 1

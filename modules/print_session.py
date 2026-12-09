@@ -22,14 +22,12 @@ import uuid
 
 import requests
 
-# Services fournis par main.py (obligatoires) — voir init().
 _REQUIRED = (
     'app', 'jsonify', 'request', 'session', 'login_required', 'get_db', 'app_logger', 'parse_printer_config',
     'load_settings', 'encrypt_password', 'decrypt_password', '_ws_alert', '_server_t', '_visual_call_lock',
     '_visual_ollama_opts', '_visual_local_check', '_timelapse_grab_frame', '_printer_status_cached',
     '_low_memory', '_call_ai', 'AIDisabledError', 'PRINT_PHOTOS_DIR', 'Image',
 )
-# Valeurs réelles posées par init() (None tant que le module n'est pas branché).
 app = None
 jsonify = None
 request = None
@@ -54,27 +52,19 @@ AIDisabledError = None
 PRINT_PHOTOS_DIR = None
 Image = None
 
-# Modules standard que les tests peuvent remplacer (faux threads, faux temps…).
 _OVERRIDABLE = ('requests', 'threading', 'time', 'io', 'base64', 'uuid', 're', 'json', 'datetime', 'os')
 
-# ══════════════════════════════════════════════════════════════════════════════════════════════
-# Consommation électrique réelle (prise connectée), photo de fin d'impression, surveillance IA
-# Un seul « suivi de session d'impression » (_V104_SESS) alimente les trois fonctions :
-#   · prise connectée (Shelly, Tasmota, Home Assistant) → watts en direct, énergie (Wh) et coût réel par impression ;
-#   · photo de fin d'impression → galerie existante (table print_photos) ;
-#   · surveillance IA (Ollama de vision, local uniquement) → alerte « échec d'impression possible ».
-# ══════════════════════════════════════════════════════════════════════════════════════════════
 _V104_TABLES_READY = False
 _V104_LOCK = threading.Lock()
 METER_KINDS = ('shelly', 'tasmota', 'homeassistant')
-METER_POLL_PRINTING_S = 10        # lecture de la prise pendant une impression
-METER_POLL_IDLE_S = 30            # lecture de la prise hors impression (affichage des watts en direct)
-V104_MIN_SESSION_S = 120          # en dessous : annulation / test, rien n'est enregistré
-V104_UNKNOWN_GRACE_S = 300        # imprimante injoignable : on garde la session ouverte ce temps-là
-AI_WATCH_DEFAULT_MIN = 5          # intervalle de la surveillance IA (réglage ai_watch_interval_min)
-_V104_SESS = {}                   # printer_id -> session d'impression en cours
-_METER_LIVE = {}                  # printer_id -> dernière lecture de la prise
-_METER_FAIL = {}                  # printer_id -> (échecs consécutifs, prochain essai)
+METER_POLL_PRINTING_S = 10
+METER_POLL_IDLE_S = 30
+V104_MIN_SESSION_S = 120
+V104_UNKNOWN_GRACE_S = 300
+AI_WATCH_DEFAULT_MIN = 5
+_V104_SESS = {}
+_METER_LIVE = {}
+_METER_FAIL = {}
 
 
 def _ensure_v104_tables():
@@ -115,7 +105,6 @@ def _ensure_v104_tables():
         _V104_TABLES_READY = True
 
 
-# ── Configuration d'imprimante (prise, photo de fin, surveillance IA) ───────────────────────
 def _meter_clean_host(host):
     """Adresse de la prise (IP, nom ou URL http/https) nettoyée ; '' si invalide."""
     h = str(host or '').strip().rstrip('/')
@@ -127,7 +116,7 @@ def _meter_clean_host(host):
         scheme, h = m.group(1).lower(), m.group(2)
     if not re.fullmatch(r'[A-Za-z0-9.\-_:\[\]]+(/[A-Za-z0-9.\-_/]*)?', h):
         return ''
-    if h.startswith('169.254.'):          # adresses « link-local » (métadonnées cloud) : jamais
+    if h.startswith('169.254.'):
         return ''
     return scheme + h
 
@@ -141,7 +130,7 @@ def _v104_clean_config(incoming, old=None):
         out['end_photo'] = True
     if inc.get('ai_watch'):
         out['ai_watch'] = True
-    ds = str(inc.get('default_slicer') or '').strip()      # slicer par défaut de cette imprimante
+    ds = str(inc.get('default_slicer') or '').strip()
     if ds and ds != 'system_default' and re.fullmatch(r'[A-Za-z0-9 ._-]{1,60}', ds):
         out['default_slicer'] = ds
     m = inc.get('meter')
@@ -170,7 +159,7 @@ def _v104_clean_config(incoming, old=None):
 
 def _v104_apply_config(raw_config, incoming, old=None):
     """Remplace dans raw_config les clés v1.0.4 par leur version nettoyée (le jeton n'est jamais stocké en clair)."""
-    clean = _v104_clean_config(incoming, old)   # calculé AVANT l'effacement : pour Klipper/OctoPrint/PrusaLink, raw_config EST le dict reçu
+    clean = _v104_clean_config(incoming, old)
     for k in ('end_photo', 'ai_watch', 'meter', 'default_slicer'):
         raw_config.pop(k, None)
     raw_config.update(clean)
@@ -187,7 +176,6 @@ def _v104_public_config(cfg):
     return cfg
 
 
-# ── Lecture des prises connectées ───────────────────────────────────────────────────────────
 def _meter_token(meter):
     enc = (meter or {}).get('token_enc')
     return (decrypt_password(enc) or '') if enc else ''
@@ -199,7 +187,6 @@ def _meter_read(meter, timeout=4):
     base = meter.get('host') or ''
     ch = int(meter.get('channel') or 0)
     if kind == 'shelly':
-        # Gen2 / Gen3 / Plus : RPC
         for path in (f"/rpc/Switch.GetStatus?id={ch}", f"/rpc/PM1.GetStatus?id={ch}", f"/rpc/EM1.GetStatus?id={ch}"):
             r = requests.get(base + path, timeout=timeout)
             if r.status_code == 200:
@@ -210,7 +197,6 @@ def _meter_read(meter, timeout=4):
                     return {'power_w': float(p), 'energy_wh': float(en) if en is not None else None}
             elif r.status_code in (401, 403):
                 raise PermissionError('auth')
-        # Gen1 (Plug S, 1PM…) : /status, total en watt-minutes
         r = requests.get(base + '/status', timeout=timeout)
         r.raise_for_status()
         meters = r.json().get('meters') or []
@@ -288,7 +274,6 @@ def _v104_poll_meter(pid, meter, now, force=False):
     return live
 
 
-# ── Rapprochement avec l'historique d'impression ────────────────────────────────────────────
 def _v104_stem(name):
     s = os.path.basename(str(name or '').replace('\\', '/')).lower()
     for _ in range(3):
@@ -315,7 +300,6 @@ def _v104_find_history(conn, user_id, printer_id, file_name):
     return None
 
 
-# ── Enregistrement de l'énergie d'une impression ────────────────────────────────────────────
 def _v104_record_energy(sess, energy_wh, by, duration_s):
     _ensure_v104_tables()
     settings = load_settings() or {}
@@ -325,7 +309,7 @@ def _v104_record_energy(sess, energy_wh, by, duration_s):
         price = 0.0
     kwh = energy_wh / 1000.0
     cost = round(kwh * price, 4) if price > 0 else None
-    try:   # tarif heures creuses / pleines -> coût réel selon l'heure de l'impression
+    try:
         from modules import energy_tariff as _et
         _cfg = _et.get_config(settings)
         if _cfg['enabled'] and kwh > 0:
@@ -380,7 +364,6 @@ def _measured_avg_power_w(printer_id, days=90):
         return None
 
 
-# ── Photo de fin d'impression ───────────────────────────────────────────────────────────────
 def _v104_jpeg_b64(jpg, max_side=640):
     """Image JPEG réduite (pour le modèle de vision) en base64."""
     img = Image.open(io.BytesIO(jpg)).convert('RGB')
@@ -411,7 +394,6 @@ def _v104_save_photo(user_id, printer_id, file_name, jpg, result, note):
         conn.close()
 
 
-# ── Surveillance IA des échecs ──────────────────────────────────────────────────────────────
 _V104_AI_SYSTEM = "You are a careful 3D printing monitor. You only answer with one line of JSON."
 _V104_AI_PROMPT = (
     "This image comes from the camera of an FDM 3D printer that is currently printing (about {progress}% done). "
@@ -450,7 +432,7 @@ def _v104_ai_check(printer, sess, status, now):
     """Une analyse de l'image de la caméra. Alerte après DEUX « failed » consécutifs (2e vérification 60 s plus tard)."""
     interval = _v104_ai_interval_s()
     sess['ai_next'] = now + interval
-    if _visual_local_check():             # IA coupée ou fournisseur en ligne : les images ne quittent jamais la machine
+    if _visual_local_check():
         sess['ai_next'] = now + 3600
         return
     if _low_memory():
@@ -510,7 +492,6 @@ def _v104_ai_check(printer, sess, status, now):
         sess['ai_fail'] = 0
 
 
-# ── Suivi de session d'impression ───────────────────────────────────────────────────────────
 def _v104_new_session(printer, status, now):
     return {'printer_id': printer['id'], 'user_id': printer.get('user_id'), 'name': printer.get('name') or '',
             'file': str(status.get('file') or ''), 'start': now, 'last_ts': now, 'last_w': None, 'wh': 0.0, 'peak': 0.0,
@@ -535,9 +516,9 @@ def _v104_sample(pid, meter, sess, now):
         sess['samples'] += 1
 
 
-V104_PHOTO_NEAR_END_PCT = 95.0     # à partir de là, on interroge l'imprimante plus souvent
-V104_PHOTO_DONE_PCT = 99.5         # photo prise à ce moment : l'impression arrive à 100 %
-V104_PHOTO_RETAKE_S = 20           # tant que l'impression reste à 100 %, la photo est renouvelée (on garde la plus récente)
+V104_PHOTO_NEAR_END_PCT = 95.0
+V104_PHOTO_DONE_PCT = 99.5
+V104_PHOTO_RETAKE_S = 20
 
 
 def _v104_progress(status):
@@ -579,7 +560,7 @@ def _v104_finish(printer, sess, end_phase, end_ts):
     dur = max(0.0, end_ts - sess['start'])
     if dur < V104_MIN_SESSION_S:
         return
-    failed = end_phase == 'error'     # une alerte IA ne suffit pas : l'utilisateur choisit Raté/Réussi dans la galerie
+    failed = end_phase == 'error'
     try:
         meter = cfg.get('meter') if isinstance(cfg.get('meter'), dict) and cfg['meter'].get('kind') in METER_KINDS else None
         if meter:
@@ -596,9 +577,9 @@ def _v104_finish(printer, sess, end_phase, end_ts):
         app_logger.warning(f"[Énergie] enregistrement impossible : {e}")
     try:
         if cfg.get('end_photo'):
-            jpg = sess.get('photo_jpg')                       # photo prise à 100 % (ou dès l'arrêt) : la pièce est encore sur le plateau
+            jpg = sess.get('photo_jpg')
             if not jpg:
-                for _ in range(16):                           # une capture est peut-être en cours
+                for _ in range(16):
                     if not sess.get('photo_busy'):
                         break
                     time.sleep(0.5)
@@ -643,12 +624,12 @@ def _v104_step(printer, status, now):
             sess['rest_since'] = sess['rest_since'] or now
             sess['near_end'] = False
             if want_photo and not sess['photo_jpg'] and not sess['rest_try']:
-                sess['rest_try'] = True                       # imprimante sans progression fiable : photo dès l'arrêt, sans attendre 15 s
+                sess['rest_try'] = True
                 _v104_early_photo(printer, sess)
 
         done = False
         if not active and not unknown and phase != 'error' and now - (sess['rest_since'] or now) >= 15:
-            done = True                                      # au repos depuis 15 s (anti-parasite) : impression terminée
+            done = True
         elif phase == 'error' and now - (sess['error_since'] or now) >= 20:
             done = True
         elif unknown and now - (sess['unknown_since'] or now) >= V104_UNKNOWN_GRACE_S:
@@ -672,7 +653,7 @@ def _v104_step(printer, status, now):
                 _v104_ai_check(printer, sess, status, now)
             else:
                 sess['ai_next'] = now + 60
-    elif meter:                                               # hors impression : watts en direct (carte de l'imprimante)
+    elif meter:
         last = _METER_LIVE.get(pid)
         if not last or now - last['ts'] >= METER_POLL_IDLE_S:
             _v104_poll_meter(pid, meter, now)
@@ -698,7 +679,7 @@ def _v104_tick():
         near_end = bool((_V104_SESS.get(pid) or {}).get('near_end'))
         status = _printer_status_cached(printer, ttl=1.0 if near_end else 3.0)
         _v104_step(printer, status, now)
-    for pid in list(_V104_SESS.keys()):                      # imprimante supprimée pendant une impression
+    for pid in list(_V104_SESS.keys()):
         if pid not in seen:
             _V104_SESS.pop(pid, None)
 
@@ -722,7 +703,6 @@ def _start_v104_worker():
     threading.Thread(target=_v104_loop, daemon=True, name='stellio-print-sessions').start()
 
 
-# ── Routes : prise connectée, énergie ───────────────────────────────────────────────────────
 def _v104_user_printer(pid):
     conn = get_db()
     try:

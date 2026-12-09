@@ -12,7 +12,7 @@ event, data = payload.get("event", ""), payload.get("data", {}) or {}
 config = json.loads(os.environ.get("STELLIO_PLUGIN_CONFIG") or "{}")
 
 sep = str(config.get("separator") or ";")[:1]
-rate = float(config.get("hourly_rate") or 0)          # coût machine par heure (0 = non calculé)
+rate = float(config.get("hourly_rate") or 0)
 currency = str(config.get("currency") or "EUR")[:3]
 
 printer = data.get("printer") or {}

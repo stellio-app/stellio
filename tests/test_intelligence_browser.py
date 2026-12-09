@@ -45,8 +45,8 @@ def test_carte_intelligence_affiche_reco_causes_et_filtre(page):
     assert 'Standard 215' in txt and '6/6' in txt and 'confiance élevée' in txt and 'Température buse' in txt and '195' in txt
     assert 'Décollement' not in txt and 'Mauvaise adhérence plateau' in txt and 'Motif noté sur 3 échec(s) sur 4' in txt and 'plus basse sur les échecs (195 °C contre 215 °C' in txt
     assert 'Profil Froid 195 : 75 % d\'échec contre 30 %' in txt and 'preuves' in txt
-    assert 'cette matière' in txt                                                  # périmètre élargi annoncé
-    assert page.locator('#v13-intel b', has_text='x').count() == 0                  # le nom d'un profil n'est jamais interprété comme du HTML
+    assert 'cette matière' in txt
+    assert page.locator('#v13-intel b', has_text='x').count() == 0
     assert '<b>x</b>' in page.inner_text('#v13-intel')
     page.select_option('#v13-i-mat', 'PETG')
     page.wait_for_function("window.__calls.some(u => u.includes('/api/intelligence/recommend') && u.includes('material=PETG'))")

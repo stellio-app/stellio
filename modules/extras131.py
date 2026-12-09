@@ -24,7 +24,6 @@ BASE_DIR = None
 app = get_db = login_required = _is_path_within_sources = DATA_DIR = app_logger = None
 
 
-# ── réglages d'intégration (table propre à ce module) ──
 def _ensure_tables(conn):
     conn.execute("""CREATE TABLE IF NOT EXISTS integration_settings (user_id INTEGER NOT NULL, key TEXT NOT NULL, value TEXT DEFAULT '',
         PRIMARY KEY (user_id, key))""")
@@ -43,7 +42,6 @@ def _put(conn, uid, key, value):
                  (uid, key, str(value)))
 
 
-# ═══ Étiquettes QR ═══
 LABEL_SIZES = {'50x30': (50, 30), '40x30': (40, 30), '62x29': (62, 29), '70x40': (70, 40), '100x50': (100, 50)}
 
 
@@ -100,7 +98,7 @@ def _label_items(kind, ids, base):
                     args += ids
                 rows = conn.execute(q + " ORDER BY id LIMIT 500", args).fetchall()
             except Exception:
-                rows = []                                          # module Stellio Pro absent : aucune pièce
+                rows = []
             return [{'id': r['id'], 'qr': f"{base}/#part-{r['id']}", 'color': None,
                      'lines': [r['name'], ' '.join(x for x in (r['sku'] or '', r['material'] or '') if x) or f"#{r['id']}"]} for r in rows]
         q = "SELECT id, name, material, color_hex, remaining_g, capacity_g FROM manual_filament_spools WHERE user_id = ?"
@@ -160,7 +158,7 @@ def api_labels_parts():
                 args += ids
             rows = conn.execute(q + " ORDER BY id LIMIT 500", args).fetchall()
         except Exception:
-            rows = []                                          # module Stellio Pro absent : aucune pièce
+            rows = []
     finally:
         conn.close()
     base = _base_url()
@@ -169,7 +167,6 @@ def api_labels_parts():
     return Response(_label_page('Étiquettes pièces', items, request.args.get('size', '50x30')), mimetype='text/html')
 
 
-# ═══ Commandes en ligne ═══
 def _http_get(url, **kw):
     import requests
     return requests.get(url, timeout=20, **kw)
@@ -244,7 +241,7 @@ def api_shop_config_set():
         _put(conn, uid, 'shop.kind', kind)
         _put(conn, uid, 'shop.url', url)
         _put(conn, uid, 'shop.key', str(d.get('key') or '').strip()[:200])
-        if d.get('secret'):                                       # vide = on garde l'ancien secret
+        if d.get('secret'):
             _put(conn, uid, 'shop.secret', str(d['secret']).strip()[:300])
         conn.commit()
         return jsonify({'success': True})
@@ -289,7 +286,6 @@ def api_shop_sync():
         conn.close()
 
 
-# ═══ Slicer sans interface ═══
 _CANDIDATES = ('orca-slicer', 'OrcaSlicer', 'prusa-slicer', 'prusa-slicer-console', 'superslicer')
 _jobs = {}
 _jobs_lock = threading.Lock()
@@ -516,7 +512,6 @@ def api_slicer_job_gcode(jid):
     return send_file(os.path.join(j['dir'], j['outputs'][0]), as_attachment=True, download_name=j['outputs'][0])
 
 
-# ═══ boîte de réception des liens (extension navigateur) ═══
 def api_imports_list():
     conn = get_db()
     try:
@@ -551,7 +546,6 @@ def api_imports_dismiss(iid):
         conn.close()
 
 
-# ═══ installation de l'extension navigateur depuis la fenêtre Télécharger (1.3.2) ═══
 EXT_TOKEN_NAME = 'Extension navigateur (auto)'
 _EXT_URLS = {'chrome': 'chrome://extensions', 'edge': 'edge://extensions', 'firefox': 'about:debugging#/runtime/this-firefox'}
 
@@ -589,18 +583,44 @@ def _ext_store_links():
     return out
 
 
+def _ext_find_exe_windows(browser):
+    """Chemin de l'exécutable du navigateur sous Windows : base de registre (App Paths), puis dossiers usuels."""
+    name = {'chrome': 'chrome.exe', 'edge': 'msedge.exe', 'firefox': 'firefox.exe'}[browser]
+    try:
+        import winreg
+        for hive in (winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER):
+            for view in (0, getattr(winreg, 'KEY_WOW64_64KEY', 0), getattr(winreg, 'KEY_WOW64_32KEY', 0)):
+                try:
+                    with winreg.OpenKey(hive, r'SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\\' + name, 0, winreg.KEY_READ | view) as k:
+                        p = os.path.expandvars(str(winreg.QueryValue(k, None) or '').strip().strip('"'))
+                        if p and os.path.isfile(p):
+                            return p
+                except OSError:
+                    continue
+    except Exception:
+        pass
+    rel = {'chrome': r'Google\Chrome\Application\chrome.exe', 'edge': r'Microsoft\Edge\Application\msedge.exe', 'firefox': r'Mozilla Firefox\firefox.exe'}[browser]
+    for var in ('ProgramFiles', 'ProgramFiles(x86)', 'LocalAppData'):
+        base = os.environ.get(var)
+        if base and os.path.isfile(os.path.join(base, rel)):
+            return os.path.join(base, rel)
+    return shutil.which(name) or ''
+
+
 def _ext_open_browser(browser, url):
     """Ouvre la page des extensions du navigateur choisi (au mieux : renvoie False si impossible)."""
     try:
         if os.name == 'nt':
-            exe = {'chrome': 'chrome', 'edge': 'msedge', 'firefox': 'firefox'}[browser]
-            subprocess.Popen(['cmd', '/c', 'start', '', exe, url], creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+            exe = _ext_find_exe_windows(browser)
+            if not exe:
+                return False
+            subprocess.Popen([exe, url], creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         elif os.uname().sysname == 'Darwin':
             app_name = {'chrome': 'Google Chrome', 'edge': 'Microsoft Edge', 'firefox': 'Firefox'}[browser]
             subprocess.Popen(['open', '-a', app_name, url])
         else:
-            exe = {'chrome': 'google-chrome', 'edge': 'microsoft-edge', 'firefox': 'firefox'}[browser]
-            if not shutil.which(exe):
+            exe = next((e for e in {'chrome': ('google-chrome', 'google-chrome-stable', 'chromium'), 'edge': ('microsoft-edge', 'microsoft-edge-stable'), 'firefox': ('firefox', 'firefox-esr')}[browser] if shutil.which(e)), '')
+            if not exe:
                 return False
             subprocess.Popen([exe, url])
         return True
@@ -727,18 +747,17 @@ def api_extension_setup():
     try:
         _ext_creds_save(session['user_id'], tok, base_url, browser)
     except OSError:
-        pass   # le parcours d'installation continue ; seul le réaffichage dans les Réglages sera indisponible
+        pass
     local = (request.remote_addr or '') in ('127.0.0.1', '::1')
     store_url = _ext_store_links().get(browser)
     if store_url and not data.get('manual'):
-        # extension publiée : on ouvre sa fiche dans le navigateur choisi ; l'adresse et le jeton sont à coller dans ses Réglages
         opened = bool(local and data.get('open', True) and _ext_open_browser(browser, store_url))
         return jsonify({'success': True, 'store': True, 'store_url': store_url, 'browser': browser, 'local': local, 'opened_browser': opened,
                         'base_url': base_url, 'token': tok['token'], 'token_prefix': tok['prefix']})
     dst = _ext_target_dir()
     try:
         shutil.copytree(src, dst, dirs_exist_ok=True, ignore=shutil.ignore_patterns('preset.json', 'store-links.json', '__pycache__', '*.pyc'))
-        if browser == 'firefox':   # Firefox accepte de placer l'icône directement dans la barre ; Chrome/Edge l'ignorent (épinglage à faire soi-même)
+        if browser == 'firefox':
             mp = os.path.join(dst, 'manifest.json')
             mf = json.load(open(mp, encoding='utf-8'))
             mf.setdefault('action', {})['default_area'] = 'navbar'

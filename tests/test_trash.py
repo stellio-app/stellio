@@ -26,7 +26,6 @@ def env(tmp_path):
         'app_logger': logging.getLogger('t'), 'load_settings': lambda: {},
         'TRASH_DIR': str(tmp_path / 'trash'), '_trash_registry': {}, '_trash_registry_lock': __import__('threading').Lock(), '_ensure_quote_columns': lambda: None, 'PROJECT_GCODES_DIR': str(tmp_path / 'gc'),
     })
-    # TRASH_ITEMS_DIR est calculé à partir de TRASH_DIR à l'import réel : on le fixe ici
     ns['TRASH_ITEMS_DIR'] = str(tmp_path / 'trash' / 'items')
     return ns, get_db, tmp_path
 
@@ -60,7 +59,7 @@ def test_restore_when_id_already_reused(env):
     item = conn.execute("SELECT * FROM trash_items WHERE id=?", (tid,)).fetchone()
     ok, _ = ns['_trash_restore_row'](conn, item); conn.commit()
     assert ok
-    assert sorted(r['name'] for r in conn.execute("SELECT name FROM clients")) == ['A', 'B']   # rien n'est écrasé
+    assert sorted(r['name'] for r in conn.execute("SELECT name FROM clients")) == ['A', 'B']
 
 
 def test_client_restore_relinks_quotes(env):

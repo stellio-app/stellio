@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Michael Christopher Stone
 """Debossed piece IDs on cut faces, rendered with a built-in stroke font.
 
 Labels go on a contact face so they are hidden once the model is assembled.
@@ -22,7 +20,6 @@ from shapely.ops import unary_union
 from .connectors import DowelSpec, from_plane_frame
 from .split import Joint, Piece, region_parts
 
-# Glyphs on a 4 x 6 grid; each glyph is a list of polylines.
 _O = [(1, 0), (0, 1), (0, 5), (1, 6), (3, 6), (4, 5), (4, 1), (3, 0), (1, 0)]
 _P = [(0, 0), (0, 6), (3, 6), (4, 5), (4, 4), (3, 3), (0, 3)]
 GLYPHS: dict[str, list[list[tuple[int, int]]]] = {
@@ -66,7 +63,7 @@ GLYPHS: dict[str, list[list[tuple[int, int]]]] = {
 }
 
 LABEL_DEPTH = 0.8
-MIN_STROKE = 0.9  # mm; two 0.45 mm extrusion lines
+MIN_STROKE = 0.9
 
 
 def text_outline(text: str, height: float) -> Polygon:
@@ -108,7 +105,7 @@ def _find_spot(free, w: float, h: float):
     depth = shapely.distance(shapely.points(cand), boundary)
     order = np.argsort(-depth)
     cand, depth = cand[order], depth[order]
-    keep = depth >= min(w, h) / 2 - 1e-6  # a box can't fit anywhere shallower
+    keep = depth >= min(w, h) / 2 - 1e-6
     cand = cand[keep][:400]
     shapely.prepare(free)
     base = box(-w / 2, -h / 2, w / 2, h / 2)
@@ -117,7 +114,7 @@ def _find_spot(free, w: float, h: float):
         near = boundary.interpolate(boundary.project(pt))
         ahead = boundary.interpolate(boundary.project(pt) + 1.0)
         tangent = math.degrees(math.atan2(ahead.y - near.y, ahead.x - near.x))
-        tangent = (tangent + 90) % 180 - 90  # keep text roughly upright
+        tangent = (tangent + 90) % 180 - 90
         for angle in (0.0, tangent):
             fp = shp_translate(shp_rotate(base, angle, origin=(0, 0)), cx, cy)
             if free.contains(fp):
@@ -145,7 +142,7 @@ def label_cutters(
 
     faces: dict[str, list[tuple[Joint, int]]] = {p.id: [] for p in pieces}
     for j in joints:
-        faces[j.neg].append((j, +1))  # outward normal +axis
+        faces[j.neg].append((j, +1))
         faces[j.pos].append((j, -1))
 
     for piece in pieces:
@@ -170,14 +167,13 @@ def label_cutters(
                 if spot is not None:
                     text = shp_translate(text, -(tx0 + tx1) / 2, -(ty0 + ty1) / 2)
                     if sign < 0:
-                        # Viewed from -w, mirror so it reads correctly.
                         text = shp_scale(text, xfact=-1, yfact=1, origin=(0, 0))
                     text = shp_rotate(text, spot[2], origin=(0, 0))
                     text = shp_translate(text, spot[0], spot[1])
                     cs = _to_cross_section(text)
                     eps = 0.05
                     solid = cs.extrude(LABEL_DEPTH + eps)
-                    if sign > 0:  # material lies below the plane
+                    if sign > 0:
                         solid = solid.translate([0, 0, j.coord - LABEL_DEPTH])
                     else:
                         solid = solid.translate([0, 0, j.coord - eps])

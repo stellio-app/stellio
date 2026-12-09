@@ -26,7 +26,6 @@ app_logger = None
 
 USB_TYPE = 'usb_serial'
 
-# (VID, PID) -> libellé. PID None = tout le fabricant. Ponts USB-série et cartes courantes des imprimantes 3D.
 KNOWN = {
     (0x2C99, None): 'Prusa',
     (0x1A86, 0x7523): 'Creality / carte CH340',
@@ -45,7 +44,6 @@ KNOWN = {
     (0x239A, None): 'Carte Adafruit',
     (0x16C0, None): 'Carte Teensy',
 }
-# Ports qui ne sont jamais une imprimante : liaisons Bluetooth, modems, consoles
 _IGNORE_WORDS = ('bluetooth', 'modem', 'irda', 'debug-console', 'wlan')
 _IGNORE_PREFIX = ('/dev/ttys', '/dev/tty.bluetooth', '/dev/cu.bluetooth', '/dev/cu.debug', '/dev/cu.wlan')
 
@@ -68,7 +66,7 @@ def classify(port):
     vid, pid = port.get('vid'), port.get('pid')
     label = _known_label(vid, pid)
     if not label and vid is None:
-        return None        # port sans identifiant USB (série interne, ttyS0…) : pas un appareil branché en USB
+        return None
     model = label or (str(port.get('manufacturer') or '').strip() or str(port.get('description') or '').strip())
     shown = (str(port.get('description') or '').strip() or label or 'Carte série')
     return {'type': USB_TYPE, 'ip': dev, 'name': f"USB — {label or shown} ({dev})", 'model': model,

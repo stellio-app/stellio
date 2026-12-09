@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Michael Christopher Stone
 """Markdown project report: pieces, settings, filament, dowels, assembly map."""
 
 from __future__ import annotations

@@ -1,4 +1,3 @@
-/* Stellio — 1.1.6 : journal des connexions (Paramètres › Sécurité du compte). Réservé au propriétaire. */
 (function () {
 'use strict';
 const tr = (k, fb) => { const s = (typeof I18N !== 'undefined' && I18N.t) ? I18N.t('authlog.' + k) : ''; return (s && s !== 'authlog.' + k) ? s : fb; };

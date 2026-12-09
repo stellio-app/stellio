@@ -44,17 +44,17 @@ def test_archive_depuis_l_entree_telechargement_identique(tmp_path):
 
 def test_envoi_de_fichier_validations_et_plafond(tmp_path, monkeypatch):
     m, cl, data = _env(tmp_path)
-    assert cl.post('/api/print-history/2/gcode').status_code == 400                                   # entrée STL : rien à archiver
-    assert cl.post('/api/print-history/9/gcode').status_code == 404 and cl.post('/api/print-history/3/gcode').status_code == 404   # inconnue / autre compte
+    assert cl.post('/api/print-history/2/gcode').status_code == 400
+    assert cl.post('/api/print-history/9/gcode').status_code == 404 and cl.post('/api/print-history/3/gcode').status_code == 404
     bad = cl.post('/api/print-history/2/gcode', data={'file': (io.BytesIO(b'x'), 'virus.exe')}, content_type='multipart/form-data')
     assert bad.status_code == 400
     ok = cl.post('/api/print-history/2/gcode', data={'file': (io.BytesIO(b'M104 S200\n'), '../../etc/x.gcode')}, content_type='multipart/form-data')
-    assert ok.status_code == 201 and ok.get_json()['name'] == 'x.gcode'                               # nom nettoyé, pas de traversée
+    assert ok.status_code == 201 and ok.get_json()['name'] == 'x.gcode'
     monkeypatch.setattr(m, 'MAX_RAW', 100)
     big = io.BytesIO(b'a' * 500)
     with pytest.raises(ValueError):
         m.compress(big, str(tmp_path / 'z.gz'), limit=100)
-    assert not (tmp_path / 'z.gz').exists()                                                           # fichier partiel supprimé
+    assert not (tmp_path / 'z.gz').exists()
 
 
 def test_invite_et_demo_refuses(tmp_path):
@@ -92,8 +92,8 @@ def test_estimation_depuis_le_gcode_joint_isolee_par_compte(tmp_path):
     m.get_db = get_db
     c = get_db()
     c.execute("CREATE TABLE project_gcodes (id INTEGER PRIMARY KEY, project_id INT, user_id INT, name TEXT, meta TEXT, file_path TEXT, created_at TEXT DEFAULT '')")
-    c.execute("INSERT INTO project_gcodes (user_id, name, meta, file_path, created_at) VALUES (1, 'sans.gcode', '{\"time\": \"1h 00m\"}', '/m/a.stl', '1')")        # pas de poids : ignoré
-    c.execute("INSERT INTO project_gcodes (user_id, name, meta, file_path, created_at) VALUES (1, 'ancien.gcode', '{\"weight\": \"10.5\", \"time\": \"2h 30m\"}', '/m/a.stl', '2')")   # ancien format : texte seulement
+    c.execute("INSERT INTO project_gcodes (user_id, name, meta, file_path, created_at) VALUES (1, 'sans.gcode', '{\"time\": \"1h 00m\"}', '/m/a.stl', '1')")
+    c.execute("INSERT INTO project_gcodes (user_id, name, meta, file_path, created_at) VALUES (1, 'ancien.gcode', '{\"weight\": \"10.5\", \"time\": \"2h 30m\"}', '/m/a.stl', '2')")
     c.execute("INSERT INTO project_gcodes (user_id, name, meta, file_path, created_at) VALUES (2, 'autre.gcode', '{\"weight_g\": 99, \"time_s\": 99}', '/m/a.stl', '3')")
     c.commit(); c.close()
     e = m.gcode_estimate_for('/m/a.stl', 1)
@@ -105,6 +105,6 @@ def test_estimation_du_cout_utilise_le_gcode_joint_avant_le_slicer():
     main = open(os.path.join(ROOT, 'main.py'), encoding='utf-8').read()
     for route in ("def api_request_slice_estimate", "def api_get_slice_estimate"):
         corps = main[main.index(route):main.index(route) + 1500]
-        assert '_attached_gcode_estimate(' in corps and corps.index('_attached_gcode_estimate(') < corps.index('slice_estimate_lock')   # avant le cache et la file du slicer
+        assert '_attached_gcode_estimate(' in corps and corps.index('_attached_gcode_estimate(') < corps.index('slice_estimate_lock')
     js = open(os.path.join(ROOT, 'interface', 'script.js'), encoding='utf-8').read()
     assert '/api/files/gcode-estimate' in js and "st.gcode && st.scale === 100" in js

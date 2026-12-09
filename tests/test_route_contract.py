@@ -9,7 +9,6 @@ def test_aucune_route_ne_disparait():
 
 def test_pas_de_doublon_methode_chemin():
     import ast, collections
-    # même METHODE+chemin déclaré deux fois = la 2e écrase la 1re au démarrage (Flask refuse l'endpoint ou masque le code)
     seen = collections.Counter()
     for path in rc._files():
         for node in ast.walk(ast.parse(open(path, encoding='utf-8').read())):

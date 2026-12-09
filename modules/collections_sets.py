@@ -124,7 +124,6 @@ def api_collections_save():
     conn = get_db()
     try:
         _ensure(conn)
-        # SQLite ne compare sans casse que l'ASCII : on compare en Python (« Échecs » = « échecs »)
         dup = next((x for x in conn.execute("SELECT id, name FROM collections WHERE user_id = ?", (session['user_id'],)).fetchall()
                     if (x['name'] or '').casefold() == name.casefold()), None)
         if d.get('id'):

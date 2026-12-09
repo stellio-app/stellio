@@ -10,7 +10,7 @@ def test_fenetre_integree_repli_explique():
     tree = ast.parse(src)
     names = {n.name for n in tree.body if isinstance(n, ast.FunctionDef)}
     assert {'_webview2_runtime_version', '_tell_window_fallback'} <= names
-    assert 'os._exit(0)\n                _tell_window_fallback()' in src          # le repli navigateur n'est plus silencieux
+    assert 'os._exit(0)\n                _tell_window_fallback()' in src
     d = next(n for n in tree.body if isinstance(n, ast.Assign) and getattr(n.targets[0], 'id', '') == '_WINDOW_FALLBACK_TEXT')
     assert {k.value for k in d.value.keys} == set(LANGS)
     p = next(n for n in tree.body if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "_WINDOW_FALLBACK_PRESENT")
@@ -57,11 +57,11 @@ def test_sosprint_bloc_reglages_vitesses():
     import importlib
     h = importlib.import_module('modules.sosprint_helpers')
     vide = h._sosprint_settings_block({})
-    assert 'ASK the user' in vide                       # aucune vitesse connue : l'IA doit les demander
+    assert 'ASK the user' in vide
     avec = h._sosprint_settings_block({'print_speed': 80, 'travel_speed': 200, 'outer_wall_speed': 40})
     assert 'Travel speed: 200 mm/s' in avec and 'Outer wall speed: 40 mm/s' in avec and 'Take the speeds into account' in avec
     sans = h._sosprint_settings_block({'nozzle_temp': 210})
-    assert 'ASK the user' in sans                       # réglages donnés mais sans vitesse : on les demande
+    assert 'ASK the user' in sans
 
 
 def test_sosprint_multicolore_tour_de_purge():
@@ -86,7 +86,7 @@ def test_sosprint_hypotheses_avec_probabilite():
     hyp = h._sosprint_parse_hypotheses(bloc)
     assert [x['cause'] for x in hyp] == ['Buse trop basse', 'Plateau sale', 'Humidité', 'Sans détail']
     assert [x['pct'] for x in hyp] == [55, 30, 15, None] and hyp[0]['why'] == 'Vérifier le Z-offset'
-    assert h._sosprint_parse_causes(bloc)[0] == 'Buse trop basse'        # le libellé reste seul dans la liste des suspects
+    assert h._sosprint_parse_causes(bloc)[0] == 'Buse trop basse'
     src = (root / 'main.py').read_text(encoding='utf-8')
     assert src.count('"hypotheses": hypotheses') == 3 and 'LIKELIHOOD:' in src
     js = (root / 'interface' / 'script.js').read_text(encoding='utf-8')
@@ -98,7 +98,7 @@ def test_sosprint_avertissement_ia_pas_fiable():
     import json as _json
     root = pathlib.Path(__file__).resolve().parent.parent
     html = (root / 'interface' / 'index.html').read_text(encoding='utf-8')
-    assert html.count('data-i18n="sosprint.ai_warning"') == 2          # enquête + résultat
+    assert html.count('data-i18n="sosprint.ai_warning"') == 2
     for l in ('fr', 'en', 'de', 'es', 'pt', 'it', 'zh', 'ja'):
         assert _json.loads((root / 'languages' / f'{l}.json').read_text(encoding='utf-8')).get('sosprint.ai_warning')
         assert '⚠️' in (root / 'docs' / 'wiki' / 'src' / f'{l}.md').read_text(encoding='utf-8')
@@ -108,10 +108,10 @@ def test_sosprint_avertissement_ia_pas_fiable():
 def test_avertissement_ia_pas_fiable():
     root = pathlib.Path(__file__).resolve().parent.parent
     html = (root / 'interface' / 'index.html').read_text(encoding='utf-8')
-    assert html.count('data-i18n="sosprint.ai_warning"') == 2          # formulaire, enquête, résultat
+    assert html.count('data-i18n="sosprint.ai_warning"') == 2
     for f in ['README.md'] + [f'docs/readme/README_{l}.md' for l in ('fr', 'de', 'es', 'pt', 'it', 'zh', 'ja')]:
         txt = (root / f).read_text(encoding='utf-8').split('### 🤖', 1)[1][:700]
         assert '⚠️' in txt, f
     for l in ('fr', 'en', 'de', 'es', 'pt', 'it', 'zh', 'ja'):
         wiki = (root / 'docs' / 'wiki' / 'src' / f'{l}.md').read_text(encoding='utf-8')
-        assert wiki.count('> ⚠️') >= 2, l                               # section IA + S.O.S Print
+        assert wiki.count('> ⚠️') >= 2, l

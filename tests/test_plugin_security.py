@@ -42,13 +42,13 @@ def test_signature_valide_invalide_non_signee_non_verifiable(sec):
     sha = hashlib.sha256(b'zip').hexdigest()
     sig = k.sign(sec.plugin_message('mon-plugin', '1.2.0', sha)).hex()
     assert sec.signature_status(sig, 'mon-plugin', '1.2.0', sha, [pub]) == {'status': 'valid', 'key': sec.fingerprint(pub)}
-    assert sec.signature_status(sig, 'mon-plugin', '1.2.1', sha, [pub])['status'] == 'invalid'          # version différente : signature non transposable
+    assert sec.signature_status(sig, 'mon-plugin', '1.2.1', sha, [pub])['status'] == 'invalid'
     assert sec.signature_status(sig, 'autre', '1.2.0', sha, [pub])['status'] == 'invalid'
-    assert sec.signature_status(sig, 'mon-plugin', '1.2.0', hashlib.sha256(b'autre').hexdigest(), [pub])['status'] == 'invalid'   # archive modifiée
+    assert sec.signature_status(sig, 'mon-plugin', '1.2.0', hashlib.sha256(b'autre').hexdigest(), [pub])['status'] == 'invalid'
     assert sec.signature_status('', 'mon-plugin', '1.2.0', sha, [pub])['status'] == 'unsigned'
-    assert sec.signature_status(sig, 'mon-plugin', '1.2.0', sha, [])['status'] == 'unverifiable'        # aucune clé configurée : ni crue ni rejetée
+    assert sec.signature_status(sig, 'mon-plugin', '1.2.0', sha, [])['status'] == 'unverifiable'
     _k2, pub2 = _key()
-    assert sec.signature_status(sig, 'mon-plugin', '1.2.0', sha, [pub2])['status'] == 'invalid'         # autre clé que celle qui a signé
+    assert sec.signature_status(sig, 'mon-plugin', '1.2.0', sha, [pub2])['status'] == 'invalid'
     assert sec.signature_status('zz', 'mon-plugin', '1.2.0', sha, [pub])['status'] == 'invalid'
 
 
@@ -58,7 +58,7 @@ def test_signature_du_catalogue_porte_sur_les_octets_exacts(sec):
     sig = k.sign(sec.catalog_message(raw)).hex()
     assert sec.verify(sig, sec.catalog_message(raw), [pub])
     assert not sec.verify(sig, sec.catalog_message(raw + b' '), [pub])
-    assert not sec.verify(sig, sec.plugin_message('a', '1', 'b' * 64), [pub])                           # un message de plugin n'est pas un message de catalogue
+    assert not sec.verify(sig, sec.plugin_message('a', '1', 'b' * 64), [pub])
 
 
 def test_cles_de_confiance_env_et_fichier(sec, tmp_path, monkeypatch):
@@ -73,9 +73,9 @@ def test_cles_de_confiance_env_et_fichier(sec, tmp_path, monkeypatch):
 def test_politique_de_signature(sec):
     valid = {'status': 'valid', 'key': 'AAA'}
     assert sec.signature_policy({'status': 'invalid'}, False, False) == (False, 'signature_invalid')
-    assert sec.signature_policy({'status': 'unsigned'}, False, True) == (True, 'ok')                    # communautaire non signé : autorisé (marqué non signé)
+    assert sec.signature_policy({'status': 'unsigned'}, False, True) == (True, 'ok')
     assert sec.signature_policy({'status': 'unsigned'}, True, True) == (False, 'signature_required')
-    assert sec.signature_policy({'status': 'unsigned'}, True, False) == (True, 'ok')                    # aucune clé configurée : rien d'exigé
+    assert sec.signature_policy({'status': 'unsigned'}, True, False) == (True, 'ok')
     prev = {'signature': 'valid', 'key': 'AAA'}
     assert sec.signature_policy({'status': 'unsigned'}, False, True, prev) == (False, 'signature_downgrade')
     assert sec.signature_policy({'status': 'valid', 'key': 'BBB'}, False, True, prev) == (False, 'key_changed')
@@ -100,7 +100,7 @@ def test_audit_plugin_propre(sec):
 def test_audit_reseau_bloquant_seulement_si_non_declare(sec):
     src = "import urllib.request\nurllib.request.urlopen('https://x.test')\n"
     assert _audit(sec, {'main.py': src})['level'] == 'danger'
-    assert _audit(sec, {'main.py': src}, ['network'])['level'] == 'warn'                                # déclaré : visible mais pas bloquant
+    assert _audit(sec, {'main.py': src}, ['network'])['level'] == 'warn'
 
 
 def test_audit_processus_code_dynamique_et_binaire(sec):
@@ -115,7 +115,7 @@ def test_audit_processus_code_dynamique_et_binaire(sec):
 def test_audit_lecture_hors_dossier_environnement_api_non_declaree_et_page(sec):
     a = _audit(sec, {'main.py': "import os\nopen('/etc/passwd').read()\nos.environ['HOME']\n"})
     cats = {f['category'] for f in a['findings']}
-    assert 'filesystem' in cats and 'environment' in cats and a['level'] == 'warn'                      # constats utiles, pas bloquants
+    assert 'filesystem' in cats and 'environment' in cats and a['level'] == 'warn'
     assert _audit(sec, {'main.py': "import os\nurl = os.environ['STELLIO_API_URL']\n"})['level'] == 'danger'
     assert _audit(sec, {'main.py': "import os\nurl = os.environ['STELLIO_API_URL']\n"}, ['api:read'])['blocking'] == 0
     h = _audit(sec, {'main.py': 'pass\n', 'page.html': '<script src="https://cdn.test/x.js"></script>'})
@@ -139,7 +139,6 @@ def test_memoire_des_verifications(sec):
 def test_filtre_seccomp_bien_forme(sec):
     blob = sec.build_seccomp_filter('x86_64')
     assert len(blob) % 8 == 0 and len(blob) // 8 == 14
-    # tous les sauts restent dans le programme et la dernière instruction est un refus
     import struct
     prog = [struct.unpack('=HBBI', blob[i:i + 8]) for i in range(0, len(blob), 8)]
     for i, (code, jt, jf, k) in enumerate(prog):
@@ -190,9 +189,9 @@ def test_restrictions_reelles_sans_permission_reseau(sec, sandbox_plugin):
     if not sec.sandbox_status()['filesystem']:
         pytest.skip('Landlock indisponible sur ce noyau')
     r, st = _run(sec, sandbox_plugin, False)
-    assert r['inet'] == 'PermissionError' and r['inet6'] == 'PermissionError' and r['unix'] == 'ok'       # sockets locaux non concernés
+    assert r['inet'] == 'PermissionError' and r['inet6'] == 'PermissionError' and r['unix'] == 'ok'
     assert r['read_own'] == 'ok' and r['write_data'] == 'ok'
-    assert r['write_root'] == 'PermissionError' and r['modify_own_code'] == 'PermissionError'              # le code audité ne peut plus changer
+    assert r['write_root'] == 'PermissionError' and r['modify_own_code'] == 'PermissionError'
     assert r['read_etc_passwd'] == 'PermissionError' and r['list_home'] == 'PermissionError' and r['list_tmp'] == 'PermissionError'
     assert st['network_restricted'] and st['filesystem_restricted']
 
@@ -224,7 +223,6 @@ def test_statut_honnete_hors_linux_et_desactive(sec, monkeypatch):
     sec._status_cache.clear()
 
 
-# ── installation complète : signature + audit + exécution restreinte ──
 def _plugins(tmp_path, sec):
     """Module plugins avec un dossier de données isolé, branché sur le même plugin_security que le test."""
     m = _load('plugins')
@@ -263,7 +261,7 @@ def test_installation_audit_bloquant_puis_risque_accepte(plug):
     with pytest.raises(m.PluginRefused) as e:
         m.install_bytes(bad)
     assert e.value.code == 'audit_blocked' and e.value.audit['blocking'] >= 1 and not os.path.exists(os.path.join(m._root(), 'demo'))
-    res = m.install_bytes(bad, accept_risk=True)                                   # le propriétaire a explicitement accepté
+    res = m.install_bytes(bad, accept_risk=True)
     assert res['security']['accepted_risk'] and res['security']['audit'] == 'danger'
     assert sec.load_store()['demo']['accepted_risk'] is True
 
@@ -274,16 +272,16 @@ def test_installation_signature_exigee_pour_officiel_et_mise_a_jour_non_signee_r
     monkeypatch.setenv('STELLIO_PLUGIN_PUBKEYS', pub)
     good = _zip({'plugin.json': json.dumps(MAN), 'main.py': "print('ok')\n"})
     with pytest.raises(m.PluginRefused) as e:
-        m.install_bytes(good, origin='official')                                    # officiel, clé configurée, non signé
+        m.install_bytes(good, origin='official')
     assert e.value.code == 'signature_required'
     sig = k.sign(sec.plugin_message('demo', '1.0', hashlib.sha256(good).hexdigest())).hex()
     assert m.install_bytes(good, origin='official', signature=sig)['security']['signature'] == 'valid'
     new = _zip({'plugin.json': json.dumps(dict(MAN, version='1.1')), 'main.py': "print('v2')\n"})
     with pytest.raises(m.PluginRefused) as e:
-        m.install_bytes(new)                                                        # mise à jour non signée d'un plugin signé
+        m.install_bytes(new)
     assert e.value.code == 'signature_downgrade'
     with pytest.raises(m.PluginRefused) as e:
-        m.install_bytes(new, signature='00' * 64)                                   # signature invalide : toujours refusée
+        m.install_bytes(new, signature='00' * 64)
     assert e.value.code == 'signature_invalid'
     sig2 = k.sign(sec.plugin_message('demo', '1.1', hashlib.sha256(new).hexdigest())).hex()
     r = m.install_bytes(new, signature=sig2)
@@ -314,7 +312,7 @@ def test_plugin_installe_s_execute_dans_le_bac_a_sable(plug):
             "try:\n    socket.socket(socket.AF_INET); r['net'] = 'ok'\nexcept PermissionError:\n    r['net'] = 'refused'\n"
             "try:\n    open('/etc/passwd').read(); r['etc'] = 'ok'\nexcept PermissionError:\n    r['etc'] = 'refused'\n"
             "open(os.path.join(os.environ['STELLIO_PLUGIN_DATA'], 'etat.txt'), 'w').write('1'); r['data'] = 'ok'\nprint(json.dumps(r))\n")
-    m.install_bytes(_zip({'plugin.json': json.dumps(MAN), 'main.py': code}), accept_risk=True)     # code volontairement « risqué » : l'audit le bloquerait sinon
+    m.install_bytes(_zip({'plugin.json': json.dumps(MAN), 'main.py': code}), accept_risk=True)
     d, man = next((d, mm) for d, mm in m.installed() if mm['id'] == 'demo')
     res = m.run_plugin(d, man, 'print.finished', {}, {})
     assert res['ok'], res['error']
@@ -331,26 +329,26 @@ def test_catalogue_signe_refuse_si_invalide_ou_absent_pour_l_officiel(plug, monk
     sigs = {m.default_catalog_url() + '.sig': sig.encode()}
 
     def fake(url, max_bytes, timeout=15):
-        url = url.split('?t=')[0]        # le paramètre anti-cache n'a pas d'incidence sur le contenu servi
+        url = url.split('?t=')[0]
         if url in store:
             return store[url]
         if url in sigs:
             return sigs[url]
         raise ValueError('404')
     m.http_get = fake
-    assert m._fetch_catalog(m.default_catalog_url())[0]['catalog_signature'] == 'unverified'            # aucune clé : non vérifié, pas refusé
+    assert m._fetch_catalog(m.default_catalog_url())[0]['catalog_signature'] == 'unverified'
     monkeypatch.setenv('STELLIO_PLUGIN_PUBKEYS', pub)
     assert m._fetch_catalog(m.default_catalog_url())[0]['catalog_signature'] == 'valid'
     sigs[m.default_catalog_url() + '.sig'] = ('00' * 64).encode()
-    got = m._fetch_catalog(m.default_catalog_url())                                                     # signature invalide : jamais de contenu non vérifié…
-    assert got[0]['catalog_stale'] is True and got[0]['catalog_signature'] == 'valid'                    # …mais la dernière version VÉRIFIÉE reste consultable
-    os.remove(m._cache_path(m.default_catalog_url()))                                                   # sans version mémorisée : refus net
+    got = m._fetch_catalog(m.default_catalog_url())
+    assert got[0]['catalog_stale'] is True and got[0]['catalog_signature'] == 'valid'
+    os.remove(m._cache_path(m.default_catalog_url()))
     with pytest.raises(ValueError):
-        m._fetch_catalog(m.default_catalog_url())                                                       # signature invalide
+        m._fetch_catalog(m.default_catalog_url())
     del sigs[m.default_catalog_url() + '.sig']
     with pytest.raises(ValueError):
-        m._fetch_catalog(m.default_catalog_url())                                                       # catalogue officiel non signé
-    assert m._fetch_catalog('https://exemple.test/c.json')[0]['catalog_signature'] == 'unsigned'        # catalogue communautaire non signé : autorisé, signalé
+        m._fetch_catalog(m.default_catalog_url())
+    assert m._fetch_catalog('https://exemple.test/c.json')[0]['catalog_signature'] == 'unsigned'
 
 
 def test_outil_pub_reaffiche_la_cle_publique(tmp_path):
@@ -359,4 +357,4 @@ def test_outil_pub_reaffiche_la_cle_publique(tmp_path):
     key = tmp_path / 'k.key'
     a = subprocess.run([sys.executable, str(tool), 'keygen', str(key)], capture_output=True, text=True, check=True).stdout
     b = subprocess.run([sys.executable, str(tool), 'pub', str(key)], capture_output=True, text=True, check=True).stdout
-    assert a.splitlines()[1] == b.splitlines()[0]          # même clé publique qu'à la création
+    assert a.splitlines()[1] == b.splitlines()[0]

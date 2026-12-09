@@ -94,7 +94,7 @@ def is_offpeak(dt, cfg):
         if a < b:
             if a <= m < b:
                 return True
-        elif m >= a or m < b:          # plage qui passe minuit
+        elif m >= a or m < b:
             return True
     return False
 

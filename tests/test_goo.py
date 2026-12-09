@@ -46,7 +46,7 @@ def _make_goo(path, with_preview=True, layers=None):
     big = bytearray(290 * 290 * 2)
     if with_preview:
         for k in range(0, len(big), 2):
-            big[k:k + 2] = b'\xf8\x00'          # rouge pur en RGB565 grand-boutiste
+            big[k:k + 2] = b'\xf8\x00'
     hdr += bytes(small) + b'\r\n' + bytes(big) + b'\r\n'
     hdr += struct.pack('>IHHBB', len(layers), W, H, 0, 0)
     hdr += struct.pack('>5f', 10.0, 5.0, 150.0, 0.05, 3.0) + b'\x01' + struct.pack('>7f', *([0.0] * 7))
@@ -96,15 +96,12 @@ def test_long_runs_use_extended_lengths(tmp_path):
     _make_goo(str(p), layers=[bytes([0] * (W * H))] * 1)
     img = _goo.decode_layer(_goo.read_layer(str(p), 0)['data'], W, H)
     assert not any(img)
-    # run de 300 000 pixels : taille de longueur 3 octets
     data = _rle(bytes([255]) * 300000)
     assert sum(n for _, n in _goo.decode_runs(data)) == 300000
 
 
 def test_diff_chunks_follow_previous_value():
-    # 0x55 | Normal(1 px, 100) | Diff +5 (1 px) | Diff -3, longueur 4 | contrôle
     body = bytes([0x41, 100, 0x85, 0xB3 & 0xFF, 4])
-    # 0x85 = diff, signe +, longueur 1, mag 5 ; 0xB3 = diff, signe −, longueur dans l'octet suivant, mag 3
     data = bytes([0x55]) + body + bytes([(~sum(body)) & 0xFF])
     assert _goo.decode_runs(data) == [(100, 1), (105, 1), (102, 4)]
 
@@ -146,14 +143,10 @@ def test_ui_wiring():
 def test_resin_slicer_choice(monkeypatch):
     from modules import gcode_archive as ga
     monkeypatch.setattr(ga, '_installed_resin_slicer_value', lambda: 'CHITUBOX.exe')
-    # réglage explicite : prioritaire
     assert ga.resin_slicer_name({'default_resin_slicer': 'LycheeSlicer.exe'}, 'orca-slicer.exe') == 'LycheeSlicer.exe'
-    # slicer par défaut déjà capable de résine : conservé
     assert ga.resin_slicer_name({}, 'PreForm.exe') == 'PreForm.exe'
-    # slicer FDM par défaut : on prend le logiciel résine détecté
     assert ga.resin_slicer_name({}, 'orca-slicer.exe') == 'CHITUBOX.exe'
     assert ga.resin_slicer_name({'default_resin_slicer': 'system_default'}, 'orca-slicer.exe') == 'CHITUBOX.exe'
-    # rien de détecté : application associée par le système
     monkeypatch.setattr(ga, '_installed_resin_slicer_value', lambda: '')
     assert ga.resin_slicer_name({}, 'orca-slicer.exe') == 'system_default'
     monkeypatch.setattr(ga, '_installed_resin_slicer_value', None)

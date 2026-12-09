@@ -18,7 +18,7 @@ Les éléments suivants sont enregistrés uniquement sur votre appareil :
 - Votre bibliothèque de fichiers 3D et leurs métadonnées (tags, descriptions, statistiques).
 - Les miniatures 3D générées localement (via PyRender ou Matplotlib).
 - Vos configurations d'imprimantes et de slicers.
-- Vos clés API et identifiants (stockés localement et chiffrés via AES-CFB).
+- Vos clés API et identifiants (stockés localement et chiffrés via AES-256-GCM).
 - L'historique de vos impressions et les photos associées.
 - Les journaux d'activité (logs) pour le diagnostic.
 
@@ -39,7 +39,7 @@ Pour fonctionner, certaines fonctionnalités *optionnelles* de Stellio peuvent c
 - **Autres instances Stellio (optionnel)** : Si vous ajoutez une instance Stellio distante ou utilisez la fonction de découverte (qui analyse votre réseau local), Stellio contacte les adresses concernées. Les fichiers ou dossiers que vous choisissez d'envoyer vont directement à l'instance que vous avez désignée, authentifiés par sa clé d'accès, et ne transitent jamais par nos serveurs.
 
 ## 5. Sécurité des Données
-- **Chiffrement** : Les données sensibles (comme les clés API ou les mots de passe des imprimantes) sont chiffrées localement à l'aide de l'algorithme AES-CFB.
+- **Chiffrement** : Les données sensibles (comme les clés API ou les mots de passe des imprimantes) sont chiffrées localement à l'aide de l'algorithme AES-256-GCM.
 - **Diagnostics** : Si vous rencontrez un bug, vous pouvez exporter un journal de diagnostic depuis les paramètres. Stellio masque automatiquement les secrets et les informations sensibles avant l'exportation. Nous ne collectons pas ces journaux automatiquement.
 
 ## 6. Vos Droits

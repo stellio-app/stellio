@@ -30,7 +30,7 @@ def test_openapi_couvre_les_routes():
     pairs = {(p, meth.upper()) for p, ops in spec['paths'].items() for meth in ops}
     assert pairs == {(r[0], r[1]) for r in m.PUBLIC_ROUTES}
     assert all(p.startswith('/api/v1/') for p, _ in pairs)
-    assert len({r[2] for r in m.PUBLIC_ROUTES}) == len(m.PUBLIC_ROUTES)    # un point d'entrée par route
+    assert len({r[2] for r in m.PUBLIC_ROUTES}) == len(m.PUBLIC_ROUTES)
 
 
 class _Hub:
@@ -106,7 +106,7 @@ def test_creation_validations_et_plafond(tmp_path):
 def test_lecture_ok_sans_jeton_401_ecriture_refusee_en_lecture(tmp_path):
     m, cl, _ = _env(tmp_path)
     anon = flask.Flask('x').test_client()
-    assert cl.application.test_client().get('/api/v1/files').status_code == 401          # sans en-tête (pas même la session)
+    assert cl.application.test_client().get('/api/v1/files').status_code == 401
     r = _mk(cl, perm='read')['token']
     assert cl.application.test_client().get('/api/v1/me', headers=H(r)).get_json()['permission'] == 'read'
     c2 = cl.application.test_client()
@@ -130,7 +130,7 @@ def test_fichiers_filtres_et_limites_aux_sources(tmp_path):
     m, cl, _ = _env(tmp_path)
     t = _mk(cl)['token']; c2 = cl.application.test_client()
     d = c2.get('/api/v1/files', headers=H(t)).get_json()
-    assert [f['name'] for f in d['files']] == ['b.3mf', 'a.stl']          # c.stl hors sources, plus récent d'abord
+    assert [f['name'] for f in d['files']] == ['b.3mf', 'a.stl']
     assert [f['name'] for f in c2.get('/api/v1/files?type=stl', headers=H(t)).get_json()['files']] == ['a.stl']
     assert c2.get('/api/v1/files?q=b.&limit=1', headers=H(t)).get_json()['count'] == 1
     assert c2.get('/api/v1/files?offset=1', headers=H(t)).get_json()['files'][0]['name'] == 'a.stl'
@@ -157,7 +157,7 @@ def test_taches_cycle_complet_et_isolation(tmp_path):
     assert u['qty_done'] == 10 and u['status'] == 'done' and u['done_at']
     assert c2.patch(f'/api/v1/tasks/{tid}', json={'status': 'nimporte'}, headers=H(w)).status_code == 400
     assert c2.patch(f'/api/v1/tasks/{tid}', json={}, headers=H(w)).status_code == 400
-    assert [t['part'] for t in c2.get('/api/v1/tasks', headers=H(w)).get_json()['tasks']] == ['Clip']      # la tâche de l'utilisateur 2 est invisible
+    assert [t['part'] for t in c2.get('/api/v1/tasks', headers=H(w)).get_json()['tasks']] == ['Clip']
     assert c2.get('/api/v1/tasks/1', headers=H(w)).status_code == 404
     assert c2.patch('/api/v1/tasks/1', json={'qty_done': 1}, headers=H(w)).status_code == 404
     assert len(c2.get('/api/v1/tasks?status=done', headers=H(w)).get_json()['tasks']) == 1
@@ -214,7 +214,7 @@ def test_ecriture_bobines_et_projets(tmp_path):
     assert c2.patch(f'/api/v1/materials/{bid}', json={'remaining_g': 420}, headers=H(w)).get_json()['remaining_g'] == 420
     assert c2.patch(f'/api/v1/materials/{bid}', json={'remaining_g': -5}, headers=H(w)).get_json()['remaining_g'] == 0
     assert c2.patch(f'/api/v1/materials/{bid}', json={}, headers=H(w)).status_code == 400
-    assert c2.patch('/api/v1/materials/1', json={'remaining_g': 1}, headers=H(w)).status_code == 404        # bobine de l'utilisateur 2
+    assert c2.patch('/api/v1/materials/1', json={'remaining_g': 1}, headers=H(w)).status_code == 404
     assert [x['name'] for x in c2.get('/api/v1/materials', headers=H(r)).get_json()['materials']] == ['PETG noir']
     p = c2.post('/api/v1/projects', json={'name': 'Boîtier', 'description': 'v2'}, headers=H(w))
     assert p.status_code == 201 and p.get_json()['status'] == 'in_progress'
@@ -222,6 +222,5 @@ def test_ecriture_bobines_et_projets(tmp_path):
     assert c2.patch(f'/api/v1/projects/{pid}', json={'status': 'done'}, headers=H(w)).get_json()['status'] == 'done'
     assert c2.patch(f'/api/v1/projects/{pid}', json={'status': 'nimporte'}, headers=H(w)).status_code == 400
     assert c2.patch('/api/v1/projects/1', json={'name': 'vol'}, headers=H(w)).status_code == 404
-    # un jeton limité aux « tasks » ne peut pas écrire les bobines
     lim = cl.post('/api/tokens', json={'name': 'lim', 'perm': 'write', 'scopes': ['tasks']}).get_json()['token']
     assert c2.post('/api/v1/materials', json={'name': 'z'}, headers=H(lim)).status_code == 403

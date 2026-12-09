@@ -1,4 +1,3 @@
-// Vérifie relay/worker.js avec une GitHub App (JWT RS256 → jeton d'installation) et un faux GitHub. Aucun accès réseau.
 import assert from 'node:assert/strict';
 import { webcrypto as crypto } from 'node:crypto';
 import worker from '../relay/worker.js';
@@ -21,7 +20,7 @@ globalThis.fetch = async (url, o = {}) => {
     assert.ok(await crypto.subtle.verify('RSASSA-PKCS1-v1_5', kp.publicKey, b64(sig), new TextEncoder().encode(`${h}.${p}`)), 'signature JWT');
     return Response.json({ token: 'ghs_install', expires_at: new Date(Date.now() + 3600e3).toISOString() }, { status: 201 });
   }
-  assert.equal(auth, 'Bearer ghs_install', `${method} ${url}`);              // tout le reste utilise le jeton d'installation
+  assert.equal(auth, 'Bearer ghs_install', `${method} ${url}`);
   if (u.pathname === '/repos/o/r/issues' && method === 'POST') { issues.push(JSON.parse(o.body)); return Response.json({ number: 22, html_url: 'https://github.com/o/r/issues/22' }, { status: 201 }); }
   if (u.pathname.startsWith('/repos/o/r/releases/tags/')) return new Response('{}', { status: 404 });
   if (u.pathname === '/repos/o/r/releases' && method === 'POST') return Response.json({ id: 9, upload_url: 'https://uploads.github.com/repos/o/r/releases/9/assets{?name,label}' }, { status: 201 });
@@ -34,28 +33,23 @@ let r = await worker.fetch(req('/issue', body), env); assert.equal(r.status, 201
 const j = await r.json(); assert.equal(j.number, 22); assert.match(j.manage_token, /^[0-9a-f]{64}$/);
 await worker.fetch(req('/issue', body), env);
 assert.equal(tokenCalls, 1, 'le jeton d\'installation est réutilisé');
-// lien de gestion signé avec MANAGE_SECRET : identique à HMAC-SHA256("issue:22")
 const key = await crypto.subtle.importKey('raw', new TextEncoder().encode('m'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
 assert.equal(j.manage_token, Buffer.from(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode('issue:22'))).toString('hex'));
-// pièces jointes via l'App
 assert.equal((await (await worker.fetch(new Request('https://relay.test/'), env)).json()).storage, 'release');
 r = await worker.fetch(new Request('https://relay.test/media', { method: 'POST', body: png, headers: { 'content-length': String(png.length), 'X-Media-Name': 'a.png' } }), env);
 assert.equal(r.status, 201); assert.equal(assetsAuth[0], 'Bearer ghs_install');
-// clé illisible ou refus de GitHub : erreur propre, jamais d'exception
 failToken = true; appCacheReset();
-function appCacheReset() { /* le cache est interne : on force l'expiration en avançant l'horloge */ const real = Date.now; Date.now = () => real() + 4 * 3600e3; globalThis.__restore = () => { Date.now = real; }; }
+function appCacheReset() { const real = Date.now; Date.now = () => real() + 4 * 3600e3; globalThis.__restore = () => { Date.now = real; }; }
 r = await worker.fetch(req('/issue', body), env); assert.equal(r.status, 502);
 assert.equal((await worker.fetch(req('/issue', body), { ...env, GITHUB_APP_PRIVATE_KEY: 'pas une clé' })).status, 502); globalThis.__restore();
-assert.equal((await worker.fetch(req('/issue', body), { GITHUB_REPO: 'o/r', MANAGE_SECRET: 'm' })).status, 500);   // aucune authentification configurée
-// clé au format PKCS#1 (celui du fichier .pem téléchargé sur GitHub) : acceptée telle quelle
+assert.equal((await worker.fetch(req('/issue', body), { GITHUB_REPO: 'o/r', MANAGE_SECRET: 'm' })).status, 500);
 import { generateKeyPairSync, createPublicKey } from 'node:crypto';
 const pair = generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs1', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'der' } });
 assert.match(pair.privateKey, /BEGIN RSA PRIVATE KEY/);
 kp = { ...kp, publicKey: await crypto.subtle.importKey('spki', pair.publicKey, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']) };
-failToken = false; tokenCalls = 0; const real2 = Date.now; Date.now = () => real2() + 8 * 3600e3;                     // expire le jeton en cache
+failToken = false; tokenCalls = 0; const real2 = Date.now; Date.now = () => real2() + 8 * 3600e3;
 r = await worker.fetch(req('/issue', body), { ...env, GITHUB_APP_PRIVATE_KEY: pair.privateKey }); assert.equal(r.status, 201); assert.equal(tokenCalls, 1);
 Date.now = real2;
-// un ancien GITHUB_TOKEN resté dans les secrets ne doit pas passer avant la GitHub App
 globalThis.fetch = async (url, o = {}) => {
   const u = new URL(url), auth = new Headers(o.headers).get('authorization') || '';
   if (u.pathname.endsWith('/access_tokens')) return Response.json({ token: 'ghs_install', expires_at: new Date(Date.now() + 3600e3).toISOString() }, { status: 201 });

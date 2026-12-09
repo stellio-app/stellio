@@ -22,11 +22,10 @@ _REQUIRED = (
     'load_settings',
     'parse_printer_config',
 )
-_OPTIONAL = ()   # fournis seulement s'ils existent dans main.py (import facultatif)
+_OPTIONAL = ()
 _OVERRIDABLE = ('datetime', 'difflib', 'io', 'json', 'os', 're', 'secrets', 'zipfile', )
 
-_MAIN = {}   # globals de main.py (vue vivante) : pour les noms définis plus tard, ex. _MAIN.get('SERVER_PORT')
-# Valeurs réelles posées par init() (None tant que le module n'est pas branché).
+_MAIN = {}
 DATA_DIR = None
 IMPORTED_PROFILES_DIR = None
 IS_SERVER_EDITION = None
@@ -489,7 +488,6 @@ def _scan_dir_for_profiles(dir_path, already_imported, imported_out, slicer_hint
         except Exception as e:
             app_logger.debug(f"[SlicerProfiles] Ignoré {fpath}: {e}")
 
-# Vitesses / rétraction / ventilateur lus dans les profils importés (utilisés par S.O.S Print)
 _SPEED_KEYS = ('first_layer_speed', 'outer_wall_speed', 'inner_wall_speed', 'infill_speed', 'travel_speed',
                'retraction_distance', 'retraction_speed', 'fan_speed', 'prime_tower_width')
 
@@ -501,7 +499,6 @@ def _refresh_stale_slicer_profiles(profiles):
         if not source_path or not os.path.isfile(source_path):
             continue
         if p.get('speeds_v') != 2:
-            # Profil importé avant la lecture des vitesses : on relit une fois son fichier d'origine.
             try:
                 with open(source_path, 'rb') as f:
                     _fresh = _parse_slicer_profile_file(os.path.basename(source_path), f.read(),

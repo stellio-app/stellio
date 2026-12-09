@@ -18,7 +18,7 @@ The following items are saved only on your device:
 - Your 3D file library and their metadata (tags, descriptions, statistics).
 - 3D thumbnails generated locally (via PyRender or Matplotlib).
 - Your printer and slicer configurations.
-- Your API keys and credentials (stored locally and encrypted via AES-CFB).
+- Your API keys and credentials (stored locally and encrypted via AES-256-GCM).
 - Print history and associated photos.
 - Activity logs for diagnostics.
 
@@ -39,7 +39,7 @@ To function, certain *optional* features of Stellio may communicate with externa
 - **Other Stellio instances (optional)**: If you add a remote Stellio instance or use the discovery function (which scans your local network), Stellio contacts the addresses involved. The files or folders you choose to send travel directly to the instance you picked, authenticated by its access key, and never through our servers.
 
 ## 5. Data Security
-- **Encryption**: Sensitive data (such as API keys or printer passwords) is encrypted locally using the AES-CFB algorithm.
+- **Encryption**: Sensitive data (such as API keys or printer passwords) is encrypted locally using the AES-256-GCM algorithm.
 - **Diagnostics**: If you encounter a bug, you can export a diagnostic log from settings. Stellio automatically masks secrets and sensitive information before export. We do not collect these logs automatically.
 
 ## 6. Your Rights

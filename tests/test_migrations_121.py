@@ -30,9 +30,9 @@ def test_index_crees_une_seule_fois_et_donnees_intactes(tmp_path):
     assert r['failed'] is None and r['version'] == m.latest() >= 5
     assert {'idx_file_tags_tag', 'idx_print_history_user_sent', 'idx_print_history_user_path'} <= _idx(c)
     assert c.execute("SELECT COUNT(*) FROM file_tags").fetchone()[0] == 400
-    assert m.run_pending(c)['applied'] == []                                  # 2e passage : rien à refaire
+    assert m.run_pending(c)['applied'] == []
     plan = ' '.join(str(x) for x in c.execute("EXPLAIN QUERY PLAN SELECT file_path FROM file_tags WHERE tag_id=3").fetchall())
-    assert 'idx_file_tags_tag' in plan                                        # l'index est réellement utilisé
+    assert 'idx_file_tags_tag' in plan
     c.close()
 
 

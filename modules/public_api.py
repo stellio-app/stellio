@@ -51,21 +51,19 @@ CURRENT_VERSION = ''
 
 TOKEN_PREFIX = 'stl_'
 PERMS = ('read', 'write')
-RESOURCES = ('files', 'printers', 'tasks', 'materials', 'history', 'projects')   # portée d'un jeton ; liste vide = tout
+RESOURCES = ('files', 'printers', 'tasks', 'materials', 'history', 'projects')
 RESOURCE_OF = {'v1_files': 'files', 'v1_printers': 'printers', 'v1_printer_status': 'printers', 'v1_tasks': 'tasks', 'v1_task': 'tasks',
                'v1_task_create': 'tasks', 'v1_task_update': 'tasks', 'v1_materials': 'materials', 'v1_imports': 'files', 'v1_import_create': 'files', 'v1_history': 'history',
                'v1_projects': 'projects', 'v1_project': 'projects',
                'v1_material_create': 'materials', 'v1_material_update': 'materials', 'v1_project_create': 'projects', 'v1_project_update': 'projects'}
 MAX_ACTIVE_TOKENS = 20
 LOG_KEEP = 2000
-FAIL_LIMIT = 20            # mauvais jetons par minute et par adresse avant 429
+FAIL_LIMIT = 20
 FILES_MAX = 500
 TASK_STATUS = ('queued', 'printing', 'done', 'cancelled')
 _SECRET_HINTS = ('token', 'secret', 'password', 'passwd', 'api_key', 'apikey', 'access_code', 'cookie', 'credential', 'private', 'code')
 _fails = {}
 
-
-# ── fonctions pures ───────────────────────────────────────────────────────
 
 def make_token():
     """Nouveau jeton : (jeton complet, préfixe affichable)."""
@@ -101,14 +99,11 @@ def _clean(obj):
     return obj
 
 
-# ── description des routes publiques (source unique : enregistrement + OpenAPI) ──
-
 def _P(name, where, typ, desc, required=False):
     return {'name': name, 'in': where, 'required': required, 'schema': {'type': typ}, 'description': desc}
 
 
 PUBLIC_ROUTES = (
-    # (règle Flask, méthode, fonction, droit, résumé, paramètres, schéma du corps)
     ('/api/v1/me', 'GET', 'v1_me', 'read', 'Identité et droit du jeton utilisé', (), None),
     ('/api/v1/files', 'GET', 'v1_files', 'read', 'Fichiers de la bibliothèque',
      (_P('q', 'query', 'string', 'Texte contenu dans le nom'), _P('type', 'query', 'string', 'Extension sans point (stl, 3mf, gcode…)'),
@@ -163,8 +158,6 @@ def build_openapi(version='', base=''):
             'servers': [{'url': base or '/'}], 'paths': paths,
             'components': {'securitySchemes': {'bearer': {'type': 'http', 'scheme': 'bearer'}}}}
 
-
-# ── base ──────────────────────────────────────────────────────────────────
 
 def _ensure_tables(conn=None):
     own = conn is None
@@ -276,8 +269,6 @@ def _tok():
     return request.environ['stellio.api_token']
 
 
-# ── gestion des jetons (session de l'interface) ────────────────────────────
-
 def _no_viewer():
     if session.get('role') == 'viewer' and not _demo_ok():
         return jsonify({'error': 'Réservé au compte propriétaire.'}), 403
@@ -325,7 +316,7 @@ def api_tokens_create():
         cur = conn.execute("INSERT INTO api_tokens (user_id, name, prefix, token_hash, perm, created_at, scopes) VALUES (?,?,?,?,?,?,?)",
                            (session['user_id'], name, prefix, hash_token(tok), perm, time.time(), ','.join(scopes)))
         conn.commit()
-        return jsonify({'id': cur.lastrowid, 'name': name, 'perm': perm, 'scopes': list(scopes), 'prefix': prefix, 'token': tok})   # seule fois où il est visible
+        return jsonify({'id': cur.lastrowid, 'name': name, 'perm': perm, 'scopes': list(scopes), 'prefix': prefix, 'token': tok})
     finally:
         conn.close()
 
@@ -383,8 +374,6 @@ def api_tokens_log():
     finally:
         conn.close()
 
-
-# ── routes publiques ──────────────────────────────────────────────────────
 
 def v1_openapi():
     base = request.host_url.rstrip('/')
@@ -804,8 +793,6 @@ def v1_project_update(tid):
     finally:
         conn.close()
 
-
-# ── enregistrement ────────────────────────────────────────────────────────
 
 _DEMO_COMPUTE = ('/api/plate/arrange', '/api/organize/preview', '/api/model-diff')
 

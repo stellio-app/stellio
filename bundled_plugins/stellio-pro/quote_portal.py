@@ -74,7 +74,7 @@ decrypt_password = None
 
 _COLS_DONE = False
 _COLS_LOCK = threading.Lock()
-_DECISION_LOG = {}        # ip -> [horodatages] : limite les décisions publiques
+_DECISION_LOG = {}
 _DECISION_LOCK = threading.Lock()
 DECISION_MAX_PER_MIN = 10
 
@@ -145,7 +145,7 @@ def _payment_settings():
     s = load_settings() or {}
     raw = str(s.get('portal_payment_info') or '')
     if raw and not raw.startswith(_ENC_PREFIX) and encrypt_password:
-        try:                                         # migration : l'ancien texte en clair est chiffré à la première lecture
+        try:
             sealed = _seal_payment_info(raw)
             if sealed.startswith(_ENC_PREFIX):
                 s['portal_payment_info'] = sealed
@@ -156,7 +156,6 @@ def _payment_settings():
             'payment_link': _clean_link(s.get('portal_payment_link'))}
 
 
-# ── Côté propriétaire ───────────────────────────────────────────────────────────────────────
 def api_quote_portal_create(qid):
     _ensure_portal_columns()
     row = _stored_quote(qid)
@@ -165,13 +164,12 @@ def api_quote_portal_create(qid):
     if (row['doc_type'] or 'quote') != 'quote':
         return jsonify({'success': False, 'error': 'not_a_quote'}), 400
     base = _external_base()
-    if not base:                                   # pas d'adresse publique : aucun lien n'est créé (et le devis reste en brouillon)
+    if not base:
         return jsonify({'success': False, 'error': 'remote_required', **_remote_info()}), 409
     token = row['public_token'] or secrets.token_urlsafe(18)
     conn = get_db()
     try:
         conn.execute("UPDATE quotes SET public_token=? WHERE id=? AND user_id=?", (token, qid, session['user_id']))
-        # Un devis « brouillon » devient « envoyé » dès que son lien existe (comme l'envoi par e-mail)
         if (row['status'] or 'draft') == 'draft':
             conn.execute("UPDATE quotes SET status='sent', sent_at=? WHERE id=? AND user_id=?",
                          (datetime.date.today().isoformat(), qid, session['user_id']))
@@ -229,7 +227,6 @@ def api_quote_portal_settings():
     return jsonify({'success': True, **_payment_settings()})
 
 
-# ── Côté client (public) ────────────────────────────────────────────────────────────────────
 def _quote_by_token(token):
     if not token or len(token) < 10 or len(token) > 80:
         return None
@@ -272,7 +269,7 @@ def api_quote_public_pdf(token):
     if not row:
         return Response('Lien invalide', status=404, mimetype='text/plain; charset=utf-8')
     name = _safe_quote_pdf_filename(row['filename'] or row['number'])
-    try:   # PDF non chiffré reconstruit depuis les données (les visionneuses intégrées refusent les PDF chiffrés)
+    try:
         pj = _quote_payload_path(row)
         if pj and os.path.isfile(pj):
             with open(pj, 'r', encoding='utf-8') as f:

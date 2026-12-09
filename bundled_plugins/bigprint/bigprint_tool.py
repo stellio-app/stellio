@@ -51,21 +51,20 @@ smbclient = None
 _ensure_optional_module = None
 
 MODEL_EXTS = ('.stl', '.3mf', '.obj', '.ply')
-IDLE_SECONDS = 30 * 60          # une session inactive depuis 30 min est fermée (processus + fichiers temporaires)
-MAX_MODEL_BYTES = 1 << 30       # 1 Go
+IDLE_SECONDS = 30 * 60
+MAX_MODEL_BYTES = 1 << 30
 
-_SESSIONS = {}                  # user_id -> {'session': bigprint.gui.Session, 'touched': float}
+_SESSIONS = {}
 _SESSIONS_LOCK = threading.Lock()
-# Limites réservées aux comptes invités / à la démo publique (le calcul est coûteux : on évite qu'un visiteur ou un robot sature le serveur)
-VIEWER_MAX_MODEL_BYTES = 30 << 20      # modèle de 30 Mo maximum
-VIEWER_MAX_ACTIVE = 2                  # calculs simultanés, tous visiteurs confondus
-VIEWER_MAX_SESSIONS = 20               # sessions BigPrint de visiteurs ouvertes en même temps
-VIEWER_COOLDOWN_S = 20                 # délai minimum entre deux aperçus d'un même visiteur
-VIEWER_PER_HOUR = 12                   # aperçus par heure et par visiteur
-VIEWER_IP_PER_HOUR = 40                # aperçus par heure et par adresse IP (plusieurs navigateurs = même personne)
-VIEWER_JOB_TIMEOUT_S = 120             # un calcul de visiteur est annulé au bout de 2 min
-_VIEWER_HITS = {}                      # clé (visiteur ou IP) -> horodatages des aperçus de la dernière heure
-_COPY = {}                      # user_id -> {'state': 'copying'|'done'|'error', 'folder': str, 'error': str} (copie des fichiers vers la destination)
+VIEWER_MAX_MODEL_BYTES = 30 << 20
+VIEWER_MAX_ACTIVE = 2
+VIEWER_MAX_SESSIONS = 20
+VIEWER_COOLDOWN_S = 20
+VIEWER_PER_HOUR = 12
+VIEWER_IP_PER_HOUR = 40
+VIEWER_JOB_TIMEOUT_S = 120
+_VIEWER_HITS = {}
+_COPY = {}
 
 
 def _engine():
@@ -296,8 +295,6 @@ def _deliver(tmp_dir, folder, uid):
                 shutil.copyfileobj(src, dst, 1 << 20)
 
 
-# ── routes ────────────────────────────────────────────────────────────────
-
 def _lang():
     """Langue demandée par l'interface (?lang=fr…) ; « en »/inconnue = textes d'origine du moteur."""
     from modules import bigprint_i18n
@@ -309,7 +306,7 @@ def api_bigprint_config():
     try:
         bp_gui, bp_strategy, bp_printers = _engine()
     except RuntimeError as e:
-        app_logger.warning(f"[BigPrint] moteur indisponible : {e}")   # trace pour le diagnostic (logs de Stellio)
+        app_logger.warning(f"[BigPrint] moteur indisponible : {e}")
         return jsonify({"available": False, "error": str(e)}), 200
     return jsonify({
         "available": True,
@@ -334,7 +331,7 @@ def api_bigprint_model():
         return jsonify({"error": str(e)}), 503
     try:
         sess = _get_session()
-    except RuntimeError as e:   # démo : trop de visiteurs
+    except RuntimeError as e:
         return jsonify({"error": str(e)}), 429
     if sess.busy():
         return jsonify({"error": "Un calcul est déjà en cours"}), 409
@@ -357,7 +354,7 @@ def api_bigprint_model():
 
 def api_bigprint_upload():
     """Charge un modèle envoyé depuis le navigateur (corps brut, nom dans l'en‑tête X-Filename)."""
-    if session.get('role') == 'viewer':   # démo publique / invité : aperçu seulement, aucun fichier ne sort ni n'entre
+    if session.get('role') == 'viewer':
         return jsonify({"error": "Compte invité : lecture seule", "code": "viewer_readonly"}), 403
     from urllib.parse import unquote
     try:
@@ -399,7 +396,7 @@ def api_bigprint_preview():
                 raise bp_gui.SettingsError("Un calcul est déjà en cours")
             _spawn_safely(lambda: sess.start_preview(data.get('settings') or {}))
         if _is_viewer():
-            _t = threading.Timer(VIEWER_JOB_TIMEOUT_S, lambda: sess.cancel())   # calcul d'invité trop long : annulé
+            _t = threading.Timer(VIEWER_JOB_TIMEOUT_S, lambda: sess.cancel())
             _t.daemon = True
             _t.start()
     except bp_gui.SettingsError as e:
@@ -419,11 +416,10 @@ def api_bigprint_job():
         summary = sess.summary
         key = sess.result_key
     if job and job.get('state') == 'error' and getattr(sess, '_logged_err', None) is not job:
-        sess._logged_err = job   # une seule trace par échec
+        sess._logged_err = job
         app_logger.warning(f"[BigPrint] calcul en erreur : {job.get('error')} | dernières lignes : {' / '.join(str(x) for x in (job.get('log') or [])[-6:])}")
     cp = _COPY.get(uid)
     if job and job.get('kind') == 'save' and cp:
-        # Le calcul est fini mais les fichiers ne sont pas encore tous copiés dans le dossier choisi : la page attend.
         if cp['state'] == 'copying' and job['state'] == 'done':
             job['state'], job['stage'], job['fraction'] = 'running', 'Copie des fichiers…', 0.97
         elif cp['state'] == 'done':
@@ -446,7 +442,6 @@ def api_bigprint_preview_html():
     from flask import Response
     html = i18n.preview_html(sess.preview_path.read_text(encoding='utf-8'), lang)
     resp = Response(html.encode('utf-8'), mimetype='text/html')
-    # L'aperçu embarque three.js (import map en data:) : on lui donne sa propre politique, plus étroite que celle de Stellio.
     resp.headers['Content-Security-Policy'] = "default-src 'none'; script-src 'unsafe-inline' data:; style-src 'unsafe-inline'; img-src data: blob:"
     resp.headers['Cache-Control'] = 'no-store'
     return resp
@@ -455,7 +450,7 @@ def api_bigprint_preview_html():
 def api_bigprint_save():
     """Écrit les fichiers (pièces STL, project.3mf, goujons, rapport, aperçu) dans le dossier choisi.
     Corps : {settings, source_id?, target_subfolder?, folder_name?}."""
-    if session.get('role') == 'viewer':   # démo publique / invité : aperçu seulement, aucun fichier ne sort ni n'entre
+    if session.get('role') == 'viewer':
         return jsonify({"error": "Compte invité : lecture seule", "code": "viewer_readonly"}), 403
     data = request.json or {}
     try:
@@ -468,22 +463,20 @@ def api_bigprint_save():
     stem = os.path.splitext(model['name'])[0] if model else 'modele'
     folder_name = _clean_folder_name(data.get('folder_name')) or _clean_folder_name(stem) or 'modele'
     if not folder_name.lower().endswith('_bigprint'):
-        folder_name += '_bigprint'   # suffixe obligatoire : il sert au badge BigPrint de la bibliothèque
+        folder_name += '_bigprint'
     try:
-        # Tous les projets vont dans un dossier « BigPrint » (créé au besoin), un sous‑dossier « <modèle>_bigprint » par modèle.
         sub = [x for x in str(data.get('target_subfolder') or '').replace('\\', '/').strip('/').split('/') if x]
         if not sub or sub[-1].lower() != 'bigprint':
             sub.append('BigPrint')
         origin = (model or {}).get('origin')
         if origin and not str(data.get('source_id') or '').strip():
-            folder = _beside_dir(origin, folder_name)   # destination par défaut : à côté du fichier source
+            folder = _beside_dir(origin, folder_name)
         else:
             folder = _dest_dir(str(data.get('source_id') or '').strip() or None, '/'.join(sub), folder_name)
     except ValueError as e:
         return jsonify({"error": str(e)}), 400
     except Exception as e:
         return jsonify({"error": f"Dossier de destination inutilisable : {e}"}), 500
-    # Le moteur écrit d'abord dans un dossier temporaire local ; on copie ensuite (local ou SMB).
     tmp = os.path.join(sess.workdir, 'out')
     shutil.rmtree(tmp, ignore_errors=True)
     try:
@@ -495,9 +488,8 @@ def api_bigprint_save():
         return jsonify({"error": str(e)}), 400
     except Exception as e:
         return jsonify({"error": f"Enregistrement impossible : {e}"}), 500
-    uid = session['user_id']   # `session` (Flask) n'existe pas hors requête : on capture l'identifiant
+    uid = session['user_id']
     _COPY[uid] = {'state': 'copying', 'folder': folder, 'error': ''}
-    # La copie vers la destination est faite par le thread ci‑dessous dès que l'écriture locale est terminée.
     def _finish():
         deadline = time.monotonic() + 3600
         while time.monotonic() < deadline:

@@ -17,7 +17,7 @@ def J(id, part='P', qty=1, done=0, hours=1.0, printer=1, due='', status='queued'
             'printer_id': printer, 'due_date': due, 'status': status, 'done_at': '', 'created_at': ''}
 
 
-NOW = datetime.datetime(2026, 11, 16, 8, 0)      # un lundi, 8 h
+NOW = datetime.datetime(2026, 11, 16, 8, 0)
 PR = [{'id': 1, 'name': 'A'}, {'id': 2, 'name': 'B'}]
 SET = {'default': {'hours_per_day': 10, 'days': [0, 1, 2, 3, 4]}, 'printers': {}}
 
@@ -38,15 +38,14 @@ def test_duree_par_piece_vient_de_la_commande_sinon_du_devis():
 
 def test_fin_estimee_enchaine_les_commandes_et_saute_le_week_end():
     m = _mod()
-    # aujourd'hui lundi 8 h : 10 h dispo aujourd'hui (jusqu'à minuit : 16 h restantes, plafonné à 10)
     r = m.plan([J(1, qty=1, hours=10), J(2, qty=1, hours=25)], PR, {}, SET, NOW)
     a, b = r['jobs']
-    assert a['end'] == '2026-11-16'                      # 10 h = journée de lundi
-    assert b['end'] == '2026-11-19'                      # +25 h : mar (10) + mer (10) + jeu (5)
+    assert a['end'] == '2026-11-16'
+    assert b['end'] == '2026-11-19'
     r2 = m.plan([J(1, qty=1, hours=45)], PR, {}, SET, NOW)
-    assert r2['jobs'][0]['end'] == '2026-11-20'          # lun→ven = 50 h
+    assert r2['jobs'][0]['end'] == '2026-11-20'
     r3 = m.plan([J(1, qty=1, hours=55)], PR, {}, SET, NOW)
-    assert r3['jobs'][0]['end'] == '2026-11-23'          # saute samedi/dimanche
+    assert r3['jobs'][0]['end'] == '2026-11-23'
 
 
 def test_retard_prevu_et_marge():
@@ -91,7 +90,7 @@ def test_impression_en_cours_compte_son_temps_restant():
     r = m.plan([J(1, qty=3, done=0, hours=2, status='printing')], [PR[0]], st, SET, NOW)
     p = r['printers'][0]
     assert p['busy_hours'] == 4.0
-    assert p['queue_hours'] == 8.0          # 4 h restantes de la pièce en cours + 2 pièces × 2 h
+    assert p['queue_hours'] == 8.0
     assert r['jobs'][0]['start'] == '2026-11-16'
 
 
@@ -101,8 +100,8 @@ def test_imprimante_desactivee_et_jours_par_imprimante():
     r = m.plan([J(1, hours=2, printer=1), J(2, hours=2, printer=2)], PR, {}, s, NOW)
     assert not any(p['id'] == 1 and p['enabled'] for p in r['printers'])
     j2 = next(j for j in r['jobs'] if j['id'] == 2)
-    assert j2['end'] == '2026-11-17'        # seulement le mardi pour la machine B
-    assert any(j['id'] == 1 for j in r['jobs']) is True  # la commande de A (désactivée) est replacée sur B
+    assert j2['end'] == '2026-11-17'
+    assert any(j['id'] == 1 for j in r['jobs']) is True
     assert next(j for j in r['jobs'] if j['id'] == 1)['printer_id'] == 2
 
 
@@ -120,8 +119,6 @@ def test_taux_de_respect_des_delais():
     assert r == {'rate': 50.0, 'on_time': 1, 'total': 2}
     assert m.on_time_rate([], '2026-10-01')['rate'] is None
 
-
-# ── routes sur une vraie base ────────────────────────────────────────────
 
 def _client(tmp_path):
     m = _mod()
@@ -147,7 +144,7 @@ def _client(tmp_path):
 def test_routes_planning_reglages_et_ajout_colonne(tmp_path):
     c, m, get_db = _client(tmp_path)
     cols = {r['name'] for r in get_db().execute("PRAGMA table_info(print_jobs)").fetchall()}
-    assert 'est_hours' in cols                                           # colonne ajoutée à l'initialisation
+    assert 'est_hours' in cols
     d = c.get('/api/planning?horizon=7').get_json()
     assert d['horizon_days'] == 7 and d['printers'][0]['name'] == 'Prusa' and d['summary']['no_duration'] == 1
     db = get_db(); db.execute("UPDATE print_jobs SET est_hours=2"); db.commit(); db.close()
@@ -155,14 +152,14 @@ def test_routes_planning_reglages_et_ajout_colonne(tmp_path):
     assert d['horizon_days'] == 14 and d['jobs'][0]['hours'] == 8.0 and d['jobs'][0]['end']
     assert c.get('/api/planning?horizon=abc').status_code == 200
     s = c.get('/api/planning/settings').get_json()
-    assert [p['id'] for p in s['printers']] == [1]                       # pas l'imprimante d'un autre compte
+    assert [p['id'] for p in s['printers']] == [1]
     r = c.put('/api/planning/settings', json={'default': {'hours_per_day': 8, 'days': [0, 1, 2]},
                                                'printers': [{'id': 1, 'hours_per_day': 20, 'days': [5, 6], 'enabled': True}, {'id': 2, 'hours_per_day': 3}]})
     assert r.get_json()['success']
     s = c.get('/api/planning/settings').get_json()
     assert s['default'] == {'hours_per_day': 8.0, 'days': [0, 1, 2]}
     assert s['printers'][0]['hours_per_day'] == 20.0 and s['printers'][0]['days'] == [5, 6]
-    assert not get_db().execute("SELECT 1 FROM planning_capacity WHERE printer_id=2").fetchone()   # imprimante d'un autre compte ignorée
+    assert not get_db().execute("SELECT 1 FROM planning_capacity WHERE printer_id=2").fetchone()
     p = c.get('/api/planning').get_json()['printers'][0]
     assert p['hours_per_day'] == 20.0 and p['days'] == [5, 6]
 
@@ -177,7 +174,6 @@ def test_alertes_retard_dedoublonnees(tmp_path):
     assert [t for t, _k in sent].count('planning_late') == 1
 
 
-# ── v1.1.7 : coût total, rendement, retards ──────────────────────────────────
 def JC(id, qty=10, done=0, scrap=0, status='queued', due='', done_at='', **kw):
     j = J(id, qty=qty, done=done, status=status, due=due, model={'m': 1.0, 'e': 0.2, 'w': 0.3, 'f': 0.5, 'weight_g': 20, 'hours': 1})
     j.update({'scrap': scrap, 'actual_hours': None, 'actual_weight_g': None, 'done_at': done_at})
@@ -192,7 +188,7 @@ class _Row(dict):
 def test_order_cost_estime_et_rendement():
     m = _mod()
     c = m.order_cost(_Row(JC(1, qty=10, done=8, scrap=2, status='done')))
-    assert c['est']['total'] == pytest.approx(20.0)           # (1+0.2+0.3+0.5) × 10
+    assert c['est']['total'] == pytest.approx(20.0)
     assert c['done'] == 8 and c['scrap'] == 2
     assert c['yield_pct'] == pytest.approx(80.0)
     assert c['waste'] > 0
@@ -206,8 +202,8 @@ def test_order_cost_sans_devis_chiffre():
 def test_production_stats_ignore_annulees_et_compte_retards():
     m = _mod()
     jobs = [
-        _Row(JC(1, qty=10, done=10, status='done', due='2026-11-05', done_at='2026-11-08 10:00:00')),     # 3 j de retard
-        _Row(JC(2, qty=5, done=4, scrap=1, status='done', due='2026-11-10', done_at='2026-11-09 10:00:00')),   # à l'heure
+        _Row(JC(1, qty=10, done=10, status='done', due='2026-11-05', done_at='2026-11-08 10:00:00')),
+        _Row(JC(2, qty=5, done=4, scrap=1, status='done', due='2026-11-10', done_at='2026-11-09 10:00:00')),
         _Row(JC(3, qty=5, status='cancelled')),
     ]
     s = m.production_stats(jobs, '2026-11-01', '2026-11-16')
@@ -229,18 +225,17 @@ def test_notify_emet_le_webhook_une_seule_fois_par_cle():
     m._insert_notification_once = lambda uid, t, ti, msg, page, key: (key not in seen) and not seen.add(key)
     m._webhook_emit = lambda ev, data, uid: got.append((ev, data, uid))
     m._notify(3, 'planning_late', 'T', 'M', 'k1', 'order.late', {'x': 1})
-    m._notify(3, 'planning_late', 'T', 'M', 'k1', 'order.late', {'x': 1})      # même clé : notification dédoublonnée, donc pas de second webhook
-    m._notify(3, 'planning_late', 'T', 'M', 'k2')                              # sans évènement : rien
+    m._notify(3, 'planning_late', 'T', 'M', 'k1', 'order.late', {'x': 1})
+    m._notify(3, 'planning_late', 'T', 'M', 'k2')
     assert got == [('order.late', {'x': 1}, 3)]
 
 
 def test_rentabilite_par_imprimante():
     m = _mod()
-    # devis 1 : 100 € pour 10 pièces réparties sur deux commandes (imprimante 1 : 6 pièces, imprimante 2 : 4)
     a = JC(1, qty=6, done=6, status='done', printer_id=1, done_at='2026-11-10', quote_id=7, actual_hours=6.0)
     b = JC(2, qty=4, done=2, scrap=1, status='printing', printer_id=2, quote_id=7, actual_hours=2.0)
-    c = J(3, qty=2, done=2, status='done', printer=2); c['done_at'] = '2026-11-11'              # sans devis chiffré : ni revenu ni coût
-    old = JC(4, qty=5, done=5, status='done', printer_id=1, done_at='2026-01-01', quote_id=8)   # hors période
+    c = J(3, qty=2, done=2, status='done', printer=2); c['done_at'] = '2026-11-11'
+    old = JC(4, qty=5, done=5, status='done', printer_id=1, done_at='2026-01-01', quote_id=8)
     ann = JC(5, status='cancelled', printer_id=1, quote_id=7)
     rows = m.printer_profit([_Row(x) for x in (a, b, c, old, ann)], {7: 100.0, 8: 500.0}, PR, '2026-09-01')
     by = {r['printer_id']: r for r in rows}
@@ -250,9 +245,8 @@ def test_rentabilite_par_imprimante():
     assert p1['cost'] == pytest.approx(6 * 2.0) and p1['margin'] == pytest.approx(60 - 12) and p1['margin_per_hour'] == pytest.approx(8.0)
     assert p2['revenue'] == pytest.approx(100.0 * 2 / 10) and p2['unpriced'] == 1 and p2['scrap'] == 1 and p2['waste'] == pytest.approx(1 * 1.5)
     assert p2['done'] == 4 and p2['hours'] == 4.0 and p2['cost'] == pytest.approx(5.5) and p2['margin'] == pytest.approx(14.5) and p2['yield_pct'] == pytest.approx(80.0)
-    assert rows[0]['printer_id'] == 1                                                      # meilleure marge par heure d'abord
+    assert rows[0]['printer_id'] == 1
     assert m.printer_profit([], {}, PR, '2026-09-01') == []
-    # imprimante non attribuée : ligne à part, jamais fusionnée avec une autre
     n = m.printer_profit([_Row(JC(6, qty=1, done=1, status='done', printer_id=None, done_at='2026-11-12'))], {}, PR, '2026-09-01')
     assert len(n) == 1 and n[0]['printer_id'] is None and n[0]['revenue'] == 0 and n[0]['name'] == '—'
 
@@ -262,7 +256,6 @@ def test_route_expose_la_rentabilite_meme_sans_table_de_devis(tmp_path):
     d = c.get('/api/planning').get_json()
     assert 'printer_profit' in d and isinstance(d['printer_profit'], list)
     assert d['printer_profit'][0]['printer_id'] == 1 and d['printer_profit'][0]['revenue'] == 0 and d['printer_profit'][0]['unpriced'] == 1
-    # avec devis et colonnes complètes
     x = get_db()
     x.execute("CREATE TABLE quotes (id INTEGER PRIMARY KEY, user_id INTEGER, total_value REAL)"); x.execute("INSERT INTO quotes VALUES (9, 1, 80.0)")
     for col in ("quote_id INTEGER DEFAULT 0", "scrap INTEGER DEFAULT 0", "actual_hours REAL DEFAULT 0", "actual_weight_g REAL"):
@@ -273,18 +266,16 @@ def test_route_expose_la_rentabilite_meme_sans_table_de_devis(tmp_path):
     assert r['revenue'] == pytest.approx(80.0 * 2 / 4) and r['cost'] == pytest.approx(2 * 2.0) and r['margin'] == pytest.approx(36.0) and r['hours'] == 3.0 and r['margin_per_hour'] == pytest.approx(12.0)
 
 
-# ── temps de travail humain (v1.1.7) ───────────────────────────────────────────────────────────────────────────────
-
 def test_temps_de_travail_estime_et_reel():
     m = _mod()
     j = _Row(JC(1, qty=10, done=4, status='printing', labor_setup_min=30, labor_min_piece=6))
-    assert m.labor_minutes(j, 'est') == 30 + 6 * 10                  # préparation + toutes les pièces demandées
-    assert m.labor_minutes(j, 'real') == 30 + 6 * 4                  # préparation (commencée) + pièces faites
+    assert m.labor_minutes(j, 'est') == 30 + 6 * 10
+    assert m.labor_minutes(j, 'real') == 30 + 6 * 4
     pas_commencee = _Row(JC(2, qty=10, done=0, status='queued', labor_setup_min=30, labor_min_piece=6))
-    assert m.labor_minutes(pas_commencee, 'real') == 0               # rien de fait : rien de compté
+    assert m.labor_minutes(pas_commencee, 'real') == 0
     mesure = _Row(JC(3, qty=10, done=4, status='printing', labor_setup_min=30, labor_min_piece=6, labor_hours_actual=2.0))
-    assert m.labor_minutes(mesure, 'real') == 120                    # un temps mesuré remplace l'estimation réelle
-    assert m.labor_minutes(_Row(JC(4)), 'est') == 0 and m.labor_minutes(_Row(JC(5, labor_min_piece=-5)), 'est') == 0   # absent / négatif : 0
+    assert m.labor_minutes(mesure, 'real') == 120
+    assert m.labor_minutes(_Row(JC(4)), 'est') == 0 and m.labor_minutes(_Row(JC(5, labor_min_piece=-5)), 'est') == 0
 
 
 def test_taux_horaire_borne():
@@ -296,7 +287,7 @@ def test_taux_horaire_borne():
 def test_le_travail_s_ajoute_au_cout_sans_changer_le_reste():
     m = _mod()
     base = m.order_cost(_Row(JC(1, qty=10, done=5, status='printing')))
-    sans = m.order_cost(_Row(JC(1, qty=10, done=5, status='printing', labor_min_piece=6)), 0)       # taux 0 : rien ne change
+    sans = m.order_cost(_Row(JC(1, qty=10, done=5, status='printing', labor_min_piece=6)), 0)
     assert sans == base and 'labor' not in sans['real']
     avec = m.order_cost(_Row(JC(1, qty=10, done=5, status='printing', labor_setup_min=30, labor_min_piece=6)), 30.0)
     assert avec['est']['labor'] == pytest.approx((30 + 60) / 60 * 30) and avec['est']['total'] == pytest.approx(base['est']['total'] + 45.0)
@@ -309,23 +300,23 @@ def test_rentabilite_avec_travail_humain():
     sans_devis = J(3, qty=2, done=2, status='done', printer=2); sans_devis['done_at'] = '2026-11-11'; sans_devis['labor_min_piece'] = 30
     rows = m.printer_profit([_Row(a), _Row(sans_devis)], {7: 100.0}, PR, '2026-09-01', labor_rate=24.0)
     by = {r['printer_id']: r for r in rows}
-    h = (60 + 6 * 10) / 60                                           # 2 h de travail sur la commande chiffrée
+    h = (60 + 6 * 10) / 60
     assert by[1]['labor_hours'] == pytest.approx(h) and by[1]['labor_cost'] == pytest.approx(h * 24)
-    assert by[1]['cost'] == pytest.approx(6 * 2.0 + h * 24) and by[1]['margin'] == pytest.approx(100 - 12 - 48)   # revenu 100 (le seul lot du devis)
-    assert by[2]['labor_hours'] == pytest.approx(1.0) and by[2]['labor_cost'] == 0 and by[2]['unpriced'] == 1      # heures comptées, pas valorisées sans devis
+    assert by[1]['cost'] == pytest.approx(6 * 2.0 + h * 24) and by[1]['margin'] == pytest.approx(100 - 12 - 48)
+    assert by[2]['labor_hours'] == pytest.approx(1.0) and by[2]['labor_cost'] == 0 and by[2]['unpriced'] == 1
     zero = {r['printer_id']: r for r in m.printer_profit([_Row(a)], {7: 100.0}, PR, '2026-09-01')}
-    assert zero[1]['labor_cost'] == 0 and zero[1]['margin'] == pytest.approx(88.0)                                     # taux 0 : marge inchangée
+    assert zero[1]['labor_cost'] == 0 and zero[1]['margin'] == pytest.approx(88.0)
 
 
 def test_route_taux_horaire_et_commandes(tmp_path):
     c, m, get_db = _client(tmp_path)
     assert c.get('/api/planning/settings').get_json()['labor_rate'] == 0
     assert c.put('/api/planning/settings', json={'default': {'hours_per_day': 6, 'days': [0, 1]}, 'printers': []}).status_code == 200
-    assert c.put('/api/planning/settings', json={'labor_rate': 27.5}).status_code == 200                     # seul le taux change
+    assert c.put('/api/planning/settings', json={'labor_rate': 27.5}).status_code == 200
     s = c.get('/api/planning/settings').get_json()
-    assert s['labor_rate'] == 27.5 and s['default']['hours_per_day'] == 6 and s['default']['days'] == [0, 1]   # heures et jours conservés
+    assert s['labor_rate'] == 27.5 and s['default']['hours_per_day'] == 6 and s['default']['days'] == [0, 1]
     assert c.put('/api/planning/settings', json={'labor_rate': 5000}).status_code == 200
-    assert c.get('/api/planning/settings').get_json()['labor_rate'] == 1000.0                                # borné
+    assert c.get('/api/planning/settings').get_json()['labor_rate'] == 1000.0
     assert c.get('/api/planning').get_json()['labor_rate'] == 1000.0
 
 

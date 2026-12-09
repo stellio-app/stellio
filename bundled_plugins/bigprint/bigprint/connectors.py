@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Michael Christopher Stone
 """Dowel-pin connectors placed on the contact faces between pieces."""
 
 from __future__ import annotations
@@ -20,11 +18,11 @@ SEGMENTS = 40
 
 @dataclass
 class DowelSpec:
-    diameter: float = 6.0  # pin diameter, mm
-    clearance: float = 0.4  # hole diameter minus pin diameter
-    depth: float = 15.0  # nominal insertion depth per side
-    min_wall: float = 2.5  # material kept between hole and part surface
-    area_per_dowel: float = 2500.0  # contact area (mm^2) that earns one more dowel
+    diameter: float = 6.0
+    clearance: float = 0.4
+    depth: float = 15.0
+    min_wall: float = 2.5
+    area_per_dowel: float = 2500.0
     max_per_joint: int = 4
     chamfer: float = 0.6
 
@@ -55,7 +53,6 @@ def _spread_points(geom, n: int, spacing: float) -> list[tuple[float, float]]:
     xs, ys = np.meshgrid(np.arange(x0, x1 + step, step), np.arange(y0, y1 + step, step))
     cand = np.column_stack([xs.ravel(), ys.ravel()])
     cand = cand[shapely.contains_xy(geom, cand[:, 0], cand[:, 1])]
-    # Hollow shells give thin ring-shaped regions the grid can miss; sample their edges too.
     edge_pts = []
     for poly in parts:
         for ring in [poly.exterior, *poly.interiors]:
@@ -66,7 +63,6 @@ def _spread_points(geom, n: int, spacing: float) -> list[tuple[float, float]]:
     if len(cand) < n:
         p = polylabel(largest, tolerance=0.5)
         return [(p.x, p.y)]
-    # Deterministic farthest-point seeding, then Lloyd iterations.
     centers = [cand[np.argmax(np.linalg.norm(cand - cand.mean(0), axis=1))]]
     for _ in range(n - 1):
         d = np.min([np.linalg.norm(cand - c, axis=1) for c in centers], axis=0)
@@ -75,7 +71,6 @@ def _spread_points(geom, n: int, spacing: float) -> list[tuple[float, float]]:
     for _ in range(25):
         label = np.argmin(np.linalg.norm(cand[:, None] - centers[None], axis=2), axis=1)
         centers = np.array([cand[label == k].mean(0) if (label == k).any() else centers[k] for k in range(n)])
-    # Snap to actual candidates (centroid of a non-convex cluster may lie outside).
     return [tuple(cand[np.argmin(np.linalg.norm(cand - c, axis=1))]) for c in centers]
 
 
@@ -134,7 +129,7 @@ def place_dowels(
             warnings.append(f"{j.neg}/{j.pos}: contact ({j.region.area:.0f} mm^2) too small for a dowel - glue only")
             continue
         for depth in (spec.depth, spec.depth * 0.6):
-            reach = depth + 0.5  # hole is a little deeper than the pin
+            reach = depth + 0.5
             feasible = j.region
             for piece, side in ((a, -1), (b, +1)):
                 feasible = feasible.intersection(_material_through(piece, j.axis, j.coord, side, reach))
@@ -187,7 +182,7 @@ def make_pin(spec: DowelSpec, depth: float) -> Manifold:
     end0 = Manifold.cylinder(c, r - c, r, SEGMENTS)
     end1 = Manifold.cylinder(c, r, r - c, SEGMENTS).translate([0, 0, length - c])
     pin = Manifold.batch_boolean([body, end0, end1], OpType.Add)
-    pin = pin.rotate([0, 90, 0])  # lie along X
+    pin = pin.rotate([0, 90, 0])
     flat = r * 0.15
     pin = pin.trim_by_plane([0, 0, 1], -r + flat)
     x0, y0, z0, *_ = pin.bounding_box()

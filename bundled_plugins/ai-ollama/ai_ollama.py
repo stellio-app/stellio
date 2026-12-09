@@ -49,8 +49,6 @@ def _call_ollama(base_url: str, model: str, prompt: str, system: str = "",
         text = (r.json().get('response') or '').strip()
     return text
 
-# ---------------------------------------------------------------------------
-
 
 def call(prompt: str, system: str = "", num_predict: int = 200, temperature: float = 0.2, images: list = None,
          extra_options: dict = None, keep_alive=None) -> tuple:

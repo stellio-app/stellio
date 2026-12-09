@@ -68,7 +68,7 @@ tra = None
 trimesh = None
 
 MAX_PIECES = 200
-PLATE_GAP = 0.2   # écart logique entre plateaux dans l'espace Bambu (20 % de la taille du plateau)
+PLATE_GAP = 0.2
 
 
 def _plate_columns(count):
@@ -155,7 +155,7 @@ def _pack_plates(meshes, bed_w, bed_d, spacing):
             placed, unplaced = _pack_footprints(items, bed_w, bed_d, spacing=0)
             for p in placed:
                 p['rotation_deg'] = 90 if p.get('rotated') else 0
-        if not placed:               # aucune pièce ne tient même seule sur un plateau vide
+        if not placed:
             too_big.extend(remaining.keys())
             break
         gx0 = min(p['x'] for p in placed)

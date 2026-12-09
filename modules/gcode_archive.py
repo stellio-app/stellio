@@ -37,11 +37,10 @@ _REQUIRED = (
     'send_file',
     'session',
 )
-_OPTIONAL = ('_installed_resin_slicer_value', )   # fournis seulement s'ils existent dans main.py (import facultatif)
+_OPTIONAL = ('_installed_resin_slicer_value', )
 _OVERRIDABLE = ('hashlib', 'json', 'os', 'platform', 'secrets', 'subprocess', 'sys', 'time', 'urllib', )
 
-_MAIN = {}   # globals de main.py (vue vivante) : pour les noms définis plus tard, ex. _MAIN.get('SERVER_PORT')
-# Valeurs réelles posées par init() (None tant que le module n'est pas branché).
+_MAIN = {}
 IS_SERVER_EDITION = None
 PROJECT_GCODES_DIR = None
 _cleanup_slicer_fetch_links = None
@@ -62,10 +61,9 @@ send_file = None
 session = None
 
 
-# ── Archive G-code d'un projet ──────────────────────────────────────────────
-GCODE_ARCHIVE_EXTS = ('.gcode', '.gco', '.gc', '.bgcode', '.goo')   # .goo = résine (Elegoo / Anycubic Photon Mono)
+GCODE_ARCHIVE_EXTS = ('.gcode', '.gco', '.gc', '.bgcode', '.goo')
 
-RESIN_FILE_EXTS = ('.goo', )     # fichiers résine : ouverts dans un logiciel résine, pas dans le slicer FDM par défaut
+RESIN_FILE_EXTS = ('.goo', )
 _RESIN_SLICER_HINTS = ('chitubox', 'lychee', 'photon', 'preform', 'voxeldance')
 
 GCODE_ARCHIVE_MAX_BYTES = 1024 * 1024 * 1024
@@ -113,7 +111,7 @@ def _extract_gcode_meta(path):
             continue
         if '=' in body:
             key, _, val = body.partition('=')
-        elif ':' in body:                                  # Bambu Studio : « total filament weight [g] : 5.64 »
+        elif ':' in body:
             key, _, val = body.partition(':')
             if key.strip().lower() not in _GCODE_META_KEYS:
                 continue
@@ -127,7 +125,7 @@ def _extract_gcode_meta(path):
         if v:
             meta[k] = v[:80]
             if k == 'weight':
-                meta['weight_g'] = _to_grams(raw)          # tous les filaments du travail (multicolore), pas seulement le premier
+                meta['weight_g'] = _to_grams(raw)
             elif k == 'time':
                 meta['time_s'] = _to_seconds(raw)
     return meta
@@ -175,7 +173,7 @@ def gcode_estimate_for(file_path, user_id):
             m = json.loads(r['meta'] or '{}')
         except Exception:
             m = {}
-        w = float(m.get('weight_g') or 0) or _to_grams(m.get('weight'))     # anciens enregistrements : seulement le texte
+        w = float(m.get('weight_g') or 0) or _to_grams(m.get('weight'))
         s = int(m.get('time_s') or 0) or _to_seconds(m.get('time'))
         if w > 0 and s > 0:
             return {'id': r['id'], 'name': r['name'], 'weight_g': w, 'time_seconds': s, 'material': m.get('material', ''),
@@ -235,7 +233,7 @@ def _store_gcode_upload(conn, project_id, file_path):
     if orig.lower().endswith('.goo'):
         try:
             meta = _goo.meta_for_library(dest)
-        except Exception:                       # fichier .goo illisible : on l'archive quand même, sans réglages
+        except Exception:
             meta = {'format': 'goo'}
     else:
         meta = _extract_gcode_meta(dest) if not orig.lower().endswith('.bgcode') else {}
@@ -524,7 +522,7 @@ def api_accounts_status():
             status['tigertag'] = True
             status['tigertag_email'] = acc['email'] or ''
 
-    if _is_viewer():   # invité : seulement « connecté / non connecté », jamais d'adresse e-mail ni d'identifiant
+    if _is_viewer():
         status = {k: bool(v) for k, v in status.items() if isinstance(v, bool) and not k.endswith('_has_password') and not k.endswith('_has_token')}
     return jsonify(status)
 

@@ -30,7 +30,7 @@ def test_identifiants():
 
 def test_restriction_prioritaire_sur_la_permission():
     li = _mod().license_info
-    assert li('CC BY mais usage personnel uniquement')['commercial'] == 'no'    # le doute profite à l'auteur
+    assert li('CC BY mais usage personnel uniquement')['commercial'] == 'no'
 
 
 def test_branchements_licence():

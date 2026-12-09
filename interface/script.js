@@ -1,18 +1,13 @@
-/* session révoquée depuis « Sessions » : le serveur répond 401 {code:'session_revoked'} ; on revient à l'écran de connexion au lieu de laisser une interface inerte.*/
 (function () {
     const nativeFetch = window.fetch; let done = false;
     window.fetch = async function () {
         const r = await nativeFetch.apply(this, arguments);
         if (r.status === 401 && !done) {
-            try { const d = await r.clone().json(); if (d && d.code === 'session_revoked') { done = true; location.reload(); } } catch (e) { /* corps non JSON : rien à faire */ }
+            try { const d = await r.clone().json(); if (d && d.code === 'session_revoked') { done = true; location.reload(); } } catch (e) { }
         }
         return r;
     };
 })();
-/* ===== Garde-fous anti-gel (0.8.0) =====
-   - setInterval : un tick asynchrone n'est pas relancé tant que le précédent n'est pas terminé
-     (sinon, après une veille ou un serveur bloqué, les requêtes s'empilent et saturent les 6 connexions du navigateur).
-   - fetch GET : délai maximal pour que rien ne reste suspendu indéfiniment. */
 (function () {
     try {
         const _origSetInterval = window.setInterval.bind(window);
@@ -39,32 +34,30 @@
                 const method = ((init && init.method) || (input && input.method) || 'GET').toUpperCase();
                 if (method === 'GET' && !(init && init.signal) && !(input && input.signal) && !NO_TIMEOUT.test(url)) {
                     const ctrl = new AbortController();
-                    const timer = setTimeout(() => ctrl.abort(), /\/api\/files(\?|$)/.test(url) ? 300000 : 120000);   // la liste des fichiers peut tarder pendant une grosse génération
+                    const timer = setTimeout(() => ctrl.abort(), /\/api\/files(\?|$)/.test(url) ? 300000 : 120000);
                     return _origFetch(input, { ...(init || {}), signal: ctrl.signal }).finally(() => clearTimeout(timer));
                 }
-            } catch (e) { /* on retombe sur le fetch natif */ }
+            } catch (e) { }
             return _origFetch(input, init);
         };
 
-        // Retour de veille / reconnexion : on laisse les pollers repartir proprement
         window.addEventListener('online', () => { try { document.dispatchEvent(new Event('visibilitychange')); } catch (e) {} });
     } catch (e) { console.warn('[Guard] init impossible', e); }
 })();
 
-/* ===== Focus de la page au démarrage : défilement à la molette / au clavier sans devoir cliquer d'abord ===== */
 (function () {
     function focusPage() {
         try {
             window.focus();
             const a = document.activeElement;
-            if (a && a !== document.body && a.tagName !== 'HTML') return;   // un champ (ex. connexion) a déjà le focus
+            if (a && a !== document.body && a.tagName !== 'HTML') return;
             const m = document.querySelector('.main-content');
             if (m) {
                 if (!m.hasAttribute('tabindex')) m.setAttribute('tabindex', '-1');
                 m.style.outline = 'none';
                 m.focus({ preventScroll: true });
             }
-        } catch (e) { /* sans importance */ }
+        } catch (e) { }
     }
     window.addEventListener('load', () => { setTimeout(focusPage, 300); setTimeout(focusPage, 1500); });
     window.addEventListener('focus', () => setTimeout(focusPage, 50));
@@ -119,7 +112,7 @@ if (!localStorage.getItem('stellio-lang')) {
 try {
 const fl = await fetch(`${baseUrl}/api/auth/first-launch`);
 if (fl.ok) { const info = await fl.json(); if (info && info.system_lang && this._supportedLangs[info.system_lang]) systemLang = info.system_lang; }
-} catch (e) { /* hors ligne : détection navigateur */ }
+} catch (e) { }
 }
 try {
 const res = await fetch(`${baseUrl}/api/settings`);
@@ -305,8 +298,6 @@ function _getCsrfCookie() {
 }
 let IS_VIEWER = false;
 let _viewerToastAt = 0;
-// Signal d'activité envoyé au serveur (au plus toutes les 2 s) : tant que l'utilisateur se sert de l'interface,
-// la génération de miniatures en arrière-plan reste en pause (voir `_user_is_active` côté serveur).
 let _activityPingOn = false;
 (function setupActivityPing() {
     let last = 0;
@@ -320,7 +311,7 @@ let _activityPingOn = false;
     ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'scroll'].forEach(ev =>
         window.addEventListener(ev, ping, { passive: true, capture: true }));
 })();
-let _lastUserGestureAt = 0;   // dernier clic / touche : un 403 « lecture seule » reçu sans geste récent vient d'un appel de fond, pas d'une action de l'utilisateur
+let _lastUserGestureAt = 0;
 ['pointerdown', 'keydown', 'touchstart'].forEach(ev => window.addEventListener(ev, () => { _lastUserGestureAt = Date.now(); }, { passive: true, capture: true }));
 const _readonlyToastText = () => window.STELLIO_DEMO
     ? _t3('demo.readonly_toast', 'Démo : lecture seule')
@@ -341,21 +332,17 @@ window.fetch = function (input, init = {}) {
     const _p = _nativeFetch(input, init);
     if (!isSameOrigin || method === 'GET') return _p;
     return _p.then((res) => {
-        // les signaux automatiques (activité, présence) ne sont jamais une action de l'utilisateur : pas de toast pour eux
         if (res.status === 403 && IS_VIEWER && !/\/api\/(ui\/activity|presence\/heartbeat)/.test(url) && Date.now() - _viewerToastAt > 3000 && Date.now() - _lastUserGestureAt < 2500) {
             _viewerToastAt = Date.now();
-            try { showToast(_readonlyToastText(), 'warning'); } catch (e) { /* ignore */ }
+            try { showToast(_readonlyToastText(), 'warning'); } catch (e) { }
         }
         return res;
     });
 };
 
 let allFiles = [];
-// Retire les doublons (même chemin) quand deux sources se recouvrent
-// Fichiers qu'on vient de supprimer : un rechargement de la liste (scan lent, partage réseau) ne doit pas les réafficher
 const _clientDeleted = new Map();
 const _CLIENT_DELETED_TTL = 10 * 60 * 1000;
-/* Fichiers générés par BigPrint (dans un dossier « …_bigprint ») : ils n'apparaissent pas dans la bibliothèque, seulement dans la page Bibliothèque › BigPrint. */
 window.StellioBigPrintFiles = window.StellioBigPrintFiles || [];
 function _isBigPrintPath(p) { return String(p || '').replace(/\\/g, '/').split('/').slice(0, -1).some(seg => /_bigprint$/i.test(seg)); }
 function _dedupeFilesByPath(list, merge) {
@@ -385,9 +372,6 @@ function _fileCountLabel(n) {
 }
 let filteredFiles = [];
 
-// Liste affichée recalculée après un rechargement des fichiers. La version complète (qui tient compte de la recherche IA)
-// est définie dans setupEventListeners() et publiée sur window._rebuildFilteredFilesImpl ; cette fonction globale la relaie,
-// et sert de repli tant que setupEventListeners() n'a pas encore tourné.
 function rebuildFilteredFiles() {
     if (typeof window._rebuildFilteredFilesImpl === 'function') return window._rebuildFilteredFilesImpl();
     if (typeof hasActiveFilters === 'function' && hasActiveFilters()) return _filterByAdvancedFilters([...allFiles]);
@@ -396,12 +380,12 @@ function rebuildFilteredFiles() {
 let currentSlicerFile = null;
 let currentView = 'gallery';
 const LIBRARY_SORT_STORAGE_KEY = 'stellio-library-sort';
-const LIBRARY_SORT_VALUES = ['name-asc', 'name-desc', 'folder-asc', 'folder-desc', 'size-asc', 'size-desc', 'date-desc', 'date-asc', 'tag-asc', 'tag-desc'];
+const LIBRARY_SORT_VALUES = ['name-asc', 'name-desc', 'folder-asc', 'folder-desc', 'size-asc', 'size-desc', 'date-desc', 'date-asc', 'tag-asc', 'tag-desc'].concat(['ptime', 'pweight', 'pfil', 'printedyn', 'sentyn', 'sentat', 'printedat'].flatMap(k => [k + '-asc', k + '-desc']));
 let currentSort = (() => {
     try {
         const saved = localStorage.getItem(LIBRARY_SORT_STORAGE_KEY);
         if (saved && LIBRARY_SORT_VALUES.includes(saved)) return saved;
-    } catch (e) { /* stockage local indisponible : tri par défaut */ }
+    } catch (e) { }
     return 'name-asc';
 })();
 let allTags = [];
@@ -504,7 +488,6 @@ populateLanguageSelectors();
 translateSortOptions();
 translateAuthFields();
 firstLaunchPromise.then(info => {
-    // Édition bureau (Windows/macOS) : la langue suit le système ; le choix reste dans les paramètres.
     if (info && info.server_edition === false) {
         const box = document.querySelector('.auth-lang-selector');
         if (box) box.style.display = 'none';
@@ -532,8 +515,6 @@ async function loadAppConfig() {
     }
 }
 
-// Rechargement automatique du navigateur après une mise à jour / un redémarrage du serveur (édition serveur uniquement).
-// Le serveur renvoie un identifiant de démarrage (boot_id) : s'il change, l'interface affichée est périmée.
 let stellioBootId = null;
 let stellioBootWatchTimer = null;
 let stellioBootFastTimer = null;
@@ -566,7 +547,6 @@ async function startServerRestartWatcher() {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) _checkServerRestarted(); });
 }
 
-// Surveillance rapprochée juste après le lancement d'une installation (redémarrage attendu dans les secondes qui suivent)
 function watchServerRestartFast() {
     if (!(stellioAppConfig && stellioAppConfig.server_edition)) return;
     clearInterval(stellioBootFastTimer);
@@ -577,8 +557,6 @@ function watchServerRestartFast() {
     }, 2000);
 }
 
-// Équilibre les deux colonnes des paramètres : même nombre de sections visibles à gauche et à droite
-// (l'ordre de lecture est conservé : on déplace seulement les sections à la frontière).
 function balanceSettingsColumns() {
     const grid = document.querySelector('.settings-grid');
     if (!grid) return;
@@ -589,7 +567,6 @@ function balanceSettingsColumns() {
     for (let guard = 0; guard < 30; guard++) {
         const l = vis(left), r = vis(right);
         if (r.length - l.length >= 2) {
-            // première section visible de droite -> fin de la colonne gauche (les sections masquées qui la précèdent suivent)
             const first = r[0];
             while (first.previousElementSibling && first.previousElementSibling.classList.contains('accord-section') && getComputedStyle(first.previousElementSibling).display === 'none') {
                 left.appendChild(first.previousElementSibling);
@@ -601,7 +578,6 @@ function balanceSettingsColumns() {
     }
 }
 
-// Fonctions réservées à l'édition serveur (Linux : Raspberry Pi, VM, LXC, Docker). Sous Windows, ces blocs restent masqués.
 function applyServerEditionUI() {
     const on = !!(stellioAppConfig && stellioAppConfig.server_edition);
     const blocks = { 'slicer-profiles-server-block': 'block', 'ai-provider-server-block': 'flex', 'tigertag-server-block': 'block', 'mqtt-server-block': 'block', 'push-server-block': 'block', 'api-settings-section': 'block', 'ext-settings-section': 'block', 'webhooks-settings-section': 'block', 'mobile-access-section': 'block' };
@@ -609,8 +585,7 @@ function applyServerEditionUI() {
         const el = document.getElementById(id);
         if (el) el.style.display = on ? blocks[id] : 'none';
     });
-    // Le démarrage avec la session Windows n'a pas de sens sur un serveur (Proxmox, Docker, Raspberry Pi…) : le service démarre avec la machine.
-    document.querySelectorAll('.nav-btn[data-suite-tab="sync"]').forEach(b => { b.style.display = on ? '' : 'none'; });   // Synchro : édition serveur seulement
+    document.querySelectorAll('.nav-btn[data-suite-tab="sync"]').forEach(b => { b.style.display = on ? '' : 'none'; });
     const startupSection = document.getElementById('startup-settings-section');
     if (startupSection) startupSection.style.display = on ? 'none' : '';
     if (on && typeof loadAiProviderSettings === 'function') loadAiProviderSettings();
@@ -714,7 +689,6 @@ async function runBackupExport(include) {
             return;
         }
     } catch (err) {
-        // Route native indisponible — on retombe sur le téléchargement navigateur ci-dessous.
     }
 
     try {
@@ -855,8 +829,6 @@ function showBackupRestartPopup() {
 }
 
 
-// ===== Bouton Ko-fi (bas de la barre latérale) =====
-// Renseigne l'adresse de ta page Ko-fi ici ; tant qu'elle est vide, le bouton reste caché.
 const KOFI_URL = 'https://ko-fi.com/stellio';
 
 function initKofiButton() {
@@ -866,7 +838,6 @@ function initKofiButton() {
     btn.classList.remove('hidden');
 }
 
-// ===== Suggestions & signalements : issues GitHub + suivi des demandes =====
 const FEEDBACK_REPO = 'stellio-app/stellio';
 const FEEDBACK_DRAFT_KEY = 'stellio_feedback_draft';
 const FEEDBACK_TYPES = { bug: 'bug', idea: 'enhancement', improvement: 'enhancement', question: 'question' };
@@ -924,7 +895,7 @@ function _fbSaveDraft() {
             description: document.getElementById('feedback-desc').value,
             tech: document.getElementById('feedback-tech').checked,
         }));
-    } catch (e) { /* stockage indisponible : pas de brouillon */ }
+    } catch (e) { }
 }
 
 function _fbLoadDraft() {
@@ -935,7 +906,7 @@ function _fbLoadDraft() {
         document.getElementById('feedback-title').value = d.title || '';
         document.getElementById('feedback-desc').value = d.description || '';
         document.getElementById('feedback-tech').checked = d.tech !== false;
-    } catch (e) { /* brouillon illisible : ignoré */ }
+    } catch (e) { }
 }
 
 function _fbUpdateCounters() {
@@ -979,7 +950,7 @@ async function openFeedbackModal(tab = 'new') {
             _fbMedia.enabled = !!cfg.media_enabled;
             if (cfg.media_limits) _fbMedia.limits = cfg.media_limits;
         }
-    } catch (e) { /* on garde la valeur précédente */ }
+    } catch (e) { }
     document.getElementById('feedback-media-field')?.classList.toggle('hidden', !_feedbackRelayOk);
     document.getElementById('feedback-media-off')?.classList.toggle('hidden', _fbMedia.enabled);
     ['feedback-media-drop', 'feedback-capture-bar', 'feedback-media-list'].forEach(id => { const e = document.getElementById(id); if (e) { e.style.opacity = _fbMedia.enabled ? '' : '0.45'; e.style.pointerEvents = _fbMedia.enabled ? '' : 'none'; } });
@@ -1000,7 +971,6 @@ function _fbValidate() {
     return '';
 }
 
-// ── pièces jointes (captures d'écran, vidéos) : choisies, glissées ou collées ; déposées dans le relais au moment de l'envoi ──
 const _fbMedia = { enabled: false, files: [], limits: { image: 8 * 1024 * 1024, video: 40 * 1024 * 1024, files: 5 } };
 const _FB_MEDIA_EXT = { png: 'image', jpg: 'image', jpeg: 'image', gif: 'image', webp: 'image', mp4: 'video', webm: 'video', mov: 'video' };
 function _fbMediaKind(f) {
@@ -1019,7 +989,7 @@ function _fbMediaAdd(fileList) {
         if (!kind) { problem = _fbT('feedback.err_media_type', 'Formats acceptés : PNG, JPEG, GIF, WebP, MP4, WebM, MOV.'); continue; }
         if (f.size > (kind === 'image' ? _fbMedia.limits.image : _fbMedia.limits.video)) { problem = _fbT('feedback.err_media_size', 'Fichier trop gros : {{name}} (images 8 Mo, vidéos 40 Mo au maximum).', { name: f.name }); continue; }
         if (_fbMedia.files.length >= _fbMedia.limits.files) { problem = _fbT('feedback.err_media_count', '5 pièces jointes au maximum.'); break; }
-        if (!f.name || f.name === 'image.png') { try { f = new File([f], `capture-${Date.now()}.png`, { type: f.type }); } catch (_) { /* nom conservé */ } }
+        if (!f.name || f.name === 'image.png') { try { f = new File([f], `capture-${Date.now()}.png`, { type: f.type }); } catch (_) { } }
         _fbMedia.files.push({ file: f, kind, id: null, url: URL.createObjectURL(f) });
     }
     _fbShowError(problem);
@@ -1040,12 +1010,12 @@ function _fbMediaRender() {
         const rm = document.createElement('button'); rm.type = 'button'; rm.className = 'fb-media-remove'; rm.textContent = '×'; rm.title = _fbT('feedback.media_remove', 'Retirer');
         rm.setAttribute('aria-label', rm.title);
         rm.style.cssText = 'position:absolute;top:2px;right:2px;width:20px;height:20px;line-height:16px;border-radius:50%;border:none;background:rgba(0,0,0,.65);color:#fff;cursor:pointer;';
-        rm.onclick = () => { try { URL.revokeObjectURL(m.url); } catch (_) { /* ignoré */ } _fbMedia.files.splice(i, 1); _fbMediaRender(); };
+        rm.onclick = () => { try { URL.revokeObjectURL(m.url); } catch (_) { } _fbMedia.files.splice(i, 1); _fbMediaRender(); };
         card.append(thumb, cap, sz, rm);
         if (m.kind === 'image' && typeof window.stellioFbAnnotate === 'function') {
             const ed = document.createElement('button'); ed.type = 'button'; ed.className = 'fb-media-edit'; ed.textContent = '✎'; ed.title = _fbT('feedback.annot_edit', 'Annoter'); ed.setAttribute('aria-label', ed.title);
             ed.style.cssText = 'position:absolute;top:2px;left:2px;width:20px;height:20px;line-height:16px;border-radius:50%;border:none;background:rgba(0,0,0,.65);color:#fff;cursor:pointer;';
-            ed.onclick = async () => { const f = await window.stellioFbAnnotate(m.file); if (f) { try { URL.revokeObjectURL(m.url); } catch (_) { /* ignoré */ } _fbMedia.files[i] = { file: f, kind: 'image', id: null, url: URL.createObjectURL(f) }; _fbMediaRender(); } };
+            ed.onclick = async () => { const f = await window.stellioFbAnnotate(m.file); if (f) { try { URL.revokeObjectURL(m.url); } catch (_) { } _fbMedia.files[i] = { file: f, kind: 'image', id: null, url: URL.createObjectURL(f) }; _fbMediaRender(); } };
             card.appendChild(ed);
         }
         const sv = document.createElement('a'); sv.className = 'fb-media-save'; sv.textContent = '⬇'; sv.href = m.url; sv.download = (m.file && m.file.name) || 'capture'; sv.title = _fbT('feedback.media_save', 'Enregistrer une copie sur l\'ordinateur'); sv.setAttribute('aria-label', sv.title);
@@ -1055,7 +1025,7 @@ function _fbMediaRender() {
     });
     const c = document.getElementById('feedback-media-count'); if (c) c.textContent = `${_fbMedia.files.length}/${_fbMedia.limits.files}`;
 }
-function _fbMediaClear() { _fbMedia.files.forEach(m => { try { URL.revokeObjectURL(m.url); } catch (_) { /* ignoré */ } }); _fbMedia.files = []; _fbMediaRender(); }
+function _fbMediaClear() { _fbMedia.files.forEach(m => { try { URL.revokeObjectURL(m.url); } catch (_) { } }); _fbMedia.files = []; _fbMediaRender(); }
 function _fbMediaWire() {
     const drop = document.getElementById('feedback-media-drop'), input = document.getElementById('feedback-media-input');
     if (!drop || !input) return;
@@ -1065,7 +1035,7 @@ function _fbMediaWire() {
     ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.style.borderColor = 'var(--accent,#4ea1d3)'; }));
     ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.style.borderColor = ''; }));
     drop.addEventListener('drop', (e) => _fbMediaAdd(e.dataTransfer && e.dataTransfer.files));
-    document.getElementById('modal-feedback').addEventListener('paste', (e) => {   // Ctrl+V d'une capture d'écran
+    document.getElementById('modal-feedback').addEventListener('paste', (e) => {
         if (!_fbMedia.enabled) return;
         const files = Array.from((e.clipboardData && e.clipboardData.files) || []).filter(f => _fbMediaKind(f));
         if (files.length) { e.preventDefault(); _fbMediaAdd(files); }
@@ -1125,7 +1095,7 @@ async function submitFeedback() {
         });
         const data = await res.json().catch(() => ({}));
         if (res.ok && data.success) {
-            try { localStorage.removeItem(FEEDBACK_DRAFT_KEY); } catch (e) { /* ignoré */ }
+            try { localStorage.removeItem(FEEDBACK_DRAFT_KEY); } catch (e) { }
             ['feedback-title', 'feedback-desc'].forEach(id => { document.getElementById(id).value = ''; });
             document.getElementById('feedback-consent').checked = false;
             _fbMediaClear();
@@ -1154,7 +1124,6 @@ async function submitFeedback() {
 }
 window.submitFeedback = submitFeedback;
 
-// Repli sans relais : ouvre le formulaire d'issue GitHub avec le texte déjà rempli (compte GitHub nécessaire)
 function openPrefilledIssue() {
     const type = document.getElementById('feedback-type').value;
     const title = document.getElementById('feedback-title').value.trim();
@@ -1197,7 +1166,7 @@ async function loadFeedbackList(refresh = false) {
             b.querySelector('[data-gh]')?.addEventListener('click', ev => openFeedbackOnGithub(b.dataset.url, ev));
         });
         window._loadDashboardIssues?.();
-    } catch (e) { /* liste inchangée */ }
+    } catch (e) { }
 }
 window.loadFeedbackList = loadFeedbackList;
 
@@ -1268,12 +1237,11 @@ async function removeFeedbackRequest(number) {
         await fetch(`${API}/api/feedback/remove`, {
             method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ number })
         });
-    } catch (e) { /* ignoré */ }
+    } catch (e) { }
     closeFeedbackDetail();
     loadFeedbackList(false);
 }
 
-// Au lancement : actualise le statut des demandes et signale celles qui ont changé
 async function checkFeedbackUpdatesOnStartup() {
     try {
         await new Promise(r => setTimeout(r, 6000));
@@ -1289,10 +1257,9 @@ async function checkFeedbackUpdatesOnStartup() {
                 showToast(_fbT('feedback.updated_toast', 'Votre demande n°{{n}} a été mise à jour : {{status}}', { n: first.number, status: _fbStatusLabel(first.status) }), 'info');
             }
         }
-    } catch (e) { /* pas de blocage du démarrage */ }
+    } catch (e) { }
 }
 
-// Au lancement (donc aussi après une mise à jour) : signale les modules Python absents ou réparés
 async function checkModulesOnStartup() {
     try {
         await new Promise(r => setTimeout(r, 2500));
@@ -1315,10 +1282,9 @@ async function checkModulesOnStartup() {
             const list = missing.map(m => m.module).join(', ');
             showToast(_t3('modules.missing_toast', 'Modules manquants : {{list}}. Certaines fonctions (devis PDF, import de tableur, notifications) peuvent ne pas marcher. Réinstallez la dernière version complète de Stellio.', { list }).split('{{list}}').join(list), 'warning');
         }
-    } catch (e) { /* pas de blocage du démarrage */ }
+    } catch (e) { }
 }
 
-// ===== Widgets du tableau de bord : sauvegardes et demandes GitHub =====
 function openBackupSettings() {
     document.querySelector('.nav-btn[data-page="settings"]')?.click();
     setTimeout(() => {
@@ -1438,7 +1404,6 @@ async function dashboardOpenIssue(number) {
 }
 window.dashboardOpenIssue = dashboardOpenIssue;
 
-// ===== Sauvegarde automatique & liste des sauvegardes =====
 const AUTO_BACKUP_CATS = ['library', 'accounts', 'printers', 'history', 'settings'];
 let _autoBackupFolder = '';
 
@@ -1460,7 +1425,6 @@ function _abFmtSize(n) {
 
 function autoBackupToggleFields() {
     const enabled = document.getElementById('autobackup-enabled')?.checked;
-    // Seules les lignes de planning sont grisées : éléments et dossier restent utilisables pour « Sauvegarder maintenant »
     document.querySelectorAll('#autobackup-fields .settings-row').forEach(r => r.classList.toggle('autobackup-off', !enabled));
     const freq = document.getElementById('autobackup-frequency')?.value;
     document.getElementById('autobackup-weekday-row').style.display = freq === 'weekly' ? '' : 'none';
@@ -1471,7 +1435,7 @@ window.autoBackupToggleFields = autoBackupToggleFields;
 function _abFillWeekdays() {
     const sel = document.getElementById('autobackup-weekday');
     if (!sel || sel.options.length) return;
-    for (let i = 0; i < 7; i++) {   // 2024-01-01 est un lundi
+    for (let i = 0; i < 7; i++) {
         const label = new Date(2024, 0, 1 + i).toLocaleDateString(I18N.lang, { weekday: 'long' });
         sel.appendChild(new Option(label.charAt(0).toUpperCase() + label.slice(1), String(i)));
     }
@@ -1513,7 +1477,7 @@ async function loadAutoBackupSettings() {
         _abRenderFolder(cfg);
         _abRenderStatus(cfg);
         autoBackupToggleFields();
-    } catch (e) { /* section laissée avec ses valeurs par défaut */ }
+    } catch (e) { }
 }
 window.loadAutoBackupSettings = loadAutoBackupSettings;
 
@@ -1603,14 +1567,13 @@ async function runBackupNow() {
 }
 window.runBackupNow = runBackupNow;
 
-// Au lancement : si la dernière sauvegarde planifiée a été manquée, on demande quoi faire
 async function checkMissedBackupOnStartup() {
     try {
         const res = await fetch(`${API}/api/backup/auto/missed`);
         if (!res.ok) return;
         const info = await res.json();
         if (!info.missed) return;
-        await new Promise(r => setTimeout(r, 2500));   // laisse passer les autres fenêtres de démarrage
+        await new Promise(r => setTimeout(r, 2500));
         const nextTxt = info.next_run ? _abFmtDate(info.next_run) : '—';
         const runNow = await showConfirmDialog(
             _abT('autobackup.missed_message', "La sauvegarde automatique prévue le {{date}} n'a pas été faite, car Stellio était fermé. La faire maintenant, ou attendre la prochaine ({{next}}) ?", { date: _abFmtDate(info.scheduled), next: nextTxt }),
@@ -1638,7 +1601,7 @@ async function checkMissedBackupOnStartup() {
                 showToast(_abT('autobackup.missed_skipped', 'Sauvegarde reportée à la prochaine échéance ({{next}})', { next: _abFmtDate(d.next_run) }), 'info');
             }
         }
-    } catch (e) { /* pas de blocage du démarrage */ }
+    } catch (e) { }
 }
 
 async function loadBackupList() {
@@ -1683,7 +1646,7 @@ async function loadBackupList() {
             row.querySelector('.backup-restore-btn')?.addEventListener('click', () => restoreBackupFromList(it));
             row.querySelector('.backup-delete-btn')?.addEventListener('click', () => deleteBackupFromList(it));
         });
-    } catch (e) { /* liste inchangée */ }
+    } catch (e) { }
 }
 window.loadBackupList = loadBackupList;
 
@@ -2195,7 +2158,6 @@ cards.forEach(card => observer.observe(card));
 }
 
 
-// ---- Palettes : constantes déclarées avant leur premier usage (applyThemeOnLoad)
 const STELLIO_PALETTES = [{"id":"midnight","mode":"dark","swatch":["#0f131f","#1c243b","#5b8cff"]},{"id":"ocean","mode":"dark","swatch":["#0e1c20","#1a343d","#0ea5b7"]},{"id":"forest","mode":"dark","swatch":["#121c15","#223528","#22a55b"]},{"id":"dusk","mode":"dark","swatch":["#16111d","#291f37","#8b5cf6"]},{"id":"rose","mode":"dark","swatch":["#1d1116","#36212a","#db2777"]},{"id":"ember","mode":"dark","swatch":["#1d1511","#362821","#ea6a0a"]},{"id":"nord","mode":"dark","swatch":["#13161b","#242932","#5e81ac"]},{"id":"paper","mode":"light","swatch":["#f8f6f1","#fdfdfc","#b45309"]},{"id":"mint","mode":"light","swatch":["#f2f8f5","#fcfdfc","#059669"]},{"id":"sky","mode":"light","swatch":["#f0f4f9","#fbfcfe","#2563eb"]},{"id":"lavender","mode":"light","swatch":["#f4f1f8","#fcfcfd","#7c3aed"]},{"id":"sakura","mode":"light","swatch":["#f9f1f4","#fdfbfc","#db2777"]},{"id":"ruby","mode":"dark","swatch":["#1d1111","#3e2323","#dc2626"]},{"id":"gold","mode":"dark","swatch":["#1d1a11","#3e3623","#eab308"]},{"id":"lime","mode":"dark","swatch":["#171d11","#303d24","#84cc16"]},{"id":"graphite","mode":"dark","swatch":["#161618","#2e2f33","#9ca3af"]},{"id":"coral","mode":"light","swatch":["#f9efee","#fdfcfc","#dc2626"]},{"id":"lemon","mode":"light","swatch":["#f9f7ee","#fdfdfc","#a16207"]},{"id":"aqua","mode":"light","swatch":["#eff7f8","#fcfdfd","#0e7490"]},{"id":"slate","mode":"light","swatch":["#f1f3f6","#fcfcfd","#475569"]},{"id":"blackred","mode":"dark","swatch":["#080707","#1e1c1c","#ff2020"]},{"id":"blackyellow","mode":"dark","swatch":["#080807","#1e1e1c","#ffd60a"]},{"id":"blackgreen","mode":"dark","swatch":["#070808","#1c1e1d","#1ed760"]},{"id":"blackblue","mode":"dark","swatch":["#070808","#1c1d1e","#2f80ff"]},{"id":"mono","mode":"dark","swatch":["#080808","#1d1d1d","#e5e7eb"]},{"id":"greyred","mode":"dark","swatch":["#282424","#433d3d","#f05252"]},{"id":"greyyellow","mode":"dark","swatch":["#282724","#43413d","#fbbf24"]},{"id":"silverred","mode":"light","swatch":["#f4f3f3","#fdfcfc","#dc2626"]},{"id":"silveryellow","mode":"light","swatch":["#f4f4f3","#fdfdfc","#a16207"]},{"id":"blackviolet","mode":"dark","swatch":["#080708","#1d1c1e","#9d5cff"]},{"id":"blackorange","mode":"dark","swatch":["#080807","#1e1d1c","#ff7a00"]},{"id":"greyorange","mode":"dark","swatch":["#282624","#433f3d","#fb923c"]},{"id":"greyviolet","mode":"dark","swatch":["#262428","#403d43","#a78bfa"]}];
 const THEME_COLOR_GROUPS = [
     { key: 'settings.colors_group_bg', vars: [['--bg-primary', 'settings.color_bg_primary'], ['--bg-secondary', 'settings.color_bg_secondary'], ['--bg-tertiary', 'settings.color_bg_tertiary'], ['--bg-card', 'settings.color_bg_card'], ['--bg-hover', 'settings.color_bg_hover'], ['--bg-input', 'settings.color_bg_input']] },
@@ -2210,7 +2172,7 @@ const _HEX_RE = /^#[0-9a-fA-F]{6}$/;
 const savedTheme = localStorage.getItem('stellio-theme') || 'auto';
 const savedFabricant = localStorage.getItem('stellio-fabricant') || 'stellio';
 if (savedTheme === 'auto') {
-const isLight = !(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);   // clair par défaut : sombre seulement si le système le demande
+const isLight = !(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
 document.documentElement.setAttribute('data-theme', isLight ? 'light' : 'dark');
 } else {
 document.documentElement.setAttribute('data-theme', savedTheme);
@@ -2288,7 +2250,7 @@ window.undoLastSettingsChange = async function () {
 window.requestThumbGeneration = async function (filePath) {
 if (generatingThumbs.has(filePath) || pendingThumbRequests.has(filePath)) return;
 if (window.permanentlyIgnoredThumbs && window.permanentlyIgnoredThumbs.has(filePath)) return;
-if (typeof _thumbPaused !== 'undefined' && _thumbPaused) return;   // génération en pause : la grille ne relance rien
+if (typeof _thumbPaused !== 'undefined' && _thumbPaused) return;
 pendingThumbRequests.add(filePath);
 generatingThumbs.add(filePath);
 const ext = filePath.split('.').pop().toLowerCase();
@@ -2477,7 +2439,6 @@ seenFilesSet = new Set(settings.seen_files || []);
 console.error('[SeenFiles] Erreur:', err);
 }
 }
-// Met à jour l'étoile d'un fichier directement dans la page (sans redessiner toute la grille : pas de clignotement des miniatures)
 function _setFavoriteStarDom(filePath, fav) {
     document.querySelectorAll('.file-card[data-path]').forEach(card => {
         if (card.dataset.path !== filePath) return;
@@ -2489,21 +2450,18 @@ function _setFavoriteStarDom(filePath, fav) {
         });
     });
 }
-// Dans la vue Favoris, la carte d'un fichier dont l'étoile est retirée disparaît tout de suite
 function _removeCardFromFavoritesView(filePath) {
     filteredFiles = filteredFiles.filter(f => f.path !== filePath);
     document.querySelectorAll('.file-card[data-path]').forEach(card => { if (card.dataset.path === filePath) card.remove(); });
     if (!filteredFiles.length) renderFiles();
-    try { updateSidebarCounts(filteredFiles); } catch (e) { /* ignore */ }
+    try { updateSidebarCounts(filteredFiles); } catch (e) { }
 }
-// Vue qui ne montre que les favoris : page « Favoris » ou pastille de collection intelligente « Favoris »
 function _inFavoritesView() { return showFavoritesOnly || activeSmartCollection === 'favorites'; }
 window.toggleFavorite = async function (filePath, event) {
 if (event) {
 event.preventDefault();
 event.stopPropagation();
 }
-// Mise à jour immédiate de l'interface (le serveur confirme ensuite ; en cas d'échec on revient en arrière)
 const wasFav = favoriteFiles.has(filePath);
 const previousFiltered = filteredFiles;
 const applyState = (fav) => {
@@ -2511,7 +2469,7 @@ const applyState = (fav) => {
     _setFavoriteStarDom(filePath, fav);
     if (!fav && _inFavoritesView()) _removeCardFromFavoritesView(filePath);
     updateFavoritesCount();
-    try { renderSmartCollections(); } catch (e) { /* ignore */ }   // compteurs des pastilles (Favoris n) à jour tout de suite
+    try { renderSmartCollections(); } catch (e) { }
 };
 applyState(!wasFav);
 try {
@@ -2522,7 +2480,7 @@ body: JSON.stringify({ path: filePath })
 });
 if (!res.ok) throw new Error(`HTTP ${res.status}`);
 const data = await res.json();
-if (!!data.favorited !== !wasFav) applyState(!!data.favorited);   // le serveur n'est pas d'accord : on s'aligne sur lui
+if (!!data.favorited !== !wasFav) applyState(!!data.favorited);
 if (data.favorited) {
 showToast(I18N.t('toast.favorites_added'), 'success');
 } else {
@@ -2542,22 +2500,20 @@ updateFavoritesCount();
 showToast(I18N.t('toast.no_favorites'), 'info');
 }
 }
-try { _refreshFavoritesRestockBadge(); } catch (e) { /* ignore */ }
-if (typeof _loadDashboardFavorites === 'function') { try { _loadDashboardFavorites(); } catch (e) { /* ignore */ } }
+try { _refreshFavoritesRestockBadge(); } catch (e) { }
+if (typeof _loadDashboardFavorites === 'function') { try { _loadDashboardFavorites(); } catch (e) { } }
 } catch (err) {
 console.error('[Favoris] Erreur:', err);
-// retour à l'état d'avant
 if (wasFav) favoriteFiles.add(filePath); else favoriteFiles.delete(filePath);
 _setFavoriteStarDom(filePath, wasFav);
 if (_inFavoritesView()) { filteredFiles = previousFiltered; renderFiles(); }
 updateFavoritesCount();
-try { renderSmartCollections(); } catch (e) { /* ignore */ }
+try { renderSmartCollections(); } catch (e) { }
 showToast(I18N.t('toast.error'), 'error');
 }
 return false;
 };
 
-// Retire tout de suite de la bibliothèque les fichiers supprimés (sans attendre un nouveau scan)
 window.purgeDeletedFromLibrary = function (paths) {
     const norm = p => String(p).replace(/\\/g, '/');
     const gone = new Set((paths || []).map(norm));
@@ -2567,12 +2523,11 @@ window.purgeDeletedFromLibrary = function (paths) {
     filteredFiles = filteredFiles.filter(f => !gone.has(norm(f.path)));
     renderFiles();
     updateFavoritesCount();
-    try { updateSidebarCounts(filteredFiles); } catch (e) { /* ignore */ }
+    try { updateSidebarCounts(filteredFiles); } catch (e) { }
 };
 
-// --- File d'attente d'impression ("à imprimer bientôt") ---
 let printQueuePaths = new Set();
-let printQueueData = []; // liste ordonnée [{path, note, added_at}], source de vérité pour la page dédiée
+let printQueueData = [];
 
 async function loadPrintQueueSet() {
     try {
@@ -2939,20 +2894,15 @@ function prefillRememberedLogin() {
     }
 }
 
-// ── Confirmation du compte à l'ouverture de l'app ────────────────────────────────────────────────────────────────
-// Quand l'app s'ouvre avec une session déjà valide (« Se souvenir de moi »), on ne rentre plus directement : on demande
-// « Est-ce bien <compte> ? ». Oui → l'app s'ouvre ; Non → la session est fermée et l'écran d'authentification s'affiche.
-// La réponse est mémorisée dans sessionStorage : un simple rechargement de la page ne repose pas la question, mais un
-// nouveau lancement de l'application (nouvelle fenêtre / nouvel onglet) si.
 const SESSION_CONFIRMED_KEY = 'stellio_session_confirmed';
 function _isSessionConfirmed(username) {
     try { return sessionStorage.getItem(SESSION_CONFIRMED_KEY) === username; } catch (e) { return false; }
 }
 function _markSessionConfirmed(username) {
-    try { sessionStorage.setItem(SESSION_CONFIRMED_KEY, username); } catch (e) { /* stockage indisponible */ }
+    try { sessionStorage.setItem(SESSION_CONFIRMED_KEY, username); } catch (e) { }
 }
 function _clearSessionConfirmed() {
-    try { sessionStorage.removeItem(SESSION_CONFIRMED_KEY); } catch (e) { /* stockage indisponible */ }
+    try { sessionStorage.removeItem(SESSION_CONFIRMED_KEY); } catch (e) { }
 }
 
 function showAutoLoginConfirm(user) {
@@ -2967,11 +2917,9 @@ function showAutoLoginConfirm(user) {
         noBtn.onclick = async () => {
             if (yesBtn) yesBtn.disabled = true;
             noBtn.disabled = true;
-            try { await fetch(`${API}/api/auth/logout`, { method: 'POST' }); } catch (e) { /* serveur injoignable : l'écran de connexion s'affiche quand même */ }
+            try { await fetch(`${API}/api/auth/logout`, { method: 'POST' }); } catch (e) { }
             _clearSessionConfirmed();
-            // Ce n'est pas la bonne personne : on n'oublie pas seulement la session, on retire aussi les identifiants mémorisés
-            // pour ne pas préremplir le formulaire avec le compte qui vient d'être refusé.
-            try { localStorage.removeItem(REMEMBER_LOGIN_KEY); } catch (e) { /* stockage indisponible */ }
+            try { localStorage.removeItem(REMEMBER_LOGIN_KEY); } catch (e) { }
             ['login-username', 'login-password'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
             showPanel('login-panel');
         };
@@ -2980,7 +2928,7 @@ function showAutoLoginConfirm(user) {
 }
 
 function showDemoBanner() {
-    document.body.classList.add('is-demo');   // masque les widgets propres à l'administration (MQTT, mises à jour…), voir style.css
+    document.body.classList.add('is-demo');
     if (document.getElementById('demo-banner')) return;
     const b = document.createElement('div');
     b.id = 'demo-banner';
@@ -2995,7 +2943,6 @@ function showDemoBanner() {
 async function checkAuth(preFetchedFirstLaunch = null) {
 try {
 
-// Démo publique : entrée directe en lecture seule, sans écran de connexion
 try {
     const flDemo = preFetchedFirstLaunch ? await preFetchedFirstLaunch : null;
     if (flDemo && flDemo.demo) {
@@ -3010,8 +2957,6 @@ try {
     }
 } catch (e) { console.warn('[demo] entrée impossible', e); }
 
-// Reprise de session : si la session du serveur est toujours valide (retour dans l'app sans l'avoir fermée,
-// rechargement de la page par le téléphone…), on ne redemande pas les identifiants.
 try {
     const meRes = await fetch(`${API}/api/auth/me`, { credentials: 'same-origin', cache: 'no-store' });
     if (meRes.ok) {
@@ -3022,7 +2967,7 @@ try {
             return;
         }
     }
-} catch (e) { /* serveur injoignable : on affiche l'écran de connexion */ }
+} catch (e) { }
 
 
 const firstLaunchData = preFetchedFirstLaunch
@@ -3058,10 +3003,6 @@ loadAppVersion();
 loadAppConfig();
 loadSources();
 if (!IS_VIEWER) loadAccountBadges();
-// Réglages relus une fois connecté : `initSettings()` les charge dès le chargement du script, avant que la session
-// n'existe (GET /api/settings répond alors 401, ignoré). Sans cette relecture, la carte Spoolman restait sur « Non configuré »
-// et les listes/interrupteurs des Paramètres (slicer, IA…) revenaient à leur valeur par défaut alors que les réglages
-// étaient bien enregistrés (il fallait les resélectionner/réactiver). Les profils de slicer sont déjà chargés ci-dessous.
 if (!IS_VIEWER) {
     loadSlicerSettings(true);
     loadSpoolmanSettings();
@@ -3130,13 +3071,12 @@ startAutoFileMonitor();
 startThumbFailureMonitor();
 }
 async function checkWhatsNew() {
-    if (window.STELLIO_DEMO) return;   // démo publique : pas de « Quoi de neuf »
+    if (window.STELLIO_DEMO) return;
     try {
         const res = await fetch(`${API}/api/changelog/latest`);
         if (!res.ok) return;
         const data = await res.json();
         if (data.seen || !data.items?.length) return;
-        // Pas de « Quoi de neuf » pendant la visite guidée (ni avant qu'elle ait eu lieu : première installation).
         if (!localStorage.getItem(TOUR_DONE_KEY) || !document.getElementById('tour-overlay')?.classList.contains('hidden')) return;
         document.getElementById('whatsnew-version').textContent = `${_t2('whatsnew.version_label', 'Version')} ${data.version}`;
         document.getElementById('whatsnew-list').innerHTML = data.items.map(item => `<li>${escapeHtml(item)}</li>`).join('');
@@ -3161,9 +3101,6 @@ async function dismissWhatsNew() {
 }
 window.dismissWhatsNew = dismissWhatsNew;
 
-// --- Hauteur réelle de l'écran (téléphone) ---
-// Sur Android (WebView), 100vh peut dépasser la zone réellement visible : la barre de navigation du bas
-// masquait alors le bas des pages. On mesure la hauteur visible et on la met à disposition du CSS.
 function _syncAppHeight() {
     document.documentElement.style.setProperty('--app-height', `${Math.round(window.innerHeight)}px`);
 }
@@ -3172,13 +3109,10 @@ window.addEventListener('orientationchange', _syncAppHeight);
 document.addEventListener('visibilitychange', _syncAppHeight);
 _syncAppHeight();
 
-// --- Tableau de bord ---
 const DASHBOARD_WIDGET_IDS = ['printers', 'cameras', 'stock', 'restock', 'history', 'printed', 'recent', 'sos', 'favorites', 'projects', 'projects_done', 'gallery', 'quotes', 'timelapses', 'mqtt', 'stats', 'maintenance', 'queue', 'downloads', 'update', 'instances', 'accounts', 'sources', 'suggestions', 'backups', 'issues', 'gcodes', 'health', 'trash', 'changelog'];
 let _dashboardEditMode = false;
 let _draggedDashboardWidget = null;
 
-// Les widgets ne sont rechargés que si les données ont plus de quelques secondes : revenir sur le tableau
-// de bord n'envoie plus une vingtaine de requêtes à chaque fois (force = true pour forcer).
 let _dashboardLastLoad = 0;
 const DASHBOARD_REFRESH_MIN_MS = 10000;
 
@@ -3276,7 +3210,6 @@ let _dashboardConfigCache = null;
 
 function _normalizeDashboardConfig(config) {
     const c = { order: Array.isArray(config?.order) ? [...config.order] : [], hidden: Array.isArray(config?.hidden) ? [...config.hidden] : [] };
-    // Ajoute automatiquement les nouveaux widgets absents d'une config déjà sauvegardée.
     DASHBOARD_WIDGET_IDS.forEach(id => { if (!c.order.includes(id)) c.order.push(id); });
     return c;
 }
@@ -3284,7 +3217,6 @@ function _normalizeDashboardConfig(config) {
 function _paintDashboardConfig(config) {
     const grid = document.getElementById('dashboard-grid');
     if (!grid) return;
-    // On ne touche au DOM que si l'ordre diffère réellement (évite des reflows inutiles).
     const current = _getCurrentDashboardOrder().filter(id => config.order.includes(id));
     const wanted = config.order.filter(id => current.includes(id));
     if (current.join() !== wanted.join()) {
@@ -3301,9 +3233,8 @@ function _paintDashboardConfig(config) {
 }
 
 async function applyDashboardConfig() {
-    if (_dashboardConfigCache) return _dashboardConfigCache;   // déjà appliquée pendant cette session
+    if (_dashboardConfigCache) return _dashboardConfigCache;
 
-    // 1) Affichage immédiat avec la configuration locale (aucune attente réseau)
     const local = _getStoredDashboardConfig();
     if (local) {
         _dashboardConfigCache = _normalizeDashboardConfig(local);
@@ -3311,7 +3242,6 @@ async function applyDashboardConfig() {
         _renderHiddenWidgetsPanel(_dashboardConfigCache.hidden);
     }
 
-    // 2) Synchronisation avec le serveur (autres appareils) : en arrière-plan si on a déjà une config locale
     const syncServer = async () => {
         try {
             const res = await fetch(`${API}/api/settings`);
@@ -3354,8 +3284,7 @@ function _saveDashboardConfig() {
     const config = { order: _getCurrentDashboardOrder(), hidden: _getCurrentDashboardHidden() };
     _dashboardConfigCache = config;
     try { localStorage.setItem('stellio-dashboard-config', JSON.stringify(config)); } catch {}
-    _renderHiddenWidgetsPanel(config.hidden);   // retour visuel immédiat
-    // Envoi au serveur différé : plusieurs changements rapprochés = une seule requête
+    _renderHiddenWidgetsPanel(config.hidden);
     clearTimeout(_dashboardSaveTimer);
     _dashboardSaveTimer = setTimeout(async () => {
         try {
@@ -3383,7 +3312,6 @@ function _renderHiddenWidgetsPanel(hiddenIds) {
         panel.classList.add('hidden');
         return;
     }
-    // un widget fourni par un plugin intégré désactivé n'est pas proposé à la réaffichage
     const _f = window.STELLIO_FEATURES || {};
     hiddenIds = hiddenIds.filter(id => { const p = document.querySelector(`#dashboard-grid [data-widget-id="${id}"]`)?.dataset.hostPlugin; return !(p && _f[p] === false); });
     if (!hiddenIds.length) { panel.classList.add('hidden'); return; }
@@ -3432,8 +3360,6 @@ function _setupDashboardDragAndDrop() {
     if (!grid || grid.dataset.dndBound === '1') return;
     grid.dataset.dndBound = '1';
 
-    // Délégation d'événements sur la grille entière : un seul jeu d'écouteurs, posé une fois pour
-    // toutes, quel que soit le nombre de fois où le mode "Personnaliser" est ouvert/fermé.
     grid.addEventListener('dragstart', (e) => {
         const widget = e.target.closest('.dashboard-widget');
         if (!widget || widget.getAttribute('draggable') !== 'true') return;
@@ -3449,10 +3375,6 @@ function _setupDashboardDragAndDrop() {
         const rect = widget.getBoundingClientRect();
         _dashboardDropTarget = widget;
         _dashboardDropAfter = (e.clientX - rect.left) > rect.width / 2;
-        // Simple retour visuel pendant le survol — on NE déplace PAS le nœud en cours de glisser ici.
-        // Le reparenter à chaque dragover (qui se déclenche des dizaines de fois par seconde) pendant
-        // qu'un glisser HTML5 natif est actif est un anti-pattern connu : le navigateur peut alors
-        // mettre plusieurs secondes à relâcher proprement le glisser une fois la souris relâchée.
         grid.querySelectorAll('.drop-target-before, .drop-target-after').forEach(w => w.classList.remove('drop-target-before', 'drop-target-after'));
         widget.classList.add(_dashboardDropAfter ? 'drop-target-after' : 'drop-target-before');
     });
@@ -3511,7 +3433,7 @@ async function _loadDashboardFavorites() {
     if (!body) return;
     try {
         let files = allFiles;
-        if (window.StellioPaged && (window.StellioPaged.active() || !files || !files.length)) files = await window.StellioPaged.byPaths([...favoriteFiles].slice(0, 200));   // 1.3.0 : jamais la liste entière pour 5 favoris
+        if (window.StellioPaged && (window.StellioPaged.active() || !files || !files.length)) files = await window.StellioPaged.byPaths([...favoriteFiles].slice(0, 200));
         else if (!files || !files.length) {
             const res = await fetch(`${API}/api/files`);
             const data = await res.json();
@@ -3538,7 +3460,6 @@ async function _loadDashboardFavorites() {
     }
 }
 
-// ── Widget « G-code » : les G-code archivés (de projets et de fichiers), un clic ouvre le détail avec la miniature du fichier ──
 let _dashboardGcodes = [];
 async function _loadDashboardGcodes() {
     const body = document.getElementById('dashboard-gcodes-body');
@@ -3570,7 +3491,6 @@ async function _loadDashboardGcodes() {
     }
 }
 
-// Détail d'un G-code : même présentation que le clic droit sur un fichier (miniature à gauche, tableau à droite)
 window.openGcodeDetails = function (gid) {
     const g = _dashboardGcodes.find(x => x.id === gid);
     if (!g) return;
@@ -3692,7 +3612,6 @@ async function _loadDashboardDoneProjects() {
     }
 }
 
-// --- Widget « Galerie » : diaporama des photos d'impression ---
 let _dashGalleryTimer = null;
 let _dashGalleryPhotos = [];
 let _dashGalleryIdx = 0;
@@ -3710,7 +3629,7 @@ function _dashGalleryStart() {
     _dashGalleryTimer = setInterval(() => {
         const body = document.getElementById('dashboard-gallery-body');
         if (!body || !body.isConnected) { _dashGalleryStop(); return; }
-        if (body.offsetParent === null) return; // tableau de bord non visible : on ne fait pas défiler
+        if (body.offsetParent === null) return;
         _dashGalleryGo(_dashGalleryIdx + 1);
     }, DASH_GALLERY_INTERVAL_MS);
 }
@@ -3780,7 +3699,6 @@ async function _loadDashboardGallery() {
     }
 }
 
-// --- Devis : widget du tableau de bord et historique ---
 function _quoteDateLabel(q) {
     const d = new Date(String(q.created_at || '').replace(' ', 'T') + 'Z');
     return isNaN(d) ? '' : d.toLocaleDateString(I18N.lang, { day: 'numeric', month: 'short', year: 'numeric' });
@@ -3834,9 +3752,6 @@ async function _loadDashboardQuotes() {
 window._loadDashboardQuotes = _loadDashboardQuotes;
 
 
-// ============================================================================
-// Devis : remise, modification, facture définitive d'après un devis
-// ============================================================================
 function _quoteLabels(kind) {
     const t = (k) => I18N.t(k);
     const inv = kind === 'invoice';
@@ -3873,7 +3788,6 @@ function _quoteDiscountCalc(subtotal, type, value) {
     return { amount, total: Math.round((sub - amount) * 100) / 100 };
 }
 
-// Remplit dans `p` toutes les valeurs qui dépendent du sous-total et de la remise.
 function _quoteApplyTotals(p, subtotal, type, value) {
     const d = _quoteDiscountCalc(subtotal, type, value);
     const dtype = type === 'percent' ? 'percent' : 'amount';
@@ -3934,7 +3848,6 @@ async function _quoteFetchPayload(id) {
     return res.json();
 }
 
-// Quantité, prix unitaire et remise d'un devis déjà enregistré (les anciens devis n'ont que les textes).
 function _quoteBaseValues(row, p) {
     const qty = Math.max(1, parseInt(p.qty ?? row.qty, 10) || 1);
     let unit = Number(p.unit_value);
@@ -3988,7 +3901,7 @@ window.openQuoteEditModal = async function (id) {
     document.getElementById('qe-save').onclick = async (ev) => {
         const { qty, sub } = calc();
         const unit = Number(val('qe-unit')) || 0;
-        const p = { ..._quoteLabels('quote'), ...old };           // les libellés d'origine (langue du devis) sont conservés
+        const p = { ..._quoteLabels('quote'), ...old };
         p.lang = old.lang || I18N.lang;
         p.date = old.date || _quoteLongDate(new Date(String(row.created_at || '').replace(' ', 'T')));
         p.client = val('qe-client').trim().slice(0, 120);
@@ -4020,7 +3933,7 @@ window.openQuoteEditModal = async function (id) {
 window.openQuoteInvoiceModal = async function (id) {
     let info, settings = {};
     try { info = await _quoteFetchPayload(id); } catch (e) { showToast(_t3('toast.connection_error', 'Erreur de connexion'), 'error'); return; }
-    try { settings = await (await fetch(`${API}/api/settings`)).json(); } catch (e) { /* valeurs par défaut */ }
+    try { settings = await (await fetch(`${API}/api/settings`)).json(); } catch (e) { }
     const row = info.row, old = info.payload || {};
     if (row.invoice) { openQuotePdf(row.invoice.id); return; }
     const base = _quoteBaseValues(row, old);
@@ -4092,9 +4005,6 @@ window.openQuoteInvoiceModal = async function (id) {
 };
 
 
-// ============================================================================
-// Gestion commerciale : statuts de paiement, avoirs / acomptes, clients, e-mail, export CSV
-// ============================================================================
 const _QUOTE_STATUS_BY_TYPE = { quote: ['draft', 'sent', 'accepted', 'refused'], invoice: ['draft', 'sent', 'paid'], deposit: ['draft', 'sent', 'paid'], credit: ['draft', 'sent'] };
 const _QUOTE_STATUS_FALLBACK = { draft: 'Brouillon', sent: 'Envoyé', accepted: 'Accepté', refused: 'Refusé', paid: 'Payé', overdue: 'En retard' };
 const _QUOTE_TYPE_FALLBACK = { quote: 'Devis', invoice: 'Facture', deposit: "Facture d'acompte", credit: 'Avoir' };
@@ -4107,14 +4017,13 @@ function _isoOffset(days) {
 function _isoToLong(v) { const dt = new Date(v + 'T12:00:00'); return isNaN(dt) ? '' : _quoteLongDate(dt); }
 function _isoToShort(v) { const dt = new Date(v + 'T12:00:00'); return isNaN(dt) ? '' : dt.toLocaleDateString(I18N.lang, { day: 'numeric', month: 'short' }); }
 
-// ---- Carnet de clients (cache + liste d'auto-complétion) ----
 let _quoteClients = [];
 async function _quoteClientsLoad() {
     try {
         const res = await fetch(`${API}/api/clients`, { cache: 'no-store' });
         if (!res.ok) return _quoteClients;
         _quoteClients = (await res.json()).clients || [];
-    } catch (e) { /* silencieux */ }
+    } catch (e) { }
     let dl = document.getElementById('quote-clients-list');
     if (!dl) { dl = document.createElement('datalist'); dl.id = 'quote-clients-list'; document.body.appendChild(dl); }
     dl.innerHTML = _quoteClients.map(c => `<option value="${escapeHtml(c.name)}"></option>`).join('');
@@ -4129,7 +4038,6 @@ function _quoteClientDetails(c) {
     if (c.tax_id) lines.push(`${I18N.t('settings.quote_tax_id_label')} : ${c.tax_id}`);
     return lines.slice(0, 6).join('\n');
 }
-// Rattache un nom saisi à une fiche du carnet (sans distinction de casse).
 function _quoteClientInfo(name) {
     const n = String(name || '').trim().toLowerCase();
     const c = n ? _quoteClients.find(x => String(x.name).trim().toLowerCase() === n) : null;
@@ -4144,10 +4052,9 @@ async function _quotePost(url, body) {
 }
 
 async function _quoteRefreshViews() {
-    try { _renderQuoteHistory(); _loadDashboardQuotes(); } catch (e) { /* vue fermée */ }
+    try { _renderQuoteHistory(); _loadDashboardQuotes(); } catch (e) { }
 }
 
-// Changement de statut depuis la liste
 window.setQuoteStatus = async function (id, status) {
     const r = await _quotePost(`/api/quotes/${id}/status`, { status });
     if (!r.ok) showToast(_t3('toast.error', 'Erreur'), 'error');
@@ -4155,7 +4062,6 @@ window.setQuoteStatus = async function (id, status) {
     _quoteRefreshViews();
 };
 
-// ---- Menu d'actions d'une ligne ----
 window._quoteRowsById = {};
 window.openQuoteRowMenu = function (id, ev) {
     ev.stopPropagation();
@@ -4185,12 +4091,11 @@ window.openQuoteRowMenu = function (id, ev) {
     setTimeout(() => document.addEventListener('click', function h() { menu.remove(); document.removeEventListener('click', h); }, { once: true }), 0);
 };
 
-// ---- Facture d'acompte ----
 window.openQuoteDepositModal = async function (id) {
     let info;
     try { info = await _quoteFetchPayload(id); } catch (e) { showToast(_t3('toast.connection_error', 'Erreur de connexion'), 'error'); return; }
     let settings = {};
-    try { settings = await (await fetch(`${API}/api/settings`)).json(); } catch (e) { /* défauts */ }
+    try { settings = await (await fetch(`${API}/api/settings`)).json(); } catch (e) { }
     const row = info.row, old = info.payload || {};
     if (row.invoice) { openQuotePdf(row.invoice.id); return; }
     const total = Number(row.total_value) || 0;
@@ -4257,7 +4162,6 @@ window.openQuoteDepositModal = async function (id) {
     };
 };
 
-// ---- Avoir ----
 window.openQuoteCreditModal = async function (id) {
     let info;
     try { info = await _quoteFetchPayload(id); } catch (e) { showToast(_t3('toast.connection_error', 'Erreur de connexion'), 'error'); return; }
@@ -4310,7 +4214,6 @@ window.openQuoteCreditModal = async function (id) {
     };
 };
 
-// ---- Envoi par e-mail ----
 window.openQuoteEmailModal = async function (id) {
     let info;
     try { info = await _quoteFetchPayload(id); } catch (e) { showToast(_t3('toast.connection_error', 'Erreur de connexion'), 'error'); return; }
@@ -4332,7 +4235,7 @@ window.openQuoteEmailModal = async function (id) {
         <button type="button" class="btn btn-primary" id="qm-send"><i class="fa-solid fa-paper-plane"></i> ${escapeHtml(_t3('quotes.email_send', 'Envoyer'))}</button>`;
     const ov = _quoteFormOverlay('quote-email-overlay', `<i class="fa-solid fa-envelope"></i> ${escapeHtml(_t3('quotes.email_btn', 'Envoyer par e-mail'))}`, body, foot);
     document.getElementById('qm-cancel').onclick = ov._close;
-    const _attFiles = [];                                   // fichiers choisis (File)
+    const _attFiles = [];
     const _ATT_MAX_FILES = 5, _ATT_MAX_TOTAL = 15 * 1024 * 1024;
     const _attRender = () => {
         const box = document.getElementById('qm-att-list');
@@ -4384,7 +4287,6 @@ window.openQuoteEmailModal = async function (id) {
     };
 };
 
-// ---- Carnet de clients (fenêtre) ----
 window.openClientsModal = async function () {
     let modal = document.getElementById('modal-clients');
     if (!modal) {
@@ -4486,7 +4388,6 @@ window._clientsRenderForm = async function (cid) {
     };
 };
 
-// ---- Export comptable ----
 window.openAccountingExportModal = function () {
     const y = new Date().getFullYear();
     const types = ['quote', 'invoice', 'deposit', 'credit'];
@@ -4509,7 +4410,7 @@ window.openAccountingExportModal = function () {
             const d = await res.json().catch(() => ({}));
             if (res.ok && d.success) { ov._close(); showToast(_tf('export.saved', 'Export enregistré : {{path}}', { path: d.path }), 'success'); return; }
             if (d.cancelled) return;
-        } catch (e) { /* repli navigateur */ }
+        } catch (e) { }
         const a = document.createElement('a');
         a.href = `${API}/api/quotes/export.csv?` + new URLSearchParams(args).toString();
         a.download = 'stellio-export.csv';
@@ -4518,7 +4419,6 @@ window.openAccountingExportModal = function () {
     };
 };
 
-// ---- Paramètres : e-mail (SMTP) ----
 function _collectSmtpSettings() {
     const port = parseInt(document.getElementById('smtp-port').value, 10);
     return { smtp_host: document.getElementById('smtp-host').value.trim(), smtp_port: Number.isFinite(port) ? port : 0,
@@ -4537,7 +4437,7 @@ async function loadSmtpSettings() {
         document.getElementById('smtp-password').value = s.smtp_password || '';
         document.getElementById('smtp-from').value = s.smtp_from || '';
         document.getElementById('smtp-from-name').value = s.smtp_from_name || '';
-    } catch (e) { /* silencieux */ }
+    } catch (e) { }
 }
 window.saveSmtpSettings = async function () {
     const r = await _quotePost('/api/settings', _collectSmtpSettings());
@@ -4551,7 +4451,6 @@ window.testSmtp = async function () {
 window.loadSmtpSettings = loadSmtpSettings;
 
 
-// ---- Atelier : file de commandes ----
 let _ordersData = { jobs: [], printers: [] };
 async function _ordersApi(method, url, body) {
     const res = await fetch(`${API}${url}`, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
@@ -4732,7 +4631,6 @@ window._orderDelete = async function (id) {
     _ordersRender();
 };
 
-// ---- Réglages atelier / alertes ----
 async function loadWorkshopSettings() {
     if (IS_VIEWER || !document.getElementById('alert-spool-min')) return;
     try {
@@ -4740,7 +4638,7 @@ async function loadWorkshopSettings() {
         document.getElementById('alert-spool-min').value = s.alert_spool_min_g ?? 80;
         document.getElementById('alert-drift').checked = s.alert_drift_enabled !== false;
         document.getElementById('workshop-auto-progress').checked = !!s.workshop_auto_progress;
-    } catch (e) { /* silencieux */ }
+    } catch (e) { }
 }
 window.saveWorkshopSettings = async function () {
     const g = parseFloat(document.getElementById('alert-spool-min').value);
@@ -4848,13 +4746,12 @@ window.openQuotePdf = function (id) {
 
 window.downloadStoredQuote = async function (id) {
     try {
-        // Application de bureau : fenêtre « Enregistrer sous » ; sinon téléchargement par le navigateur
         try {
             const res = await fetch(`${API}/api/quotes/${id}/save-native`, { method: 'POST' });
             const result = await res.json().catch(() => ({}));
             if (res.ok && result.success) { showToast(I18N.t('cost.quote_saved', { path: result.path }), 'success'); return; }
             if (result.cancelled) return;
-        } catch (e) { /* repli ci-dessous */ }
+        } catch (e) { }
         const res = await fetch(`${API}/api/quotes/${id}/pdf`);
         if (!res.ok) throw new Error('pdf');
         const blob = await res.blob();
@@ -4890,9 +4787,6 @@ window.deleteStoredQuote = async function (id) {
 };
 
 
-// ----------------------------------------------------------------------------
-// Widgets du tableau de bord : Timelapses et MQTT / Home Assistant
-// ----------------------------------------------------------------------------
 async function _loadDashboardTimelapses() {
     const body = document.getElementById('dashboard-timelapses-body');
     if (!body) return;
@@ -4936,7 +4830,6 @@ async function _loadDashboardMqtt() {
     const widget = document.getElementById('dashboard-widget-mqtt');
     const body = document.getElementById('dashboard-mqtt-body');
     if (!widget || !body) return;
-    // Réservé à l'édition serveur : le widget reste masqué ailleurs
     if (!(typeof stellioAppConfig !== 'undefined' && stellioAppConfig && stellioAppConfig.server_edition)) { widget.style.display = 'none'; return; }
     widget.style.display = '';
     try {
@@ -5125,7 +5018,7 @@ async function _loadDashboardDownloads() {
         const data = await res.json();
         const recent = (Array.isArray(data) ? data : []).slice(0, 5);
         const sig = recent.map(d => `${d.id || ''}|${d.file_name}|${d.downloaded_at}`).join(';');
-        if (sig === _dlWidgetSig && body.children.length) return;       // rien de neuf : on ne redessine pas
+        if (sig === _dlWidgetSig && body.children.length) return;
         _dlWidgetSig = sig;
         if (!recent.length) {
             body.innerHTML = `<div class="dashboard-widget-empty"><i class="fa-solid fa-download"></i><p>${_t2('dashboard.no_downloads', 'Aucun téléchargement pour l\'instant')}</p></div>`;
@@ -5223,14 +5116,12 @@ async function _loadDashboardAccounts() {
 }
 window._loadDashboardAccounts = _loadDashboardAccounts;
 
-/* 1.2.0 : « Téléchargements récents » suit l'historique tout seul (toutes les 5 s tant que le widget est visible) */
 setInterval(() => {
     const body = document.getElementById('dashboard-downloads-body');
     if (body && body.offsetParent !== null && !document.hidden) _loadDashboardDownloads();
 }, 5000);
 window._loadDashboardDownloads = _loadDashboardDownloads;
 
-// Rafraîchit la disponibilité des instances toutes les 30 s tant que le widget est visible
 setInterval(() => {
     const body = document.getElementById('dashboard-instances-body');
     if (body && body.offsetParent !== null && !document.hidden) _loadDashboardInstances();
@@ -5240,7 +5131,6 @@ async function _loadDashboardUpdate() {
     const body = document.getElementById('dashboard-update-body');
     if (!body) return;
     try {
-        // Ne vérifie qu'une fois par session pour éviter de solliciter l'API GitHub à chaque visite du tableau de bord.
         if (_dashboardUpdateChecked && window._dashboardUpdateCache) {
             _renderDashboardUpdate(body, window._dashboardUpdateCache);
             return;
@@ -5256,15 +5146,14 @@ async function _loadDashboardUpdate() {
     }
 }
 
-// Pastille de couleur d'une bobine : une couleur très sombre (noir) ou très claire (blanc) reste visible sur le fond du widget
 function _filamentSwatchStyle(hex) {
     const h = /^#[0-9a-fA-F]{6}$/.test(hex || '') ? hex : '#888888';
     const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
     const lin = c => c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
     const lum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
     let bg = h + '22';
-    if (lum < 0.06) bg = '#d1d5db';          // noir : pastille claire derrière le point
-    else if (lum > 0.7) bg = '#4b5563';      // blanc / très clair : pastille sombre
+    if (lum < 0.06) bg = '#d1d5db';
+    else if (lum > 0.7) bg = '#4b5563';
     return `background:${bg};color:${h};box-shadow:inset 0 0 0 1px rgba(160,160,160,.45);`;
 }
 function _renderDashboardUpdate(body, data) {
@@ -5350,7 +5239,6 @@ function goToFileInLibrary(fileName) {
 }
 window.goToFileInLibrary = goToFileInLibrary;
 
-// --- Centre de notifications ---
 let _notifPollInterval = null;
 let _notifPanelOpen = false;
 
@@ -5368,7 +5256,6 @@ async function loadNotifications() {
         if (_notifPanelOpen) _renderNotifList(data.notifications || []);
         return data;
     } catch (err) {
-        // On garde la dernière liste connue plutôt que d'afficher « Aucune notification » alors que le badge en compte.
         console.error('[Notifications] Erreur chargement:', err);
         return _lastNotifData;
     }
@@ -5382,14 +5269,13 @@ function _updateNotifBadge(count) {
     badge.style.display = count > 0 ? '' : 'none';
 }
 
-/* Titre et texte d'une notification de stock : enregistrés dans la langue du moment, donc retraduits à l'affichage (plus de mélange français / anglais). */
 function _notifText(n) {
     const TITLES = { low_stock: ['notif.low_stock_title', 'Stock filament faible'], restock: ['notif.restock_title', 'Filament à commander'], part_low: ['parts.notif_title', 'Pièce à recommander'],
         drying_due: ['drying.notif_title', 'Bobine à sécher'], print_finished: ['notif.print_finished_title', 'Impression terminée'], print_failed: ['notif.print_failed_title', "Échec d'impression"],
         maintenance: ['notif.maintenance_title', 'Maintenance à prévoir'] };
     let title = n.title, message = n.message;
     const msg = message || '';
-    if (n.kind === 'restock' && (/ ml\b/.test(msg) || !/ g\b/.test(msg))) return { title, message };     // résine : le titre est le nom de la rubrique
+    if (n.kind === 'restock' && (/ ml\b/.test(msg) || !/ g\b/.test(msg))) return { title, message };
     if (TITLES[n.kind]) title = _t2(TITLES[n.kind][0], TITLES[n.kind][1]);
     let m;
     if (n.kind === 'low_stock' && (m = /^(.*) — (\d+)\s*g\b/.exec(msg))) message = `${m[1]} — ${m[2]}g ${_t2('dashboard.stock_remaining', 'restants')}`;
@@ -5523,7 +5409,6 @@ function startNotificationPolling() {
 }
 window.startNotificationPolling = startNotificationPolling;
 
-// --- Présence légère (mode collaboratif) ---
 function _getPresenceClientId() {
     let id = localStorage.getItem('stellio-client-id');
     if (!id) {
@@ -5535,7 +5420,7 @@ function _getPresenceClientId() {
 
 let _presenceOthers = [];
 let _presenceInterval = null;
-window._presenceViewingFile = null; // { path, name } quand le viewer 3D est ouvert
+window._presenceViewingFile = null;
 
 function _currentPageName() {
     return document.querySelector('.page.active')?.id?.replace('page-', '') || '';
@@ -5585,15 +5470,11 @@ function startPresence() {
 }
 window.startPresence = startPresence;
 
-/** Vrai si un autre appareil est en train de consulter ce fichier (pour le badge sur la carte). */
 function isFileViewedByOther(filePath) {
     return _presenceOthers.some(o => o.file_path && o.file_path === filePath);
 }
 window.isFileViewedByOther = isFileViewedByOther;
 
-// --- Notifications navigateur (Web Notifications API) ---
-// Complète les notifications OS natives de Windows (plyer, côté serveur) pour tout accès par
-// navigateur : Raspberry Pi/Linux headless, ou simplement un onglet ouvert en arrière-plan.
 const BROWSER_NOTIF_LAST_ID_KEY = 'stellio_last_notif_id_seen';
 
 function updateBrowserNotifStatus() {
@@ -5628,7 +5509,6 @@ function maybeFireBrowserNotifications(notifications) {
     let lastSeenId = parseInt(localStorage.getItem(BROWSER_NOTIF_LAST_ID_KEY) || '0', 10);
     const newest = Math.max(...notifications.map(n => n.id));
     const freshOnes = notifications.filter(n => n.id > lastSeenId);
-    // Ne notifie que si on avait déjà une référence (évite une salve de notifs au tout premier chargement)
     if (lastSeenId > 0) {
         freshOnes.slice(0, 5).forEach(n => {
             try {
@@ -5640,7 +5520,6 @@ function maybeFireBrowserNotifications(notifications) {
     if (newest > lastSeenId) localStorage.setItem(BROWSER_NOTIF_LAST_ID_KEY, String(newest));
 }
 
-// --- Visite guidée ---
 const TOUR_DONE_KEY = 'stellio_tour_done_v2';
 
 function getTourSteps() {
@@ -5726,7 +5605,6 @@ window.startTour = function () {
     _showTourStepAt(0);
 };
 
-// --- Fichier de démonstration (jamais ajouté à la bibliothèque) ---
 const TOUR_DEMO_PATH = '__stellio_tour_demo__/3DBenchy_demo.stl';
 
 function _tourDemoThumb() {
@@ -5782,14 +5660,12 @@ async function _tourOpenDemoModal() {
     await openFileInfoModal(TOUR_DEMO_PATH, { demo: _tourDemoData() });
     const mm = document.getElementById('modal-file-info');
     if (mm) mm.dataset.demo = '1';
-    // Clic droit réel sur la carte pendant l'étape correspondante : on enchaîne
     const overlay = document.getElementById('tour-overlay');
     if (overlay && !overlay.classList.contains('hidden') && getTourSteps()[_tourIndex]?.demo === 'card') {
         setTimeout(() => _showTourStepAt(_tourIndex + 1), 250);
     }
 }
 
-// Les boutons de la carte de démonstration ne doivent rien faire sur un fichier inexistant
 document.addEventListener('click', (e) => {
     const card = e.target.closest && e.target.closest('.file-card[data-demo]');
     if (!card) return;
@@ -5843,8 +5719,6 @@ function _positionTourStep(step, idx, total) {
     const spotlight = document.getElementById('tour-spotlight');
     const tooltip = document.getElementById('tour-tooltip');
     if (!target || !spotlight || !tooltip || !_isTourTargetVisible(target)) {
-        // Cible introuvable ou invisible (élément optionnel non affiché, masqué sur cette taille d'écran,
-        // etc.) : on passe silencieusement à l'étape suivante plutôt que de bloquer la visite.
         _showTourStepAt(idx + 1);
         return;
     }
@@ -5865,13 +5739,11 @@ function _positionTourStep(step, idx, total) {
         ? `<span>${_t2('tour.finish', 'Terminer')}</span>`
         : `<span>${_t2('tour.next', 'Suivant')}</span>`;
 
-    // Positionne le tooltip sous la cible si la place le permet, sinon au-dessus.
     const tooltipHeight = tooltip.offsetHeight || 160;
     const spaceBelow = window.innerHeight - rect.bottom;
     let top = spaceBelow > tooltipHeight + 20 ? rect.bottom + 14 : rect.top - tooltipHeight - 14;
     let left = rect.left;
     if (spaceBelow <= tooltipHeight + 20 && rect.top < tooltipHeight + 26) {
-        // Ni sous ni au-dessus : on place l'infobulle sur le côté (ou en bas de l'écran si la cible est très large)
         const tw = tooltip.offsetWidth || 300;
         if (window.innerWidth - rect.right > tw + 24) { left = rect.right + 14; top = rect.top; }
         else if (rect.left > tw + 24) { left = rect.left - tw - 14; top = rect.top; }
@@ -5901,7 +5773,6 @@ function endTour() {
     localStorage.setItem(TOUR_DONE_KEY, '1');
     setTimeout(async () => {
         const prompted = await maybePromptAddSource();
-        // Installation toute neuve (bibliothèque vide) : rien à découvrir dans les nouveautés, on les marque comme vues.
         if (prompted) _markWhatsNewSeen();
         else checkWhatsNew();
     }, 400);
@@ -5913,10 +5784,9 @@ async function _markWhatsNewSeen() {
         if (data && data.version && !data.seen) {
             await fetch(`${API}/api/changelog/seen`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: data.version }) });
         }
-    } catch (err) { /* sans conséquence */ }
+    } catch (err) { }
 }
 
-// Après la visite guidée : si la bibliothèque est vide (aucune source, aucun fichier), invite à en ajouter une.
 async function maybePromptAddSource() {
     try {
         if (document.getElementById('modal-add-source-prompt')) return false;
@@ -5941,7 +5811,7 @@ async function maybePromptAddSource() {
         </div>`;
         document.body.appendChild(modal);
         return true;
-    } catch (e) { /* sans réseau : pas d'invite */ }
+    } catch (e) { }
     return false;
 }
 window.closeAddSourcePrompt = function () { document.getElementById('modal-add-source-prompt')?.remove(); };
@@ -5956,7 +5826,6 @@ function maybeAutoStartTour() {
     }
 }
 
-// --- Palette de commandes (Ctrl+K) ---
 let _cmdPaletteSelectedIdx = 0;
 let _cmdPaletteResults = [];
 
@@ -6216,14 +6085,13 @@ async function _loadDashboardPrinters() {
     }
 }
 
-// --- Widget caméras : flux vidéo des imprimantes qui impriment en ce moment ---
 let _dashCamKey = '';
 const _dashCamAvail = {};
 
 function _stopDashboardCameras() {
     document.querySelectorAll('#dashboard-cameras-body img').forEach(img => { img.src = ''; });
     _dashCamKey = '';
-    _dashboardLastLoad = 0;   // le prochain retour sur le tableau de bord relance les flux
+    _dashboardLastLoad = 0;
     const body = document.getElementById('dashboard-cameras-body');
     if (body) body.innerHTML = '';
 }
@@ -6233,14 +6101,13 @@ async function _renderDashboardCameras(active) {
     const widget = document.getElementById('dashboard-widget-cameras');
     const body = document.getElementById('dashboard-cameras-body');
     if (!widget || !body) return;
-    const list = (active || []).slice(0, 4);   // 4 caméras au maximum dans le widget
+    const list = (active || []).slice(0, 4);
     const key = list.map(a => a.printer.id).join(',');
     if (!list.length) {
         _stopDashboardCameras();
         widget.classList.remove('has-content');
         return;
     }
-    // Même liste d'imprimantes : on ne relance pas les flux, on met seulement la progression à jour
     if (key === _dashCamKey) {
         list.forEach(({ printer, status }) => {
             const el = document.querySelector(`#dashboard-cameras-body [data-pid="${printer.id}"] .dashboard-camera-pct`);
@@ -6277,7 +6144,6 @@ async function _renderDashboardCameras(active) {
     widget.classList.add('has-content');
 }
 
-// --- Popup « caméra seule » (clic sur une vignette du widget caméras) ---
 let _camPopupTimer = null;
 function _ensureModal(id, title, bodyId) {
     let modal = document.getElementById(id);
@@ -6334,7 +6200,6 @@ async function openCameraPopup(pid) {
 }
 window.openCameraPopup = openCameraPopup;
 
-// --- « Voir tout » du widget caméras : liste de toutes les caméras pour en choisir une ---
 async function openCameraPicker() {
     _ensureModal('modal-camera-picker', `<i class="fa-solid fa-video"></i> ${escapeHtml(_t2('dashboard.cameras_pick', 'Choisir une caméra'))}`, 'camera-picker-body');
     const body = document.getElementById('camera-picker-body');
@@ -6342,7 +6207,7 @@ async function openCameraPicker() {
     openModal('modal-camera-picker');
     let printers = (typeof printersList !== 'undefined' && printersList.length) ? printersList : [];
     if (!printers.length) {
-        try { const r = await fetch(`${API}/api/printers`); const d = await r.json(); printers = Array.isArray(d) ? d : (d.printers || []); } catch (e) { /* liste vide */ }
+        try { const r = await fetch(`${API}/api/printers`); const d = await r.json(); printers = Array.isArray(d) ? d : (d.printers || []); } catch (e) { }
     }
     const cams = await Promise.all(printers.map(async p => {
         try {
@@ -6365,7 +6230,6 @@ async function openCameraPicker() {
 }
 window.openCameraPicker = openCameraPicker;
 
-// Actualisation régulière des impressions en cours tant que le tableau de bord est affiché
 setInterval(() => {
     if (document.hidden) return;
     const w = document.getElementById('dashboard-printers-body');
@@ -6400,7 +6264,6 @@ async function _loadDashboardHistory() {
     }
 }
 
-// --- Seuil de filament bas réglable (inventaire filament) ---
 let _lowStockThresholds = null;
 async function _ensureLowStockThresholds(force = false) {
     if (_lowStockThresholds && !force) return _lowStockThresholds;
@@ -6414,7 +6277,7 @@ async function _ensureLowStockThresholds(force = false) {
             if (s.low_stock_threshold_percent != null) pct = Number(s.low_stock_threshold_percent);
             if (s.low_stock_threshold_g != null) g = Number(s.low_stock_threshold_g);
         }
-    } catch (e) { /* valeurs par défaut */ }
+    } catch (e) { }
     _lowStockThresholds = { pct: isFinite(pct) ? pct : 15, g: isFinite(g) ? g : 100, restock, fdays };
     return _lowStockThresholds;
 }
@@ -6515,11 +6378,9 @@ async function _loadDashboardStock() {
     }
 }
 
-// --- Rappel de réapprovisionnement : filaments dont le total restant passe sous le seuil ---
 let _restockItems = [];
 let _restockManualKeys = new Set();
 let _stockLowSlots = [];
-// Même clé que le serveur (_restock_key) : marque | MATIÈRE | couleur
 function _restockKeyOf(s) {
     const mat = (s.source_type === 'tigertag' && /^\d+$/.test(String(s.material || '').trim())) ? '' : (s.material || '');
     return `${String(s.vendor || '').trim().toLowerCase()}|${String(mat).trim().toUpperCase()}|${String(s.color_hex || '').trim().toLowerCase()}`;
@@ -6549,11 +6410,10 @@ async function _loadDashboardRestock() {
         if (!res.ok) throw new Error('http');
         const data = await res.json();
         _restockItems = data.items || [];
-        // Résines : même liste « À commander », en ml
         try {
             const rr = await fetch(`${API}/api/resin/restock`);
             if (rr.ok) _restockItems = _restockItems.concat(((await rr.json()).items || []).map(x => ({ ...x, resin: true, total_g: x.total_ml, spool_count: x.bottle_count })));
-        } catch (e) { /* résine indisponible : on garde les filaments */ }
+        } catch (e) { }
         if (!data.threshold_g && !_restockItems.length) {
             body.innerHTML = `<div class="dashboard-widget-empty"><i class="fa-solid fa-bell-slash"></i><p>${escapeHtml(_t2('dashboard.restock_disabled', 'Rappel désactivé (seuil à 0 g)'))}</p></div>`;
             return;
@@ -6623,9 +6483,7 @@ window.restockSnooze = async function (i) {
     }
 };
 
-// « Fichiers récents » se met à jour tout seul. Les fichiers arrivés pendant la session passent en tête même si leur
-// date de modification est ancienne (copie qui conserve la date), et le widget suit la bibliothèque sans quitter le tableau de bord.
-const _recentFirstSeen = new Map();     // chemin -> date d'apparition dans cette session (s)
+const _recentFirstSeen = new Map();
 let _recentBaselineDone = false;
 let _recentSig = '';
 function _recentAdded(f) { const t = f.date_added ? Date.parse(String(f.date_added).replace(' ', 'T')) : NaN; return isNaN(t) ? 0 : t / 1000; }
@@ -6638,7 +6496,6 @@ function _recentTrackNewFiles() {
     if (!_recentBaselineDone) { files.forEach(f => _recentFirstSeen.set(f.path, 0)); _recentBaselineDone = true; return; }
     const fresh = files.filter(f => !_recentFirstSeen.has(f.path));
     const now = Date.now() / 1000;
-    // Un ajout massif (nouvelle source, rescan complet) n'est pas une « arrivée » de fichier : on ne le met pas en tête
     fresh.forEach(f => _recentFirstSeen.set(f.path, fresh.length <= 50 ? now : 0));
 }
 setInterval(() => {
@@ -6647,7 +6504,7 @@ setInterval(() => {
         const body = document.getElementById('dashboard-recent-body');
         if (!body || !body.offsetParent || document.hidden || !Array.isArray(allFiles) || !allFiles.length || (window.StellioPaged && window.StellioPaged.active())) return;
         if (_recentSignature(_recentFilesTop(allFiles)) !== _recentSig) _loadDashboardRecentFiles();
-    } catch (e) { /* le widget se rafraîchira au prochain tour */ }
+    } catch (e) { }
 }, 4000);
 
 async function _loadDashboardRecentFiles() {
@@ -6655,7 +6512,7 @@ async function _loadDashboardRecentFiles() {
     if (!body) return;
     try {
         let files = allFiles;
-        if (window.StellioPaged && (window.StellioPaged.active() || !files || !files.length)) files = await window.StellioPaged.recent();   // 1.3.0 : les 60 plus récents suffisent (le widget en montre 5)
+        if (window.StellioPaged && (window.StellioPaged.active() || !files || !files.length)) files = await window.StellioPaged.recent();
         else if (!files || !files.length) {
             const res = await fetch(`${API}/api/files`);
             const data = await res.json();
@@ -6683,7 +6540,7 @@ async function _loadDashboardRecentFiles() {
 }
 
 function showToast(message, type = 'info') {
-if (window.STELLIO_DEMO && message === 'Compte invité : lecture seule') message = _readonlyToastText();   // message du serveur (403) : en démo, on parle de la démo
+if (window.STELLIO_DEMO && message === 'Compte invité : lecture seule') message = _readonlyToastText();
 const translated = I18N.has(`toast.${message}`) ? I18N.t(`toast.${message}`) : message;
 const container = document.getElementById('toast-container');
 if (!container) return;
@@ -6700,10 +6557,6 @@ setTimeout(() => toast.remove(), 300);
 }, 3500);
 }
 
-/**
- * Toast persistant avec barre de progression (opérations longues). Renvoie { set(pct, text), close() }.
- * pct = null -> barre indéterminée (traitement dont on ne connaît pas la durée).
- */
 function showProgressToast(text, onCancel) {
     const container = document.getElementById('toast-container');
     const toast = document.createElement('div');
@@ -6732,7 +6585,6 @@ function showProgressToast(text, onCancel) {
     };
 }
 
-/** POST multipart avec progression d'envoi (fetch ne l'expose pas). Renvoie { ok, status, data }. */
 function postFormWithProgress(url, formData, onProgress, handle) {
     return new Promise((resolve, reject) => {
         const xhr = new XMLHttpRequest();
@@ -6755,12 +6607,6 @@ function postFormWithProgress(url, formData, onProgress, handle) {
     });
 }
 
-/**
- * Toast avec bouton "Annuler" pour les suppressions (restauration depuis la corbeille temporaire).
- * @param {string} message - Texte déjà traduit (ex: "3 fichiers supprimés").
- * @param {string} batchId - Identifiant de lot renvoyé par /api/files/delete ou /api/files/delete-batch.
- * @param {number} undoSeconds - Durée pendant laquelle l'annulation reste possible (fenêtre serveur).
- */
 function showUndoToast(message, batchId, undoSeconds = 300) {
     if (typeof refreshTrashBadge === 'function') refreshTrashBadge();
     const container = document.getElementById('toast-container');
@@ -6770,8 +6616,6 @@ function showUndoToast(message, batchId, undoSeconds = 300) {
     toast.innerHTML = `<i class="fa-solid fa-trash-can"></i><span class="toast-message">${escapeHtml(message)}</span><button type="button" class="toast-undo-btn"><i class="fa-solid fa-rotate-left"></i> ${_t2('actions.undo', 'Annuler')}</button>`;
     container.appendChild(toast);
 
-    // Le toast reste affiché plus longtemps (10s) pour laisser le temps de cliquer sur Annuler,
-    // même si la fenêtre de restauration côté serveur (undoSeconds) est bien plus large.
     const displaySeconds = Math.min(10, undoSeconds);
     const dismissTimer = setTimeout(() => dismiss(), displaySeconds * 1000);
 
@@ -6809,14 +6653,6 @@ function showUndoToast(message, batchId, undoSeconds = 300) {
     });
 }
 
-/**
- * Toast avec bouton "Annuler" générique : appelle `onUndo` (async) quand on clique dessus,
- * plutôt que de taper en dur l'endpoint de restauration des fichiers comme showUndoToast().
- * Utilisé pour la suppression de tag, de projet et de source.
- * @param {string} message - Texte déjà traduit (ex: "Tag supprimé").
- * @param {Function} onUndo - Fonction async appelée au clic sur "Annuler"; doit renvoyer {success, message}.
- * @param {number} displaySeconds - Durée d'affichage du toast (défaut 8s).
- */
 function showGenericUndoToast(message, onUndo, displaySeconds = 8) {
     const container = document.getElementById('toast-container');
     if (!container || typeof onUndo !== 'function') { showToast(message, 'success'); return; }
@@ -6857,7 +6693,6 @@ function showGenericUndoToast(message, onUndo, displaySeconds = 8) {
 
 
 
-// --- Aperçu au survol des miniatures ---
 (function setupThumbHoverPreview() {
     let hoverTimer = null;
     let currentThumb = null;
@@ -7070,7 +6905,7 @@ console.error('[Startup] ❌ Erreur statuts comptes:', err);
 function startAutoFileMonitor() {
 if (autoScanInterval) clearInterval(autoScanInterval);
 autoScanInterval = setInterval(async () => {
-if (document.hidden) return; // onglet en arrière-plan : on ne sollicite pas le serveur (reprise au retour, cf. visibilitychange)
+if (document.hidden) return;
 try {
 const changesRes = await fetch(`${API}/api/files/changes?since=${lastKnownTimestamp}`);
 if (!changesRes.ok) return;
@@ -7081,9 +6916,14 @@ const tagParams = activeTagFilters.size > 0 ? `&tags=${encodeURIComponent([...ac
 const filesRes = await fetch(`${API}/api/files?since=${lastKnownTimestamp}${tagParams}`);
 if (!filesRes.ok) return;
 const newFiles = _dedupeFilesByPath(await filesRes.json());
-const oldHash = allFiles.map(f => `${f.name}-${f.size}-${f.mtime || 0}-${f.path}`).join('|');
-const newHash = newFiles.map(f => `${f.name}-${f.size}-${f.mtime || 0}-${f.path}`).join('|');
-if (oldHash !== newHash) {
+let _libChanged = newFiles.length !== allFiles.length;
+if (!_libChanged) {
+for (let i = 0; i < newFiles.length; i++) {
+const a = newFiles[i], b = allFiles[i];
+if (a.path !== b.path || a.name !== b.name || a.size !== b.size || (a.mtime || 0) !== (b.mtime || 0)) { _libChanged = true; break; }
+}
+}
+if (_libChanged) {
 allFiles = newFiles;
 filteredFiles = rebuildFilteredFiles();
 applySorting();
@@ -7133,7 +6973,6 @@ async function openLinksModal() {
         const data = await res.json();
         const links = Array.isArray(data.links) ? data.links : [];
 
-        // Regroupe par section (dans l'ordre d'apparition dans useful_links.json)
         const sections = [];
         const byName = {};
         links.forEach(l => {
@@ -7147,10 +6986,9 @@ async function openLinksModal() {
             return `<a href="${escapeHtml(l.url).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="useful-link-row"><i class="${icon}"></i> <span>${escapeHtml(l.name)}</span> <i class="fa-solid fa-arrow-up-right-from-square useful-link-ext"></i></a>`;
         };
 
-        // Chaque section est un menu dépliant ; en ouvrir une referme les autres (toggleAccord)
         box.innerHTML = sections.map(sec => {
             const rows = sec.links.map(row).join('');
-            if (!sec.name) return rows;   // liens sans section : affichés directement
+            if (!sec.name) return rows;
             return `<div class="accord-section">
                 <div class="accord-header" onclick="toggleAccord(this)">
                     <span>${escapeHtml(sec.name)} <span class="useful-links-count">${sec.links.length}</span></span>
@@ -7167,7 +7005,6 @@ function openModal(modalId) {
     if (modalId === 'modal-select-type') loadSourceSuggestions();
 }
 
-// ── Dossiers 3D détectés sur l'ordinateur, ajoutables en un clic ──
 let _sourceSuggestionsToken = 0;
 async function loadSourceSuggestions() {
     const box = document.getElementById('source-suggestions');
@@ -7223,11 +7060,9 @@ function closeModal(modalId) {
     if (modalId === 'modal-slicer') _slicerLaunchedFromViewer = false;
 }
 
-// ── Choix de la source d'une photo : appareil photo ou galerie ──
 let _photoPickCallback = null;
 function pickPhoto(onFile) {
     _photoPickCallback = onFile;
-    // Sur ordinateur, "capture" n'a aucun effet : on ouvre directement le sélecteur de fichiers.
     const isTouchDevice = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
     if (!isTouchDevice) {
         document.getElementById('photo-source-gallery-input')?.click();
@@ -7241,7 +7076,6 @@ window.pickPhoto = pickPhoto;
     const cameraInput = document.getElementById('photo-source-camera-input');
     const galleryInput = document.getElementById('photo-source-gallery-input');
 
-    // Le clic sur l'input doit partir directement du geste de l'utilisateur, sinon le navigateur le bloque.
     document.getElementById('photo-source-camera-btn')?.addEventListener('click', () => {
         cameraInput?.click();
         closeModal('modal-photo-source');
@@ -7265,7 +7099,6 @@ window.pickPhoto = pickPhoto;
 
 
 async function loadFileMetadata(filePath, callback) {
-// Analyse rapide conservée côté serveur : instantanée si l'analyse de fond est déjà passée sur ce fichier
 const meta = await _fileInfoFetchMeta(filePath);
 if (meta) { callback(meta); return; }
 try {
@@ -7401,7 +7234,7 @@ async function openAddRemoteInstanceModal() {
                     select.appendChild(opt);
                 });
             }
-        } catch (e) { /* select reste sur l'option par défaut */ }
+        } catch (e) { }
     }
     openModal('modal-add-remote-instance');
 }
@@ -7424,7 +7257,7 @@ document.getElementById('add-remote-instance-form')?.addEventListener('submit', 
         closeModal('modal-add-remote-instance');
         showToast(_t2('settings.remote_instances_added', 'Instance ajoutée'), 'success');
         loadRemoteInstances();
-        try { window.StellioSuite && window.StellioSuite._applyHostFeatures(); } catch (e) { /* facultatif */ }
+        try { window.StellioSuite && window.StellioSuite._applyHostFeatures(); } catch (e) { }
     } catch (err) {
         showToast(_t2('toast.connection_error', 'Erreur de connexion'), 'error');
     }
@@ -7452,7 +7285,7 @@ async function deleteRemoteInstance(id) {
     if (!ok) return;
     try {
         const res = await fetch(`${API}/api/remote-instances/${id}`, { method: 'DELETE' });
-        if (res.ok) { showToast(_t2('toast.deleted', 'Supprimé'), 'success'); loadRemoteInstances(); try { window.StellioSuite && window.StellioSuite._applyHostFeatures(); } catch (e) { /* facultatif */ } }
+        if (res.ok) { showToast(_t2('toast.deleted', 'Supprimé'), 'success'); loadRemoteInstances(); try { window.StellioSuite && window.StellioSuite._applyHostFeatures(); } catch (e) { } }
     } catch (e) {
         showToast(_t2('toast.connection_error', 'Erreur de connexion'), 'error');
     }
@@ -7464,7 +7297,7 @@ async function sendFileToRemoteInstance(filePath) {
     try {
         const res = await fetch(`${API}/api/remote-instances`);
         if (res.ok) instances = (await res.json()).instances || [];
-    } catch (e) { /* liste vide, message ci-dessous */ }
+    } catch (e) { }
     if (!instances.length) {
         showToast(_t2('settings.remote_instances_none_configured', "Aucune instance Stellio configurée — ajoute-en une dans Paramètres."), 'info');
         return;
@@ -7586,7 +7419,6 @@ function _openRemoteFolderPicker(target, onPick) {
             let data = null;
             try { data = await res.json(); } catch (_) { data = null; }
             if (!data || data.code === 'peer_outdated') {
-                // Instance locale ou distante pas à jour : on envoie sans choix de dossier
                 closeModal('modal-remote-folder');
                 showToast(_t2('settings.remote_instances_outdated', "Choix du dossier indisponible (une des deux instances n'est pas à jour) : envoi dans le dossier par défaut."), 'info');
                 onPick('');
@@ -7672,7 +7504,7 @@ if (res.ok) {
 showToast(_t3('toast.source_types_saved', 'Types de fichiers enregistrés — mise à jour de la bibliothèque…'), 'success');
 closeModal('modal-source-types');
 loadSources();
-loadFiles();   // masquage immédiat côté serveur ; le rescan ne sert qu'à réajouter des types réactivés
+loadFiles();
 (async () => {
 for (let i = 0; i < 40; i++) {
 await new Promise(r => setTimeout(r, 1500));
@@ -7740,7 +7572,6 @@ console.error(err);
 
 let scanPollingInterval = null;
 let scanBadgeElement = null;
-// À chaque actualisation de la bibliothèque : le serveur complète les analyses manquantes (au plus une demande par minute)
 let _analysisKickAt = 0;
 function _kickFileAnalysis() {
     if (Date.now() - _analysisKickAt < 60000) return;
@@ -7752,7 +7583,7 @@ function _kickFileAnalysis() {
 }
 
 let _loadFilesRetryTimer = null;
-const FIRST_PAGE_SIZE = 300;   // 1.2.6 : taille de la première page affichée avant l'arrivée de la liste complète
+const FIRST_PAGE_SIZE = 300;
 async function loadFiles() {
 const authScreen = document.getElementById('auth-screen');
 const appScreen = document.getElementById('app-screen');
@@ -7760,8 +7591,6 @@ if (authScreen && !authScreen.classList.contains('hidden')) return;
 if (appScreen && appScreen.classList.contains('hidden')) return;
 try {
 const tagParams = activeTagFilters.size > 0 ? `?tags=${encodeURIComponent([...activeTagFilters].join(','))}` : '';
-    // 1.2.6 — premier affichage par page : sur une grosse bibliothèque, on peint tout de suite les premiers fichiers
-    // (page de FIRST_PAGE_SIZE), puis la liste complète arrive et remplace l'affichage. Toute erreur : chemin classique.
     let data = null;
     if (!tagParams && (!Array.isArray(allFiles) || allFiles.length === 0)) {
         try {
@@ -7772,9 +7601,9 @@ const tagParams = activeTagFilters.size > 0 ? `?tags=${encodeURIComponent([...ac
                 if (pd && Array.isArray(pd.files)) {
                     window.__bigprintCount = Number(pr.headers.get('X-Bigprint-Count') || 0);
                     if (pd.total <= pd.files.length) {
-                        data = pd.files;                       // petite bibliothèque : la page est déjà complète
+                        data = pd.files;
                     } else if (window.StellioPaged && window.StellioPaged.enter(pd)) {
-                        data = pd.files;                       // 1.3.0 : très grosse bibliothèque → grille paginée (paged.js), pas de liste complète
+                        data = pd.files;
                     } else {
                         allFiles = _dedupeFilesByPath(pd.files);
                         filteredFiles = rebuildFilteredFiles();
@@ -7801,14 +7630,13 @@ const tagParams = activeTagFilters.size > 0 ? `?tags=${encodeURIComponent([...ac
     if (!Array.isArray(data)) throw new Error(I18N.t('toast.parse_error'));
 
     allFiles = _dedupeFilesByPath(data);
-    // On attend brièvement l'état des sources pour que le premier affichage soit juste ; au-delà, il se met à jour tout seul.
     await Promise.race([loadSourceStatus(), new Promise(r => setTimeout(r, 1200))]);
     filteredFiles = rebuildFilteredFiles();
     applySorting();
     renderFiles();
     setTimeout(() => generateVisibleThumbnails(), 200);
     updateSidebarCounts(filteredFiles);
-    try { window.StellioSuite?.refreshBigPrintNav?.(window.__bigprintCount); } catch (e) { /* menu BigPrint : sans incidence sur la bibliothèque */ }
+    try { window.StellioSuite?.refreshBigPrintNav?.(window.__bigprintCount); } catch (e) { }
     updateFooterCounts();
 
     console.log(`✅ ${allFiles.length} fichiers chargés depuis le cache`);
@@ -7821,7 +7649,6 @@ const tagParams = activeTagFilters.size > 0 ? `?tags=${encodeURIComponent([...ac
 } catch (err) {
     if (err.message?.includes('401')) return;
     console.error('❌ [loadFiles]', err);
-    // Bibliothèque déjà affichée : on la garde (un rechargement raté pendant une génération ne doit pas la faire disparaître)
     if (Array.isArray(allFiles) && allFiles.length > 0) {
         if (!_loadFilesRetryTimer) {
             _loadFilesRetryTimer = setTimeout(() => { _loadFilesRetryTimer = null; loadFiles(); }, 8000);
@@ -7871,7 +7698,7 @@ scanPollingInterval = setInterval(async () => {
             updateScanBadge(I18N.t('scan.in_progress', { count: data.found }));
 
             if (data.new_files && data.new_files.length > 0 && window.StellioPaged && window.StellioPaged.active()) {
-                window.StellioPaged.noteScan();      // grille paginée : on recharge la fenêtre affichée, on n'ajoute pas les nouveautés en vrac
+                window.StellioPaged.noteScan();
             } else if (data.new_files && data.new_files.length > 0) {
                 allFiles = _dedupeFilesByPath(allFiles.concat(data.new_files), true);
                 filteredFiles = rebuildFilteredFiles();
@@ -7966,6 +7793,123 @@ if (updateEl) {
 updateEl.textContent = `${I18N.t('footer.updated')} ${new Date().toLocaleTimeString(I18N.lang, { hour: '2-digit', minute: '2-digit' })}`;
 }
 }
+const DETAIL_SORT_KEYS = {
+    ptime: f => f.gc_time_s || null,
+    pweight: f => f.gc_weight_g || null,
+    pfil: f => (f.gc_filament || '').toLowerCase(),
+    printedyn: f => (f.print_status === 'success' ? 1 : 0),
+    sentyn: f => ((f.print_status && f.print_status !== 'never') || f.sent_at ? 1 : 0),
+    sentat: f => f.sent_at || '',
+    printedat: f => f.printed_at || ''
+};
+const DETAIL_INNER_KEYS = {
+    name: f => f.name.toLowerCase(),
+    size: f => f.size || 0,
+    tag: f => (f.tags?.[0]?.name || '').toLowerCase()
+};
+function _detailSortFn(sortValue, inner) {
+    const key = String(sortValue || '').replace(/-(asc|desc)$/, '');
+    const val = DETAIL_SORT_KEYS[key] || (inner ? DETAIL_INNER_KEYS[key] : null);
+    if (!val) return null;
+    const dir = String(sortValue).endsWith('-desc') ? -1 : 1;
+    return (a, b) => {
+        const va = val(a), vb = val(b);
+        const ea = va === '' || va === null || va === undefined, eb = vb === '' || vb === null || vb === undefined;
+        if (ea || eb) return ea === eb ? a.name.localeCompare(b.name) : (ea ? 1 : -1);
+        const c = typeof va === 'string' ? va.localeCompare(vb) : va - vb;
+        return c ? c * dir : a.name.localeCompare(b.name);
+    };
+}
+const FOLDER_INNER_SORT_KEY = 'stellio-library-folder-inner-sort';
+let folderInnerSort = (() => {
+    try {
+        const v = localStorage.getItem(FOLDER_INNER_SORT_KEY) || '';
+        return /^(name|size|tag|ptime|pweight|pfil|printedyn|sentyn|sentat|printedat)-(asc|desc)$/.test(v) ? v : '';
+    } catch (e) { return ''; }
+})();
+function _folderFilesSort(a, b) {
+    const fn = _detailSortFn(folderInnerSort, true);
+    if (fn) return fn(a, b);
+    return currentSort === 'folder-asc' ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name);
+}
+function _headerSortValue() {
+    return currentSort.startsWith('folder') && folderInnerSort ? folderInnerSort : currentSort;
+}
+const _PRINT_COLUMN_KEYS = ['sent_at', 'printed_at', 'gc_time_s', 'gc_weight_g', 'gc_filament'];
+async function refreshFilePrintColumns(path) {
+    if (!path) return;
+    try {
+        const res = await fetch(`${API}/api/files/print-columns?path=${encodeURIComponent(path)}`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        const f = (typeof allFiles !== 'undefined' ? allFiles : []).find(x => x.path === path);
+        if (!f) return;
+        _PRINT_COLUMN_KEYS.forEach(k => { delete f[k]; });
+        Object.assign(f, data.columns || {});
+        if (data.printed) f.print_status = 'success';
+        else if (!data.sent && f.print_status !== 'failed') f.print_status = 'never';
+        const card = [...document.querySelectorAll('#files-grid .file-card')].find(c => c.dataset.path === path);
+        if (card && typeof renderFileCard === 'function') {
+            const tpl = document.createElement('template');
+            tpl.innerHTML = renderFileCard(f, window._libIcons || {}).trim();
+            const fresh = tpl.content.firstElementChild;
+            if (fresh) card.replaceWith(fresh);
+        }
+        if (typeof renderSmartCollections === 'function') renderSmartCollections();
+    } catch (err) { }
+}
+document.addEventListener('stellio:file-gcodes-changed', (e) => refreshFilePrintColumns(e.detail && e.detail.path));
+function _detailDate(v) {
+    if (!v) return '';
+    const d = new Date(String(v).replace(' ', 'T') + (/[zZ]|[+-]\d\d:?\d\d$/.test(String(v)) ? '' : 'Z'));
+    return isNaN(d) ? '' : d.toLocaleDateString(I18N.lang, { day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+function _detailDuration(sec) {
+    if (!sec) return '';
+    const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
+    return h ? `${h} h ${String(m).padStart(2, '0')}` : `${m} min`;
+}
+const DETAIL_COLUMNS = [
+    ['name', 'name', 'details.col_name', 'Nom'],
+    ['tags', 'tag', 'details.col_tags', 'Étiquettes'],
+    ['ptime', 'ptime', 'details.col_time', 'Temps'],
+    ['printedyn', 'printedyn', 'details.col_printed', 'Imprimé'],
+    ['sentyn', 'sentyn', 'details.col_sent', 'Envoyé'],
+    ['sentat', 'sentat', 'details.col_sent_date', "Date d'envoi"],
+    ['printedat', 'printedat', 'details.col_printed_date', "Date d'impression"],
+    ['pweight', 'pweight', 'details.col_weight', 'Poids'],
+    ['pfil', 'pfil', 'details.col_filament', 'Filament'],
+    ['size', 'size', 'details.col_size', 'Taille']
+];
+function buildDetailsHeader() {
+    const eff = _headerSortValue();
+    const cur = eff.replace(/-(asc|desc)$/, '');
+    const dir = eff.endsWith('-desc') ? 'desc' : 'asc';
+    const cells = DETAIL_COLUMNS.map(([id, key, i18n, fb]) => {
+        const on = cur === key;
+        const icon = on ? (dir === 'asc' ? 'fa-sort-up' : 'fa-sort-down') : 'fa-sort';
+        return `<button type="button" class="dv-h dv-h-${id}${on ? ' active' : ''}" data-sort-key="${key}" title="${escapeHtml(_t3(i18n, fb))}"><span>${escapeHtml(_t3(i18n, fb))}</span><i class="fa-solid ${icon}"></i></button>`;
+    }).join('');
+    return `<div class="dv-header" role="row"><span class="dv-h-spacer"></span>${cells}<span class="dv-h-spacer"></span></div>`;
+}
+document.addEventListener('click', (e) => {
+    const b = e.target.closest('.dv-header .dv-h');
+    if (!b) return;
+    const key = b.dataset.sortKey;
+    const eff = _headerSortValue();
+    const next = `${key}-${eff.replace(/-(asc|desc)$/, '') === key && eff.endsWith('-asc') ? 'desc' : 'asc'}`;
+    if (currentSort.startsWith('folder')) {
+        folderInnerSort = next;
+        try { localStorage.setItem(FOLDER_INNER_SORT_KEY, folderInnerSort); } catch (err) { }
+    } else {
+        currentSort = next;
+        try { localStorage.setItem(LIBRARY_SORT_STORAGE_KEY, currentSort); } catch (err) { }
+        const sel = document.getElementById('sort-select');
+        if (sel) sel.value = [...sel.options].some(o => o.value === currentSort) ? currentSort : '';
+    }
+    applySorting();
+    renderFiles();
+});
 function applySorting() {
 if (currentSort.startsWith('tag')) {
 filteredFiles.sort((a, b) => {
@@ -7981,6 +7925,8 @@ const folderB = getFolder(b.path);
 if (folderA !== folderB) return currentSort === 'folder-asc' ? folderA.localeCompare(folderB) : folderB.localeCompare(folderA);
 return currentSort === 'folder-asc' ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name);
 });
+} else if (_detailSortFn(currentSort)) {
+filteredFiles.sort(_detailSortFn(currentSort));
 } else {
 filteredFiles.sort((a, b) => {
 switch (currentSort) {
@@ -8003,10 +7949,10 @@ let _thumbPaused = false;
 function _applyThumbPausedUI(paused) {
     const wasPaused = _thumbPaused;
     _thumbPaused = paused;
-    if (wasPaused && !paused) {   // reprise : les cartes visibles sans miniature repartent
+    if (wasPaused && !paused) {
         try { if (typeof generateVisibleThumbnails === 'function') generateVisibleThumbnails(); } catch (_) {}
     }
-    document.documentElement.classList.toggle('thumbs-paused', !!paused);   // coupe l'effet de vague des cadres en attente
+    document.documentElement.classList.toggle('thumbs-paused', !!paused);
     const btn = document.getElementById('thumb-pause-btn');
     const container = document.getElementById('thumb-progress-container');
     if (container) container.classList.toggle('paused', paused);
@@ -8067,7 +8013,7 @@ thumbProgressInterval = setInterval(async () => {
 
             requestAnimationFrame(() => {
                 progressBar.style.width = `${data.progress}%`;
-                progressText.textContent = `${_t3('thumbs.progress', 'Miniatures')} : ${data.files_with_thumb}/${data.total}` + (data.pending ? ` · ${_t3('thumbs.pending', 'en attente')} : ${data.pending}` : '') + (data.paused ? ` · ${_t3('thumbs.paused', 'en pause')}` : '');
+                progressText.textContent = `${_t3('thumbs.progress', 'Miniatures')} : ` + (data.total ? `${data.files_with_thumb}/${data.total}` + (data.pending ? ` · ${_t3('thumbs.pending', 'en attente')} : ${data.pending}` : '') : `${_t3('thumbs.pending', 'en attente')} : ${data.pending}`) + (data.paused ? ` · ${_t3('thumbs.paused', 'en pause')}` : '');
                 container.title = `${_t3('thumbs.workers', 'Rendus simultanés')} : ${data.workers || 1}`;
             });
 
@@ -8092,8 +8038,6 @@ thumbProgressInterval = setInterval(async () => {
 }
 
 
-// --- Disponibilité des sources (coche verte / croix rouge dans la bulle de survol et widget du tableau de bord) ---
-// Dernier état connu des sources, mémorisé pour que les miniatures soient justes dès l'ouverture (avant le premier test).
 const _SOURCE_STATUS_LS = 'stellio_source_status_v1';
 let _sourceAvailability = (() => { try { return JSON.parse(localStorage.getItem(_SOURCE_STATUS_LS) || '{}') || {}; } catch (e) { return {}; } })();
 let _sourceStatusList = [];
@@ -8104,19 +8048,17 @@ function _applySourceMap(map, list) {
     _sourceAvailability = map;
     if (list) _sourceStatusList = list;
     if (changed) {
-        try { localStorage.setItem(_SOURCE_STATUS_LS, JSON.stringify(map)); } catch (e) { /* stockage indisponible */ }
+        try { localStorage.setItem(_SOURCE_STATUS_LS, JSON.stringify(map)); } catch (e) { }
         _refreshSourceBadges();
     }
 }
 
-// Étape 1 : le réseau. Sans connexion (navigator.onLine), les sources réseau sont indisponibles tout de suite, sans attendre le serveur.
 function _markNetworkSourcesDown() {
     const map = { ..._sourceAvailability };
     (_sourceStatusList || []).forEach(s => { if (s.type === 'smb' || s.type === 'nfs') map[s.name] = false; });
     _applySourceMap(map);
 }
 
-// Étape 2 : la source elle-même (le serveur teste le réseau, le serveur distant, puis le partage).
 async function loadSourceStatus(force = false) {
     if (navigator.onLine === false) _markNetworkSourcesDown();
     if (_sourceStatusBusy) return _sourceStatusBusy;
@@ -8129,7 +8071,7 @@ async function loadSourceStatus(force = false) {
             const map = {};
             list.forEach(s => { map[s.name] = !!s.available; });
             _applySourceMap(map, list);
-        } catch (e) { /* statut indisponible : on garde l'affichage précédent */ }
+        } catch (e) { }
         finally { _sourceStatusBusy = null; }
     })();
     return _sourceStatusBusy;
@@ -8194,7 +8136,6 @@ setInterval(() => {
     if (onDashboard || onLibrary) loadSourceStatus(true);
 }, 10000);
 
-// --- Clic droit sur une carte de fichier : fenêtre « détails du fichier » (miniature à gauche, tableau à droite) ---
 let _fileInfoToken = 0;
 
 document.addEventListener('contextmenu', (e) => {
@@ -8250,7 +8191,7 @@ async function _fileInfoLoadCostSettings() {
 }
 
 window.openFileInfoModal = async function (path, opts) {
-    const demo = opts && opts.demo ? opts.demo : null;   // visite guidée : fichier fictif, aucune requête réseau
+    const demo = opts && opts.demo ? opts.demo : null;
     const file = demo ? demo.file : (typeof allFiles !== 'undefined' ? allFiles : []).find(f => f.path === path) || (window.StellioBigPrintFiles || []).find(f => f.path === path)
         || (typeof filteredFiles !== 'undefined' ? filteredFiles : []).find(f => f.path === path) || { path, name: path.split(/[\\/]/).pop() };
     let modal = document.getElementById('modal-file-info');
@@ -8285,7 +8226,7 @@ window.openFileInfoModal = async function (path, opts) {
     let tailRows = row(_t3('fileinfo.sent_slicer', 'Envoyé au slicer'), yn(ps !== 'never')) + row(_t3('fileinfo.printed', 'Imprimé'), yn(ps === 'success'));
 
     let savedProfile = '__geo';
-    if (!demo) { try { savedProfile = localStorage.getItem('stellio_fileinfo_profile') || '__geo'; } catch (err) { /* stockage indisponible */ } }
+    if (!demo) { try { savedProfile = localStorage.getItem('stellio_fileinfo_profile') || '__geo'; } catch (err) { } }
     const st = { meta: null, cost: null, gcode: null, scale: 100, profile: savedProfile, slicer: null, failReason: '', timer: null, poll: null };
 
     body.innerHTML = `<div class="file-info-layout">
@@ -8348,7 +8289,6 @@ window.openFileInfoModal = async function (path, opts) {
         html += row(_t3('fileinfo.dimensions', 'Dimensions'), `${dim(d.x)} × ${dim(d.y)} × ${dim(d.z)} mm`);
         const material = (st.cost && st.cost.material) || 'pla';
         const sl = st.slicer && st.slicer.status === 'done' ? st.slicer.data : null;
-        // Profil choisi sans slicer disponible : estimation d'après les réglages du profil (parois, remplissage, vitesse)
         let prof = null;
         if (!sl && st.slicer && st.profile && st.profile !== '__geo') {
             const opt = [...($('file-info-profile')?.options || [])].find(o => o.value === st.profile);
@@ -8358,7 +8298,6 @@ window.openFileInfoModal = async function (path, opts) {
                          speed: parseFloat(opt.dataset.speed) || 150, walls: parseInt(opt.dataset.walls, 10) || 2 };
             }
         }
-        // G-code joint au fichier (tranchage réel) : prioritaire, tant que la taille est celle du modèle et qu'aucun autre profil n'est demandé
         const gc = st.gcode && st.scale === 100 && (st.profile === '__geo' || !st.profile) ? st.gcode : null;
         let weightG, timeSec, source;
         if (gc) {
@@ -8366,14 +8305,14 @@ window.openFileInfoModal = async function (path, opts) {
             timeSec = Number(gc.time_seconds) || 0;
             source = `${e(_t3('fileinfo.source_gcode', 'G-code joint'))} : ${e(gc.name)}${gc.slicer ? ' · ' + e(gc.slicer) : ''}`;
         } else if (prof) {
-            const LINE_W = 0.42;                                  // largeur de ligne moyenne (mm)
+            const LINE_W = 0.42;
             const surfaceMm2 = Number(meta.surface_cm2) * 100 * k * k;
             const volumeMm3 = Number(meta.volume_cm3) * 1000 * k * k * k;
             const shell = Math.min(volumeMm3, surfaceMm2 * prof.walls * LINE_W);
             const printed = shell + Math.max(0, volumeMm3 - shell) * Math.min(100, Math.max(0, prof.infill)) / 100;
             const dens = { pla: 1.24, petg: 1.27, abs: 1.04, tpu: 1.21, nylon: 1.14 }[material] || 1.24;
             weightG = printed / 1000 * dens;
-            const flow = prof.speed * prof.layer * LINE_W * 0.55;   // débit moyen réel (mm³/s), accélérations comprises
+            const flow = prof.speed * prof.layer * LINE_W * 0.55;
             timeSec = flow > 0 ? printed / flow * 1.1 : 0;
             source = `${e(_t3('fileinfo.source_profile', "Estimation d'après le profil"))} « ${e(prof.name)} » (${prof.infill}% · ${prof.walls} ${e(_t3('fileinfo.walls', 'parois'))})`;
         } else if (sl && sl.weight_g != null) {
@@ -8442,17 +8381,16 @@ window.openFileInfoModal = async function (path, opts) {
             if (!extra) return;
             tailRows = _baseTailRows + extra;
             renderRows();
-        }).catch(() => { /* fiche affichée sans l'historique */ });
+        }).catch(() => { });
     }
 
 
-    // Estimation du slicer pour le profil et la taille choisis (la taille est appliquée à une copie du modèle)
     const stopPoll = () => { if (st.poll) { clearTimeout(st.poll); st.poll = null; } };
     const requestSlicerEstimate = async () => {
         stopPoll();
         st.slicer = null;
         if (st.profile === '__geo') { setStatus(''); renderRows(); return; }
-        if (demo) { st.slicer = { status: 'unavailable' }; setStatus(''); renderRows(); return; }   // démo : estimation d'après le profil, sans slicer
+        if (demo) { st.slicer = { status: 'unavailable' }; setStatus(''); renderRows(); return; }
         setStatus(`<i class="fa-solid fa-spinner fa-spin"></i> ${e(_t3('fileinfo.slicing', 'Estimation du slicer en cours…'))}`);
         renderRows();
         const params = { path, scale: st.scale };
@@ -8506,11 +8444,10 @@ window.openFileInfoModal = async function (path, opts) {
     }));
     $('file-info-profile').addEventListener('change', (ev) => {
         st.profile = ev.target.value;
-        if (!demo) { try { localStorage.setItem('stellio_fileinfo_profile', st.profile); } catch (err) { /* stockage indisponible */ } }
+        if (!demo) { try { localStorage.setItem('stellio_fileinfo_profile', st.profile); } catch (err) { } }
         requestSlicerEstimate();
     });
 
-    // Source indisponible (réseau coupé, disque absent) : inutile d'analyser le fichier, on affiche seulement la raison.
     const downReason = demo ? null : _sourceUnavailableReason(path);
     if (downReason) {
         $('file-info-rows').innerHTML = baseRows.join('')
@@ -8526,7 +8463,6 @@ window.openFileInfoModal = async function (path, opts) {
     renderRows();
     openModal('modal-file-info');
 
-    // Profils du slicer disponibles (liste partagée avec les fenêtres de coût)
     const profLoad = (async () => {
         if (demo) {
             const sel0 = $('file-info-profile');
@@ -8546,11 +8482,11 @@ window.openFileInfoModal = async function (path, opts) {
     if (token !== _fileInfoToken) return;
     st.meta = meta;
     st.cost = cost;
-    if (!demo) {   // G-code joint à ce fichier : poids et durée réels, affichés dès qu'ils arrivent
+    if (!demo) {
         fetch(`${API}/api/files/gcode-estimate?path=${encodeURIComponent(path)}`).then(r => r.ok ? r.json() : null).then(j => {
             if (token !== _fileInfoToken || !j || !j.found) return;
             st.gcode = j.estimate; renderRows();
-        }).catch(() => { /* sans G-code joint : estimation habituelle */ });
+        }).catch(() => { });
     }
     if (!meta) {
         const rowsEl = $('file-info-rows');
@@ -8595,7 +8531,7 @@ const viewedByOtherBadgeHtml = isFileViewedByOther(f.path)
 const _ps = f.print_status || 'never';
 const _sentToSlicer = _ps !== 'never';
 const _printedOk = _ps === 'success';
-const _psClass = _ps === 'success' ? ' ps-success' : (_ps === 'failed' ? ' ps-failed' : (_ps === 'printed' ? ' ps-sent' : ''));   // halo vert / rouge autour de la miniature
+const _psClass = _ps === 'success' ? ' ps-success' : (_ps === 'failed' ? ' ps-failed' : (_ps === 'printed' ? ' ps-sent' : ''));
 const _yn = (ok) => `<span class="meta-val ${ok ? 'meta-yes' : 'meta-no'}"><i class="fa-solid ${ok ? 'fa-circle-check' : 'fa-circle-xmark'}"></i> ${ok ? _t2('card.yes', 'Oui') : _t2('card.no', 'Non')}</span>`;
 const tooltipHtml = `<div class="file-metadata-tooltip" id="tooltip-${f.path.replace(/[^\w]/g, '-')}"><div class="meta-row"><i class="fa-solid fa-paper-plane"></i><span class="meta-label">${_t2('card.tooltip_sent_slicer', 'Envoyé au slicer')}</span>${_yn(_sentToSlicer)}</div><div class="meta-row"><i class="fa-solid fa-print"></i><span class="meta-label">${_t2('card.tooltip_printed', 'Imprimé')}</span>${_yn(_printedOk)}</div><div class="meta-row meta-source-row" data-source="${escapeHtml(f.source || '')}"><i class="fa-solid fa-hard-drive"></i><span class="meta-label">${_t2('card.tooltip_source', 'Source')}</span>${_sourceStateHtml(_sourceAvailability[f.source] !== false)}</div></div>`;
 const thumbContent = f.has_thumb
@@ -8606,6 +8542,19 @@ const fileMenuBtnHtml = isSelectionMode ? '' : `<button type="button" class="fil
 const viewerClick = `onclick="open3DViewer('${escapeJs(f.name)}', '${escapeJs(f.path)}', ${f.plate_count || 1})" style="cursor:pointer;"`;
 const selectedClass = isSelected ? ' selected' : '';
 const offlineClass = (f.source && _sourceAvailability[f.source] === false) ? ' source-offline' : '';
+if (currentView === 'list') {
+    const sizeStr = formatSize(f.size || 0);
+    return `<div class="file-card file-card--list${selectedClass}${offlineClass}${_psClass}" data-name="${escapeHtml(f.name)}" data-path="${escapeHtml(f.path)}" ${viewerClick}>
+  <div class="ls-thumb">${checkboxHtml}${thumbContent}</div>
+  <div class="ls-name" title="${escapeHtml(f.name)}">${escapeHtml(f.name)}</div>
+  <div class="ls-tags">${f.tags?.length ? f.tags.slice(0, 3).map(t => `<span class="file-tag" style="background:${t.color}20;color:${t.color};border-color:${t.color}">${escapeHtml(t.name)}</span>`).join('') : ''}</div>
+  <div class="ls-size">${sizeStr}</div>
+  <div class="ls-actions">
+    <button type="button" class="dv-btn dv-btn--star ${isFav ? 'favorited' : ''}" onclick="event.stopPropagation(); toggleFavorite('${escapeJs(f.path)}', event)"><i class="${isFav ? 'fa-solid' : 'fa-regular'} fa-star"></i></button>
+    <button type="button" class="dv-btn dv-btn--menu" onclick="event.stopPropagation(); openFileCtxMenu(event, '${escapeJs(f.path)}', '${escapeJs(f.name)}')"><i class="fa-solid fa-ellipsis-vertical"></i></button>
+  </div>
+</div>`;
+}
 if (currentView === 'details') {
     const dirPath = escapeHtml(f.path.replace(/\\/g, '/').split('/').slice(0, -1).join('/') || I18N.t('source.local_folder'));
     const sizeStr = formatSize(f.size || 0);
@@ -8617,11 +8566,13 @@ if (currentView === 'details') {
     <span class="dv-path" title="${dirPath}"><i class="fa-solid fa-folder"></i> ${dirPath}</span>
   </div>
   <div class="dv-tags">${f.tags?.length ? `<div class="file-tags">${f.tags.map(t => `<span class="file-tag" style="background:${t.color}20;color:${t.color};border-color:${t.color}">${escapeHtml(t.name)}</span>`).join('')}</div>` : ''}</div>
-  <div class="dv-meta">
-    <div class="dv-meta-row"><i class="fa-solid fa-ruler-combined"></i><span id="dims-${safeId}" class="dv-meta-val">—</span></div>
-    <div class="dv-meta-row"><i class="fa-solid fa-weight-scale"></i><span id="weight-${safeId}" class="dv-meta-val">—</span></div>
-    <div class="dv-meta-row"><i class="fa-solid fa-clock"></i><span id="time-${safeId}" class="dv-meta-val">—</span></div>
-  </div>
+  <div class="dv-col dv-time">${_detailDuration(f.gc_time_s)}</div>
+  <div class="dv-col dv-printed">${_ps === 'success' ? `<span class="dv-yes">${escapeHtml(_t2('card.yes', 'Oui'))}</span>` : `<span class="dv-no">${escapeHtml(_t2('card.no', 'Non'))}</span>`}</div>
+  <div class="dv-col dv-sent">${_sentToSlicer || f.sent_at ? `<span class="dv-yes">${escapeHtml(_t2('card.yes', 'Oui'))}</span>` : `<span class="dv-no">${escapeHtml(_t2('card.no', 'Non'))}</span>`}</div>
+  <div class="dv-col dv-sentat">${escapeHtml(_detailDate(f.sent_at))}</div>
+  <div class="dv-col dv-printedat">${escapeHtml(_detailDate(f.printed_at))}</div>
+  <div class="dv-col dv-weight">${f.gc_weight_g ? escapeHtml(f.gc_weight_g + ' g') : ''}</div>
+  <div class="dv-col dv-filament" title="${escapeHtml(f.gc_filament || '')}">${escapeHtml(f.gc_filament || '')}</div>
   <div class="dv-size">${sizeStr}</div>
   <div class="dv-actions">
     ${isArchive ? `<button type="button" class="dv-btn" onclick="event.stopPropagation(); decompressFile('${escapeJs(f.path)}', event)" title="${I18N.t('toast.extract_success')}"><i class="fa-solid fa-file-zipper"></i></button>` : ''}
@@ -8692,7 +8643,6 @@ function _stockConfirmMessage(a) {
     return _tf('slicer.stock_insufficient_confirm', 'Bobine « {{label}} » insuffisante : il manque {{missing}} g (besoin {{required}} g, reste {{remaining}} g). Lancer quand même ?',
         { label: a.label, missing: a.missing_g, required: a.required_g, remaining: a.remaining_g });
 }
-// Envoi groupé : choix de la bobine fichier par fichier (ou une seule pour tous), contrôle de la quantité cumulée par bobine.
 async function _batchSpoolStep(paths) {
     if (!paths || !paths.length || paths.length > 40) return true;
     const results = await Promise.all(paths.map(p => fetch(`${API}/api/filament/compatibility?path=${encodeURIComponent(p)}`)
@@ -8763,7 +8713,6 @@ async function _batchSpoolStep(paths) {
         openModal('modal-batch-spool'); hint();
     });
 }
-// Envoi groupé au slicer : si la bobine assignée ne suffit pas, on demande confirmation avant de lancer.
 async function _slicerBatchPost(payload) {
     if (!(await _batchSpoolStep(payload.files))) return null;
     const post = async (extra) => {
@@ -8953,7 +8902,29 @@ function buildLibraryEmptyStateHTML() {
     return `<div class="empty-state"><i class="fa-solid fa-inbox"></i><p>${I18N.t('library.no_files')}</p></div>`;
 }
 
-let _renderFilesSeq = 0;   // un rendu plus récent annule la suite (par morceaux) du précédent
+let _renderFilesSeq = 0;
+const LIBRARY_FOLDERS_KEY = 'stellio-library-folders-collapsed';
+function _libFolderCollapsed() { try { return JSON.parse(localStorage.getItem(LIBRARY_FOLDERS_KEY) || '{}') || {}; } catch (_) { return {}; } }
+function _libFolderSave(o) { try { localStorage.setItem(LIBRARY_FOLDERS_KEY, JSON.stringify(o)); } catch (_) {} }
+document.addEventListener('click', (e) => {
+    const banner = e.target.closest('.folder-section-banner');
+    if (!banner || e.target.closest('button:not(.inv-toggle), a, input, select')) return;
+    const sec = banner.closest('.folder-section');
+    if (!sec) return;
+    const col = !sec.classList.contains('inv-collapsed');
+    sec.classList.toggle('inv-collapsed', col);
+    const btn = banner.querySelector('.inv-toggle');
+    if (btn) {
+        const label = I18N.t(col ? 'library.folder_expand' : 'library.folder_collapse');
+        btn.setAttribute('aria-expanded', col ? 'false' : 'true');
+        btn.title = label;
+        btn.setAttribute('aria-label', label);
+    }
+    const st = _libFolderCollapsed();
+    if (col) st[sec.dataset.folderKey] = true; else delete st[sec.dataset.folderKey];
+    _libFolderSave(st);
+});
+
 function renderFiles(chunkSize = 50) {
 const _seq = ++_renderFilesSeq;
 const grid = document.getElementById('files-grid');
@@ -8963,7 +8934,7 @@ grid.innerHTML = buildLibraryEmptyStateHTML();
 I18N.apply();
 return;
 }
-const icons = { '.stl': 'fa-cube', '.3mf': 'fa-file-lines', '.obj': 'fa-shapes', '.step': 'fa-gear', '.stp': 'fa-gear', '.ply': 'fa-cubes', '.amf': 'fa-cubes-stacked' };
+const icons = window._libIcons = { '.stl': 'fa-cube', '.3mf': 'fa-file-lines', '.obj': 'fa-shapes', '.step': 'fa-gear', '.stp': 'fa-gear', '.ply': 'fa-cubes', '.amf': 'fa-cubes-stacked' };
 const isFolderSort = currentSort.startsWith('folder');
 const isTagSort = currentSort.startsWith('tag');
 let lastGroup = '';
@@ -8987,19 +8958,15 @@ if (isFolderSort) {
     });
     topLevel.forEach(topFolder => {
         const children = sortedFolders.filter(f => f !== topFolder && f.startsWith(topFolder + '/'));
-        const files = filesByFolder[topFolder].sort((a, b) =>
-            currentSort === 'folder-asc' ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name)
-        );
+        const files = filesByFolder[topFolder].sort(_folderFilesSort);
         filesToRender.push({ type: 'folder-block', folder: topFolder, files, children: children.map(c => ({
             folder: c,
-            files: (filesByFolder[c] || []).sort((a, b) =>
-                currentSort === 'folder-asc' ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name)
-            )
+            files: (filesByFolder[c] || []).sort(_folderFilesSort)
         }))});
     });
 } else if (isTagSort) {
     const _noTag = I18N.t('filters.tags');
-    const _tagCounts = new Map();   // comptage en une passe (avant : un filter() complet par groupe, quadratique)
+    const _tagCounts = new Map();
     filteredFiles.forEach(item => { const k = item.tags?.[0]?.name || _noTag; _tagCounts.set(k, (_tagCounts.get(k) || 0) + 1); });
     filteredFiles.forEach(f => {
         const currentTag = f.tags?.length > 0 ? f.tags[0].name : _noTag;
@@ -9016,58 +8983,29 @@ if (isFolderSort) {
 
 let idx = 0;
 grid.innerHTML = '';
+if (currentView === 'details') grid.insertAdjacentHTML('beforeend', buildDetailsHeader());
 
 function buildFolderBlock(folder, files, children, depth) {
-    const previewFiles = files.slice(0, 4);
-    const isGallery = currentView === 'gallery';
-    const previewThumbs = previewFiles.map(f => {
-        const ext = f.name.substring(f.name.lastIndexOf('.')).toLowerCase();
-        const thumbUrl = `${API}/api/thumb?path=${encodeURIComponent(f.path)}`;
-        return `<div class="folder-preview-thumb"><img src="${thumbUrl}" onerror="this.style.display='none';this.nextSibling.style.display='flex'" loading="lazy"><span class="folder-preview-icon" style="display:none"><i class="fa-solid ${icons[ext] || 'fa-cube'}"></i></span></div>`;
-    }).join('');
     const folderLabel = folder.split('/').filter(Boolean).pop() || folder;
-    const indent = depth > 0 ? `style="margin-left:${depth * 16}px;"` : '';
-    const uid = 'fd_' + Math.random().toString(36).slice(2, 8);
-    let subHtml = '';
-    if (children && children.length > 0) {
-        subHtml = children.map(c => buildFolderBlock(c.folder, c.files, [], depth + 1)).join('');
-    }
+    const isCol = !!_libFolderCollapsed()[folder];
+    const subHtml = (children && children.length > 0)
+        ? children.map(c => buildFolderBlock(c.folder, c.files, [], depth + 1)).join('')
+        : '';
     const filesHtml = files.map(f => renderFileCard(f, icons)).join('');
-    return `<div class="folder-block${depth > 0 ? ' folder-block--child' : ''}" ${indent} data-folder-uid="${uid}">
-  <div class="folder-block-header" onclick="toggleFolderBlock('${uid}')">
-    <div class="folder-block-previews">${previewThumbs}</div>
-    <div class="folder-block-meta">
-      <span class="folder-block-name"><i class="fa-solid fa-folder"></i> ${escapeHtml(folderLabel)}</span>
-      <span class="folder-block-path">${escapeHtml(folder)}</span>
-      <span class="folder-block-count">${I18N.tp('common.file_count', files.length, { count: files.length })}${children && children.length > 0 ? ` · ${I18N.tp('common.subfolder_count', children.length, { count: children.length })}` : ''}</span>
-    </div>
-    <div class="folder-block-actions">
-      <button class="btn btn-ghost btn-sm folder-select-btn" onclick="event.stopPropagation(); selectFolderFiles('${escapeJs(folder)}', this)" title="${I18N.t('actions.select')}"><i class="fa-regular fa-square"></i> ${I18N.t('actions.select')}</button>
-      <i class="fa-solid fa-chevron-down folder-block-chevron"></i>
-    </div>
+    const toggleLabel = I18N.t(isCol ? 'library.folder_expand' : 'library.folder_collapse');
+    return `<div class="inv-section folder-section${depth > 0 ? ' folder-section--child' : ''}${isCol ? ' inv-collapsed' : ''}" data-folder-key="${escapeHtml(folder)}">
+  <div class="source-banner folder-section-banner">
+    <button type="button" class="inv-toggle" aria-expanded="${!isCol}" title="${escapeHtml(toggleLabel)}" aria-label="${escapeHtml(toggleLabel)}"><i class="fa-solid fa-chevron-down"></i></button>
+    <div class="source-banner-icon"><i class="fa-solid fa-folder"></i></div>
+    <div class="folder-section-name" title="${escapeHtml(folder)}">${escapeHtml(folderLabel)}</div>
+    <button class="btn btn-ghost btn-sm folder-select-btn" onclick="event.stopPropagation(); selectFolderFiles('${escapeJs(folder)}', this)" title="${I18N.t('actions.select')}"><i class="fa-regular fa-square"></i></button>
   </div>
-  <div class="folder-block-content" id="fbc_${uid}">
+  <div class="folder-section-body">
     ${subHtml}
-    <div class="folder-block-grid ${isGallery ? 'gallery' : 'details'}">${filesHtml}</div>
+    <div class="folder-section-grid ${currentView}">${filesHtml}</div>
   </div>
 </div>`;
 }
-
-window.toggleFolderBlock = function(uid) {
-    const content = document.getElementById('fbc_' + uid);
-    const block = document.querySelector(`[data-folder-uid="${uid}"]`);
-    if (!content || !block) return;
-    const isOpen = block.classList.contains('folder-block--open');
-    if (isOpen) {
-        block.classList.remove('folder-block--open');
-        content.style.maxHeight = '0';
-        content.style.opacity = '0';
-    } else {
-        block.classList.add('folder-block--open');
-        content.style.maxHeight = content.scrollHeight + 5000 + 'px';
-        content.style.opacity = '1';
-    }
-};
 
 const LAZY_RENDER_AFTER = 1000;
 const LAZY_CHUNK = 250;
@@ -9100,7 +9038,7 @@ function armMoreSentinel() {
 
 function renderChunk(size) {
     if (size) chunkSize = size;
-    if (_seq !== _renderFilesSeq) return;      // la liste a été redessinée entre-temps (ex. clics rapides sur un filtre) : on n'ajoute plus de cartes périmées
+    if (_seq !== _renderFilesSeq) return;
     const end = Math.min(idx + chunkSize, filesToRender.length);
     let chunkHtml = '';
     for (let i = idx; i < end; i++) {
@@ -9116,8 +9054,6 @@ function renderChunk(size) {
     grid.insertAdjacentHTML('beforeend', chunkHtml);
     idx = end;
     if (idx < filesToRender.length && idx >= LAZY_RENDER_AFTER) {
-        // Grosse bibliothèque (50 000 modèles = ~1,8 M d'éléments si tout est dessiné) : on s'arrête
-        // et on n'ajoute la suite que lorsque l'utilisateur approche du bas de la grille.
         I18N.apply();
         armMoreSentinel();
         return;
@@ -9546,7 +9482,6 @@ function openBulkTagModal() {
 }
 window.openBulkTagModal = openBulkTagModal;
 
-// --- Renommage en masse ---
 function openBulkRenameModal() {
     if (!selectedFiles.size) return;
     const countEl = document.getElementById('bulk-rename-count');
@@ -9572,7 +9507,6 @@ function _toggleBulkRenameFields() {
     document.getElementById(`bulk-rename-fields-${(mode || '').replace('_', '-')}`)?.classList.remove('hidden');
 }
 
-/** Calcule le nouveau nom (sans extension) d'un fichier selon le mode de renommage choisi. */
 function _computeBulkRenameName(baseName, mode, index) {
     switch (mode) {
         case 'find_replace': {
@@ -9780,7 +9714,6 @@ async function loadDownloadSources(selectId, firstLabel) {
     if (!select) return;
     const token = ++_downloadSourcesToken;
     const previous = select.value;
-    // affichage immédiat avec les sources déjà connues : la liste ne reste jamais vide pendant le chargement
     if (Array.isArray(_sourcesCache) && _sourcesCache.length) _fillDownloadSources(select, _sourcesCache, firstLabel);
     else select.innerHTML = `<option value=""> ${escapeHtml(firstLabel || I18N.t('download.select_folder'))}</option>`;
     try {
@@ -9812,15 +9745,13 @@ let activeDownloads = [];
 let downloadToastElements = {};
 let downloadIdCounter = 0;
 let isFormLocked = false;
-// Si la page propose plusieurs fichiers ou profils (MakerWorld, Printables, Thingiverse, Nexprint, Creality, Snapmaker), on laisse choisir avant de télécharger.
-// Renvoie null (rien à choisir : comportement habituel), false (annulé) ou { param, ids } (identifiants cochés ; param = nom du champ attendu par le serveur).
 async function chooseDownloadFiles(url, sourceId, targetSubfolder) {
     if (!/^https?:\/\//i.test(url)) return null;
     let choices = [], param = 'file_ids';
     try {
         const r = await fetch(`${API}/api/download/preview`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url, target_source_id: sourceId || null, target_subfolder: targetSubfolder || '' }) });
         if (r.ok) { const j = await r.json(); choices = j.choices || []; param = j.param || 'file_ids'; }
-    } catch (_) { /* aperçu impossible : on télécharge comme avant */ }
+    } catch (_) { }
     if (!Array.isArray(choices) || !choices.length) return null;
     const single = choices.length === 1;
     return new Promise((resolve) => {
@@ -10098,7 +10029,6 @@ const createFolder = async () => {
         const result = await createRes.json();
         if (createRes.ok) {
             if (result.covered_source_id) {
-                // Dossier créé dans une source déjà déclarée : pas de nouvelle source (sinon les fichiers apparaîtraient en double)
                 showToast(_t3('download.folder_created_in_source', 'Dossier créé dans « {{source}} » (aucune nouvelle source ajoutée)', { source: result.covered_source_name || '' }), 'success');
                 await loadDownloadSources(_selId, _firstLabel);
                 const rel = result.relative_path || [baseRelPath, cleanFolderName].filter(Boolean).join('/');
@@ -10206,7 +10136,6 @@ icon.classList.add('fa-chevron-right');
 }
 }
 function openFiltersModal() {
-// Toujours afficher la bibliothèque en arrière-plan
 const _libBtn = document.querySelector('.nav-btn[data-page="library"]');
 if (_libBtn && !_libBtn.classList.contains('active')) _libBtn.click();
 document.querySelectorAll('#modal-filters .filter-type').forEach(cb => { cb.checked = !activeTypeFilters || activeTypeFilters.length === 0 || activeTypeFilters.includes(cb.value); });
@@ -10294,9 +10223,6 @@ showToast(I18N.t('toast.filters_reset'), 'info');
 }
 
 
-// ============================================================================
-// Collections intelligentes : pastilles au-dessus de la bibliothèque, compteurs en direct
-// ============================================================================
 const SMART_COLLECTIONS = [
     { id: 'recent', icon: 'fa-clock', key: 'collections.recent', fb: 'Ajoutés cette semaine', test: f => f.mtime && (Date.now() / 1000 - f.mtime) < 7 * 86400 },
     { id: 'queue', icon: 'fa-list-check', key: 'collections.queue', fb: 'À imprimer bientôt', test: f => typeof printQueuePaths !== 'undefined' && printQueuePaths.has(f.path) },
@@ -10330,7 +10256,6 @@ window.toggleSmartCollection = function (id) {
     applyFilters();
 };
 
-// --- Filtres sauvegardés ---
 const SAVED_FILTERS_KEY = 'stellio-saved-filters';
 
 function _loadSavedFilters() {
@@ -10460,7 +10385,6 @@ try {
 }
 }
 
-// slicer par défaut propre à chaque imprimante (liste reprise de Paramètres → Slicer)
 function _fillPrinterSlicerSelect(value) {
     const sel = document.getElementById('printer-default-slicer');
     if (!sel) return;
@@ -10492,7 +10416,6 @@ function _refreshSlicerPrinterHint() {
     };
     if (ds) { show(ds); return; }
     box.classList.add('hidden'); box.textContent = '';
-    // Imprimante résine sans slicer choisi : le logiciel résine détecté sur la machine est utilisé
     if (p && _isResin(p)) {
         fetch(`${API}/api/slicers/installed`).then(r => r.json()).then(d => {
             if (d && d.resin_default && String(document.getElementById('slicer-ai-printer-select')?.value) === String(p.id)) show(d.resin_default);
@@ -10586,7 +10509,6 @@ if (currentSlicerFile) _runPrePrintCheck(currentSlicerFile);
 _loadProcessProfileSelect('slicer-process-select', e.target.value || null);
 });
 
-// Liste des profils de réglages (« process ») du slicer, filtrée sur l'imprimante choisie
 async function _loadProcessProfileSelect(selectId, printerId, opts = {}) {
     const sel = document.getElementById(selectId);
     if (!sel) return;
@@ -10622,10 +10544,9 @@ async function _loadProcessProfileSelect(selectId, printerId, opts = {}) {
         });
         const wanted = [previous, opts.preselectId].find(v => v && [...sel.options].some(o => o.value === v));
         sel.value = wanted || '';
-    } catch (e) { /* liste vide : on reste sur « Automatique » */ }
+    } catch (e) { }
 }
 
-// Pastille de couleur d'une bobine dans une liste déroulante native : un rond dessiné en fond de l'option (les <option> n'acceptent pas de balises).
 function _spoolDotHex(s) {
     const raw = String((s && (s.color_hex || s.color)) || '').split(/[,;\s]/)[0].replace(/^#/, '');
     return /^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(raw) || /^[0-9a-fA-F]{3}$/.test(raw) ? '#' + raw.slice(0, 6) : '';
@@ -10654,7 +10575,7 @@ function _slicerSpoolRefresh() {
     hint.style.display = 'none';
     if (s) { sel.style.backgroundImage = _spoolDotGradient(s, 6); sel.style.backgroundRepeat = 'no-repeat'; sel.style.paddingLeft = '32px'; }
     else { sel.style.backgroundImage = ''; sel.style.backgroundRepeat = ''; sel.style.paddingLeft = ''; }
-    row.style.display = (s && s.source_type !== 'spoolman') ? 'flex' : 'none';   // Spoolman décompte lui-même : pas de case « décompter »
+    row.style.display = (s && s.source_type !== 'spoolman') ? 'flex' : 'none';
     if (!s) return;
     const badge = FILAMENT_SOURCE_BADGES[s.source_type] || '';
     label.textContent = `${badge} ` + _t2('spoolman.consume_on_send', `Décomptera ${s.name || ('#' + s.source_id)}${s.material ? ' (' + s.material + ')' : ''} au lancement de l'impression`, { name: s.name || `#${s.source_id}`, material: s.material ? ` (${s.material})` : '' });
@@ -10689,7 +10610,6 @@ async function _loadSlicerSpoolBox(path) {
         const slots = data.slots || [];
         if (!res.ok || !slots.length) return;
         _slicerSpoolState.required = data.required_weight_g;
-        // liste classée (compatibles d'abord, puis par nom) + recherche
         const _rank = s => s.compatible === true ? 0 : (s.compatible == null ? 1 : 2);
         const sorted = [...slots].sort((a, b) => _rank(a) - _rank(b) || String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base', numeric: true }));
         _slicerSpoolState.list = sorted.map(s => {
@@ -10709,9 +10629,8 @@ async function _loadSlicerSpoolBox(path) {
         sel.value = _slicerSpoolState.slots[akey] ? akey : '';
         box.style.display = 'block';
         _slicerSpoolRefresh();
-    } catch (e) { /* pas de bobines : le bloc reste masqué */ }
+    } catch (e) { }
 }
-// Choisir une bobine à l'envoi : elle est assignée au fichier (comme depuis la fiche coût), « aucune » retire l'assignation.
 window.onSlicerSpoolChange = async function () {
     const sel = document.getElementById('slicer-spool-select');
     const path = _slicerSpoolState.path;
@@ -10808,12 +10727,10 @@ let viewerPlateCount = 1;
 let viewerCurrentPath = null;
 let viewerCurrentFileName = null;
 
-// Source du fichier indisponible ou réseau coupé : retourne le message à afficher, sinon null.
 function _sourceUnavailableReason(filePath) {
     const f = allFiles.find(x => x.path === filePath);
     const src = f && f.source;
     if (!src || _sourceAvailability[src] !== false) {
-        // Réseau coupé alors que la source est distante : même raison, même sans test récent du serveur
         const info = (_sourceStatusList || []).find(s => s.name === src);
         if (src && navigator.onLine === false && info && (info.type === 'smb' || info.type === 'nfs')) {
             return I18N.t('viewer.source_down_net', { name: src });
@@ -10903,7 +10820,7 @@ function goToPlate(delta) {
 
 function close3DViewer() {
 viewer3DLoadToken++;
-if (viewer3DFetchCtrl) { try { viewer3DFetchCtrl.abort(); } catch (e) { /* déjà terminée */ } viewer3DFetchCtrl = null; }
+if (viewer3DFetchCtrl) { try { viewer3DFetchCtrl.abort(); } catch (e) { } viewer3DFetchCtrl = null; }
 disposeViewer3D();
 closeModal('modal-3d-viewer');
 viewerCurrentPath = null;
@@ -11224,9 +11141,6 @@ function toggleOverhangView() {
     }
 }
 
-// Modèle multicolore : l'attribut « color » porte soit les couleurs du slicer, soit la carte des surplombs
-// Couleurs très sombres (filament noir) : un noir pur reste noir quel que soit l'éclairage, les détails disparaissent.
-// On relève seulement l'AFFICHAGE vers un gris foncé (le fichier et les couleurs enregistrées ne changent pas).
 const _VIEWER_DARK_FLOOR = 0.24;
 function _viewerLiftRGB(r, g, b) {
     const L = 0.2126 * r + 0.7152 * g + 0.0722 * b;
@@ -11235,7 +11149,6 @@ function _viewerLiftRGB(r, g, b) {
     return [r + (_VIEWER_DARK_FLOOR - r) * k, g + (_VIEWER_DARK_FLOOR - g) * k, b + (_VIEWER_DARK_FLOOR - b) * k, L];
 }
 window._viewerLiftRGB = _viewerLiftRGB;
-// Relève en place un tableau de couleurs (r,g,b par sommet) ; renvoie la luminance moyenne d'origine (0-1)
 function _viewerLiftColorArray(arr) {
     let sum = 0, n = 0;
     for (let i = 0; i + 2 < arr.length; i += 3) {
@@ -11276,7 +11189,7 @@ throw wrapped;
 }
 
 function load3DModel(filePath, plateIndex) {
-if (viewer3DFetchCtrl) { try { viewer3DFetchCtrl.abort(); } catch (e) { /* déjà terminée */ } }
+if (viewer3DFetchCtrl) { try { viewer3DFetchCtrl.abort(); } catch (e) { } }
 viewer3DFetchCtrl = new AbortController();
 const _fetchSignal = viewer3DFetchCtrl.signal;
 disposeViewer3D();
@@ -11338,7 +11251,6 @@ container.appendChild(viewerRenderer.domElement);
         if (myToken !== viewer3DLoadToken) { URL.revokeObjectURL(url); return; }
 
 
-        // 3MF multicolore : le serveur envoie une couleur par face (STL colorisé) ; sinon couleur choisie dans Apparence
         const _mcAttr = (geometry.hasColors && geometry.getAttribute('color')) ? geometry.getAttribute('color') : null;
         if (_mcAttr) geometry.userData.multiColorAttr = new THREE.BufferAttribute(_mcAttr.array.slice(), 3);
         geometry.deleteAttribute('normal');
@@ -11352,7 +11264,7 @@ container.appendChild(viewerRenderer.domElement);
             _darkModel = _lc[3] < 0.2;
             _baseColor = new THREE.Color(_lc[0], _lc[1], _lc[2]);
         }
-        if (_darkModel) {      // pièce noire : lumière d'appoint latérale + reflets pour faire ressortir le relief
+        if (_darkModel) {
             const _fill = new THREE.DirectionalLight(0xffffff, 0.5);
             _fill.position.set(-1, 1, 0.6);
             viewerCamera.add(_fill);
@@ -11888,8 +11800,6 @@ if (btn) btn.innerHTML = `<i class="fa-solid fa-magnifying-glass"></i> <span dat
 }
 }
 
-// Dossier de profils surveillé (utile sur un serveur sans slicer : Raspberry Pi, LXC, Docker)
-// Orca Cloud : « Copy raw JSON » d'un profil, collé ici (édition serveur)
 async function importSlicerProfileJson() {
     const ta = document.getElementById('slicer-profiles-paste-json');
     const btn = document.getElementById('slicer-profiles-paste-btn');
@@ -12049,7 +11959,6 @@ function _fmtDurationSec(sec) {
 
 let _suggestPollToken = 0;
 
-// Plusieurs profils de réglages slicer suggérés, chacun avec son temps d'impression estimé
 function renderProfileSuggestions(box, data) {
     const list = data.suggestions || [];
     const token = ++_suggestPollToken;
@@ -12108,7 +12017,6 @@ function _useSuggestedProfile(id, name, box) {
     });
 }
 
-// Remplace l'estimation approximative par le temps réellement calculé par le slicer (en arrière-plan)
 async function _refineSuggestionTime(s, token, box) {
     const path = currentSlicerFile;
     if (!path) return;
@@ -12326,7 +12234,6 @@ document.documentElement.style.removeProperty('--accent-hover');
 document.documentElement.style.removeProperty('--accent-glow');
 }
 
-// ---- Palettes et couleurs personnalisées
 function _getPaletteId() {
     let id = 'default';
     try { id = localStorage.getItem('stellio-palette') || 'default'; } catch (_) {}
@@ -12364,7 +12271,6 @@ function applyPalette(id) {
     applyTheme(localStorage.getItem('stellio-theme') || 'auto');
     _syncThemeColorMeta();
 }
-// ---- « Accorder les couleurs à l'image de fond » (1.2.3) : l'accent, le fond, le texte et les bordures reprennent les couleurs dominantes de l'image
 function _rgb2hsl(r, g, b) {
     r /= 255; g /= 255; b /= 255;
     const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
@@ -12382,14 +12288,13 @@ function _hsl2hex(h, s, l) {
     const f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
     return '#' + [f(0), f(8), f(4)].map(x => Math.round(x * 255).toString(16).padStart(2, '0')).join('');
 }
-// Palette dérivée d'une liste de pixels [r,g,b] : { accent, colors } ou null si l'image est inexploitable
 function _paletteFromPixels(px, dark) {
     const BINS = 24, bins = Array.from({ length: BINS }, () => ({ w: 0, s: 0, l: 0, h: 0, n: 0 }));
     let total = 0, gray = [0, 0, 0, 0];
     px.forEach(([r, g, b]) => {
         const [h, s, l] = _rgb2hsl(r, g, b); total++;
         gray[0] += r; gray[1] += g; gray[2] += b; gray[3]++;
-        if (s < 0.25 || l < 0.12 || l > 0.9) return;                      // ni gris, ni noir, ni blanc : seules les vraies couleurs comptent
+        if (s < 0.25 || l < 0.12 || l > 0.9) return;
         const w = s * (1 - Math.abs(2 * l - 1)) + 0.05, i = Math.floor(h / (360 / BINS)) % BINS, B = bins[i];
         B.w += w; B.s += s * w; B.l += l * w; B.n++;
         B.h += h * w;
@@ -12397,7 +12302,7 @@ function _paletteFromPixels(px, dark) {
     const sorted = bins.map((b, i) => ({ ...b, i })).filter(b => b.w > 0).sort((a, b) => b.w - a.w);
     const sumW = sorted.reduce((a, b) => a + b.w, 0);
     let main = sorted[0], second = null;
-    if (!main || main.n < Math.max(8, total * 0.01)) {                      // image grise : teinte neutre tirée de la moyenne
+    if (!main || main.n < Math.max(8, total * 0.01)) {
         if (!gray[3]) return null;
         const [h, s] = _rgb2hsl(gray[0] / gray[3], gray[1] / gray[3], gray[2] / gray[3]);
         return _buildPalette(h, Math.min(s, 0.12), h, 0.1, dark, '#9aa3b5');
@@ -12445,7 +12350,6 @@ function _applyMatchedPalette(m) {
     const ap = document.getElementById('custom-accent-picker'); if (ap) ap.value = m.accent;
     _syncThemeColorMeta(); refreshThemeEditor(); _followThumbColor(); _syncSplashTheme();
 }
-// Carte « Accordée au fond » : une palette à part (créée par le bouton), les palettes d'origine ne sont pas modifiées
 function _syncMatchedCard() {
     const grid = document.getElementById('palette-grid'); if (!grid) return;
     grid.querySelector('.palette-card[data-palette-id="__matched"]')?.remove();
@@ -12488,9 +12392,8 @@ function _cssColorToHex(val) {
     return m ? '#' + [m[1], m[2], m[3]].map(n => Number(n).toString(16).padStart(2, '0')).join('') : '#000000';
 }
 
-// ---- Image de fond (0.9.9) : stockée sur l'appareil (localStorage), réduite à 1920 px max
 const BG_IMG_KEY = 'stellio-bg-image', BG_OPT_KEY = 'stellio-bg-opts', BG_OFF_KEY = 'stellio-bg-off';
-const BG_DEFAULT_URL = 'assets/default-bg.jpg';   // image de fond par défaut (désactivable)
+const BG_DEFAULT_URL = 'assets/default-bg.jpg';
 function _currentBgUrl() {
     let url = null, off = false;
     try { url = localStorage.getItem(BG_IMG_KEY); off = localStorage.getItem(BG_OFF_KEY) === '1'; } catch (_) {}
@@ -12504,8 +12407,6 @@ function _getBgOpts() {
     d.dim = Math.max(0, Math.min(90, d.dim)); d.blur = Math.max(0, Math.min(20, d.blur)); d.alpha = Math.max(40, Math.min(100, d.alpha));
     return d;
 }
-// Image de fond par défaut : le logo est à 52,4 % de la largeur de l'image. Sur un écran étroit (téléphone, application Android) l'image est
-// recadrée en « remplir » : on place donc le logo au centre de l'écran au lieu du centre de l'image.
 const BG_DEFAULT_LOGO = { w: 1352, h: 644, fx: 0.524 };
 function _bgFocusX(layer, o, url) {
     if (url !== BG_DEFAULT_URL || o.fit !== 'cover' || o.x !== 50) return o.x;
@@ -12530,7 +12431,6 @@ function applyBackgroundImage() {
     if (!layer) { layer = document.createElement('div'); layer.id = 'app-bg'; layer.setAttribute('aria-hidden', 'true'); document.body.prepend(layer); }
     layer.style.backgroundImage = `url("${url}")`;
     layer.style.filter = o.blur ? `blur(${o.blur}px)` : 'none';
-    // cadrage : mode (remplir / ajuster / mosaïque), zoom, position
     layer.style.backgroundPosition = `${_bgFocusX(layer, o, url)}% ${o.y}%`;
     layer.style.backgroundRepeat = o.fit === 'tile' ? 'repeat' : 'no-repeat';
     layer.style.backgroundSize = o.fit === 'tile' ? `${Math.max(5, Math.round(o.zoom / 4))}vw auto` : (o.fit === 'contain' ? 'contain' : 'cover');
@@ -12562,7 +12462,7 @@ async function setBackgroundImageFromFile(file) {
     if (file.size > 25 * 1024 * 1024) { showToast(_t3('settings.bg_too_big', 'Image trop lourde (25 Mo maximum)'), 'error'); return; }
     try {
         let url = await _downscaleImageToDataUrl(file);
-        if (url.length > 3.5e6) url = await _downscaleImageToDataUrl(file, 1280, 0.7);   // garde de la place dans le stockage du navigateur
+        if (url.length > 3.5e6) url = await _downscaleImageToDataUrl(file, 1280, 0.7);
         localStorage.setItem(BG_IMG_KEY, url); localStorage.removeItem(BG_OFF_KEY);
         applyBackgroundImage(); refreshBackgroundControls();
         showToast(_t3('settings.bg_applied', 'Image de fond appliquée'), 'success');
@@ -12676,8 +12576,8 @@ function buildThemeEditor() {
     grid.querySelectorAll('.palette-card').forEach(card => card.addEventListener('click', () => {
         const id = card.dataset.paletteId;
         try { if (id === 'default') localStorage.removeItem('stellio-palette'); else localStorage.setItem('stellio-palette', id); } catch (_) {}
-        if (_isMatchedActive()) { try { localStorage.removeItem('stellio-custom-accent'); } catch (_) {} clearCustomAccent(); }   // quitte la palette accordée
-        _saveCustomColors({});           // une nouvelle palette repart de ses propres couleurs
+        if (_isMatchedActive()) { try { localStorage.removeItem('stellio-custom-accent'); } catch (_) {} clearCustomAccent(); }
+        _saveCustomColors({});
         applyCustomColors({});
         applyPalette(id);
         refreshThemeEditor();
@@ -12752,7 +12652,7 @@ function refreshThemeEditor() {
         row.classList.toggle('modified', !!custom[v]);
     });
     const sel = document.getElementById('theme-selector');
-    if (sel) {                                      // une palette impose son mode : on l'affiche et on verrouille le sélecteur
+    if (sel) {
         const pal = STELLIO_PALETTES.find(p => p.id === id);
         sel.disabled = !!pal;
         sel.value = pal ? pal.mode : (localStorage.getItem('stellio-theme') || 'auto');
@@ -12763,7 +12663,7 @@ function applyTheme(mode) {
 const _pal = (typeof _getPaletteId === 'function') ? STELLIO_PALETTES.find(p => p.id === _getPaletteId()) : null;
 if (_pal) { document.documentElement.setAttribute('data-theme', _pal.mode); return; }
 if (mode === 'auto') {
-const isLight = !(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);   // clair par défaut : sombre seulement si le système le demande
+const isLight = !(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
 document.documentElement.setAttribute('data-theme', isLight ? 'light' : 'dark');
 } else {
 document.documentElement.setAttribute('data-theme', mode);
@@ -12794,7 +12694,7 @@ fabricantSelector.value = savedFabricant;
 applyTheme(savedTheme);
 applyFabricant(savedFabricant);
 buildThemeEditor();
-_syncSplashTheme();   // une fois au démarrage : le splash reprend les couleurs déjà choisies
+_syncSplashTheme();
 
 let savedCustomAccent = localStorage.getItem('stellio-custom-accent') || null;
 const accentPicker = document.getElementById('custom-accent-picker');
@@ -12856,15 +12756,13 @@ loadNavOrder();
 }
 
 
-// Paramètres : une section de premier niveau s'ouvre dans une fenêtre (tous ses réglages visibles d'un coup) au lieu de se déplier dans la colonne.
-// La section reste à sa place dans le DOM (identifiants, écouteurs et chargements inchangés) : seul le style la fait passer en fenêtre.
 function _accordIsPopup(section) {
     return !!section.closest('#page-settings') && !section.parentElement.closest('.accord-body');
 }
 function _accordPopupKey(e) { if (e.key === 'Escape') _accordClosePopup(); }
 function _accordClosePopup() {
     document.querySelectorAll('.accord-section.accord-popup').forEach(s => {
-        s.classList.add('accord-closing');                                    // pas d'animation de repli au retour dans la colonne
+        s.classList.add('accord-closing');
         s.classList.remove('accord-popup', 'open');
         setTimeout(() => s.classList.remove('accord-closing'), 80);
         if (s.id === 'accord-diagnostic' && typeof stopDiagnosticConsolePoll === 'function') stopDiagnosticConsolePoll();
@@ -12913,7 +12811,6 @@ window.toggleAccord = toggleAccord;
 
 
 function normalizeSpoolmanUrl(raw) {
-/* 1.2.0 : le chemin est conservé (ex. FilaMan + son plugin « Spoolman API » : http://hôte:port/spoolman) ; le port 7912 de Spoolman n'est ajouté que pour une adresse saisie sans schéma, sans port et sans chemin. */
 let url = (raw || '').trim();
 if (!url) return '';
 const hadScheme = /^https?:\/\//i.test(url);
@@ -13210,7 +13107,6 @@ window.applyThumbPerf = async function (mode) {
     } catch (_) { showToast(I18N.t('toast.network_error'), 'error'); }
 };
 
-// Splash de démarrage : mémorise les couleurs de la palette côté serveur (le splash est une fenêtre à part, sans accès au navigateur)
 let _splashSyncTimer = null;
 function _syncSplashTheme() {
     if (typeof IS_VIEWER !== 'undefined' && IS_VIEWER) return;
@@ -13239,7 +13135,6 @@ function _syncThumbColorControls() {
     });
     const t = document.getElementById('thumb-manual-toggle'); if (t) t.checked = manual;
 }
-// Couleur manuelle désactivée (par défaut) : les miniatures prennent la couleur d'accent du thème. Activée : la couleur choisie à la main reste prioritaire.
 window.setThumbManual = function (on) {
     try { localStorage.setItem('stellio-thumb-manual', on ? '1' : '0'); } catch (_) {}
     _syncThumbColorControls();
@@ -13255,7 +13150,7 @@ window.setThumbManual = function (on) {
 function _followThumbColor(immediate) {
     if (_thumbIsManual()) return;
     clearTimeout(_thumbFollowTimer);
-    _thumbFollowTimer = setTimeout(() => {   // laisse le temps de finir de choisir une couleur avant de régénérer les miniatures
+    _thumbFollowTimer = setTimeout(() => {
         const hex = _cssColorToHex(getComputedStyle(document.documentElement).getPropertyValue('--accent'));
         if (!_HEX_RE.test(hex) || hex === (_thumbColorHex || '').toLowerCase()) return;
         const input = document.getElementById('thumb-color-input');
@@ -13274,7 +13169,7 @@ window.resetThumbColor = resetThumbColor;
 async function applyThumbColor(auto) {
     const input = document.getElementById('thumb-color-input');
     if (!input) return;
-    if (auto !== true) { try { localStorage.setItem('stellio-thumb-manual-color', input.value); } catch (_) {} }   // choix manuel : on le garde pour le retrouver
+    if (auto !== true) { try { localStorage.setItem('stellio-thumb-manual-color', input.value); } catch (_) {} }
     try {
         const res = await fetch(`${API}/api/settings`, {
             method: 'POST',
@@ -13338,7 +13233,7 @@ async function toggleManualInventoryEnabled(enabled) {
     if (document.getElementById('page-spoolman')?.classList.contains('active')) {
         loadSpoolmanPage();
     }
-    try { window.StellioManagement && window.StellioManagement.filRefresh && window.StellioManagement.filRefresh(); } catch (_) { /* section pesée absente */ }
+    try { window.StellioManagement && window.StellioManagement.filRefresh && window.StellioManagement.filRefresh(); } catch (_) { }
 }
 window.toggleManualInventoryEnabled = toggleManualInventoryEnabled;
 
@@ -13527,7 +13422,6 @@ function setDefaultSpool(id) {
 window.setDefaultSpool = setDefaultSpool;
 
 
-// Interrupteur général des fonctions de coût, devis et facturation : une classe sur <body> masque tout ce qui est marqué .commercial-only.
 function applyCommercialFlag(on) {
     window.COMMERCIAL_OFF = !on;
     document.body.classList.toggle('commercial-off', !on);
@@ -13537,7 +13431,7 @@ function applyCommercialFlag(on) {
     const sub = document.getElementById('commercial-sub');
     if (sub) sub.style.display = on ? '' : 'none';
     if (!on && document.getElementById('page-management')?.classList.contains('active')) {
-        document.querySelector('.nav-btn[data-page="library"]')?.click();   // l'onglet Gestion disparaît : on quitte sa page
+        document.querySelector('.nav-btn[data-page="library"]')?.click();
     }
 }
 window.applyCommercialFlag = applyCommercialFlag;
@@ -13547,7 +13441,7 @@ window.onCommercialToggle = async function (on) {
         const r = await fetch(`${API}/api/settings`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ commercial_enabled: !!on }) });
         if (!r.ok) throw new Error();
         showToast(_t3('toast.settings_saved', 'Réglages enregistrés'), 'success');
-        if (on) { try { _loadDashboardQuotes(); } catch (e) { /* vue absente */ } }
+        if (on) { try { _loadDashboardQuotes(); } catch (e) { } }
     } catch (e) { showToast(_t3('toast.error', 'Erreur'), 'error'); }
 };
 
@@ -13659,10 +13553,9 @@ async function savePrintCostSettings() {
 }
 window.savePrintCostSettings = savePrintCostSettings;
 
-// ── Réglages du devis : en-tête (nom, logo, adresse, contact), SIRET/TVA, mentions légales ──
-let _quoteLogoData = '';        // nouveau logo choisi, pas encore envoyé (data URL)
-let _quoteLogoOnServer = false; // un logo est déjà enregistré côté serveur
-let _quoteLogoRemoved = false;  // le logo enregistré doit être supprimé à l'enregistrement
+let _quoteLogoData = '';
+let _quoteLogoOnServer = false;
+let _quoteLogoRemoved = false;
 
 function _renderQuoteLogoPreview() {
     const box = document.getElementById('settings-quote-logo-preview');
@@ -13753,7 +13646,6 @@ async function saveQuoteSettings() {
         quote_terms: (document.getElementById('settings-quote-terms')?.value || '').trim().slice(0, 6000),
     };
     try {
-        // Le logo est envoyé à part (fichier côté serveur), pas dans les réglages
         if (_quoteLogoData) {
             const lr = await fetch(`${API}/api/quote/logo`, {
                 method: 'POST',
@@ -13818,7 +13710,6 @@ function ollamaErrorMessage(data, res) {
     return I18N.t('settings.ollama_err_generic', { status: res.status });
 }
 
-// ── Fournisseurs d'IA en ligne (édition serveur uniquement) ──────────────────────────────────────────
 let aiProvidersInfo = null;
 
 function _aiProviderInfo(id) {
@@ -14217,7 +14108,6 @@ window.ollamaAutoTag        = ollamaAutoTag;
 window.ollamaAddSuggestedTag = ollamaAddSuggestedTag;
 
 
-// Indicateur d'étapes (Problème → Enquête → Diagnostic) : suit l'affichage des blocs « enquête » et « résultat »
 (function sosprintStepper() {
     const st = document.getElementById('sosprint-stepper');
     const q = document.getElementById('sosprint-questions');
@@ -14239,7 +14129,6 @@ let sosprintConversationId = null;
 let sosprintFailedAttempts = 0;
 let sosprintHypotheses = {};
 
-// Hypothèses détaillées (probabilité + raison) renvoyées à chaque étape par l'IA
 function mergeSosprintHypotheses(data) {
     const list = (data && data.hypotheses) || [];
     if (!list.length) return;
@@ -14257,13 +14146,10 @@ function getSosprintFormValues() {
     };
 }
 
-// Réglages d'impression (facultatifs) : le backend ne garde que les champs connus, bornés
 const SOSPRINT_SETTING_KEYS = ['nozzle_temp', 'bed_temp', 'layer_height', 'print_speed', 'first_layer_speed',
     'outer_wall_speed', 'inner_wall_speed', 'infill_speed', 'travel_speed', 'prime_tower_width',
     'retraction_distance', 'retraction_speed', 'fan_speed', 'infill'];
 
-// Réglages : « Non renseignés » (défaut) | « Réglages manuels » | un profil de slicer déjà importé.
-// Les champs numériques ne s'affichent qu'en saisie manuelle, ou quand le profil choisi a été modifié.
 function _sosprintSettingsMode() {
     const v = document.getElementById('sosprint-profile-select')?.value || '';
     return v === '' ? 'none' : (v === 'manual' ? 'manual' : 'profile');
@@ -14310,7 +14196,6 @@ function getSosprintPrintSettings() {
     return out;
 }
 
-// Profils de slicer déjà importés (process / filament) : ils pré-remplissent les réglages, puis on demande s'ils ont été modifiés
 let sosprintProfilesCache = null;
 
 async function loadSosprintProfiles(force) {
@@ -15168,24 +15053,21 @@ async function loadSpoolmanPage() {
     ];
     if (!spoolmanSection || !manualSection || !manualGrid) return;
 
-    // Réglage relu avant le rendu : sinon la valeur par défaut (activé) affichait la bannière « Inventaire manuel » alors qu'il est désactivé
     await loadManualInventorySettings();
     const url = await getSpoolmanUrl();
     const manualEnabled = !!window.manualInventoryEnabled;
     const manualBanner = document.getElementById('manual-banner');
-    if (manualBanner) manualBanner.style.display = manualEnabled ? '' : 'none';   // désactivé : ni bannière, ni boutons Catalogue/Rafraîchir
+    if (manualBanner) manualBanner.style.display = manualEnabled ? '' : 'none';
     const isSpoolmanPageActive = document.getElementById('page-spoolman')?.classList.contains('active');
 
-    // Les filtres de l'en-tête ne s'appliquent qu'à l'inventaire manuel
     headerFilterEls.forEach(el => {
         if (!el) return;
         el.classList.toggle('header-hide', !manualEnabled || !isSpoolmanPageActive);
     });
 
-    // Une bannière + une grille par source : Spoolman, inventaire manuel, TigerTag
     spoolmanSection.style.display = url ? 'block' : 'none';
     if (label) label.textContent = url || '';
-    manualSection.style.display = manualEnabled ? 'block' : 'none';   // désactivé : la bannière disparaît (sauf message vide plus bas)
+    manualSection.style.display = manualEnabled ? 'block' : 'none';
 
     const tasks = [];
     if (url) tasks.push(loadSpoolmanServer(url));
@@ -15215,10 +15097,8 @@ async function loadSpoolmanPage() {
         }
     }
     tasks.push(loadTigerTagSpools());
-    // La section « Pesée et prévision » se masque d'elle-même sans source : on la réévalue à chaque ouverture de la page
     if (window.StellioManagement && window.StellioManagement.filReload) tasks.push(window.StellioManagement.filReload());
     await Promise.all(tasks);
-    // Aucune source visible (ni Spoolman, ni manuel, ni TigerTag) : on affiche le message d'aide à la place de la bannière manuelle
     if (!manualEnabled && !url) {
         const tt = document.getElementById('tigertag-section');
         manualSection.style.display = (tt && tt.style.display === 'block') ? 'none' : 'block';
@@ -15345,7 +15225,7 @@ function _applyManualSpoolFiltersAndSort(spools) {
         return true;
     });
     const cmp = {
-        created_desc: () => 0, // déjà trié par created_at DESC côté serveur
+        created_desc: () => 0,
         name_asc: (a, b) => (a.name || '').localeCompare(b.name || ''),
         material_asc: (a, b) => (a.material || '').localeCompare(b.material || '') || (a.name || '').localeCompare(b.name || ''),
         color: (a, b) => (a.color_hex || '').localeCompare(b.color_hex || ''),
@@ -15694,10 +15574,6 @@ async function deleteManualSpoolFromInventory(spoolId) {
 }
 window.deleteManualSpoolFromInventory = deleteManualSpoolFromInventory;
 
-// ---------- Fiche détaillée d'une bobine (clic sur une carte de l'inventaire) ----------
-// ============================================================================
-// Rôles (mode invité), séchage des bobines, calibrations, pièces d'usure
-// ============================================================================
 function _tf(key, fallback, params) {
     let out = _t3(key, fallback, params);
     if (params) Object.keys(params).forEach(k => { out = String(out).split(`{{${k}}}`).join(String(params[k])); });
@@ -15709,13 +15585,13 @@ function applyRoleUI(user) {
     window.IS_VIEWER = IS_VIEWER;
     document.body.classList.toggle('role-viewer', IS_VIEWER);
     let banner = document.getElementById('viewer-banner');
-    if (IS_VIEWER && !window.STELLIO_DEMO) {   // démo : le bandeau bleu du haut suffit, pas de pastille
+    if (IS_VIEWER && !window.STELLIO_DEMO) {
         if (!banner) {
             banner = document.createElement('div');
             banner.id = 'viewer-banner';
             banner.className = 'viewer-banner';
             const _stk = document.getElementById('bottom-stack');
-            if (_stk) _stk.insertBefore(banner, document.getElementById('scroll-to-top'));   // juste au-dessus du bouton « retour en haut »
+            if (_stk) _stk.insertBefore(banner, document.getElementById('scroll-to-top'));
             else document.body.appendChild(banner);
         }
         banner.innerHTML = `<i class="fa-solid fa-eye"></i> <span>${escapeHtml(_t3('viewer.banner', 'Mode invité — lecture seule'))}</span>`;
@@ -15742,9 +15618,6 @@ function _extrasNumInput(name, label, value, step, extra = '') {
     return `<label class="spool-extra-field"><span>${escapeHtml(label)}</span><input type="number" name="${name}" step="${step}" value="${value ?? ''}" ${extra}></label>`;
 }
 
-// ----------------------------------------------------------------------------
-// Fiche bobine : blocs « Séchage » et « Calibrations »
-// ----------------------------------------------------------------------------
 function _initSpoolDetailExtras(d) {
     if (!d || !d.source_type || d.source_id === undefined || d.source_id === null || d.source_id === '') return;
     const host = document.getElementById('spool-detail-extras');
@@ -15853,9 +15726,6 @@ function _renderSpoolDrying(box, d, data) {
     }));
 }
 
-// ----------------------------------------------------------------------------
-// Calibrations (par marque + matière + imprimante)
-// ----------------------------------------------------------------------------
 const _CALIB_FIELDS = [
     ['nozzle_diameter', 'calib.nozzle_diameter', 'Ø buse (mm)', '0.05'],
     ['nozzle_temp', 'calib.nozzle_temp', 'Buse (°C)', '1'],
@@ -15951,7 +15821,6 @@ function _renderSpoolCalib(box, d, items, printers) {
     });
 }
 
-// Fenêtre « Envoyer au slicer » : rappelle la calibration connue du filament assigné au fichier
 async function _loadSlicerCalibBox(path) {
     const box = document.getElementById('slicer-calib-box');
     if (!box) return;
@@ -15970,12 +15839,9 @@ async function _loadSlicerCalibBox(path) {
         const where = c.printer_name || _t3('calib.any_printer', 'Toutes imprimantes');
         box.innerHTML = `<i class="fa-solid fa-sliders"></i> <span><strong>${escapeHtml(_tf('calib.slicer_hint', 'Calibration connue ({{material}} · {{printer}})', { material: a.material, printer: where }))}</strong> — ${escapeHtml(_calibSummary(c))}</span>`;
         box.style.display = 'flex';
-    } catch (e) { /* indice facultatif */ }
+    } catch (e) { }
 }
 
-// ----------------------------------------------------------------------------
-// Pièces d'usure et consommables
-// ----------------------------------------------------------------------------
 const _PART_CATEGORIES = [
     ['nozzle', 'parts.cat_nozzle', 'Buse / hotend'], ['plate', 'parts.cat_plate', 'Plateau / PEI'],
     ['belt', 'parts.cat_belt', 'Courroie'], ['fan', 'parts.cat_fan', 'Ventilateur'],
@@ -16102,7 +15968,6 @@ async function _partsShowForm(part) {
     });
 }
 
-// Maintenance : liste des pièces proposables pour une tâche
 async function _maintenancePartOptions(selectedId) {
     try {
         const res = await fetch(`${API}/api/parts`);
@@ -16134,9 +15999,6 @@ function _handleMaintenanceResetPart(part) {
     }
 }
 
-// ----------------------------------------------------------------------------
-// Alertes au démarrage : bobines à sécher, pièces à recommander
-// ----------------------------------------------------------------------------
 async function checkPartsLowAlerts() {
     if (IS_VIEWER) return;
     try {
@@ -16148,7 +16010,7 @@ async function checkPartsLowAlerts() {
             createNotification('low_stock', _t3('parts.notif_title', 'Pièce à recommander'),
                 `${p.name} — ${_tf('parts.notif_msg', '{{n}} en stock', { n: p.stock_qty })}`, 'printers', `part_low_${p.id}`);
         });
-    } catch (e) { /* silencieux */ }
+    } catch (e) { }
 }
 
 async function checkDryingDueAlerts() {
@@ -16163,7 +16025,7 @@ async function checkDryingDueAlerts() {
                 `${s.name}${s.material ? ' (' + s.material + ')' : ''} — ${_tf('drying.notif_msg', '{{days}} j depuis le dernier séchage', { days: Math.floor(s.days_since) })}`,
                 'spoolman', `drying_due_${s.source_type}_${s.source_id}`);
         });
-    } catch (e) { /* silencieux */ }
+    } catch (e) { }
 }
 
 function checkStellioExtrasAlerts() {
@@ -16173,9 +16035,6 @@ function checkStellioExtrasAlerts() {
     autoCheckModelUpdates();
 }
 
-// ----------------------------------------------------------------------------
-// Paramètres : comptes invités (lecture seule)
-// ----------------------------------------------------------------------------
 async function loadGuests() {
     const list = document.getElementById('guests-list');
     if (!list || IS_VIEWER) return;
@@ -16211,7 +16070,7 @@ async function loadGuests() {
             const r = await fetch(`${API}/api/auth/guests/${b.dataset.guestDel}`, { method: 'DELETE' });
             if (r.ok) loadGuests();
         }));
-    } catch (e) { /* silencieux */ }
+    } catch (e) { }
 }
 
 async function createGuest() {
@@ -16232,9 +16091,6 @@ async function createGuest() {
 window.createGuest = createGuest;
 
 
-// ============================================================================
-// Avertissements avant impression, fiabilité croisée, notifications push
-// ============================================================================
 function _prePrintWarningHtml(w) {
     const level = w.level === 'error' ? 'error' : (w.level === 'info' ? 'info' : (w.level === 'ok' ? 'ok' : 'warning'));
     const styles = {
@@ -16251,9 +16107,6 @@ function _prePrintWarningHtml(w) {
         </div>`;
 }
 
-// ----------------------------------------------------------------------------
-// Paramètres : notifications push
-// ----------------------------------------------------------------------------
 const _PUSH_FIELDS = [
     ['push-ntfy-server', 'push_ntfy_server', 'https://ntfy.sh'], ['push-ntfy-topic', 'push_ntfy_topic', ''],
     ['push-ntfy-token', 'push_ntfy_token', ''], ['push-telegram-token', 'push_telegram_token', ''],
@@ -16280,7 +16133,7 @@ async function loadPushSettings() {
         const types = Array.isArray(s.push_types) ? s.push_types : _PUSH_DEFAULT_TYPES_UI;
         document.querySelectorAll('[data-push-type]').forEach(cb => { cb.checked = types.includes(cb.dataset.pushType); });
         _pushShowProviderFields();
-    } catch (e) { /* silencieux */ }
+    } catch (e) { }
 }
 
 function _collectPushSettings() {
@@ -16311,9 +16164,6 @@ async function testPush() {
 }
 
 
-// ----------------------------------------------------------------------------
-// Paramètres : MQTT / Home Assistant
-// ----------------------------------------------------------------------------
 function _collectMqttSettings() {
     const port = parseInt(document.getElementById('mqtt-port').value, 10);
     return {
@@ -16347,7 +16197,7 @@ async function loadMqttSettings() {
         document.getElementById('mqtt-discovery').checked = s.mqtt_discovery !== false;
         document.getElementById('mqtt-prefix').value = s.mqtt_discovery_prefix || 'homeassistant';
         refreshMqttStatus();
-    } catch (e) { /* silencieux */ }
+    } catch (e) { }
 }
 
 async function refreshMqttStatus() {
@@ -16388,11 +16238,6 @@ async function testMqtt() {
 }
 
 
-// ============================================================================
-// Réimprimer comme la dernière fois, bilan mensuel, bilan de bobine,
-// détection de nouvelles versions des modèles
-// ============================================================================
-
 function _reportFmtGrams(g) { return g >= 1000 ? `${(g / 1000).toFixed(2)} kg` : `${Math.round(g * 10) / 10} g`; }
 function _reportFmtHours(secs) { return `${(secs / 3600).toFixed(1)} h`; }
 function _reportDelta(cur, prev, fmt) {
@@ -16414,7 +16259,7 @@ function _reportTitle(freq) {
 function _reportLoadFreq() {
     try { const v = localStorage.getItem('stellio_report_freq'); return _REPORT_FREQS.includes(v) ? v : 'month'; } catch (e) { return 'month'; }
 }
-function _reportSaveFreq(v) { try { localStorage.setItem('stellio_report_freq', v); } catch (e) { /* stockage indisponible */ } }
+function _reportSaveFreq(v) { try { localStorage.setItem('stellio_report_freq', v); } catch (e) { } }
 
 function _reportIso(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 function _reportParseIso(s) { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, m - 1, d); }
@@ -16537,7 +16382,7 @@ async function loadReport() {
         const res = await fetch(`${API}/api/reports/period?frequency=${encodeURIComponent(_reportFreq)}&date=${encodeURIComponent(_reportIso(_reportAnchor))}`);
         if (!res.ok) throw new Error('http');
         const data = await res.json();
-        if (reqId !== _reportReqId) return;   // une réponse plus récente est attendue
+        if (reqId !== _reportReqId) return;
         _lastReport = data;
         if (periodEl) periodEl.textContent = _reportPeriodLabel(data);
         if (nextBtn) nextBtn.disabled = data.end >= _reportIso(new Date());
@@ -16595,7 +16440,7 @@ async function exportReport() {
             const result = await res.json().catch(() => ({}));
             if (res.ok && result.success) { showToast(_tf('report.exported', 'Bilan enregistré : {{path}}', { path: result.path }), 'success'); return; }
             if (result.cancelled) return;
-        } catch (e) { /* repli navigateur */ }
+        } catch (e) { }
         const res = await fetch(`${API}/api/reports/export`, init);
         if (!res.ok) throw new Error('export');
         const blob = await res.blob();
@@ -16611,9 +16456,6 @@ async function exportReport() {
     }
 }
 
-// ----------------------------------------------------------------------------
-// Bilan de bobine (fiche bobine)
-// ----------------------------------------------------------------------------
 async function _loadSpoolReport(d) {
     const box = document.getElementById('spool-report-box');
     if (!box) return;
@@ -16648,9 +16490,6 @@ async function _loadSpoolReport(d) {
     } catch (e) { box.innerHTML = ''; }
 }
 
-// ----------------------------------------------------------------------------
-// Mises à jour des modèles téléchargés
-// ----------------------------------------------------------------------------
 let _modelUpdatesTimer = null;
 
 async function loadModelUpdates() {
@@ -16708,14 +16547,14 @@ function _renderModelUpdates(card, data) {
         ${notes.map(n => `<p class="spool-extra-hint">${escapeHtml(n)}</p>`).join('')}
         <label class="checkbox-label viewer-hide" style="margin-top:6px;"><input type="checkbox" id="mu-auto" ${data.auto ? 'checked' : ''}> <span>${escapeHtml(_t3('modelupdate.auto', 'Vérifier automatiquement (1 fois par jour)'))}</span></label>`;
     card.querySelector('#mu-check-btn')?.addEventListener('click', async () => {
-        try { await fetch(`${API}/api/model-updates/check`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ force: true }) }); } catch (e) { /* ignore */ }
+        try { await fetch(`${API}/api/model-updates/check`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ force: true }) }); } catch (e) { }
         loadModelUpdates();
     });
     card.querySelector('#mu-auto')?.addEventListener('change', async (e) => {
-        try { await fetch(`${API}/api/settings`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model_updates_auto: e.target.checked }) }); } catch (err) { /* ignore */ }
+        try { await fetch(`${API}/api/settings`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model_updates_auto: e.target.checked }) }); } catch (err) { }
     });
     card.querySelectorAll('[data-mu-dismiss]').forEach(b => b.addEventListener('click', async () => {
-        try { await fetch(`${API}/api/model-updates/${b.dataset.muDismiss}/dismiss`, { method: 'POST' }); } catch (e) { /* ignore */ }
+        try { await fetch(`${API}/api/model-updates/${b.dataset.muDismiss}/dismiss`, { method: 'POST' }); } catch (e) { }
         loadModelUpdates();
     }));
     card.querySelectorAll('[data-mu-download]').forEach(b => b.addEventListener('click', () => {
@@ -16735,7 +16574,7 @@ async function autoCheckModelUpdates() {
         const last = d.last_checked_at ? Date.parse(String(d.last_checked_at).replace(' ', 'T') + 'Z') : 0;
         if (Date.now() - last < 24 * 3600 * 1000) return;
         await fetch(`${API}/api/model-updates/check`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
-    } catch (e) { /* silencieux */ }
+    } catch (e) { }
 }
 
 
@@ -16801,7 +16640,6 @@ function _detailFromTigerTag(s, idx) {
     };
 }
 
-// Températures typiques par matière (mêmes valeurs que MATERIAL_RANGES côté serveur) : [buse, plateau]
 const _TYPICAL_TEMPS = {
     PLA: ['190–220', '50–60'], PETG: ['230–250', '70–80'], ABS: ['230–250', '95–110'], ASA: ['240–260', '90–110'],
     TPU: ['210–230', '30–50'], PA: ['250–270', '70–90'], PC: ['260–290', '100–120']
@@ -16820,7 +16658,6 @@ function showSpoolDetailPopup(d) {
     const pct = (hasRemaining && d.capacity_g)
         ? Math.max(0, Math.min(100, (d.remaining_g / d.capacity_g) * 100)) : null;
 
-    // Cases de la grille (une case n'apparaît que si la donnée existe)
     const cells = [];
     const add = (labelKey, fallback, valueHtml) => {
         if (valueHtml === null || valueHtml === undefined || valueHtml === '') return;
@@ -16843,7 +16680,6 @@ function showSpoolDetailPopup(d) {
         cells.push(`<div class="spool-detail-cell full"><div class="spool-detail-cell-label">${_t3('spoolman.detail_notes', 'Notes')}</div><div class="spool-detail-cell-value" style="font-weight:500;">${escapeHtml(d.notes)}</div></div>`);
     }
 
-    // Températures : valeurs de l'inventaire si elles existent, sinon valeurs typiques de la matière
     let tempsHtml = '';
     const own = !!(d.nozzle_temp || d.bed_temp);
     const typical = _typicalTempsFor(d.material);
@@ -17092,7 +16928,6 @@ showToast(I18N.t('toast.network_error_backend'), 'error');
 }
 window.nexprintBrowserLogin = nexprintBrowserLogin;
 
-// Connexion par fenêtre officielle (Creality Cloud, Snapmaker Space) : même principe que Nexprint
 async function platformBrowserLogin(platform, name) {
     const btn = document.getElementById(`${platform}-login-btn`);
     const email = (document.getElementById(`${platform}-email`)?.value || '').trim();
@@ -17272,7 +17107,6 @@ async function tigerTagAutoDetectStudio() {
 }
 window.tigerTagAutoDetectStudio = tigerTagAutoDetectStudio;
 
-// Connexion TigerTag par e-mail + mot de passe (méthode officielle, édition serveur). Le mot de passe n'est jamais conservé.
 async function tigerTagPasswordLogin() {
     const emailEl = document.getElementById('tigertag-login-email');
     const passEl = document.getElementById('tigertag-login-password');
@@ -17302,7 +17136,6 @@ async function tigerTagPasswordLogin() {
 }
 window.tigerTagPasswordLogin = tigerTagPasswordLogin;
 
-// Dossier de session TigerTag Studio copié depuis le PC (édition serveur uniquement)
 async function loadTigerTagStudioDir() {
     const input = document.getElementById('tigertag-studio-dir');
     if (!input) return;
@@ -17399,12 +17232,6 @@ async function loadTigerTagSpools() {
 }
 window.loadTigerTagSpools = loadTigerTagSpools;
 
-// Tiger Studio Manager est une appli externe : Stellio n'a aucun moyen d'être
-// notifié quand une bobine y est ajoutée/modifiée. On rafraîchit donc tout
-// seul l'inventaire TigerTag pendant que la page Inventaire filament est
-// affichée (poll léger), plus immédiatement quand l'utilisateur revient sur
-// la fenêtre Stellio (ex: après avoir ajouté une bobine dans TigerTag Studio
-// puis basculé sur Stellio).
 function startTigerTagAutoRefresh() {
     setInterval(() => {
         if (document.getElementById('page-spoolman')?.classList.contains('active')) {
@@ -17594,9 +17421,6 @@ setupNavDragAndDrop();
 
 
 function setupEventListeners() {
-// Définies plus bas dans cette fonction mais appelées depuis du code global (loadFiles, scan, clearSearchAndFilters…) :
-// sans ça, « rebuildFilteredFiles is not defined » (les déclarations de fonction sont remontées en début de portée).
-window._rebuildFilteredFilesImpl = rebuildFilteredFiles;
 window.cancelSemanticSearch = cancelSemanticSearch;
 window.handleSearchInput = handleSearchInput;
 window.closeMobileSidebar = closeMobileSidebar;
@@ -17919,7 +17743,6 @@ function toggleMobileSidebar() {
 }
 
 document.getElementById('mobile-menu-toggle')?.addEventListener('click', toggleMobileSidebar);
-// La barre d'état « tiroir ouvert / volet ouvert » est reflétée sur <body> pour que la pastille d'impression et les notifications s'écartent
 (function () {
     const sb = document.getElementById('app-sidebar');
     if (!sb) return;
@@ -17939,12 +17762,19 @@ window.addEventListener('resize', () => {
     if (window.innerWidth > 860) closeMobileSidebar();
 });
 
+const LIBRARY_VIEW_STORAGE_KEY = 'stellio-library-view';
+const LIBRARY_VIEWS = ['gallery', 'list', 'details'];
+function applyLibraryView(view) {
+    currentView = LIBRARY_VIEWS.includes(view) ? view : 'gallery';
+    document.querySelectorAll('.view-btn').forEach(b => b.classList.toggle('active', b.dataset.view === currentView));
+    const g = document.getElementById('files-grid');
+    if (g) g.className = `files-grid ${currentView}`;
+}
+try { applyLibraryView(localStorage.getItem(LIBRARY_VIEW_STORAGE_KEY)); } catch (_) { applyLibraryView('gallery'); }
 document.querySelectorAll('.view-btn').forEach(btn => {
     btn.addEventListener('click', () => {
-        document.querySelectorAll('.view-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        currentView = btn.dataset.view;
-        document.getElementById('files-grid').className = `files-grid ${currentView}`;
+        applyLibraryView(btn.dataset.view);
+        try { localStorage.setItem(LIBRARY_VIEW_STORAGE_KEY, currentView); } catch (_) {}
         renderFiles();
     });
 });
@@ -17988,10 +17818,6 @@ document.getElementById('delete-selected-btn')?.addEventListener('click', () => 
         e.preventDefault();
         dragCounter = 0;
         dropZone.classList.remove('drop-zone-active');
-        // Sur desktop (app pywebview), le glisser-déposer natif fournit déjà les chemins réels via
-        // __stellioHandleDroppedPaths (voir _bind_drag_drop côté Python) — on ne fait rien ici dans
-        // ce cas pour éviter un double traitement. Dans un navigateur classique (accès Pi/mobile/
-        // distant), il n'y a pas de chemin réel disponible : on upload directement le contenu.
         if (window.pywebview) return;
         const files = e.dataTransfer?.files;
         if (files && files.length) _uploadDroppedFiles(files);
@@ -18224,8 +18050,6 @@ async function handleFilePicker(type) {
 document.getElementById('refresh-files')?.addEventListener('click', () => { loadFiles(); showToast(I18N.t('toast.refreshing'), 'info'); });
 
 
-// Liste affichée recalculée après un rechargement des fichiers (actualisation auto, scan, ajout…) : on garde
-// la recherche en cours, les résultats de la recherche IA et les filtres au lieu de réafficher toute la bibliothèque.
 function rebuildFilteredFiles() {
     const q = (currentSearchQuery || '').trim();
     if (q) {
@@ -18252,8 +18076,8 @@ function rebuildFilteredFiles() {
     if (hasActiveFilters()) return _filterByAdvancedFilters([...allFiles]);
     return showFavoritesOnly ? allFiles.filter(f => favoriteFiles.has(f.path)) : [...allFiles];
 }
+window._rebuildFilteredFilesImpl = rebuildFilteredFiles;
 
-// ---- Recherche par photo (modèle de vision local) ----
 let _photoDataUrl = '';
 let _photoPoll = null;
 let _photoBlocked = '';
@@ -18364,12 +18188,10 @@ let semanticSearchToken = 0;
 let semanticAbortController = null;
 let lastSemanticResultPaths = null;
 
-// Annule toute recherche IA en attente ou en cours (champ vidé, nouvelle saisie, réinitialisation) : plus de
-// témoin « l'IA cherche » ni de résultats tardifs qui écraseraient la liste.
 function cancelSemanticSearch() {
     clearTimeout(semanticSearchTimeout);
     semanticSearchToken++;
-    if (semanticAbortController) { try { semanticAbortController.abort(); } catch (e) { /* déjà terminée */ } semanticAbortController = null; }
+    if (semanticAbortController) { try { semanticAbortController.abort(); } catch (e) { } semanticAbortController = null; }
     document.querySelectorAll('.search-box').forEach(box => box.classList.remove('semantic-loading'));
     lastSemanticResultPaths = null;
     lastSemanticQuery = '';
@@ -18424,7 +18246,7 @@ function setSearchMode(mode) {
 async function runSemanticSearch(query) {
     if (query === lastSemanticQuery) return;
     lastSemanticQuery = query;
-    if (semanticAbortController) { try { semanticAbortController.abort(); } catch (e) { /* déjà terminée */ } }
+    if (semanticAbortController) { try { semanticAbortController.abort(); } catch (e) { } }
     const token = ++semanticSearchToken;
     const ctrl = new AbortController();
     semanticAbortController = ctrl;
@@ -18556,7 +18378,6 @@ function clearSearchInput(input) {
 document.getElementById('global-search-clear')?.addEventListener('click', () => clearSearchInput(globalSearchInput));
 document.getElementById('mobile-search-clear')?.addEventListener('click', () => clearSearchInput(mobileSearchInput));
 
-// --- Recherches récentes ---
 const RECENT_SEARCHES_KEY = 'stellio_recent_searches';
 const RECENT_SEARCHES_MAX = 8;
 
@@ -18694,16 +18515,13 @@ document.addEventListener('DOMContentLoaded', function restoreNavPrefs() {
     } catch (_) {}
 });
 
-// ── Flèches de défilement de la barre de navigation mobile ──
-// Tout à gauche : flèche droite seule. Au milieu : deux flèches. Tout à droite : flèche gauche seule.
-// Aucune flèche si tous les onglets tiennent à l'écran.
 (function initBottomNavScrollHints() {
     const nav = document.getElementById('mobile-bottom-nav');
     const hintLeft = document.getElementById('bottom-nav-hint-left');
     const hintRight = document.getElementById('bottom-nav-hint-right');
     if (!nav || !hintLeft || !hintRight) return;
 
-    const EDGE = 2; // tolérance en px (les scrollLeft sont parfois fractionnaires sur mobile)
+    const EDGE = 2;
     let pending = false;
 
     function updateHints() {
@@ -18726,7 +18544,6 @@ document.addEventListener('DOMContentLoaded', function restoreNavPrefs() {
     window.addEventListener('orientationchange', scheduleUpdate);
     window.addEventListener('load', scheduleUpdate);
 
-    // Onglets masqués/affichés depuis les réglages (style.display) : la largeur totale change.
     if ('MutationObserver' in window) {
         new MutationObserver(scheduleUpdate).observe(nav, {
             childList: true,
@@ -18744,11 +18561,10 @@ document.addEventListener('DOMContentLoaded', function restoreNavPrefs() {
 (function initLibrarySortSelect() {
     const sortSelect = document.getElementById('sort-select');
     if (!sortSelect) return;
-    // Restaure le tri mémorisé dans la liste déroulante (le tri est déjà appliqué via currentSort)
     if ([...sortSelect.options].some(o => o.value === currentSort)) sortSelect.value = currentSort;
     sortSelect.addEventListener('change', (e) => {
         currentSort = e.target.value;
-        try { localStorage.setItem(LIBRARY_SORT_STORAGE_KEY, currentSort); } catch (err) { /* ignoré */ }
+        try { localStorage.setItem(LIBRARY_SORT_STORAGE_KEY, currentSort); } catch (err) { }
         applySorting();
         renderFiles();
     });
@@ -18757,7 +18573,6 @@ document.getElementById('apply-filters')?.addEventListener('click', applyFilters
 
 document.getElementById('confirm-slicer')?.addEventListener('click', () => _confirmSendToSlicer(false));
 
-// Édition serveur : le slicer est sur le PC de l'utilisateur, on l'ouvre via son lien « protocole » (bambustudio://…)
 const PC_SLICER_SCHEMES = [
     { match: /orca/i, scheme: 'orcaslicer' },
     { match: /bambu/i, scheme: 'bambustudio' },
@@ -18832,7 +18647,6 @@ async function _confirmSendToSlicer(force, ignoreStock) {
             showToast(res.ok ? I18N.t('toast.files_sent') : data.error, res.ok ? 'success' : 'error');
         }
         if (res.ok) {
-            // halo « envoyé au slicer » tout de suite (sans écraser un statut réussi / raté déjà connu)
             const sentPath = currentSlicerFile;
             const ff = (typeof allFiles !== 'undefined' ? allFiles : []).find(x => x.path === sentPath);
             if (ff && (ff.print_status || 'never') === 'never') {
@@ -18840,6 +18654,7 @@ async function _confirmSendToSlicer(force, ignoreStock) {
                 document.querySelectorAll('.file-card').forEach(card => { if (card.dataset.path === sentPath) card.classList.add('ps-sent'); });
                 if (typeof renderSmartCollections === 'function') renderSmartCollections();
             }
+            refreshFilePrintColumns(sentPath);
         }
         if (res.ok && data.stock_warning) _showStockWarningToast(data.stock_warning);
         if (res.ok && data.consume && data.consume.done === false && data.consume.reason === 'no_weight') {
@@ -18854,8 +18669,6 @@ async function _confirmSendToSlicer(force, ignoreStock) {
     }
 }
 
-// Une fenêtre qui contient un formulaire ne se ferme plus quand on clique à côté : on ne perd pas une saisie en cours.
-// (la croix, le bouton Annuler et la touche Échap fonctionnent toujours)
 (function () {
     const NO_GUARD = '#command-palette, #modal-3d-viewer, .command-palette-overlay, .workshop-overlay';
     const FIELDS = 'input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), textarea, select';
@@ -18867,8 +18680,6 @@ async function _confirmSendToSlicer(force, ignoreStock) {
 })();
 
 document.querySelectorAll('.modal').forEach(modal => {
-    // Ne ferme que si le clic a AUSSI commencé sur le fond : sélectionner du texte dans un champ
-    // et relâcher la souris en dehors de la fenêtre ne doit pas la fermer.
     let pressedOnBackdrop = false;
     modal.addEventListener('mousedown', (e) => { pressedOnBackdrop = (e.target === modal); });
     modal.addEventListener('touchstart', (e) => { pressedOnBackdrop = (e.target === modal); }, { passive: true });
@@ -18888,7 +18699,7 @@ if (mainContent && scrollToTopBtn) {
     mainContent.addEventListener('scroll', () => {
         const show = mainContent.scrollTop > 300;
         scrollToTopBtn.classList.toggle('visible', show);
-        document.body.classList.toggle('has-scroll-top', show);   // le badge d'impression passe à gauche pour ne pas être masqué
+        document.body.classList.toggle('has-scroll-top', show);
     });
     scrollToTopBtn.addEventListener('click', () => { mainContent.scrollTo({ top: 0, behavior: 'smooth' }); });
 }
@@ -19309,7 +19120,8 @@ return (converterAllFiles || []).filter(f => {
     const ext = (f.extension || '').toLowerCase();
     if (!['.stl', '.3mf', '.obj', '.step', '.stp', '.ply', '.amf'].includes(ext)) return false;
     if (inputFormat !== 'all' && ext !== inputFormat) return false;
-    if (ext === '.' + (outputFormat === 'stl_ascii' ? 'stl_ascii' : outputFormat)) return false;   // STL → STL ASCII reste possible
+    if (ext === '.' + (outputFormat === 'stl_ascii' ? 'stl_ascii' : outputFormat)) return false;
+    if ((outputFormat === 'step' || outputFormat === 'stp') && (ext === '.step' || ext === '.stp')) return false;
     if (search && !f.name.toLowerCase().includes(search)) return false;
     return true;
 });
@@ -19363,7 +19175,11 @@ if (btn) btn.disabled = converterSelectedFiles.size === 0;
 }
 
 document.getElementById('converter-input-format')?.addEventListener('change', () => { converterSelectedFiles.clear(); renderConverterFiles(); });
-document.getElementById('converter-output-format')?.addEventListener('change', () => { converterSelectedFiles.clear(); renderConverterFiles(); });
+document.getElementById('converter-output-format')?.addEventListener('change', () => {
+    const _of = document.getElementById('converter-output-format')?.value;
+    document.getElementById('converter-step-note')?.classList.toggle('hidden', !(_of === 'step' || _of === 'stp'));
+    converterSelectedFiles.clear(); renderConverterFiles();
+});
 document.getElementById('converter-search')?.addEventListener('input', renderConverterFiles);
 
 document.getElementById('converter-select-all-btn')?.addEventListener('click', () => {
@@ -19768,9 +19584,8 @@ function checkPrinterCompatibility(brandName) {
     for (const [key, data] of Object.entries(PRINTER_COMPATIBILITY)) {
         for (const b of data.brands) {
             const bl = b.toLowerCase();
-            const forward = brand === bl || brand.includes(bl);   // le texte saisi contient la marque/le modèle connu
+            const forward = brand === bl || brand.includes(bl);
             if (forward || bl.includes(brand)) {
-                // une correspondance « saisie contient le modèle » passe avant la saisie partielle (ex. « Ender 3 » ≠ « Ender 3 V3 »)
                 const score = forward ? bl.length + 1000 : bl.length;
                 const match = { status: data.status, type: data.type, note: data.note, matchedBrand: key };
                 if (data.generic) {
@@ -20137,8 +19952,8 @@ window.loadStats = async function () {
 
 
 let _historyOffset = 0;
-const _historyExpandedDays = new Set();    // jours dépliés par l'utilisateur (tous repliés par défaut)
-let _historyWeeks = [];                    // [{start:'YYYY-MM-DD' (lundi), count}] du plus récent au plus ancien
+const _historyExpandedDays = new Set();
+let _historyWeeks = [];
 let _historyWeekIdx = 0;
 let _historyEntries = [];
 const HISTORY_LIMIT = 30;
@@ -20318,7 +20133,6 @@ async function rateHistoryEntry(id, result, failureReason) {
             el.innerHTML = _renderHistoryRatingBlock({ id, result, failure_reason: failureReason || '' });
         }
         showToast(_t3('toast.rating_saved', 'Notation enregistrée, merci !'), 'success');
-        // Une impression réussie met à jour les projets et retire le fichier de « À imprimer bientôt »
         loadPrintQueueSet().then(() => { try { _loadDashboardQueue(); } catch (e) {} });
         refreshProjectsViews();
     } catch (err) {
@@ -20389,7 +20203,6 @@ function _renderHistoryPager() {
     document.getElementById('history-pager-label').textContent = w ? _historyWeekLabel(w.start) : '';
     document.getElementById('history-pager-info').textContent =
         `${_t3('history.week', 'Semaine')} ${_historyWeekIdx + 1} / ${_historyWeeks.length}`;
-    // les semaines sont triées de la plus récente (0) à la plus ancienne
     document.getElementById('history-pager-prev').disabled = _historyWeekIdx >= _historyWeeks.length - 1;
     document.getElementById('history-pager-next').disabled = _historyWeekIdx <= 0;
 }
@@ -20409,7 +20222,6 @@ window.loadHistory = async function (reset = true) {
     document.getElementById('history-loading')?.classList.remove('hidden');
     try {
         if (reset) {
-            // 1) liste des semaines disponibles (limit=1 : on ne veut que l'index)
             const p0 = _historyFilterParams();
             p0.set('limit', 1);
             const r0 = await fetch(`${API}/api/print-history?${p0.toString()}`);
@@ -20524,7 +20336,6 @@ function _refreshHistoryDay(dayEl) {
     if (badge) badge.textContent = n;
 }
 
-// version du modèle dans la ligne d'historique + rattachement (anciennes impressions) / association d'un G-code à son modèle
 const _GCODE_EXT = ['.gcode', '.gco', '.gc', '.bgcode', '.goo'];
 function _historyTraceChip(entry) {
     if (!entry.trace_model) return '';
@@ -20556,7 +20367,7 @@ async function _checkHistoryFileExists(filePath) {
         const data = await res.json();
         return !!data.exists;
     } catch {
-        return true; // en cas de doute (ex: pas de réseau), on laisse l'action continuer plutôt que de bloquer
+        return true;
     }
 }
 
@@ -20666,17 +20477,11 @@ if (typeof failedThumbFilterOnly !== 'undefined') failedThumbFilterOnly = false;
         const card = document.querySelector(`.file-card[data-path="${CSS.escape(filePath)}"]`);
         if (card) {
 
-            let parent = card.closest('.folder-block');
+            let parent = card.closest('.folder-section');
             while (parent) {
-                if (!parent.classList.contains('folder-block--open')) {
-                    parent.classList.add('folder-block--open');
-                    const content = parent.querySelector(':scope > .folder-block-content');
-                    if (content) {
-                        content.style.maxHeight = content.scrollHeight + 5000 + 'px';
-                        content.style.opacity = '1';
-                    }
-                }
-                parent = parent.parentElement?.closest('.folder-block');
+                parent.classList.remove('inv-collapsed');
+                parent.querySelector(':scope > .folder-section-banner .inv-toggle')?.setAttribute('aria-expanded', 'true');
+                parent = parent.parentElement?.closest('.folder-section');
             }
             card.scrollIntoView({ behavior: 'auto', block: 'center' });
             card.classList.add('file-card--highlight');
@@ -20845,13 +20650,12 @@ async function _startPrinterCardCamera(el, pid) {
 function _stopPrinterCardCamera(el) {
     if (!el) return;
     el.dataset.active = 'false';
-    if (el.dataset.offline === '1') return;   // hors ligne : on garde le logo de l'imprimante
+    if (el.dataset.offline === '1') return;
     const img = el.querySelector('img');
     if (img) img.src = '';
     el.innerHTML = `<i class="fa-solid fa-video" style="color:var(--text-muted); font-size:calc(16px * var(--fs, 1));"></i>`;
 }
 
-// Imprimante hors ligne : logo à la place de la caméra (un carré noir n'apprend rien), boutons « live » masqués, pas d'agrandissement
 const PRINTER_TYPE_LABELS = { klipper: 'Klipper', octoprint: 'OctoPrint', prusalink: 'PrusaLink', bambu: 'Bambu Lab', bambuddy: 'Bambuddy',
     elegoo_sdcp: 'Elegoo', elegoo_cc2: 'Elegoo', creality: 'Creality', flashforge: 'FlashForge', duet: 'Duet', repetier: 'Repetier',
     usb_serial: 'USB', chitu_sdcp: 'Chitubox (résine)', anycubic_photon: 'Anycubic Photon (résine)', formlabs: 'Formlabs (résine)' };
@@ -20927,7 +20731,6 @@ let _miniWidgetDismissedFor = new Set();
 let _miniWidgetCurrentPid = null;
 let _miniWidgetHasContent = false;
 
-// Le badge de progression est inutile (et gênant) quand on est déjà sur la page des imprimantes ou dans la fenêtre d'une imprimante.
 function _miniWidgetSuppressed() {
     return !!document.getElementById('page-printers')?.classList.contains('active') || currentMonitorPid != null;
 }
@@ -20937,7 +20740,7 @@ function _applyMiniWidgetVisibility() {
     if (!widget) return;
     const show = _miniWidgetHasContent && !_miniWidgetSuppressed();
     widget.classList.toggle('hidden', !show);
-    document.body.classList.toggle('has-mini-printer', show);       // réserve de la place en bas des pages (mobile)
+    document.body.classList.toggle('has-mini-printer', show);
 }
 document.addEventListener('DOMContentLoaded', () => {
     const pg = document.getElementById('page-printers');
@@ -20954,7 +20757,6 @@ function _updateMiniPrinterWidget(activeList) {
         _miniWidgetCurrentPid = null;
         return;
     }
-    // Garde le même imprimante affichée tant qu'elle est active, pour éviter que le widget "saute" d'une carte à l'autre.
     let chosen = visible.find(v => v.printer.id === _miniWidgetCurrentPid) || visible[0];
     _miniWidgetCurrentPid = chosen.printer.id;
 
@@ -20985,8 +20787,6 @@ window._openMiniWidgetTarget = function () {
 };
 
 
-// --- Miniature du fichier en cours d'impression (carte imprimante) ---
-// Le nom du fichier envoyé par l'imprimante est rapproché de la bibliothèque (nom sans extension).
 let _printJobIndex = null;
 let _printJobIndexSize = -1;
 
@@ -21016,7 +20816,6 @@ function _findLibraryFileForPrintJob(name) {
 }
 
 function _printJobThumbError(img) {
-    // Miniature introuvable : on n'affiche rien (la clé reste en place, donc pas de nouvel essai à chaque rafraîchissement)
     const box = img && img.closest ? img.closest('.printer-card-job') : null;
     if (box) { box.style.display = 'none'; box.innerHTML = ''; }
 }
@@ -21035,14 +20834,13 @@ function _updatePrinterCardJob(pid, data) {
         ? `${API}/api/thumb?path=${encodeURIComponent(lib.path)}${lib.thumb_mtime ? '&t=' + lib.thumb_mtime : ''}`
         : '';
     if (!thumbUrl) {
-        // Impression lancée hors Stellio : miniature intégrée au G-code (Klipper / Moonraker)
         const pr = printersList.find(x => x.id === pid);
         if (pr && pr.type === 'klipper') thumbUrl = `${API}/api/printers/${pid}/job-thumb?file=${encodeURIComponent(data.file)}`;
     }
     const key = `${data.file}|${thumbUrl}`;
-    if (el.dataset.key === key) return;   // inchangé : évite de recharger l'image à chaque rafraîchissement
+    if (el.dataset.key === key) return;
     el.dataset.key = key;
-    if (!thumbUrl) {   // aucune miniature disponible : rien à afficher
+    if (!thumbUrl) {
         el.style.display = 'none';
         el.innerHTML = '';
         return;
@@ -21054,10 +20852,7 @@ function _updatePrinterCardJob(pid, data) {
     el.style.display = 'flex';
 }
 
-// --- Cartes de compte (comptes externes, Spoolman, TigerTag) : sections dépliables, repliées par défaut ---
 function initAccountCardsCollapsible() {
-    // Comptes externes + Spoolman + TigerTag ; on laisse de côté les cartes dont l'en-tête contient
-    // déjà un contrôle (ex. l'interrupteur de l'inventaire manuel).
     document.querySelectorAll('.account-card').forEach(card => {
         if (card.dataset.collapsible) return;
         const header = card.querySelector(':scope > .account-card-header');
@@ -21284,7 +21079,6 @@ function openMaintenanceModal(pid, printerName, brand) {
 }
 
 const PRINTER_MAINTENANCE_RECOMMENDATIONS = {
-    // Imprimantes résine : intervalles indicatifs, à adapter à ta machine et à ta résine
     resin: [
         { nameKey: 'printers.maintenance_task.controler_le_film_fep', interval: '~50h', hours: 50 },
         { nameKey: 'printers.maintenance_task.remplacer_le_film_fep', interval: '~200h', hours: 200 },
@@ -21738,7 +21532,6 @@ function showLowStockShopPopup(spool) {
     const query = spool.search_query || spool.name || spool.material || '';
     const rowStyle = 'display:flex; align-items:center; gap:12px; width:100%; text-align:left; padding:10px 14px; border-radius:10px; border:1px solid var(--border); background:var(--bg-primary); color:var(--text-primary); cursor:pointer; margin-bottom:8px;';
 
-    // Liste simple (boutiques sans vérification de stock : recherche manuelle)
     const manualRows = (shops) => shops.map(shop => `
         <button class="low-stock-shop-btn" data-url="${escapeHtml(shop.url || '')}" style="${rowStyle} font-size:calc(14px * var(--fs, 1)); font-weight:500;">
             <i class="fa-solid ${shop.brand ? 'fa-industry' : 'fa-store'}" style="color:var(--accent); width:18px; text-align:center;"></i>
@@ -21746,7 +21539,6 @@ function showLowStockShopPopup(spool) {
             <i class="fa-solid fa-arrow-up-right-from-square" style="color:var(--text-muted); font-size:calc(12px * var(--fs, 1));"></i>
         </button>`).join('');
 
-    // Liste de produits réellement trouvés en stock
     const productRows = (rows) => rows.map(r => {
         const badge = r.match === 'same_brand' ? _t3('spoolman.low_stock_match_brand', 'Même marque')
             : r.match === 'same_color' ? _t3('spoolman.low_stock_match_color', 'Même couleur')
@@ -21764,7 +21556,6 @@ function showLowStockShopPopup(spool) {
         </button>`;
     }).join('');
 
-    // Boutique du fabricant de la bobine : toujours proposée, avec le stock trouvé si la boutique a pu être vérifiée
     const brandSection = (rows) => rows.length ? `
         <div style="font-size:calc(12.5px * var(--fs, 1)); color:var(--text-muted); margin:0 0 8px;"><i class="fa-solid fa-industry"></i> ${_t3('spoolman.low_stock_brand_title', 'Boutique du fabricant')}</div>
         ${rows.map(b => {
@@ -22037,7 +21828,6 @@ function updateMonitorUI(data) {
     }
 }
 
-// finished_at peut être un timestamp (s ou ms) ou une chaîne « YYYY-MM-DD HH:MM:SS » selon le type d'imprimante
 function _formatPrinterFinishedAt(value) {
     if (value === null || value === undefined || value === '') return '—';
     let d;
@@ -22235,12 +22025,12 @@ window.togglePrinterFields = function() {
         _slugIn.placeholder = type === 'formlabs' ? (I18N.t('printers.formlabs_slug_ph') || 'vide = la première du compte') : (I18N.t('printers.repetier_slug_ph') || 'ex. prusa_i3 (vide = première en ligne)');
     }
     const _ipEl = document.getElementById('printer-ip'), _ipGrp = _ipEl && _ipEl.closest('.input-group');
-    if (_ipEl && _ipGrp) {   // Formlabs : API cloud, pas d'adresse IP à saisir
+    if (_ipEl && _ipGrp) {
         if (type === 'formlabs') { if (!_ipEl.value || _ipEl.value === 'api.formlabs.com') _ipEl.value = 'api.formlabs.com'; _ipGrp.style.display = 'none'; }
         else { if (_ipEl.value === 'api.formlabs.com') _ipEl.value = ''; _ipGrp.style.display = ''; }
     }
     const _gusb = document.getElementById('group-usb-hint'); if (_gusb) _gusb.style.display = type === 'usb_serial' ? 'block' : 'none';
-    const _ipLbl = document.getElementById('printer-ip-label');   // USB = nom du port série
+    const _ipLbl = document.getElementById('printer-ip-label');
     if (_ipLbl) _ipLbl.textContent = type === 'usb_serial' ? _t3('printers.usb_port', 'Port USB (COM3, /dev/ttyACM0…)', null) : (I18N.t('printers.ip_address') || 'Adresse IP');
     if (_ipEl) _ipEl.placeholder = type === 'usb_serial' ? 'COM3  ·  /dev/ttyACM0' : '192.168.1.100';
     const _gduet = document.getElementById('group-duet-hint'); if (_gduet) _gduet.style.display = type === 'duet' ? 'block' : 'none';
@@ -22276,7 +22066,7 @@ window.manualCheckUpdate = async function () {
     if (icon) icon.className = 'fa-solid fa-spinner fa-spin';
 
     try {
-        if (IS_VIEWER || window.STELLIO_DEMO) {   // invité / démo : pas de recherche de mise à jour, on indique seulement la version installée
+        if (IS_VIEWER || window.STELLIO_DEMO) {
             const vr = await fetch(`${API}/api/update/version`);
             const vd = vr.ok ? await vr.json() : {};
             showToast(I18N.t('toast.up_to_date', { version: vd.version || '' }), 'info');
@@ -22315,22 +22105,20 @@ window.manualCheckUpdate = async function () {
 
 const UpdateManager = {
 lastCheck: 0,
-checkInterval: 60 * 1000,   // chaque minute une fois connecté ; le serveur met GitHub en cache 3 min
+checkInterval: 60 * 1000,
 currentVersion: '1.0.0',
 _timerStarted: false,
 _initRunning: false,
-// Vrai seulement quand l'utilisateur est connecté (écran d'authentification masqué).
 _isAuthenticated() {
 const a = document.getElementById('auth-screen');
 return !!a && a.classList.contains('hidden');
 },
-// Appelé par showApp() : la vérification part dès que l'utilisateur est connecté, même après plusieurs minutes sur l'écran de connexion.
 onAppShown() {
 if (window.STELLIO_DEMO || (typeof IS_VIEWER !== 'undefined' && IS_VIEWER)) return;
 this.init();
 },
 async init() {
-if (window.STELLIO_DEMO) return;   // démo publique : ni changelog GitHub, ni bandeau de mise à jour
+if (window.STELLIO_DEMO) return;
 if (!this._isAuthenticated() || this._initRunning) return;
 this._initRunning = true;
 try {
@@ -22364,7 +22152,6 @@ const response = await fetch('https://api.github.com/repos/stellio-app/stellio/r
 if (!response.ok) return;
 const release = await response.json();
 const latestVersion = release.tag_name.replace('v', '');
-// plus de fenêtre « Stellio a été mis à jour ! » (doublon de « Quoi de neuf ») ; on mémorise seulement la version vue
 localStorage.setItem('stellio-last-seen-version', latestVersion);
 } catch (e) {
 console.warn('[UpdateManager] Erreur check changelog:', e);
@@ -22388,7 +22175,7 @@ this.renderBadge(data);
 if (showModal) {
 this._toastedVersion = data.version;
 this.showUpdateModal(data);
-} else if (this._toastedVersion !== data.version) {   // une seule bulle par version détectée ; le badge, lui, reste
+} else if (this._toastedVersion !== data.version) {
 this._toastedVersion = data.version;
 this.showUpdateToast(data);
 }
@@ -22402,7 +22189,7 @@ console.error('[UpdateManager] Erreur:', err);
 }
 },
 showUpdateModal(updateInfo) {
-if (document.querySelector('.update-modal-overlay')) return;   // une seule fenêtre de mise à jour à la fois
+if (document.querySelector('.update-modal-overlay')) return;
 document.querySelectorAll('.toast.update-toast').forEach(el => el.remove());
 const overlay = document.createElement('div');
 overlay.className = 'modal-overlay update-modal-overlay';
@@ -22415,12 +22202,12 @@ const releaseUrl = updateInfo.release_url || `https://github.com/stellio-app/ste
 modal.innerHTML = `<div style="display: flex; align-items: center; gap: 16px; margin-bottom: 24px;"><div style="width: 56px; height: 56px; background: linear-gradient(135deg, var(--accent, #4ea1d3), #00d9ff); border-radius: 12px; display: flex; align-items: center; justify-content: center;"><i class="fa-solid fa-download" style="font-size: calc(28px * var(--fs, 1)); color: white;"></i></div><div style="flex: 1;"><h3 style="margin: 0; color: var(--text-primary, #e6e6e6); font-size: calc(22px * var(--fs, 1)); font-weight: 700;">${I18N.t('update.available_title')}</h3><p style="margin: 4px 0 0 0; color: var(--text-muted, #9ca3af); font-size: calc(14px * var(--fs, 1));">${I18N.t('update.version_transition', { from: updateInfo.current_version, to: updateInfo.version })}</p></div></div><div style="background: var(--bg-primary, #15181e); padding: 20px; border-radius: 12px; margin-bottom: 24px; max-height: 300px; overflow-y: auto; border: 1px solid var(--border, #2a2f3a);"><h4 style="margin: 0 0 12px 0; color: var(--accent, #4ea1d3); font-size: calc(14px * var(--fs, 1)); text-transform: uppercase; letter-spacing: 1px;"><i class="fa-solid fa-list-check"></i> ${I18N.t('update.release_notes')}</h4><div style="color: var(--text-secondary, #b0b3b8); font-size: calc(14px * var(--fs, 1)); line-height: 1.7;" class="release-notes-content">${releaseNotes}</div></div><div id="update-progress-container" style="display: none; margin-bottom: 24px; padding: 16px; background: var(--bg-primary, #15181e); border-radius: 12px; border: 1px solid var(--border, #2a2f3a);"><div style="display: flex; justify-content: space-between; margin-bottom: 10px; align-items: center;"><span style="color: var(--text-secondary, #b0b3b8); font-size: calc(13px * var(--fs, 1)); font-weight: 500;"><i class="fa-solid fa-download"></i> ${I18N.t('update.downloading')}</span><span id="update-percent" style="color: var(--accent, #4ea1d3); font-size: calc(14px * var(--fs, 1)); font-weight: 700;">0%</span></div><div style="height: 8px; background: var(--bg-tertiary, #2a2f3a); border-radius: 4px; overflow: hidden;"><div id="update-bar" style="height: 100%; background: linear-gradient(90deg, var(--accent, #4ea1d3), #00d9ff); width: 0%; transition: width 0.3s ease; border-radius: 4px;"></div></div></div><div style="display: flex; gap: 12px; justify-content: flex-end; flex-wrap: wrap;">${!hasInstaller ? `<a href="${releaseUrl}" target="_blank" style="padding: 12px 24px; border: none; border-radius: 10px; background: linear-gradient(135deg, var(--accent, #4ea1d3), #3d8fb8); color: white; cursor: pointer; font-weight: 600; font-size: calc(14px * var(--fs, 1)); box-shadow: 0 4px 12px rgba(78, 161, 211, 0.3); text-decoration: none; display: inline-flex; align-items: center; gap: 8px;"><i class="fa-solid fa-external-link-alt"></i> ${I18N.t('update.download_github')}</a>` : ''}<button id="update-later-btn" style="padding: 12px 24px; border: 1px solid var(--border, #363c4a); border-radius: 10px; background: var(--bg-tertiary, #2a2f3a); color: var(--text-primary, #e6e6e6); cursor: pointer; font-weight: 500; font-size: calc(14px * var(--fs, 1));">${I18N.t('update.later')}</button>${hasInstaller ? `<button id="update-now-btn" style="padding: 12px 28px; border: none; border-radius: 10px; background: linear-gradient(135deg, var(--accent, #4ea1d3), #3d8fb8); color: white; cursor: pointer; font-weight: 600; font-size: calc(14px * var(--fs, 1)); box-shadow: 0 4px 12px rgba(78, 161, 211, 0.3);"><i class="fa-solid fa-download"></i> ${I18N.t('update.update_now')}</button>` : ''}</div>`;
 overlay.appendChild(modal);
 document.body.appendChild(overlay);
-requestAnimationFrame(() => {   // amène le bloc de la langue ouverte en haut de la zone des notes
+requestAnimationFrame(() => {
     const box = modal.querySelector('.release-notes-content')?.parentElement, op = modal.querySelector('details.rn-lang[open]');
     if (box && op) box.scrollTop = Math.max(0, op.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - 8);
 });
 const _closeUpdateOverlay = () => {
-overlay.classList.remove('update-modal-overlay');   // libère tout de suite le verrou « une seule fenêtre »
+overlay.classList.remove('update-modal-overlay');
 overlay.style.animation = 'fadeOut 0.3s ease';
 setTimeout(() => overlay.remove(), 300);
 };
@@ -22472,7 +22259,6 @@ overlay.addEventListener('click', (e) => {
 if (e.target === overlay) _closeUpdateOverlay();
 });
 },
-// Badge « Mise à jour disponible » : dans l'en-tête, il reste tant que la mise à jour n'est pas installée ; un clic ouvre la fenêtre de mise à jour.
 renderBadge(data) {
 const old = document.getElementById('update-badge');
 const dot = document.getElementById('update-available-dot');
@@ -22542,7 +22328,6 @@ setTimeout(() => overlay.remove(), 300);
 }
 });
 },
-/** v1.1.4 : notes de version en blocs repliables par langue ; celui de la langue de Stellio est ouvert (et amené en haut de la zone). */
 buildReleaseNotesHtml(updateInfo) {
 const body = String(updateInfo.release_notes_all || '');
 if (!body) return '';
@@ -22573,7 +22358,7 @@ LANGS.forEach(([code, label]) => {
     const lines = blocks[code].split('\n').map(x => x.trim()).filter(Boolean);
     html += `<details class="rn-lang" data-lang="${code}"${code === cur ? ' open' : ''} style="margin: 6px 0; border: 1px solid var(--border, #2a2f3a); border-radius: 8px; padding: 6px 12px;"><summary style="cursor: pointer; font-weight: 600; color: var(--accent, #4ea1d3); padding: 4px 0;">${escapeHtml(label)}</summary><div>${lines.map(row).join('')}</div></details>`;
 });
-html += `<div style="margin-top: 10px; font-size: calc(12px * var(--fs, 1)); color: var(--text-muted, #9ca3af);">${escapeHtml(I18N.t('update.full_changelog') || 'Full changelog / Historique complet')} : <a href="https://github.com/stellio-app/stellio/blob/main/changelog.json" target="_blank" rel="noopener" style="color: var(--accent, #4ea1d3);">changelog.json</a></div>`;
+html += `<div style="margin-top: 10px; font-size: calc(12px * var(--fs, 1)); color: var(--text-muted, #9ca3af);">${escapeHtml(I18N.t('update.full_changelog'))} : <a href="https://github.com/stellio-app/stellio/blob/main/changelog.json" target="_blank" rel="noopener" style="color: var(--accent, #4ea1d3);">changelog.json</a></div>`;
 return html;
 },
 parseMarkdown(text) {
@@ -22591,7 +22376,6 @@ return text
 }
 };
 window.UpdateManager = UpdateManager;
-// Le démarrage est déclenché par showApp() (après authentification), plus par un minuteur au chargement de la page.
 if (!document.getElementById('update-animations')) {
 const style = document.createElement('style');
 style.id = 'update-animations';
@@ -22779,7 +22563,6 @@ async function pollDiagnosticConsole() {
 }
 window.pollDiagnosticConsole = pollDiagnosticConsole;
 
-// ---- Journal des opérations
 const _JOURNAL_ICONS = { delete: 'fa-trash-can', restore: 'fa-rotate-left', undo: 'fa-rotate-left', move: 'fa-folder-tree', rename: 'fa-pen', convert: 'fa-arrows-rotate', split: 'fa-table-cells', add: 'fa-plus' };
 
 function _journalFolder(p) {
@@ -22837,7 +22620,6 @@ async function undoJournalEntry(id, btn) {
 }
 window.undoJournalEntry = undoJournalEntry;
 
-// ---- Widgets 0.9.9 : santé, corbeille, nouveautés
 async function _loadDashboardHealth() {
     const body = document.getElementById('dashboard-health-body');
     if (!body) return;
@@ -22848,7 +22630,7 @@ async function _loadDashboardHealth() {
         const d = await res.json();
         const warns = Array.isArray(d.warnings) ? d.warnings : [];
         window._healthWarnings = warns;
-        const rows = _healthRows(d).slice(2, 9);   // sans version ni durée de fonctionnement (déjà visibles ailleurs)
+        const rows = _healthRows(d).slice(2, 9);
         const status = warns.length
             ? `<button type="button" class="dashboard-health-status warn dashboard-health-alert-btn" onclick="openHealthAlertsPopup()" title="${escapeHtml(_t3('dashboard.health_popup_open', 'Voir les alertes'))}"><i class="fa-solid fa-triangle-exclamation"></i> ${escapeHtml(I18N.t('dashboard.health_alerts', { n: warns.length }))} <i class="fa-solid fa-chevron-right" style="margin-left:auto;opacity:.7;"></i></button>`
             : `<div class="dashboard-health-status ok"><i class="fa-solid fa-circle-check"></i> ${escapeHtml(_t3('dashboard.health_ok', 'Tout va bien'))}</div>`;
@@ -22859,7 +22641,6 @@ async function _loadDashboardHealth() {
     }
 }
 
-// ---- Popup des alertes du widget Santé (PC et téléphone) : clic sur « n alerte(s) à vérifier »
 function openHealthAlertsPopup() {
     let dlg = document.getElementById('modal-health-alerts');
     if (!dlg) {
@@ -22891,7 +22672,6 @@ function openHealthAlertsPopup() {
 }
 window.openHealthAlertsPopup = openHealthAlertsPopup;
 
-// ---- Corbeille (devis, factures, clients, commandes, projets, bobines et fichiers)
 const _TRASH_ICONS = { files: 'fa-file', quote: 'fa-file-invoice', client: 'fa-address-book', order: 'fa-box', project: 'fa-diagram-project', spool: 'fa-circle-nodes' };
 let _trashItemsCache = [];
 
@@ -22931,11 +22711,10 @@ function _updateTrashBadge(n) {
 }
 async function refreshTrashBadge() {
     if (typeof IS_VIEWER !== 'undefined' && IS_VIEWER) return;
-    try { await _fetchTrashItems(); } catch (_) { /* silencieux : simple compteur */ }
+    try { await _fetchTrashItems(); } catch (_) { }
 }
 window.refreshTrashBadge = refreshTrashBadge;
 
-// Après un « Supprimer » : message + bouton Annuler (restaure depuis la corbeille) — remplace l'ancienne suppression définitive
 function showTrashedToast(name, trashKey, onRestored) {
     refreshTrashBadge();
     const msg = I18N.t('trash.moved', { name });
@@ -22974,7 +22753,6 @@ async function _loadDashboardTrash() {
 function _trashRefreshViews() {
     if (document.getElementById('modal-trash') && !document.getElementById('modal-trash').classList.contains('hidden')) loadTrashModal();
     if (document.getElementById('dashboard-trash-body')?.offsetParent) _loadDashboardTrash();
-    // les listes dont un élément vient de revenir
     try { if (typeof loadFiles === 'function') loadFiles(); } catch (_) {}
     try { if (typeof loadProjects === 'function' && document.getElementById('page-projects')?.classList.contains('active')) loadProjects(); } catch (_) {}
     try { if (typeof _renderQuoteHistory === 'function' && document.getElementById('quote-history-list')?.offsetParent) _renderQuoteHistory(); } catch (_) {}
@@ -22997,7 +22775,7 @@ async function restoreTrashItem(key, btn) {
     _trashRefreshViews();
 }
 window.restoreTrashItem = restoreTrashItem;
-window.restoreTrashBatch = (batchId, btn) => restoreTrashItem(`files:${batchId}`, btn);   // compatibilité
+window.restoreTrashBatch = (batchId, btn) => restoreTrashItem(`files:${batchId}`, btn);
 
 async function purgeTrashItem(key) {
     const it = _trashItemsCache.find(i => i.key === key);
@@ -23071,9 +22849,8 @@ window.loadTrashModal = loadTrashModal;
 async function _loadDashboardChangelog() {
     const body = document.getElementById('dashboard-changelog-body');
     if (!body) return;
-    if (window.STELLIO_DEMO) { const w = document.getElementById('dashboard-widget-changelog'); if (w) w.style.display = 'none'; return; }   // démo : pas de nouveautés
+    if (window.STELLIO_DEMO) { const w = document.getElementById('dashboard-widget-changelog'); if (w) w.style.display = 'none'; return; }
     try {
-        // la langue de l'interface (pas celle enregistrée côté serveur) pilote le texte
         const res = await fetch(`${API}/api/changelog/recent?limit=3&lang=${encodeURIComponent(I18N.lang)}`, { cache: 'no-store' });
         if (!res.ok) throw new Error(res.status);
         const d = await res.json();
@@ -23085,10 +22862,8 @@ async function _loadDashboardChangelog() {
         body.innerHTML = `<div class="dashboard-widget-empty"><i class="fa-solid fa-triangle-exclamation"></i><p>${escapeHtml(I18N.t('toast.connection_error'))}</p></div>`;
     }
 }
-// le texte du changelog suit la langue : on recharge le widget quand elle change
 document.addEventListener('i18n:ready', () => { if (document.getElementById('dashboard-changelog-body')) _loadDashboardChangelog(); });
 
-// ---- Santé de Stellio (0.9.9) : état en direct + rapport à coller dans un message d'aide
 let diagHealthInterval = null;
 let _diagHealthLast = null;
 
@@ -23136,7 +22911,7 @@ async function refreshDiagnosticHealth() {
             warn.classList.toggle('hidden', msgs.length === 0);
             warn.innerHTML = msgs.map(m => `<div><i class="fa-solid fa-triangle-exclamation"></i> ${escapeHtml(m)}</div>`).join('');
         }
-    } catch (_) { /* réseau coupé : on garde l'affichage précédent */ }
+    } catch (_) { }
 }
 window.refreshDiagnosticHealth = refreshDiagnosticHealth;
 
@@ -23202,7 +22977,6 @@ try {
         return;
     }
 } catch (err) {
-    // Route native indisponible (ex: accès hors app desktop) — on retombe sur le téléchargement navigateur ci-dessous.
 }
 
 try {
@@ -23266,14 +23040,13 @@ startThumbAutoRefresh();
                 : (I18N.t('queue.add_action') || 'Ajouter à imprimer bientôt');
         }
 
-        // fichier déjà envoyé au slicer (halo) : l'entrée devient « Non envoyé au slicer » et retire l'état envoyé
         const _sl = document.getElementById('ctx-slicer-label');
         if (_sl) {
             const _sf = (typeof allFiles !== 'undefined') ? allFiles.find(x => x.path === filePath) : null;
             const _sent = !!_sf && _sf.print_status === 'printed';
             _sl.dataset.unsend = _sent ? '1' : '';
             _sl.textContent = _sent ? I18N.t('actions.unsend_from_slicer') : I18N.t('actions.send_to_slicer');
-            const _sb = document.getElementById('ctx-sent-btn');        // « Déjà envoyé au slicer » : visible quand « Envoyer au slicer » l'est
+            const _sb = document.getElementById('ctx-sent-btn');
             if (_sb) _sb.style.display = (_sent || filePath.includes('::')) ? 'none' : '';
         }
 
@@ -23283,7 +23056,7 @@ startThumbAutoRefresh();
             if (el) el.style.display = isVirtualEntry ? 'none' : '';
         });
 
-        const lightenBtn = document.getElementById('ctx-lighten-btn');      // STL volumineux seulement : la copie allégée sert à réparer / indexer / comparer
+        const lightenBtn = document.getElementById('ctx-lighten-btn');
         if (lightenBtn) {
             const lf = (typeof allFiles !== 'undefined') ? allFiles.find(x => x.path === filePath) : null;
             lightenBtn.style.display = (!isVirtualEntry && /\.stl$/i.test(filePath) && lf && (lf.size || 0) >= LIGHTEN_MIN_BYTES && !(typeof IS_VIEWER !== 'undefined' && IS_VIEWER)) ? '' : 'none';
@@ -23331,6 +23104,7 @@ startThumbAutoRefresh();
                     document.querySelectorAll('.file-card').forEach(card => { if (card.dataset.path === path) card.classList.remove('ps-sent'); });
                     if (typeof renderSmartCollections === 'function') renderSmartCollections();
                     if (typeof activeSmartCollection !== 'undefined' && activeSmartCollection && typeof applyFilters === 'function') applyFilters();
+                    refreshFilePrintColumns(path);
                     showToast(I18N.t('toast.unsent_from_slicer'), 'success');
                 } catch (err) { showToast(String(err.message || err), 'error'); }
                 return;
@@ -23348,6 +23122,7 @@ startThumbAutoRefresh();
                 document.querySelectorAll('.file-card').forEach(card => { if (card.dataset.path === path) card.classList.add('ps-sent'); });
                 if (typeof renderSmartCollections === 'function') renderSmartCollections();
                 if (typeof activeSmartCollection !== 'undefined' && activeSmartCollection && typeof applyFilters === 'function') applyFilters();
+                refreshFilePrintColumns(path);
                 showToast(I18N.t('toast.marked_sent'), 'success');
             } catch (err) { showToast(String(err.message || err), 'error'); }
         });
@@ -23417,7 +23192,6 @@ startThumbAutoRefresh();
     });
 
 
-    // « Déjà imprimé » : enregistre à la main une impression passée (imprimante, réglages, bobine, résultat)
     window.openAlreadyPrintedModal = async function (filePath, fileName) {
         const nameEl = document.getElementById('ap-file-name');
         if (nameEl) nameEl.textContent = fileName || '';
@@ -23427,7 +23201,7 @@ startThumbAutoRefresh();
         const known = (typeof allFiles !== 'undefined' ? allFiles : []).find(x => x.path === filePath);
         let plateCount = known ? (known.plate_count || (known.multi_plate ? 2 : 1)) : 1;
         if (!known && /\.3mf$/i.test(filePath)) {
-            try { const r = await fetch(`${API}/api/file/plate-count?path=${encodeURIComponent(filePath)}`); if (r.ok) plateCount = (await r.json()).plate_count || 1; } catch (_) { /* 1 plateau */ }
+            try { const r = await fetch(`${API}/api/file/plate-count?path=${encodeURIComponent(filePath)}`); if (r.ok) plateCount = (await r.json()).plate_count || 1; } catch (_) { }
         }
         const _apReason = document.getElementById('ap-reason'); if (_apReason) _apReason.value = '';
         window._apState = { path: filePath, slots: {}, plates: Math.max(1, Math.min(plateCount, 64)), rows: {} };
@@ -23441,17 +23215,16 @@ startThumbAutoRefresh();
                 o.value = pr.id; o.textContent = pr.name || ('#' + pr.id); o.setAttribute('data-dynamic', '1');
                 pSel.appendChild(o);
             });
-        } catch (err) { /* liste vide */ }
+        } catch (err) { }
         try {
             const res = await fetch(`${API}/api/filament/spools`);
             const data = res.ok ? await res.json() : {};
             (data.slots || []).forEach(sl => { window._apState.slots[`${sl.source_type}:${sl.source_id}`] = sl; });
             _apRenderPlates();
-        } catch (err) { /* liste vide */ }
+        } catch (err) { }
         _loadProcessProfileSelect('ap-profile-select', null, { allSlicers: true });
     };
 
-    // Une zone par plateau ; dans chaque zone, une ou plusieurs bobines (fichier multicolore)
     function _apSpoolOptions(selected) {
         const st = window._apState;
         return `<option value="">${escapeHtml(_t3('printed.none', '— Non précisé —'))}</option>` + Object.entries(st.slots).map(([key, sl]) =>
@@ -23502,7 +23275,7 @@ startThumbAutoRefresh();
             if (!res.ok) throw new Error('http ' + res.status);
             closeModal('modal-already-printed');
             showToast(I18N.t('printed.saved') || 'Impression enregistrée', 'success');
-            // Mise à jour sur place (sans recharger la bibliothèque : pas de clignotement des miniatures)
+            refreshFilePrintColumns(st.path);
             const f = (typeof allFiles !== 'undefined' ? allFiles : []).find(x => x.path === st.path);
             if (f) {
                 const before = f.print_status || 'never';
@@ -23514,7 +23287,6 @@ startThumbAutoRefresh();
                     card.classList.add(cls);
                 });
                 if (typeof renderSmartCollections === 'function') renderSmartCollections();
-                // Un filtre « jamais imprimés / réussis / échecs » actif peut changer la liste : on ne rafraîchit que dans ce cas
                 if (typeof activeSmartCollection !== 'undefined' && activeSmartCollection && before !== f.print_status) applyFilters();
             } else if (typeof loadFiles === 'function') {
                 loadFiles();
@@ -23524,7 +23296,6 @@ startThumbAutoRefresh();
         }
     }
 
-    /* version allégée d'un STL volumineux : copie simplifiée écrite À CÔTÉ de l'original (jamais remplacé), en tâche de fond.*/
     const LIGHTEN_MIN_BYTES = 50 * 1024 * 1024;
     const _lt = (k, fb, p) => { let t = (typeof I18N !== 'undefined' && I18N.t(k)) || fb; if (t === k) t = fb; Object.keys(p || {}).forEach(n => { t = t.split('{{' + n + '}}').join(p[n]); }); return t; };
     window.lightenFile = async function (filePath, fileName) {
@@ -23537,7 +23308,7 @@ startThumbAutoRefresh();
             const d = await res.json().catch(() => ({}));
             if (!res.ok) { showToast(d.error || _lt('lighten.failed', 'Impossible de créer la version allégée.'), 'error'); return; }
             showToast(_lt('lighten.running', 'Simplification de « {{name}} » en cours… (tâche de fond)', { name }), 'info');
-            for (let i = 0; i < 3600; i++) {                                           // jusqu'à 2 h : un fichier de 10 Go prend plusieurs minutes
+            for (let i = 0; i < 3600; i++) {
                 await new Promise(r => setTimeout(r, 2000));
                 const j = await fetch(`${API}/api/jobs/${d.job_id}`, { cache: 'no-store' }).then(r => r.json()).catch(() => null);
                 if (!j) continue;
@@ -23573,7 +23344,7 @@ startThumbAutoRefresh();
                 if (typeof loadFiles === 'function') loadFiles();
             } else if (data.code === 'model_too_large' && data.lightenable) {
                 showToast(data.error, 'warning');
-                lightenFile(filePath, fileName);                                         // propose directement la version allégée
+                lightenFile(filePath, fileName);
             } else {
                 showToast(data.error || I18N.t('toast.repair_failed') || 'Échec de la réparation', 'error');
             }
@@ -23605,7 +23376,6 @@ startThumbAutoRefresh();
         openModal('modal-split-plates');
     };
 
-    // Progression de la découpe : la tâche tourne côté serveur, on l'interroge toutes les 0,5 s.
     function _setSplitProgress(done, total, current) {
         const bar = document.getElementById('split-plates-progress-bar');
         const pct = document.getElementById('split-plates-progress-pct');
@@ -23618,7 +23388,6 @@ startThumbAutoRefresh();
 
     let _splitJobId = null;
 
-    // « Annuler » : ferme la fenêtre ; pendant la découpe, arrête la tâche (tout ce qui a été créé est supprimé).
     window.cancelSplitPlates = function () {
         if (!_splitJobId) { closeModal('modal-split-plates'); return; }
         const cancel = document.getElementById('split-plates-cancel-btn');
@@ -23820,17 +23589,19 @@ startThumbAutoRefresh();
             if (!res.ok) { showToast(data.error || I18N.t('toast.generic_error'), 'error'); closeModal('modal-duplicates'); return; }
             if (!data.groups || data.groups.length === 0) {
                 if (emptyTextEl) {
-                    emptyTextEl.textContent = mode === 'similar'
-                        ? I18N.t('duplicates.none_found_similar', 'Aucun doublon géométrique détecté 🎉')
-                        : I18N.t('duplicates.none_found', 'Aucun doublon détecté 🎉');
+                    emptyTextEl.textContent = mode === 'similar' && data.pending > 0
+                        ? I18N.t('duplicates.pending_notice', { count: data.pending })
+                        : mode === 'similar'
+                            ? I18N.t('duplicates.none_found_similar', 'Aucun doublon géométrique détecté 🎉')
+                            : I18N.t('duplicates.none_found', 'Aucun doublon détecté 🎉');
                 }
                 emptyEl?.classList.remove('hidden');
                 return;
             }
 
             let html = `<p style="font-size:calc(13px * var(--fs, 1)); color:var(--text-secondary); margin-bottom:16px;">${I18N.t('duplicates.groups_found', { count: data.total_groups })}</p>`;
-            if (mode === 'similar' && data.truncated) {
-                html += `<p style="font-size:calc(12px * var(--fs, 1)); color:var(--warning); margin-bottom:16px;"><i class="fa-solid fa-triangle-exclamation"></i> ${I18N.t('duplicates.truncated_notice', `Analyse limitée aux ${data.candidate_count} plus gros fichiers pour préserver les performances.`, { count: data.candidate_count })}</p>`;
+            if (mode === 'similar' && data.pending > 0) {
+                html += `<p style="font-size:calc(12px * var(--fs, 1)); color:var(--warning); margin-bottom:16px;"><i class="fa-solid fa-triangle-exclamation"></i> ${I18N.t('duplicates.pending_notice', { count: data.pending })}</p>`;
             }
 
             data.groups.forEach(group => {
@@ -24136,7 +23907,6 @@ startThumbAutoRefresh();
     };
     const _round2 = (v) => Math.round((v + Number.EPSILON) * 100) / 100;
 
-    // Chaque ligne est arrondie au centime : le devis additionne exactement ce qu'il affiche.
     function _computeQuote(p) {
         const material = _round2(_costNum(p.weightG, 1e6) * _costNum(p.pricePerGram, 1e6));
         const elec = p.hasElec ? _round2(_costNum(p.timeHours, 1e6) * (_costNum(p.printerPower, 1e6) / 1000) * _costNum(p.elecPrice, 1e6)) : 0;
@@ -24166,7 +23936,6 @@ startThumbAutoRefresh();
         const weightG = _preciseEstimate?.weight_g ?? (_costMetadata.weights?.[material] ?? 0);
         const timeSeconds = _preciseEstimate?.time_seconds ?? (_costMetadata.estimated_time?.seconds ?? 0);
         const _fmtDur = (sec) => { const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60); return h > 0 ? `${h}h ${m}min` : `${m}min`; };
-        // La durée affichée vient toujours de la même source que celle qui sert au calcul (G-code ou slicer), jamais de la géométrie en secours
         const timeFormatted = _preciseEstimate?.time_formatted
             ?? (_preciseEstimate?.time_seconds > 0 ? _fmtDur(_preciseEstimate.time_seconds) : (_costMetadata.estimated_time?.formatted ?? '—'));
         const _hasGcodeEstimate = _preciseEstimate?.source === 'gcode';
@@ -24196,7 +23965,6 @@ startThumbAutoRefresh();
             error: `<div style="display:flex; align-items:center; gap:6px; font-size:calc(11px * var(--fs, 1)); color:var(--text-muted); margin-bottom:10px;"><i class="fa-solid fa-circle-info"></i> ${I18N.t('cost.precise_failed')}</div>`,
             idle: ''
         }[_preciseEstimateStatus] || '';
-        // Explication de l'échec (profil introuvable, sortie du slicer…) pour comprendre pourquoi l'estimation reste approximative
         let preciseExtraHtml = '';
         if (_preciseEstimateStatus === 'error' || _preciseEstimateStatus === 'unavailable') {
             const reasonKeys = {
@@ -24285,7 +24053,6 @@ startThumbAutoRefresh();
         `;
     }
 
-    // Réglages de slicer choisis dans la modale (profil + imprimante + matière) ; vide = réglages par défaut de l'app
     function _costEstimateParams() {
         const profileId = document.getElementById('cost-process-select')?.value || '';
         if (!profileId) return {};
@@ -24315,7 +24082,7 @@ startThumbAutoRefresh();
 
     function _handlePreciseEstimateStatus(data, filePath, paramsKey) {
         if (!data || filePath !== _costCurrentFilePath) return;
-        if (paramsKey !== undefined && paramsKey !== JSON.stringify(_costEstimateParams())) return;   // réglages changés entre-temps
+        if (paramsKey !== undefined && paramsKey !== JSON.stringify(_costEstimateParams())) return;
         _preciseEstimateReason = data.reason || '';
         _preciseEstimateDetail = data.detail || '';
         if (data.status === 'done' && data.data) {
@@ -24393,7 +24160,6 @@ startThumbAutoRefresh();
     let _costCurrentFilePath = null;
     window._costGcodePath = () => _costCurrentFilePath;
     window._costGcodeName = () => (_costCurrentFilePath || '').split(/[\\/]/).pop();
-    // Un G-code vient d'être importé ou supprimé pour ce fichier : on recalcule l'estimation
     document.addEventListener('stellio:file-gcodes-changed', (e) => {
         if (_costCurrentFilePath && e.detail && e.detail.path === _costCurrentFilePath) _restartPreciseEstimate();
     });
@@ -24670,7 +24436,6 @@ startThumbAutoRefresh();
         _reloadPrintPhotos();
     };
 
-    // Badge Raté / Réussi : un clic le bascule (la photo automatique de fin est « Réussi » par défaut, à corriger si besoin).
     function photoResultBadge(p) {
         const failed = p.result === 'failed';
         const label = failed ? (I18N.t('modal.print_photos_failed') || 'Raté') : (I18N.t('modal.print_photos_success') || 'Réussi');
@@ -24999,7 +24764,6 @@ startThumbAutoRefresh();
         }
     };
 
-    // ── Origine du modèle : lien d'origine, auteur, licence, notes ──
     const _originAttr = (v) => escapeHtml(String(v || '')).replace(/"/g, '&quot;');
 
     window._loadFileOrigin = async function (filePath) {
@@ -25130,7 +24894,6 @@ function _applyCostPrinterSelection(printerId) {
 }
 window._applyCostPrinterSelection = _applyCostPrinterSelection;
 
-    // ── Devis : document HTML autonome (imprimable / enregistrable en PDF depuis le navigateur) ──
     function _buildQuoteHtml(q, ctx) {
         const e = escapeHtml;
         const t = (k, p) => I18N.t(k, p);
@@ -25193,14 +24956,13 @@ ${ctx.notes ? `<div class="notes">${nl(ctx.notes)}</div>` : ''}
         });
     }
 
-    // Miniatures des objets pour le devis : réduites (JPEG ≤ 320 px) puis envoyées avec la requête
     function _quoteThumbsWanted(id) {
         const el = id ? document.getElementById(id) : null;
         return !!(el && el.checked);
     }
     function _quoteThumbsChecked(id) {
         let on = false;
-        try { on = localStorage.getItem('stellio_quote_thumbs') === '1'; } catch (e) { /* stockage indisponible */ }
+        try { on = localStorage.getItem('stellio_quote_thumbs') === '1'; } catch (e) { }
         return `<label style="display:flex; align-items:center; gap:8px; font-size:calc(13px * var(--fs, 1)); color:var(--text-primary); cursor:pointer;">
             <input type="checkbox" id="${id}" ${on ? 'checked' : ''} onchange="try{localStorage.setItem('stellio_quote_thumbs', this.checked ? '1' : '0')}catch(e){}">
             <span>${escapeHtml(_t3('cost.quote_show_thumbs', 'Afficher les miniatures des objets sur le devis'))}</span></label>`;
@@ -25221,12 +24983,11 @@ ${ctx.notes ? `<div class="notes">${nl(ctx.notes)}</div>` : ''}
                 cx.fillRect(0, 0, cv.width, cv.height);
                 cx.drawImage(bmp, 0, 0, cv.width, cv.height);
                 out.push(cv.toDataURL('image/jpeg', 0.86));
-            } catch (e) { /* miniature indisponible : ignorée */ }
+            } catch (e) { }
         }
         return out;
     }
 
-    // Génère le devis PDF (enregistrement natif ou téléchargement) ; commun au coût d'une pièce et au coût d'un projet.
     async function _exportQuote(opts) {
         const _q0 = opts.quote;
         if (!_q0) return;
@@ -25296,7 +25057,6 @@ ${ctx.notes ? `<div class="notes">${nl(ctx.notes)}</div>` : ''}
         const btn = document.getElementById(opts.ids.btn);
         if (btn) btn.disabled = true;
         try {
-            // 1) App desktop : fenêtre « Enregistrer sous » native, au format PDF
             try {
                 const res = await fetch(`${API}/api/quote/export-native`, init);
                 const result = await res.json().catch(() => ({}));
@@ -25307,10 +25067,8 @@ ${ctx.notes ? `<div class="notes">${nl(ctx.notes)}</div>` : ''}
                 }
                 if (result.cancelled) return;
             } catch (err) {
-                // Route native indisponible — repli sur le téléchargement navigateur ci-dessous.
             }
 
-            // 2) Navigateur / mobile : téléchargement du PDF
             const res = await fetch(`${API}/api/quote/export`, init);
             if (!res.ok) {
                 const data = await res.json().catch(() => ({}));
@@ -25339,9 +25097,6 @@ ${ctx.notes ? `<div class="notes">${nl(ctx.notes)}</div>` : ''}
         }
     }
 
-    // ── Coût du projet : même moteur que « Coût de l'impression », cumulé sur tous les fichiers du projet ──
-    // (estimation précise du slicer fichier par fichier, poids et temps × quantité, devis PDF). Les frais fixes
-    // sont comptés une fois par exemplaire du projet.
     let _pc = null;
     const _PC_IDS = { material: 'pcost-material', spool: 'pcost-spool', spoolPrice: 'pcost-spool-price', spoolWeight: 'pcost-spool-weight',
         elec: 'pcost-elec', power: 'pcost-power', printer: 'pcost-printer', wear: 'pcost-wear', fixed: 'pcost-fixed', margin: 'pcost-margin' };
@@ -25398,7 +25153,7 @@ ${ctx.notes ? `<div class="notes">${nl(ctx.notes)}</div>` : ''}
                             base.seconds = data.metadata.estimated_time?.seconds || 0;
                         }
                     }
-                } catch (e) { /* fichier ignoré */ }
+                } catch (e) { }
                 out[i] = base;
                 done++;
                 if (_pc && _pc.token === token) onProgress(done, files.length);
@@ -25416,7 +25171,7 @@ ${ctx.notes ? `<div class="notes">${nl(ctx.notes)}</div>` : ''}
             if (data.status !== 'done' || !_pc || _pc.token !== token || f.est?.key !== key) return;
             f.eco = Number(data.total_co2_g) || 0;
             _pcRecompute();
-        } catch (e) { /* indicatif seulement */ }
+        } catch (e) { }
     }
 
     function _pcHandleEstimate(f, data, params, key, token) {
@@ -25443,7 +25198,7 @@ ${ctx.notes ? `<div class="notes">${nl(ctx.notes)}</div>` : ''}
                 const qs = new URLSearchParams({ path: f.path, ...params });
                 const res = await fetch(`${API}/api/slicer/pre-slice-estimate?${qs}`);
                 _pcHandleEstimate(f, await res.json(), params, key, token);
-            } catch (e) { /* nouvelle tentative au prochain démarrage */ }
+            } catch (e) { }
         }, 3000);
     }
 
@@ -25599,7 +25354,6 @@ ${ctx.notes ? `<div class="notes">${nl(ctx.notes)}</div>` : ''}
             const files = project.files || [];
             if (!files.length) { body.innerHTML = failBox(I18N.t('projects.cost_no_files')); return; }
 
-            // Bobines : inventaire en direct (manuel + Spoolman + TigerTag), les prix des réglages priment si la source n'en donne pas
             let spools = Array.isArray(settings.print_cost_spools) ? settings.print_cost_spools : [];
             try {
                 const spRes = await fetch(`${API}/api/filament/spools`);
@@ -25621,7 +25375,7 @@ ${ctx.notes ? `<div class="notes">${nl(ctx.notes)}</div>` : ''}
                         });
                     }
                 }
-            } catch (e) { /* bobines enregistrées utilisées */ }
+            } catch (e) { }
 
             const analyzed = await _pcAnalyzeAll(files, token, (d, n) => {
                 const el = document.getElementById('project-cost-progress');
@@ -25756,7 +25510,6 @@ ${ctx.notes ? `<div class="notes">${nl(ctx.notes)}</div>` : ''}
                 extraDetails: ` · ${_pc.files.length} ${I18N.t('projects.parts')}`
             }));
 
-            // Réglages du slicer : liste filtrée sur l'imprimante ; tout changement relance l'estimation précise
             const procSel = document.getElementById('pcost-process');
             const printerSel = document.getElementById('pcost-printer');
             _loadProcessProfileSelect('pcost-process', printerSel?.value || null, { allSlicers: true });
@@ -25836,7 +25589,6 @@ ${ctx.notes ? `<div class="notes">${nl(ctx.notes)}</div>` : ''}
 
             const material = settings.print_cost_material || 'pla';
             let settingsSpools = Array.isArray(settings.print_cost_spools) ? settings.print_cost_spools : [];
-            // Inventaire en direct (manuel + Spoolman + TigerTag) ; les prix saisis dans les réglages priment si la source n'en fournit pas
             try {
                 const spoolsRes = await fetch(`${API}/api/filament/spools`);
                 if (spoolsRes.ok) {
@@ -25992,7 +25744,6 @@ ${ctx.notes ? `<div class="notes">${nl(ctx.notes)}</div>` : ''}
 
             document.getElementById('cost-quote-btn')?.addEventListener('click', _downloadQuote);
 
-            // Réglages du slicer : liste filtrée sur l'imprimante ; tout changement relance l'estimation précise
             const _costProcessSel = document.getElementById('cost-process-select');
             const _costPrinterSel = document.getElementById('cost-printer-select');
             _loadProcessProfileSelect('cost-process-select', _costPrinterSel?.value || null, { allSlicers: true });
@@ -26024,8 +25775,6 @@ let allProjects = [];
 let _currentProjectDetailId = null;
 let _projectPickerSelected = new Set();
 
-// Plateaux séparés d'un 3MF multi-plateaux : rangés dans un sous-dossier masqué, absents de la bibliothèque
-// (donc de `allFiles`) mais visibles dans les projets.
 function _isHiddenPlatePath(p) {
     return typeof p === 'string' && p.replace(/\\/g, '/').includes('/.stellio_plateaux/');
 }
@@ -26041,8 +25790,6 @@ function projectFileThumb(filePath, info) {
     return null;
 }
 
-// Clic sur une miniature de la carte d'un projet : ouvre la visionneuse 3D du fichier
-// (les plateaux séparés d'un 3MF, absents de `allFiles`, sont des fichiers à un seul plateau).
 window.openProjectFile3D = async function (filePath) {
     const f = allFiles.find(x => x.path === filePath);
     const name = (f && f.name) || String(filePath).replace(/\\/g, '/').split('/').pop();
@@ -26051,17 +25798,14 @@ window.openProjectFile3D = async function (filePath) {
         try {
             const res = await fetch(`${API}/api/file/plate-count?path=${encodeURIComponent(filePath)}`);
             if (res.ok) plates = (await res.json()).plate_count || 1;
-        } catch (e) { /* un seul plateau par défaut */ }
+        } catch (e) { }
     }
-    // La visionneuse passe en dernier dans le DOM pour s'afficher devant la fenêtre du projet,
-    // qui reste ouverte quand on la ferme.
     const vm = document.getElementById('modal-3d-viewer');
     if (vm) document.body.appendChild(vm);
     open3DViewer(name, filePath, plates);
 };
 
 window.openProjectFileInSlicer = function (path, name) {
-    // la fenêtre du slicer est dans le HTML d'origine : on la replace en fin de <body> pour qu'elle passe au-dessus du projet
     const m = document.getElementById('modal-slicer');
     if (m) document.body.appendChild(m);
     sendToSlicer(path, name);
@@ -26072,8 +25816,8 @@ async function refreshProjectsViews(projectId) {
     if (projectId && _currentProjectDetailId === projectId && !document.getElementById('modal-project-detail')?.classList.contains('hidden')) {
         await refreshProjectDetail(projectId);
     }
-    try { _loadDashboardProjects(); } catch (e) { /* tableau de bord non affiché */ }
-    try { _loadDashboardDoneProjects(); } catch (e) { /* tableau de bord non affiché */ }
+    try { _loadDashboardProjects(); } catch (e) { }
+    try { _loadDashboardDoneProjects(); } catch (e) { }
 }
 
 function _pickerShowError(errId, message) {
@@ -26090,7 +25834,7 @@ let _projectsFilter = (() => {
     try {
         const v = localStorage.getItem('stellio-projects-filter');
         if (v === 'all' || v === 'in_progress' || v === 'done') return v;
-    } catch (e) { /* stockage local indisponible */ }
+    } catch (e) { }
     return 'all';
 })();
 
@@ -26133,7 +25877,7 @@ function renderProjectsGrid() {
 window.setProjectsFilter = function (filter) {
     if (filter !== 'all' && filter !== 'in_progress' && filter !== 'done') filter = 'all';
     _projectsFilter = filter;
-    try { localStorage.setItem('stellio-projects-filter', filter); } catch (e) { /* ignoré */ }
+    try { localStorage.setItem('stellio-projects-filter', filter); } catch (e) { }
     renderProjectsGrid();
 };
 
@@ -26311,7 +26055,6 @@ window.openProjectDetailModal = async function (projectId) {
     await refreshProjectDetail(projectId);
 };
 
-// ── Archive G-code du projet : réglages précis (pièces techniques, filaments techniques) conservés avec le projet ──
 function _gcodeItemHtml(g, deleteCall) {
     const chip = (icon, text) => `<span class="gcode-chip"><i class="fa-solid ${icon}"></i> ${escapeHtml(text)}</span>`;
     const m = g.meta || {};
@@ -26342,7 +26085,6 @@ function _gcodeItemHtml(g, deleteCall) {
     </div>`;
 }
 
-// Envoi d'un G-code de « Mes G-codes » vers le slicer par défaut
 window.openProjectGcodeInSlicer = async function (id, ev) {
     if (ev) { ev.preventDefault(); ev.stopPropagation(); }
     try {
@@ -26356,14 +26098,13 @@ window.openProjectGcodeInSlicer = async function (id, ev) {
     }
 };
 
-// Téléchargement d'un G-code : récupéré puis enregistré par le navigateur (un simple lien ne fait rien dans la fenêtre de l'application de bureau)
 window.downloadProjectGcode = async function (id, ev) {
     if (ev) { ev.preventDefault(); ev.stopPropagation(); }
     try {
         const res = await fetch(`${API}/api/projects/gcodes/${id}/download`);
         if (!res.ok) {
             let msg = '';
-            try { msg = (await res.json()).error; } catch (_) { /* pas de JSON */ }
+            try { msg = (await res.json()).error; } catch (_) { }
             showToast(msg || I18N.t('toast.error') || 'Erreur', 'error');
             return;
         }
@@ -26416,7 +26157,6 @@ window.uploadProjectGcodes = async function (projectId, input) {
     await refreshProjectDetail(projectId);
 };
 
-// ── G-code personnel d'un fichier 3D (menu Actions du fichier) ──
 let _fileGcodePath = null;
 window.openFileGcodesModal = async function (filePath, fileName) {
     _fileGcodePath = filePath;
@@ -26551,8 +26291,6 @@ async function refreshProjectDetail(projectId) {
             ${_projectGcodeSectionHtml(projectId, p.gcodes || [])}
         `;
         I18N.apply();
-        // Fichiers tout juste créés (plateaux d'un 3MF découpé) : le scan et les miniatures se font en arrière-plan,
-        // on relit donc la bibliothèque discrètement jusqu'à ce qu'ils apparaissent.
         _scheduleProjectDetailRefresh(projectId, p.files.some(f => f.hidden ? (f.exists && !f.has_thumb) : !allFiles.find(x => x.path === f.file_path)));
     } catch (err) {
         body.innerHTML = `<p style="color:var(--danger)">${I18N.t('toast.connection_error')}</p>`;
@@ -26586,7 +26324,7 @@ function _scheduleProjectDetailRefresh(projectId, needed) {
                     updateFooterCounts();
                 }
             }
-        } catch (e) { /* réessai au prochain tour */ }
+        } catch (e) { }
         refreshProjectDetail(projectId);
     }, 3000);
 }
@@ -26617,7 +26355,7 @@ window.setProjectFileNeeded = async function (projectId, filePath, value) {
         const p = await fetch(`${API}/api/projects/${projectId}`).then(r => r.json()).catch(() => null);
         const f = p && p.files.find(x => x.file_path === filePath);
         const body = { path: filePath, quantity_needed: needed };
-        if (f && f.quantity_printed > needed) body.quantity_printed = needed;   // jamais plus d'imprimées que demandées
+        if (f && f.quantity_printed > needed) body.quantity_printed = needed;
         await fetch(`${API}/api/projects/${projectId}/files`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
         await refreshProjectDetail(projectId);
         refreshProjectsViews();
@@ -26645,7 +26383,7 @@ window.openProjectFilePicker = function (projectId) {
     openAddToProjectModal(null, null, projectId);
 };
 
-window._projectPickerQty = new Map();   // chemin -> quantité choisie dans le sélecteur (conservée pendant la recherche)
+window._projectPickerQty = new Map();
 
 window.openAddToProjectModal = async function (filePath, fileName, forceProjectId = null) {
     let modal = document.getElementById('modal-add-to-project');
@@ -26726,7 +26464,6 @@ window.openAddToProjectModal = async function (filePath, fileName, forceProjectI
     openModal('modal-add-to-project');
 };
 
-// « Nouveau projet » depuis le popup d'un fichier : le projet créé contiendra ce fichier
 window.openProjectFormForFile = function (filePath) {
     closeModal('modal-add-to-project');
     openProjectFormModal();
@@ -26877,7 +26614,7 @@ function _detectMobileBrowserContext(targetUrl) {
     let isSecureTarget = true;
     try {
         isSecureTarget = /^https:/i.test(targetUrl) || /^https:/i.test(window.location.protocol);
-    } catch (e) { /* garde la valeur par défaut */ }
+    } catch (e) { }
     return { ua, isAndroid, isIOS, isFirefox, isSamsung, isEdge, isChrome, isSecureTarget };
 }
 
@@ -27226,7 +26963,7 @@ window.copyRemoteUrl = function () {
             if (!page) return;
             setTimeout(() => {
                 document.querySelectorAll(`.nav-btn[data-page]`).forEach(el => {
-                    el.classList.toggle('active', btn.dataset.suiteTab ? el === btn : el.dataset.page === page);   // les outils de l'Atelier partagent la page « suite » : seule l'entrée cliquée s'allume
+                    el.classList.toggle('active', btn.dataset.suiteTab ? el === btn : el.dataset.page === page);
                 });
             }, 0);
         });
@@ -27301,7 +27038,6 @@ window.copyRemoteUrl = function () {
     };
 })();
 
-// ── Inventaires repliables (Spoolman / manuel / TigerTag), état mémorisé ──
 (function initInventoryCollapse() {
     const KEY = 'stellio_inv_collapsed';
     const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (_) { return {}; } };
@@ -27339,8 +27075,6 @@ window.copyRemoteUrl = function () {
 })();
 
 
-// ── Volume d'impression : suggestion automatique d'après le modèle d'imprimante ─────────────────
-// Valeurs constructeur (mm). Le motif le plus long qui correspond l'emporte ; la valeur reste modifiable.
 const PRINTER_BED_SIZES = [
     ['bambu a1 mini', 180, 180, 180], ['a1 mini', 180, 180, 180], ['a1_mini', 180, 180, 180],
     ['a1', 256, 256, 256], ['p1p', 256, 256, 256], ['p1s', 256, 256, 256], ['p2s', 256, 256, 256],
@@ -27371,7 +27105,7 @@ function applyBedSizeSuggestion(text) {
     const hint = document.getElementById('printer-bed-suggest');
     if (!fx || !fy || !fz) return;
     const empty = !fx.value && !fy.value && !fz.value;
-    if (!empty && fx.dataset.auto !== '1') return;      // ne jamais écraser une saisie manuelle
+    if (!empty && fx.dataset.auto !== '1') return;
     const s = suggestBedSize(text);
     if (!s) return;
     fx.value = s.x; fy.value = s.y; fz.value = s.z;
@@ -27393,7 +27127,6 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 
-// ── Rapport d'impression partageable (image PNG) ────────────────────────────────────────────────
 function _reportRoundRect(ctx, x, y, w, h, r) {
     ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
     ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
@@ -27426,7 +27159,6 @@ async function _renderPrintReportCanvas(entry, opts) {
     ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = accent; ctx.fillRect(0, 0, W, 8);
 
-    // Miniature
     const px = 48, py = 56, pw = 460, ph = 460;
     ctx.save(); _reportRoundRect(ctx, px, py, pw, ph, 24); ctx.clip();
     ctx.fillStyle = '#1e2330'; ctx.fillRect(px, py, pw, ph);
@@ -27441,14 +27173,12 @@ async function _renderPrintReportCanvas(entry, opts) {
     }
     ctx.restore();
 
-    // Titre
     const tx = 548, maxW = W - tx - 48;
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     const title = String(entry.file_name || '').replace(/\.[^.]+$/, '');
     ctx.fillStyle = '#ffffff'; ctx.font = `bold 46px ${font}`;
     ctx.fillText(_reportFit(ctx, title, maxW), tx, 108);
 
-    // Résultat
     const resMap = {
         success: [_t3('history.share_success', 'Impression réussie'), '#38c172'],
         failed: [_t3('history.share_failed', 'Impression ratée'), '#e85d75'],
@@ -27463,7 +27193,6 @@ async function _renderPrintReportCanvas(entry, opts) {
         ctx.fillStyle = res[1]; ctx.fillText(res[0], tx + 18, y + 2);
     }
 
-    // Statistiques
     const secs = entry.actual_seconds || entry.estimated_seconds;
     const stats = [];
     stats.push([_t3('history.share_date', 'Date'), new Date(entry.sent_at).toLocaleDateString(I18N.lang, { day: 'numeric', month: 'long', year: 'numeric' })]);
@@ -27481,7 +27210,6 @@ async function _renderPrintReportCanvas(entry, opts) {
         if (printCostMarginPct > 0 && entry.result !== 'failed') v = formatCost(entry.total_cost * (1 + printCostMarginPct / 100));
         stats.push([_t3('history.share_cost', 'Coût'), v]);
     }
-    // Grille : la date occupe les 2 colonnes, le reste se répartit sur 2 colonnes
     const gap = 24, colW = (maxW - gap) / 2, rowH = 92, tileH = 78, top = 196;
     let row = 0, col = 0;
     stats.slice(0, 7).forEach((st, i) => {
@@ -27496,7 +27224,6 @@ async function _renderPrintReportCanvas(entry, opts) {
         else { col = 0; row++; }
     });
 
-    // Pied de page
     ctx.fillStyle = '#8b95a8'; ctx.font = `500 22px ${font}`; ctx.textAlign = 'left';
     ctx.fillText(_t3('history.share_footer', 'Imprimé avec Stellio'), 48, H - 40);
     const logo = await _reportLoadImage('assets/logo-nom-stellio.png');
@@ -27569,7 +27296,6 @@ window.openPrintReport = async function (entryId) {
 };
 
 
-// ── Mode atelier : suivi plein écran des imprimantes (tablette / téléphone / écran dans l'atelier) ──
 let _workshopTimer = null, _workshopClock = null, _workshopWake = null, _workshopBusy = false;
 function _workshopStatusInfo(st) {
     const L = k => I18N.t('printers.status.' + k);
@@ -27664,14 +27390,13 @@ window.openWorkshopMode = function () {
     const onKey = e => {
         if (e.key !== 'Escape') return;
         const mon = document.getElementById('modal-printer-monitor');
-        if (mon && !mon.classList.contains('hidden')) { closePrinterMonitor(); return; }     // Échap ferme d'abord la carte imprimante, pas le mode atelier
+        if (mon && !mon.classList.contains('hidden')) { closePrinterMonitor(); return; }
         close();
     };
     const onVis = () => { if (!document.hidden) { _workshopKeepAwake(); _workshopRefresh(); } };
     document.addEventListener('keydown', onKey);
     document.addEventListener('visibilitychange', onVis);
     ov.querySelector('#workshop-close').addEventListener('click', close);
-    // Une imprimante en cours d'impression : un appui ouvre sa carte (caméra, températures, progression). Délégation : la grille est redessinée toutes les 5 s.
     const openTile = (e) => {
         const t = e.target.closest('.ws-tile.ws-clickable'); if (!t) return;
         if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
@@ -27689,11 +27414,9 @@ window.openWorkshopMode = function () {
     _workshopRefresh(); _workshopTimer = setInterval(() => { if (!document.hidden) _workshopRefresh(); }, 5000);
     _workshopKeepAwake();
 };
-// Lien direct : http://…/#workshop ouvre le mode atelier (pratique pour un écran dédié dans l'atelier)
 window.addEventListener('load', () => { if (location.hash === '#workshop') setTimeout(() => window.openWorkshopMode(), 1200); });
 
 
-// ── Prise connectée (consommation électrique) : champs de la fiche imprimante, test, watts en direct ──
 window.onPrinterMeterKindChange = function () {
     const kind = document.getElementById('printer-meter-kind')?.value || '';
     const wrap = document.getElementById('meter-fields');
@@ -27779,14 +27502,13 @@ async function _refreshMeters() {
             if (m && m.ok && m.power_w != null) { val.textContent = Math.round(m.power_w); el.classList.toggle('is-printing', !!m.printing); el.classList.remove('is-error'); }
             else if (m && !m.ok) { val.textContent = '?'; el.classList.add('is-error'); }
         });
-    } catch (e) { /* hors ligne : on réessaie au prochain passage */ }
+    } catch (e) { }
 }
 function _startMeterPolling() {
     _refreshMeters();
     if (!_meterTimer) _meterTimer = setInterval(_refreshMeters, 10000);
 }
 
-// ── Fenêtre « Consommation » : kWh, coût et puissance moyenne mesurés par imprimante ──────────────
 window.openEnergyModal = async function () {
     document.getElementById('energy-overlay')?.remove();
     const ov = document.createElement('div');
@@ -27849,7 +27571,6 @@ window.deleteEnergySession = function (id) {
     });
 };
 
-// ── Timelapses : liste, lecture, téléchargement, suppression ────────────────────────────────────
 function _fmtBytes(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + ' Mo' : Math.max(1, Math.round(n / 1024)) + ' Ko'; }
 window.openTimelapseModal = async function (selectedId) {
     document.getElementById('timelapse-overlay')?.remove();
@@ -27922,7 +27643,6 @@ window.deleteTimelapse = function (id) {
         } catch (e) { showToast(I18N.t('toast.connection_error'), 'error'); }
     });
 };
-// Page « Timelapses » (menu Impression) : tous les timelapses sous forme de cartes lisibles directement.
 async function loadTimelapsesPage() {
     const body = document.getElementById('tlp-body');
     if (!body) return;
@@ -27952,7 +27672,6 @@ async function loadTimelapsesPage() {
 window.loadTimelapsesPage = loadTimelapsesPage;
 
 
-// ── Liens d'état partageables (page publique en lecture seule) ──────────────────────────────────
 window.openStatusLinksModal = async function () {
     document.getElementById('statuslinks-overlay')?.remove();
     const ov = document.createElement('div');
@@ -28011,10 +27730,6 @@ window.openStatusLinksModal = async function () {
 };
 
 
-// ═══════════════════════════════════════════════════════════════════════════
-//  Mes likes / Mes créations : modèles des comptes externes (MakerWorld, Thingiverse)
-//  Une section par plateforme, affichée seulement si le compte est connecté ET qu'il contient des modèles.
-// ═══════════════════════════════════════════════════════════════════════════
 const ACCT_BRAND = {
     makerworld:  { color: '#00ae42', icon: 'fa-cube' },
     thingiverse: { color: '#3a8ee6', icon: 'fa-t' },
@@ -28025,14 +27740,13 @@ const ACCT_BRAND = {
 };
 let _acctOverview = null;
 let _acctPollTimer = null;
-const _acctKey = 'stellio_acct_open';   // sections dépliées (fermées par défaut)
+const _acctKey = 'stellio_acct_open';
 function _acctCollapsedState() { try { return JSON.parse(localStorage.getItem(_acctKey) || '{}') || {}; } catch (_) { return {}; } }
 function _acctSaveCollapsed(o) { try { localStorage.setItem(_acctKey, JSON.stringify(o)); } catch (_) {} }
-/* 1.2.0 : en revenant sur « Mes likes » / « Mes créations », toutes les sections sont de nouveau repliées (l'état ouvert ne vaut que le temps de la visite). */
 function _acctResetOpen(kind) { const st = _acctCollapsedState(); let ch = false; Object.keys(st).forEach(k => { if (k.startsWith(kind + ':')) { delete st[k]; ch = true; } }); if (ch) _acctSaveCollapsed(st); }
 
 async function refreshAcctModelsNav(force) {
-    if (typeof IS_VIEWER !== 'undefined' && IS_VIEWER && !window.STELLIO_DEMO) return null;   // invité : rien, sauf sur la démo (données fictives)
+    if (typeof IS_VIEWER !== 'undefined' && IS_VIEWER && !window.STELLIO_DEMO) return null;
     try {
         const res = await fetch(`${API}/api/account-models/overview${force ? '?force=1' : ''}`);
         if (!res.ok) return null;
@@ -28045,12 +27759,10 @@ async function refreshAcctModelsNav(force) {
         btn.style.display = total > 0 ? '' : 'none';
         const badge = btn.querySelector('.acct-count');
         if (badge) badge.textContent = total;
-        // La page affichée n'a plus rien à montrer : retour à la bibliothèque
         if (total <= 0 && document.getElementById(`page-acct-${kind}`)?.classList.contains('active')) {
             document.querySelector('.nav-btn[data-page="library"]')?.click();
         }
     });
-    // Synchronisation en cours : on relit régulièrement jusqu'à la fin
     clearTimeout(_acctPollTimer);
     if (o.platforms.some(p => p.syncing)) _acctPollTimer = setTimeout(async () => {
         await refreshAcctModelsNav();
@@ -28112,12 +27824,12 @@ async function loadAcctModels(kind) {
         let items = p.items;
         if (search) items = items.filter(i => (i.title + ' ' + i.creator).toLowerCase().includes(search));
         if (onlyNew) items = items.filter(i => !i.in_library);
-        if (!p.items.length) return;                       // plateforme sans modèle : aucune section
-        if (!items.length) return;                         // filtre actif sans résultat : section masquée
+        if (!p.items.length) return;
+        if (!items.length) return;
         const brand = ACCT_BRAND[p.platform] || { color: '#4ea1d3', icon: 'fa-cube' };
         const meta = ov.platforms.find(x => x.platform === p.platform) || {};
         const key = `${kind}:${p.platform}`;
-        const isCol = !collapsed[key];   // 'collapsed' = état des sections ouvertes : tout est fermé par défaut
+        const isCol = !collapsed[key];
         const missing = p.items.filter(i => !i.in_library).length;
         const synced = meta.synced_at ? new Date(meta.synced_at * 1000).toLocaleString() : '';
         html.push(`<div class="inv-section acct-section${isCol ? ' inv-collapsed' : ''}" data-acct-key="${key}" style="margin-top:20px;">
@@ -28140,8 +27852,6 @@ async function loadAcctModels(kind) {
 }
 window.loadAcctModels = loadAcctModels;
 
-// Popup « où enregistrer ? » : le même choix que dans Télécharger (dossier source, nouveau dossier, ajout d'une source),
-// sans le champ URL. Renvoie { sourceId, targetSubfolder } ou null si l'utilisateur annule.
 function _acctDestPopup(title) {
     return new Promise(async (resolve) => {
         await loadDownloadSources();
@@ -28182,7 +27892,7 @@ function _acctDestPopup(title) {
         const sel = modal.querySelector('#acct-dest-select');
         const go = modal.querySelector('[data-dest-go]');
         const refresh = () => {
-            sel.innerHTML = hidden.innerHTML;                       // mêmes options que le formulaire Télécharger (dossiers, sous-dossiers créés)
+            sel.innerHTML = hidden.innerHTML;
             let v = hidden.value;
             const ok = (x) => x && [...sel.options].some(o => o.value === x && !o.disabled);
             if (!ok(v)) v = ok(remembered) ? remembered : ([...sel.options].find(o => o.value && !o.disabled) || {}).value || '';
@@ -28229,7 +27939,7 @@ async function _acctDownloadUrls(urls, title) {
         const downloadInfo = { id: ++downloadIdCounter, url, sourceId, targetSubfolder, preferredFormat: '', status: 'starting', filename: '', progress: 0, current: 0, total: 0, toastElement: null };
         activeDownloads.push(downloadInfo);
         createDownloadToast(downloadInfo);
-        await startDownload(downloadInfo);          // un à la fois : ménage les serveurs des plateformes
+        await startDownload(downloadInfo);
         if (++i < urls.length) await new Promise(r => setTimeout(r, 1200));
     }
     ['likes', 'creations'].forEach(k => { if (document.getElementById(`page-acct-${k}`)?.classList.contains('active')) loadAcctModels(k); });
@@ -28260,7 +27970,6 @@ document.addEventListener('click', async (ev) => {
         await _acctDownloadUrls(urls, _t3('acct.dest_title_n', 'Télécharger {{n}} modèles depuis {{platform}}', { n: urls.length, platform: p.label }));
         return;
     }
-    // repli / dépli des sections (bannière ou chevron)
     const banner = t.closest('.acct-section > .source-banner');
     if (banner && !t.closest('button:not(.inv-toggle), a, input, select')) {
         const sec = banner.parentElement;
@@ -28339,7 +28048,6 @@ window.savePrintablesAccount = savePrintablesAccount;
 window.disconnectPrintables = disconnectPrintables;
 
 
-// ── catalogue Open Filament Database + étiquettes NFC OpenPrintTag (inventaire manuel) ─────────────────
 function exportSpoolTag(id) {
     const a = document.createElement('a');
     a.href = `${API}/api/openprinttag/export/${id}`;
@@ -28546,9 +28254,6 @@ function openFilamentCatalogModal(tab) {
 window.openFilamentCatalogModal = openFilamentCatalogModal;
 
 
-// ============================================================================
-// barre latérale « rail + panneau » — catégorie courante, synchronisée avec la page ouverte
-// ============================================================================
 (function () {
     const sidebar = document.getElementById('app-sidebar');
     const rail = document.getElementById('sidebar-rail');
@@ -28564,8 +28269,6 @@ window.openFilamentCatalogModal = openFilamentCatalogModal;
             b.setAttribute('aria-expanded', open && b.dataset.rail === sidebar.dataset.cat ? 'true' : 'false');
         });
     }
-    // Les transitions du volet ne sont actives que pendant l'ouverture/fermeture (classe nav-anim, retirée ensuite) : si le navigateur en gèle une
-    // à mi-course (volet à moitié rogné, trait vertical resté au milieu), le retrait de la classe la termine aussitôt.
     let animTimer = 0;
     function setOpen(open) {
         sidebar.classList.add('nav-anim');
@@ -28582,7 +28285,6 @@ window.openFilamentCatalogModal = openFilamentCatalogModal;
     function syncPageHighlight() {
         const page = (document.querySelector('.page.active')?.id || 'page-dashboard').replace(/^page-/, '');
         rail.querySelectorAll('[data-rail-page]').forEach(b => b.classList.toggle('active', b.dataset.railPage === page));
-        // La catégorie qui contient la page ouverte prend la couleur d'accent ; la catégorie seulement consultée reste discrète
         const cur = document.querySelector('.nav-btn.active[data-cat]')?.dataset.cat;
         rail.querySelectorAll('[data-rail]').forEach(b => b.classList.toggle('active', b.dataset.rail === cur));
     }
@@ -28595,14 +28297,12 @@ window.openFilamentCatalogModal = openFilamentCatalogModal;
             setCat(b.dataset.rail); setOpen(true); return;
         }
         setOpen(false);
-        if (typeof closeMobileSidebar === 'function') closeMobileSidebar();   // petit écran : le tiroir se referme aussi
+        if (typeof closeMobileSidebar === 'function') closeMobileSidebar();
         if (b.dataset.railClick) { document.querySelector(b.dataset.railClick)?.click(); setTimeout(syncPageHighlight, 30); }
     });
-    // Le volet se referme dès qu'on a choisi une entrée, qu'on clique à côté ou qu'on appuie sur Échap
     sidebar.querySelector('.sidebar-nav')?.addEventListener('click', (e) => { if (e.target.closest('.nav-btn')) setTimeout(() => { setOpen(false); if (typeof closeMobileSidebar === 'function') closeMobileSidebar(); }, 0); });
     document.addEventListener('click', (e) => { if (!e.target.closest('#app-sidebar')) setOpen(false); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && sidebar.classList.contains('panel-open')) setOpen(false); });
-    // La catégorie suit la page ouverte (raccourcis, palette de commandes, visite guidée…)
     const mo = new MutationObserver((muts) => {
         for (const m of muts) {
             const el = m.target;
@@ -28617,10 +28317,7 @@ window.openFilamentCatalogModal = openFilamentCatalogModal;
     document.addEventListener('i18n:changed', () => setCat(sidebar.dataset.cat || 'library', false));
     setCat('library', false);
     syncPageHighlight();
-    // Les textes arrivent après le chargement des langues : on rafraîchit le titre du panneau
     [400, 1500].forEach(ms => setTimeout(() => setCat(sidebar.dataset.cat || 'library', false), ms));
-    // Utilisé par la palette de commandes et la visite guidée : rend visible le bouton ciblé
-    // Pastilles : la somme des pastilles des entrées de chaque catégorie s'affiche sur son icône, volet fermé
     function refreshRailBadges() {
         rail.querySelectorAll('[data-rail]').forEach(b => {
             let total = 0;
@@ -28629,7 +28326,6 @@ window.openFilamentCatalogModal = openFilamentCatalogModal;
                 const n = parseInt((el.textContent || '').trim(), 10);
                 if (n > 0) total += n;
             });
-            // une catégorie sans aucune entrée visible (ex. « Outils » sur téléphone, où réparation et convertisseur sont réservés à l'ordinateur) disparaît de la barre
             const _any = [...sidebar.querySelectorAll('.sidebar-nav .nav-btn[data-cat="' + b.dataset.rail + '"]')].some(el => el.style.display !== 'none' && (!el.hasAttribute('data-admin-net') || document.documentElement.hasAttribute('data-net-ok')) && !el.classList.contains('hidden') && !(el.classList.contains('desktop-only-nav') && window.matchMedia('(max-width: 860px)').matches));
             b.style.display = _any ? '' : 'none';
             let pill = b.querySelector('.rail-badge');
@@ -28641,17 +28337,15 @@ window.openFilamentCatalogModal = openFilamentCatalogModal;
     let _rbT = null;
     const _rbSched = () => { clearTimeout(_rbT); _rbT = setTimeout(refreshRailBadges, 80); };
     new MutationObserver(_rbSched).observe(sidebar.querySelector('.sidebar-nav'), { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['style', 'class'] });
-    document.addEventListener('stellio-features', _rbSched);   // un plugin ou le menu Administration vient d'apparaître / de disparaître
-    window.addEventListener('resize', _rbSched);   // passage téléphone ↔ ordinateur : les catégories vides se masquent / réapparaissent
+    document.addEventListener('stellio-features', _rbSched);
+    window.addEventListener('resize', _rbSched);
     refreshRailBadges();
     [800, 2500].forEach(ms => setTimeout(refreshRailBadges, ms));
-    // L'en-tête de la barre prend la hauteur réelle du bandeau du haut : les deux lignes de séparation restent alignées
     const _top = document.querySelector('.app-header');
     if (_top && window.ResizeObserver) {
         const _th = () => document.documentElement.style.setProperty('--topbar-h', _top.offsetHeight + 'px');
         new ResizeObserver(_th).observe(_top); _th();
     }
-    // La hauteur du pied de page (nom du compte, Ko-fi) varie : le volet s'arrête exactement au-dessus de lui
     const _foot = sidebar.querySelector('.sidebar-footer');
     if (_foot && window.ResizeObserver) {
         const _fh = () => document.documentElement.style.setProperty('--foot-h', _foot.offsetHeight + 'px');
@@ -28673,14 +28367,12 @@ window.openFilamentCatalogModal = openFilamentCatalogModal;
     };
 })();
 
-// (re)applique l'image de fond une fois le script entièrement chargé (le premier appel, au tout début, précède la déclaration des constantes)
 (function () {
     const go = () => { try { applyBackgroundImage(); refreshBackgroundControls(); } catch (_) {} };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
 })();
 
 
-// --- Déjà imprimés : page de l'onglet Impression, widget d'accueil et retrait du statut ---
 let _printedFiles = [];
 async function _fetchPrintedFiles() {
     const res = await fetch(`${API}/api/printed-files`);
@@ -28719,9 +28411,8 @@ async function removePrintedFile(path, btn) {
 window.removePrintedFile = removePrintedFile;
 async function loadPrintedPage() {
     try { await _fetchPrintedFiles(); } catch (_) { _printedFiles = []; }
-    try { if (window.StellioPaged && window.StellioPaged.active()) await window.StellioPaged.lookupInto(_printedFiles.map(p => p.file_path)); } catch (_) { /* miniatures seulement */ }
+    try { if (window.StellioPaged && window.StellioPaged.active()) await window.StellioPaged.lookupInto(_printedFiles.map(p => p.file_path)); } catch (_) { }
     renderPrintedPage();
-    // mêmes miniatures que la bibliothèque : on recharge la liste des fichiers si elle n'est pas encore là, puis on réaffiche
     if (!(allFiles && allFiles.length)) { try { await loadFiles(); renderPrintedPage(); } catch (_) {} }
 }
 window.loadPrintedPage = loadPrintedPage;
@@ -28751,7 +28442,6 @@ function renderPrintedPage() {
     if (badge) badge.style.display = 'none';
 }
 window.renderPrintedPage = renderPrintedPage;
-// écran tactile (pas de survol) — un premier appui sur la miniature fait apparaître la croix (comme le survol), un second ouvre le fichier
 (function () {
     const list = document.getElementById('printed-list');
     if (!list || list._touchBound) return;
@@ -28793,8 +28483,6 @@ async function _loadDashboardPrinted() {
 }
 
 
-// ===== accessibilité =====
-// Boutons « icône seule » : le titre devient le nom accessible ; fenêtres : rôle dialog ; liste de fichiers : étiquettes de cartes.
 (function setupA11y() {
     const label = (el) => {
         if (el.hasAttribute('aria-label') || el.hasAttribute('aria-labelledby')) return;
@@ -28847,7 +28535,6 @@ document.getElementById('sosprint-stop-btn')?.addEventListener('click', async ()
 });
 
 
-// ── Fusion de plusieurs modèles en un fichier 3MF (un plateau si tout tient, sinon plusieurs) ──
 document.getElementById('merge-3mf-btn')?.addEventListener('click', () => {
     if (selectedFiles.size < 2) {
         showToast(_t2('merge3mf.need_two', 'Sélectionnez au moins 2 fichiers à fusionner'), 'warning');
@@ -28895,8 +28582,7 @@ async function runMerge3mf() {
         if (box) { box.innerHTML = `<i class="fa-solid fa-circle-check" style="color:var(--cb-ok, #22c55e);"></i> ${escapeHtml(summary)}${skipped}`; box.style.display = 'block'; }
         showToast(summary, 'success');
         closeModal('modal-merge3mf');
-        try { await loadFiles(); } catch (e) { /* ignore */ }   // le nouveau 3MF apparaît tout de suite
-        // Que faire des fichiers d'origine ? (seuls ceux réellement fusionnés sont concernés)
+        try { await loadFiles(); } catch (e) { }
         const merged = data.merged_paths || [];
         if (merged.length) {
             const del = await showConfirmDialog(
@@ -28929,7 +28615,6 @@ async function runMerge3mf() {
 window.runMerge3mf = runMerge3mf;
 
 
-// Barre de sélection : en mode icônes seules, le nom du bouton reste visible dans l'infobulle
 (function selectionBarTooltips() {
     const apply = () => document.querySelectorAll('#selection-action-bar .btn').forEach(b => {
         const label = b.querySelector('span')?.textContent.trim();
@@ -28941,7 +28626,6 @@ window.runMerge3mf = runMerge3mf;
 })();
 
 
-// ---- Licence : badge « usage commercial » sous le champ licence
 let _licenseBadgeTimer = null;
 async function _refreshLicenseBadge() {
     const inp = document.getElementById('origin-license'), badge = document.getElementById('origin-license-badge');
@@ -28965,13 +28649,11 @@ function _initLicenseBadge() {
 }
 
 
-/* 1.2.1 : widgets de l'accueil repliables (chevron dans l'en-tête, état mémorisé) */
 (function dashboardCollapsible() {
-    // Par défaut TOUS les widgets sont repliés ; on mémorise ceux que l'utilisateur a dépliés.
     const KEY = 'stellio-dashboard-expanded';
     const load = () => { try { const a = JSON.parse(localStorage.getItem(KEY) || '[]'); return new Set(Array.isArray(a) ? a : []); } catch { return new Set(); } };
     const save = (s) => { try { localStorage.setItem(KEY, JSON.stringify([...s])); } catch {} };
-    const ROW = 8, GAP = 16;   // la grille est en lignes de 8 px : un widget replié libère la place, ceux du dessous remontent
+    const ROW = 8, GAP = 16;
     const fit = (w) => {
         if (!w.classList.contains('dashboard-widget-collapsed')) { w.style.removeProperty('--cspan'); return; }
         const h = w.offsetHeight || 52;
@@ -28985,11 +28667,9 @@ function _initLicenseBadge() {
         b.setAttribute('aria-label', b.title);
         fit(w);
     };
-    // Chaque widget reste dans sa colonne (ordre de lecture : 1,2,3… puis on recommence) ; replié, ceux du dessous remontent.
     const layout = () => {
         const grid = document.getElementById('dashboard-grid'); if (!grid) return;
         const cols = getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean);
-        // grille non affichée (page masquée) : la valeur n'est pas encore résolue en pixels → on ne force rien
         const ready = grid.offsetWidth > 0 && cols.length && cols.every(c => /^[\d.]+px$/.test(c));
         const n = ready ? cols.length : 0;
         let i = 0;
@@ -29026,7 +28706,6 @@ function _initLicenseBadge() {
     document.addEventListener('DOMContentLoaded', () => { init(); setTimeout(() => { document.querySelectorAll('#dashboard-grid .dashboard-widget').forEach(w => paint(w, w.classList.contains('dashboard-widget-collapsed'))); }, 800); });
 })();
 
-// ---- Profils d'usage (1.2.3) : Maker / Atelier / Tout — préréglages de la barre latérale et de l'accueil
 const USAGE_PROFILES = {
     maker: {
         navHidden: ['duplicates', 'suite-diff', 'suite-similar', 'suite-licenses', 'suite-part', 'suite-compat', 'suite-check', 'suite-plate', 'suite-sync', 'suite-jobs', 'suite-db', 'suite-admin', 'timelapses', 'print-queue', 'resin', 'spoolman', 'repair', 'converter'],
@@ -29041,11 +28720,9 @@ const USAGE_PROFILES = {
 function _getUsageProfile() { try { return localStorage.getItem('stellio-usage-profile') || ''; } catch (_) { return ''; } }
 function applyUsageProfile(id) {
     const prof = USAGE_PROFILES[id]; if (!prof) return;
-    // barre latérale : on réutilise les mêmes réglages que « Éléments de navigation »
     const ids = [...document.querySelectorAll('#nav-toggle-list .nav-toggle-row')].map(r => r.dataset.navId);
     ids.forEach(nav => toggleNavItem(nav, !prof.navHidden.includes(nav)));
     document.querySelectorAll('.nav-visibility-toggle').forEach(cb => { cb.checked = !prof.navHidden.includes(cb.dataset.navId); });
-    // accueil : widgets masqués / affichés (l'ordre choisi est conservé)
     const cfg = _normalizeDashboardConfig({ order: _getCurrentDashboardOrder(), hidden: prof.widgetsHidden });
     _dashboardConfigCache = cfg; _paintDashboardConfig(cfg); _saveDashboardConfig();
     try { localStorage.setItem('stellio-usage-profile', id); } catch (_) {}
@@ -29057,7 +28734,6 @@ window.applyUsageProfile = applyUsageProfile;
 document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-usage-profile]'); if (b) applyUsageProfile(b.dataset.usageProfile);
 });
-// Premier lancement : proposition de profil en haut de l'accueil (une seule fois, ignorable)
 document.addEventListener('DOMContentLoaded', () => {
     setTimeout(() => {
         try {
@@ -29076,7 +28752,6 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 document.addEventListener('DOMContentLoaded', () => { setTimeout(() => { const id = _getUsageProfile(); document.querySelectorAll('[data-usage-profile]').forEach(b => b.classList.toggle('active', b.dataset.usageProfile === id)); }, 800); });
 
-// 1.2.5 : au retour sur l'onglet, on rattrape tout de suite ce qui a été mis en pause (imprimantes, notifications) sans attendre le prochain tour.
 document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
     try { if (typeof printerPollingInterval !== 'undefined' && printerPollingInterval && typeof refreshAllPrinters === 'function') refreshAllPrinters(); } catch (e) {}
@@ -29084,11 +28759,10 @@ document.addEventListener('visibilitychange', () => {
 });
 
 
-// ── 1.3.1 : liens reçus de l'extension navigateur (fenêtre Télécharger) et liens des étiquettes QR (#spool-N, #part-N) ──
 (function () {
     const tr = (k, fb) => { try { const v = I18N.t(k); return v && v !== k ? v : fb; } catch (_) { return fb; } };
     let _inboxSig = '', _inboxTimer = null, _badgeTimer = null;
-    function setBadge(n) {   // nombre de liens en attente sur le bouton « Télécharger » (barre latérale et barre du bas)
+    function setBadge(n) {
         ['download-count', 'download-count-bottom'].forEach((id) => { const b = document.getElementById(id); if (b) { b.textContent = n > 99 ? '99+' : String(n); b.style.display = n > 0 ? '' : 'none'; b.title = n > 0 ? tr('inbox.badge_title', 'Liens en attente') : ''; } });
     }
     async function refreshBadge() {
@@ -29100,7 +28774,7 @@ document.addEventListener('visibilitychange', () => {
         if (_badgeTimer) return;
         refreshBadge(); _badgeTimer = setInterval(() => { if (!modalOpen()) refreshBadge(); }, 5000);
         const wake = () => { if (document.visibilityState === 'hidden') return; if (modalOpen()) renderInbox(false); else refreshBadge(); };
-        document.addEventListener('visibilitychange', wake); window.addEventListener('focus', wake);   // retour depuis le navigateur : mise à jour immédiate
+        document.addEventListener('visibilitychange', wake); window.addEventListener('focus', wake);
     }
     window.addEventListener('load', () => setTimeout(startBadge, 2500));
     async function renderInbox(force) {
@@ -29109,7 +28783,7 @@ document.addEventListener('visibilitychange', () => {
         try { const r = await fetch('/api/imports'); if (r.ok) list = (await r.json()).imports || []; } catch (_) { return; }
         setBadge(list.length);
         const sig = list.map((x) => x.id).join(',');
-        if (!force && sig === _inboxSig) return;   // rien de nouveau : on ne touche pas à l'affichage (position de défilement conservée)
+        if (!force && sig === _inboxSig) return;
         _inboxSig = sig;
         const prev = box.querySelector('.download-inbox-list'), keep = prev ? prev.scrollTop : 0;
         box.style.display = list.length ? '' : 'none';
@@ -29123,7 +28797,7 @@ document.addEventListener('visibilitychange', () => {
             if (!left) box.style.display = 'none'; else box.querySelector('.download-inbox-title').textContent = tr('inbox.title', 'Liens reçus de l\'extension') + ' (' + left + ')';
         };
         const h = document.createElement('div'); h.className = 'download-inbox-title'; h.textContent = tr('inbox.title', 'Liens reçus de l\'extension') + ' (' + list.length + ')'; box.appendChild(h);
-        const wrap = document.createElement('div'); wrap.className = 'download-inbox-list'; box.appendChild(wrap);   // ~3,5 lignes visibles, le reste défile
+        const wrap = document.createElement('div'); wrap.className = 'download-inbox-list'; box.appendChild(wrap);
         list.forEach((it) => {
             const row = document.createElement('div'); row.className = 'download-inbox-row';
             const a = document.createElement('span'); a.className = 'download-inbox-url'; a.textContent = (it.title ? it.title + ' — ' : '') + it.source; a.title = it.url;
@@ -29138,7 +28812,7 @@ document.addEventListener('visibilitychange', () => {
         });
         wrap.scrollTop = keep;
     }
-    function watchInbox() {   // la fenêtre Télécharger reste ouverte : les liens envoyés depuis le navigateur apparaissent seuls
+    function watchInbox() {
         if (_inboxTimer) clearInterval(_inboxTimer);
         _inboxTimer = setInterval(() => {
             const m = document.getElementById('modal-download');
@@ -29147,7 +28821,7 @@ document.addEventListener('visibilitychange', () => {
         }, 1500);
     }
     let _extWatch = null;
-    function startExtWatch(panel) {   // ferme le panneau d'installation dès que l'extension a servi (premier test ou premier envoi), et prévient
+    function startExtWatch(panel) {
         if (_extWatch) clearInterval(_extWatch);
         const t0 = Date.now();
         _extWatch = setInterval(async () => {
@@ -29159,7 +28833,7 @@ document.addEventListener('visibilitychange', () => {
                     try { showToast(tr('ext.connected', 'Extension connectée à Stellio. Adresse et jeton : Réglages › Extension navigateur.'), 'success'); } catch (_) {}
                     if (window.StellioExt && document.getElementById('ext-settings-box')) StellioExt.load();
                 }
-            } catch (_) { /* on réessaie au prochain tour */ }
+            } catch (_) { }
         }, 3000);
     }
     window.installBrowserExtension = async function (manual) {
@@ -29204,7 +28878,7 @@ document.addEventListener('visibilitychange', () => {
                 const l1 = li(''); l1.appendChild(a); ol.append(l1, li(tr('ext.step_unzip', 'Décompressez le .zip, puis ouvrez la page des extensions : ') + j.extensions_url), li(dev));
             }
             out.appendChild(ol);
-            if (j.token) {   // secours : si le préréglage n'est pas lu par le navigateur, on peut tout coller à la main
+            if (j.token) {
                 const fb = document.createElement('div'); fb.className = 'ext-path'; fb.textContent = tr('ext.fallback', "Si l'extension s'ouvre vide, collez ces deux valeurs dans « Réglages » puis « Enregistrer » :"); out.appendChild(fb);
                 out.appendChild(copyRow(tr('ext.store_address', 'Adresse'), j.base_url)); out.appendChild(copyRow(tr('ext.store_token', 'Jeton'), j.token));
             }
@@ -29228,7 +28902,6 @@ document.addEventListener('visibilitychange', () => {
 })();
 
 
-// ── 1.3.1 : tranchage sur le serveur (service orcaslicer-headless, voir docs/INTEGRATIONS-1.3.1.md) ──
 window.StellioServerSlice = (function () {
     const tr = (k, fb) => { try { const v = I18N.t(k); return v && v !== k ? v : fb; } catch (_) { return fb; } };
     const csrf = () => (document.cookie.match(/stellio_csrf=([^;]+)/) || [])[1] || '';
@@ -29287,7 +28960,6 @@ window.StellioServerSlice = (function () {
 })();
 
 
-// ── Étiquettes QR : fenêtre modifiable et imprimable (imprimante d'étiquettes) — remplace l'ouverture d'une page du navigateur, bloquée sur Windows ──
 (function () {
     const tr = (k, fb) => { try { const v = I18N.t(k); return v && v !== k ? v : fb; } catch (_) { return fb; } };
     const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -29376,7 +29048,6 @@ window.StellioServerSlice = (function () {
 })();
 
 
-// ── Réglages › Extension navigateur : état de l'extension, adresse et jeton masqués (affichés ou copiés à la demande) ──
 window.StellioExt = (function () {
     const tr = (k, fb) => { try { const v = I18N.t(k); return v && v !== k ? v : fb; } catch (_) { return fb; } };
     const csrf = () => (document.cookie.match(/stellio_csrf=([^;]+)/) || [])[1] || '';
@@ -29417,9 +29088,6 @@ window.StellioExt = (function () {
     return {load};
 })();
 
-// ── 1.3.1 : explorateur de dossiers intégré ──
-// Quand la fenêtre native de choix de dossier/fichier n'existe pas (Linux, navigateur, conteneur : le serveur répond 501/500), on propose
-// l'explorateur de Stellio (/api/fs/browse) au lieu d'une erreur muette. Les appels existants ne changent pas : on réécrit seulement leur réponse.
 (function () {
     const tr = (k, d) => { try { const v = (window.I18N && I18N.t) ? I18N.t(k) : ''; return v && v !== k ? v : d; } catch (_) { return d; } };
     const NATIVE = /\/api\/(picker\/(folder|file)|browse-folder)$/;
@@ -29497,7 +29165,7 @@ window.StellioExt = (function () {
     window.fetch = async function (input, init) {
         const url = typeof input === 'string' ? input : (input && input.url) || '';
         let isNative = false;
-        try { isNative = NATIVE.test(new URL(url, location.href).pathname) && String((init && init.method) || (input && input.method) || 'GET').toUpperCase() === 'POST'; } catch (_) { /* url illisible : appel normal */ }
+        try { isNative = NATIVE.test(new URL(url, location.href).pathname) && String((init && init.method) || (input && input.method) || 'GET').toUpperCase() === 'POST'; } catch (_) { }
         const res = await nativeFetch(input, init);
         if (!isNative || res.ok || (res.status !== 501 && res.status !== 500)) return res;
         const path = new URL(url, location.href).pathname;
@@ -29511,16 +29179,12 @@ window.StellioExt = (function () {
     };
 })();
 
-// ── 1.3.1 : captures d'écran, annotations et courtes vidéos pour les demandes (Suggestions & signalements) ──
-// Trois sources : la fenêtre de Stellio (html2canvas, sans autorisation), l'écran ou une fenêtre au choix (getDisplayMedia, le navigateur
-// demande lui-même la permission) et l'enregistrement d'une courte vidéo (MediaRecorder). Les images passent par un éditeur d'annotations
-// (flèche, rectangle, ellipse, trait libre, texte, étapes numérotées, flou) avant d'être jointes à la demande.
 (function () {
     const T = (k, d, p) => (typeof _fbT === 'function' ? _fbT(k, d, p || {}) : d);
     const el = (tag, css, text) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (text != null) e.textContent = text; return e; };
     const MAX_REC_SECONDS = 90, MAX_REC_BYTES = 38 * 1024 * 1024, MAX_EDGE = 2400;
     const modal = () => document.getElementById('modal-feedback');
-    const toast = (m, k) => { try { showToast(m, k || 'info'); } catch (_) { /* ignoré */ } };
+    const toast = (m, k) => { try { showToast(m, k || 'info'); } catch (_) { } };
     let busy = false;
 
     function loadScript(src) {
@@ -29530,7 +29194,6 @@ window.StellioExt = (function () {
             loadScript[src].then(ok, ko);
         });
     }
-    // Barre flottante affichée pendant que le formulaire est masqué (on peut alors naviguer dans Stellio avant de capturer)
     function pill(children) {
         const p = el('div', 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:100003;display:flex;gap:8px;align-items:center;padding:10px 14px;border-radius:999px;background:rgba(20,23,29,.95);color:#fff;border:1px solid rgba(255,255,255,.25);box-shadow:0 8px 30px rgba(0,0,0,.5);font-size:14px;');
         p.id = 'fb-capture-pill'; p.setAttribute('data-html2canvas-ignore', 'true'); p.setAttribute('role', 'status');
@@ -29540,7 +29203,7 @@ window.StellioExt = (function () {
     const hideForm = () => { const m = modal(); if (m) m.style.display = 'none'; };
     const showForm = () => { const m = modal(); if (m) m.style.display = ''; };
 
-    function fitCanvas(src) {   // plafonne la taille (le fichier final doit rester léger)
+    function fitCanvas(src) {
         const w = src.width || src.videoWidth, h = src.height || src.videoHeight, k = Math.min(1, MAX_EDGE / Math.max(w, h));
         const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
         c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); return c;
@@ -29548,8 +29211,6 @@ window.StellioExt = (function () {
     async function finishCapture(canvas) { showForm(); const f = await annotate(canvas); if (f) _fbMediaAdd([f]); }
 
 
-    // html2canvas 1.4.1 ne sait pas lire les couleurs CSS modernes (color(), color-mix(), oklch…) que les navigateurs renvoient maintenant :
-    // dans la copie du document, on les convertit en rgb() via un canvas, et on retire les ombres/dégradés qu'on ne sait pas convertir.
     function modernColorFix(doc) {
         const cx = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); cx.canvas.width = cx.canvas.height = 1;
         const cache = {}, MOD = /(color\(|color-mix\(|oklch\(|oklab\(|lab\(|lch\(|hwb\()/;
@@ -29558,14 +29219,12 @@ window.StellioExt = (function () {
         const view = doc.defaultView;
         doc.querySelectorAll('*').forEach(n => {
             let cs; try { cs = view.getComputedStyle(n); } catch (_) { return; }
-            COLOR_PROPS.forEach(p => { const v = cs.getPropertyValue(p); if (v && MOD.test(v)) { let r = 'transparent'; try { r = toRgb(v); } catch (_) { /* transparent */ } n.style.setProperty(p, r, 'important'); } });
+            COLOR_PROPS.forEach(p => { const v = cs.getPropertyValue(p); if (v && MOD.test(v)) { let r = 'transparent'; try { r = toRgb(v); } catch (_) { } n.style.setProperty(p, r, 'important'); } });
             ['box-shadow', 'text-shadow', 'background-image', 'border-image-source', 'filter', 'backdrop-filter'].forEach(p => { const v = cs.getPropertyValue(p); if (v && MOD.test(v)) n.style.setProperty(p, 'none', 'important'); });
         });
     }
 
 
-    // html2canvas 1.4.1 ignore « object-fit » : un logo large dans une case carrée (ex. le mot STELLIO à côté du logo) sortait étiré.
-    // Dans la copie du document, on donne à l'image sa taille réelle d'affichage (contain/scale-down) ou on la remplace par un fond (cover).
     function objectFitFix(doc) {
         const view = doc.defaultView;
         doc.querySelectorAll('img').forEach(img => {
@@ -29583,11 +29242,10 @@ window.StellioExt = (function () {
             const dx = (bw - w) / 2, dy = (bh - h) / 2;
             img.style.setProperty('object-fit', 'fill', 'important');
             img.style.setProperty('width', w + 'px', 'important'); img.style.setProperty('height', h + 'px', 'important');
-            img.style.setProperty('margin', `${dy}px ${dx}px`, 'important');   // même encombrement qu'avant : le reste de la page ne bouge pas
+            img.style.setProperty('margin', `${dy}px ${dx}px`, 'important');
         });
     }
 
-    // ── 1. fenêtre de Stellio ──
     async function captureWindow() {
         if (busy) return; busy = true; hideForm();
         const done = () => { busy = false; const p = document.getElementById('fb-capture-pill'); if (p) p.remove(); };
@@ -29607,7 +29265,6 @@ window.StellioExt = (function () {
               pbtn(T('feedback.cap_cancel', 'Annuler'), false, () => { done(); showForm(); })]);
     }
 
-    // ── 2. écran ou fenêtre au choix (image fixe) et 3. courte vidéo ──
     const canDisplay = () => !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
     async function openDisplay(opts) {
         try { return await navigator.mediaDevices.getDisplayMedia(opts); }
@@ -29617,7 +29274,6 @@ window.StellioExt = (function () {
         if (busy || !canDisplay() || typeof MediaRecorder === 'undefined') return; busy = true;
         const stream = await openDisplay({ video: { frameRate: 15, displaySurface: 'window' }, audio: false, preferCurrentTab: true, selfBrowserSurface: 'include', monitorTypeSurfaces: 'exclude', surfaceSwitching: 'exclude' });
         if (!stream) { busy = false; return; }
-        // La vidéo ne doit montrer que la fenêtre de Stellio : un écran entier (ou un autre moniteur) est refusé
         const surface = (stream.getVideoTracks()[0].getSettings() || {}).displaySurface;
         if (surface === 'monitor') {
             stream.getTracks().forEach(t => t.stop()); busy = false;
@@ -29644,16 +29300,15 @@ window.StellioExt = (function () {
         toast(T('feedback.cap_privacy', 'Seule la fenêtre de Stellio est filmée : choisissez-la dans la liste.'), 'info');
     }
 
-    // ── éditeur d'annotations ──
     const COLORS = ['#ef4444', '#f59e0b', '#22c55e', '#3b82f6', '#111827', '#ffffff'];
-    function annotate(source) {   // source : canvas, ou File/Blob image ; renvoie une promesse de File (PNG/JPEG) ou null
+    function annotate(source) {
         return new Promise(async (resolve) => {
             let base;
             try {
                 if (source instanceof HTMLCanvasElement) base = source;
                 else { const bmp = await createImageBitmap(source); base = document.createElement('canvas'); base.width = bmp.width; base.height = bmp.height; base.getContext('2d').drawImage(bmp, 0, 0); base = fitCanvas(base); }
             } catch (_) { toast(T('feedback.cap_failed', 'Capture impossible : {{why}}', { why: 'image' }), 'error'); return resolve(null); }
-            const W = base.width, H = base.height, unit = Math.max(2, Math.round(Math.max(W, H) / 400));   // épaisseur de trait proportionnelle à l'image
+            const W = base.width, H = base.height, unit = Math.max(2, Math.round(Math.max(W, H) / 400));
             const shapes = []; let tool = 'arrow', color = COLORS[0], cur = null, stepN = 1;
             const ov = el('div', 'position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:100002;display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px;');
             ov.id = 'fb-annot'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', T('feedback.annot_title', 'Annoter la capture'));
@@ -29690,7 +29345,7 @@ window.StellioExt = (function () {
                 else if (s.t === 'pen') { c.beginPath(); s.pts.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.stroke(); }
                 else if (s.t === 'text') { const fs = unit * 7; c.font = `700 ${fs}px sans-serif`; c.textBaseline = 'top'; c.lineWidth = fs / 6; c.strokeStyle = s.c === '#ffffff' ? '#111827' : '#ffffff'; c.strokeText(s.text, s.x1, s.y1); c.fillText(s.text, s.x1, s.y1); }
                 else if (s.t === 'step') { const r = unit * 5; c.beginPath(); c.arc(s.x1, s.y1, r, 0, Math.PI * 2); c.fill(); c.fillStyle = s.c === '#ffffff' || s.c === '#f59e0b' ? '#111827' : '#ffffff'; c.font = `700 ${r * 1.2}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(s.n), s.x1, s.y1 + r * 0.06); }
-                else if (s.t === 'blur') {   // pixellisation de la zone d'origine : le texte devient illisible
+                else if (s.t === 'blur') {
                     const x = Math.round(Math.min(s.x1, s.x2)), y = Math.round(Math.min(s.y1, s.y2)), w = Math.round(Math.abs(s.x2 - s.x1)), h = Math.round(Math.abs(s.y2 - s.y1));
                     if (w > 2 && h > 2) { const px = Math.max(8, unit * 4), t = document.createElement('canvas'); t.width = Math.max(1, Math.round(w / px)); t.height = Math.max(1, Math.round(h / px)); t.getContext('2d').drawImage(base, x, y, w, h, 0, 0, t.width, t.height); c.imageSmoothingEnabled = false; c.drawImage(t, 0, 0, t.width, t.height, x, y, w, h); }
                 }
@@ -29729,7 +29384,6 @@ window.StellioExt = (function () {
     }
     window.stellioFbAnnotate = annotate;
 
-    // ── boutons du formulaire ──
     function wire() {
         const w = document.getElementById('fb-cap-window'), r = document.getElementById('fb-cap-record');
         if (!w || wire.done) return; wire.done = true;

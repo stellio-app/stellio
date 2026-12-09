@@ -29,26 +29,24 @@ session = None
 app_logger = None
 
 RATED = ('success', 'failed', 'partial')
-MIN_GLOBAL = 8           # impressions notées minimum pour que le module prétende « avoir appris » quelque chose
-MIN_SCOPE = 3            # impressions notées minimum dans un périmètre pour recommander
-MIN_BEST = 2             # impressions minimum d'un profil pour être proposé
-MIN_PARAM_OK = 3         # réussites (avec ce réglage connu) minimum pour donner une valeur typique
-MIN_FAILED = 2           # échecs minimum pour parler de causes
-AVOID_MAX_RATE = 0.4     # un profil sous ce taux de réussite (avec ≥ 3 impressions) est déconseillé
-LEAD_MIN_GAP = 0.25      # écart de taux d'échec avec la moyenne pour signaler un contexte
-FB_MIN = 3               # retours « recommandation suivie » minimum pour corriger le classement (1.1.8)
-FB_DEMOTE_RATE = 0.4     # une recommandation suivie qui réussit moins souvent que ça est rétrogradée
-FB_PROMOTE_RATE = 0.8    # … et au-dessus de ça, légèrement favorisée
+MIN_GLOBAL = 8
+MIN_SCOPE = 3
+MIN_BEST = 2
+MIN_PARAM_OK = 3
+MIN_FAILED = 2
+AVOID_MAX_RATE = 0.4
+LEAD_MIN_GAP = 0.25
+FB_MIN = 3
+FB_DEMOTE_RATE = 0.4
+FB_PROMOTE_RATE = 0.8
 REASONS = ('warping', 'stringing', 'layer_shift', 'spaghetti', 'support_failure', 'adhesion', 'other')
 
-# réglage → (unité, écart absolu minimum, écart relatif minimum) pour dire que deux groupes diffèrent
 NUM_PARAMS = {
     'nozzle_temp': ('°C', 5.0, 0.0), 'bed_temp': ('°C', 5.0, 0.0), 'print_speed': ('mm/s', 0.0, 0.15), 'outer_wall_speed': ('mm/s', 0.0, 0.15),
     'inner_wall_speed': ('mm/s', 0.0, 0.15), 'infill_speed': ('mm/s', 0.0, 0.2), 'first_layer_speed': ('mm/s', 0.0, 0.2), 'travel_speed': ('mm/s', 0.0, 0.2),
     'layer_height': ('mm', 0.04, 0.0), 'retraction_distance': ('mm', 0.5, 0.0), 'retraction_speed': ('mm/s', 0.0, 0.25), 'fan_speed': ('%', 15.0, 0.0),
     'infill_density': ('%', 10.0, 0.0), 'wall_count': ('', 1.0, 0.0),
 }
-# (réglage, sens sur les impressions ratées) → causes que cet écart rend plausibles
 HYPOTHESES = {
     ('nozzle_temp', 'lower'): ('adhesion', 'layer_shift'), ('nozzle_temp', 'higher'): ('stringing', ),
     ('bed_temp', 'lower'): ('adhesion', 'warping'), ('bed_temp', 'higher'): ('stringing', ),
@@ -60,8 +58,6 @@ HYPOTHESES = {
     ('wall_count', 'lower'): ('support_failure', ),
 }
 
-
-# ── calculs purs ──────────────────────────────────────────────────────────
 
 def wilson_low(success, total, z=1.96):
     """Borne basse de l'intervalle de Wilson du taux de réussite (0 si aucune donnée)."""
@@ -277,7 +273,7 @@ def _leads(sel, base_rate):
             g[1] += 1
             if r['result'] == 'failed':
                 g[0] += 1
-        if len(groups) < 2:                      # un seul groupe : rien à comparer
+        if len(groups) < 2:
             continue
         for k, (f, n) in groups.items():
             if n >= MIN_SCOPE and f >= 2 and f / n - base_rate >= LEAD_MIN_GAP:
@@ -336,8 +332,6 @@ def diagnose(rows, profiles=None, material='', printer_id=None, model_path='', t
         res['reason'] = 'no_clear_cause'
     return res
 
-
-# ── accès base ────────────────────────────────────────────────────────────
 
 def _profiles():
     try:

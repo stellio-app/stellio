@@ -42,7 +42,6 @@ MAX_BYTES = 80 * 1024 * 1024
 DEFAULT_PLATE = {'w': 256.0, 'd': 256.0, 'z': 256.0}
 
 
-# ── cœur : empaquetage MaxRects (fonctions pures, testables sans Flask) ──
 class _Plate:
     def __init__(self, w, d):
         self.w, self.d = float(w), float(d)
@@ -147,7 +146,6 @@ def arrange(items, plate=None, margin=3.0, rotate=True, max_plates=20):
     return {'plate': pl, 'margin': margin, 'plates': out, 'unplaced': unplaced}
 
 
-# ── imbrication de la vraie empreinte (mode « shape ») ──
 SHAPE_MAX_FACES = 400_000
 ROTATION_STEPS = (90, 45, 30, 15)
 MAX_CELLS = 700 * 700
@@ -223,7 +221,7 @@ def np_ones3():
 
 def _angles(step):
     if int(step) == 0:
-        return [0]                                              # rotation désactivée
+        return [0]
     step = int(step) if int(step) in ROTATION_STEPS else 90
     return [a for a in range(0, 360, step)]
 
@@ -255,7 +253,7 @@ def _free_positions(occ, dmask, nx, ny, dil, W, D):
         return None
     over = fftconvolve(occ.astype(np.float64), dmask[::-1, ::-1].astype(np.float64), mode='valid')
     ok = over < 0.5
-    ok = ok[:max(D - ny, -1) + 1, :max(W - nx, -1) + 1]      # la pièce non élargie reste dans le plateau
+    ok = ok[:max(D - ny, -1) + 1, :max(W - nx, -1) + 1]
     return ok if ok.size and ok.any() else None
 
 
@@ -269,10 +267,10 @@ def arrange_shapes(items, plate=None, margin=3.0, step=90, max_plates=20, res=No
     if res is None:
         res = max(0.5, max(pl['w'], pl['d']) / 256.0)
     res = float(res)
-    while (pl['w'] / res) * (pl['d'] / res) > MAX_CELLS:        # grille raisonnable même sur un très grand plateau
+    while (pl['w'] / res) * (pl['d'] / res) > MAX_CELLS:
         res *= 1.5
     dil = max(1, int(np.ceil(margin / 2.0 / res)))
-    W, D = int(np.floor(pl['w'] / res + 1e-9)), int(np.floor(pl['d'] / res + 1e-9))   # jamais plus large que le plateau
+    W, D = int(np.floor(pl['w'] / res + 1e-9)), int(np.floor(pl['d'] / res + 1e-9))
     unplaced, todo = [], []
     for it in items:
         h = float(it.get('h', 0))
@@ -299,7 +297,7 @@ def arrange_shapes(items, plate=None, margin=3.0, step=90, max_plates=20, res=No
             if ok is None:
                 continue
             ii, jj = np.nonzero(ok)
-            key = (ii + ny) * (W + 2) + jj                           # arête haute la plus basse, puis la plus à gauche
+            key = (ii + ny) * (W + 2) + jj
             k = int(np.argmin(key))
             cand = (int(key[k]), v['rot'], int(ii[k]), int(jj[k]), v)
             if best is None or cand[:2] < best[:2]:
@@ -389,7 +387,7 @@ def check_layout(layout):
             for b in pts[i + 1:]:
                 if a['x'] < b['x'] + b['w'] - 1e-6 and b['x'] < a['x'] + a['w'] - 1e-6 and a['y'] < b['y'] + b['d'] - 1e-6 and b['y'] < a['y'] + a['d'] - 1e-6:
                     if a.get('outline') and b.get('outline') and not _outlines_overlap(a, b, shapes):
-                        continue                                   # les boîtes se recouvrent mais pas les vraies empreintes : imbrication valide
+                        continue
                     issues.append({'plate': p['index'], 'id': a['id'], 'other': b['id'], 'issue': 'overlap'})
     return issues
 
@@ -415,7 +413,7 @@ def _outline_geom(a, cache):
 def _outlines_overlap(a, b, cache):
     ga, gb = _outline_geom(a, cache), _outline_geom(b, cache)
     if ga is None or gb is None:
-        return True                                                # contour illisible : on retombe sur la boîte (prudent)
+        return True
     return ga.intersection(gb).area > OVERLAP_TOL_MM2
 
 
@@ -466,7 +464,6 @@ def clean_layout(raw):
     return {'plate': pl, 'plates': plates}
 
 
-# ── maillages ──
 def _load(path):
     import trimesh
     m = trimesh.load(path, force='mesh')
@@ -493,7 +490,7 @@ def export_3mf(entries, plate_index):
         rot = float(p.get('rot') or 0) % 360.0
         if rot:
             c, sn = np.cos(np.radians(rot)), np.sin(np.radians(rot))
-            v = np.column_stack([v[:, 0] * c + v[:, 1] * sn, -v[:, 0] * sn + v[:, 1] * c, v[:, 2]])   # sens horaire (90° : (x, y) → (y, −x)) ; orientation des triangles conservée
+            v = np.column_stack([v[:, 0] * c + v[:, 1] * sn, -v[:, 0] * sn + v[:, 1] * c, v[:, 2]])
             v[:, 0] -= v[:, 0].min()
             v[:, 1] -= v[:, 1].min()
         v[:, 0] += p['x']
@@ -518,7 +515,6 @@ def export_3mf(entries, plate_index):
     return buf.getvalue()
 
 
-# ── routes ──
 _DEMO_COMPUTE = ('/api/plate/arrange', '/api/plate/check')
 
 
@@ -562,7 +558,7 @@ def _parse(data):
     counts = data.get('counts') if isinstance(data.get('counts'), dict) else {}
     resolved = _resolve_paths(paths)
     per = {}
-    for orig, r in zip(paths, resolved):                      # nombre d'exemplaires propre à chaque modèle (sinon le nombre commun)
+    for orig, r in zip(paths, resolved):
         try:
             n = int(counts.get(orig) or copies)
         except (TypeError, ValueError):
@@ -656,7 +652,7 @@ def _export_from_layout(data):
             cache[src] = _load(src)
         e = _item_from_mesh(a['id'], cache[src])
         a['w'], a['d'], a['h'] = _rotated_extents(cache[src], a['rot'])[0], _rotated_extents(cache[src], a['rot'])[1], e['h']
-        if a.get('outline'):                                       # contour relu sur le maillage (le navigateur ne peut pas tricher)
+        if a.get('outline'):
             a['outline'] = _server_outline(cache[src], a['rot'], shapes_cache)
         entries.append((cache[src], a))
     issues = check_layout({'plate': lay['plate'], 'plates': [plate]})

@@ -30,8 +30,8 @@ login_required = None
 request = None
 session = None
 
-MIN_GROUP = 3            # impressions notées minimum pour afficher un taux
-LEAD_MIN_GAP = 0.25      # écart de taux d'échec avec la moyenne pour proposer une piste
+MIN_GROUP = 3
+LEAD_MIN_GAP = 0.25
 HOUR_BUCKETS = ((0, 6, 'night'), (6, 12, 'morning'), (12, 18, 'afternoon'), (18, 24, 'evening'))
 
 

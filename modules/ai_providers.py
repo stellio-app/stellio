@@ -27,11 +27,10 @@ _REQUIRED = (
     'login_required',
     'request',
 )
-_OPTIONAL = ()   # fournis seulement s'ils existent dans main.py (import facultatif)
+_OPTIONAL = ()
 _OVERRIDABLE = ('datetime', 'json', 'os', 're', 'requests', 'subprocess', 'sys', 'threading', 'time', )
 
-_MAIN = {}   # globals de main.py (vue vivante) : pour les noms définis plus tard, ex. _MAIN.get('SERVER_PORT')
-# Valeurs réelles posées par init() (None tant que le module n'est pas branché).
+_MAIN = {}
 DATA_DIR = None
 IS_SERVER_EDITION = None
 _atomic_replace = None
@@ -66,7 +65,7 @@ LANG_NAMES = {
 
 AI_PROVIDER_IDS = ('ollama', 'anthropic', 'openai', 'gemini')
 
-AI_CLOUD_PROVIDERS = {}      # rempli par register_provider() à l'activation des plugins ai-openai / ai-anthropic / ai-gemini
+AI_CLOUD_PROVIDERS = {}
 
 AI_CLOUD_TIMEOUT_SECONDS = 120
 
@@ -152,7 +151,7 @@ def _ai_http_error(label: str, resp) -> 'AIProviderError':
     detail = re.sub(r'\s+', ' ', detail).strip()[:300]
     if status in (401, 403):
         text = f"{label} a refusé la clé API : vérifiez-la dans Paramètres > IA."
-        detail = ''   # le message d'erreur peut citer une partie de la clé : on ne le répercute jamais
+        detail = ''
     elif status == 429:
         text = f"{label} : limite de requêtes ou crédit épuisé (HTTP 429)."
     elif status == 404:
@@ -259,10 +258,7 @@ class AIDisabledError(RuntimeError):
     pass
 
 
-# ── Registre des fournisseurs ─────────────────────────────────────────────────────────────────────────────
-# Le cœur ne contient plus le code d'aucun fournisseur : chaque fournisseur est un plugin intégré (ai-ollama, ai-openai, ai-anthropic,
-# ai-gemini) qui s'enregistre ici à son activation. Sans plugin, `is_ai_enabled()` est faux et les fonctions IA répondent « désactivée ».
-PROVIDERS = {}            # id -> {'label', 'local', 'call' | 'generate', 'list_models', 'default_model', 'key_url', …}
+PROVIDERS = {}
 
 
 def register_provider(pid, label, local=False, default_model='', key_url='', generate=None, list_models=None, call=None, raw_call=None, reachable=None):

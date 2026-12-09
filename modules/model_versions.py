@@ -44,9 +44,9 @@ send_file = None
 session = None
 
 MAX_VERSIONS_PER_FILE = 50
-MAX_FILE_BYTES = 1024 * 1024 * 1024          # au-delà d'1 Go on ne duplique pas
+MAX_FILE_BYTES = 1024 * 1024 * 1024
 MESH_EXT = ('.stl', '.obj', '.3mf', '.ply', '.off')
-MESH_STATS_MAX_BYTES = 80 * 1024 * 1024       # pas de calcul de maillage au-delà
+MESH_STATS_MAX_BYTES = 80 * 1024 * 1024
 
 
 def _dir():
@@ -217,7 +217,7 @@ def api_versions_restore():
         if os.path.isfile(native):
             last = conn.execute("SELECT sha256 FROM model_versions WHERE path = ? ORDER BY version DESC LIMIT 1", (r['path'],)).fetchone()
             if not last or last['sha256'] != _file_sha256(native):
-                _snapshot(conn, native, r['path'], 'Avant restauration', auto=1)      # on ne perd jamais l'état actuel
+                _snapshot(conn, native, r['path'], 'Avant restauration', auto=1)
         shutil.copy2(src, native)
         conn.commit()
     finally:

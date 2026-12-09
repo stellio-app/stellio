@@ -31,7 +31,6 @@ login_required = None
 request = None
 session = None
 
-# matière : (buse mini, buse maxi recommandée, plateau mini, plateau maxi, caisson : 'no' | 'recommended' | 'required', flexible)
 MATERIALS = {
     'PLA': (190, 230, 0, 70, 'no', False),
     'PETG': (220, 250, 60, 90, 'no', False),

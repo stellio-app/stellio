@@ -46,7 +46,7 @@ def test_vue_executee_en_tache_de_fond_avec_la_session_et_le_corps():
     assert r.status_code == 202 and r.get_json()['async']
     d = _wait(c, r.get_json()['job_id'])
     assert d['state'] == 'done' and d['result']['status'] == 201
-    assert d['result']['body'] == {'echo': {'a': 1}, 'uid': 7, 'role': 'owner'}            # drapeau async retiré, session rejouée
+    assert d['result']['body'] == {'echo': {'a': 1}, 'uid': 7, 'role': 'owner'}
 
 
 def test_erreur_de_la_vue_remontee_dans_le_resultat():

@@ -84,7 +84,6 @@ def _sha(path):
     return h.hexdigest()
 
 
-# ── construction / lecture d'un paquet (fonctions pures) ──
 def build_pack(files, title, license_id, author='', description='', now=None, remix_of=None):
     """files : [(chemin_disque, nom_dans_le_paquet)] → octets du zip. Refuse une licence absente ou inconnue."""
     if license_id not in LICENSES:
@@ -160,7 +159,7 @@ def read_pack(blob):
         if info.file_size != int(e.get('size', -1)):
             raise ValueError(f'Taille inattendue : {n}')
         h = hashlib.sha256()
-        with z.open(info) as f:                                  # lecture bornée : on ne fait pas confiance à la taille déclarée
+        with z.open(info) as f:
             read = 0
             for chunk in iter(lambda: f.read(1 << 20), b''):
                 read += len(chunk)
@@ -199,7 +198,6 @@ def extract_pack(blob, dest):
 
 
 
-# ── remix : filiation et compatibilité de licence ──
 def clean_remix(r):
     """Filiation déclarée d'un paquet : {id, title, author, license} nettoyé (déclaratif, non signé)."""
     r = r if isinstance(r, dict) else {}
@@ -238,7 +236,6 @@ def lineage(pid, depth=10):
     return out
 
 
-# ── étagère locale ──
 def _meta_path(pid):
     return os.path.join(_shelf(), pid, 'meta.json')
 
@@ -294,7 +291,7 @@ def report(pid, reason, who='', hide_at=REPORT_HIDE):
     if not m:
         return None
     if who and any(r.get('who') == who for r in m['reports']):
-        return m                                             # un seul signalement par personne
+        return m
     m['reports'].append({'who': who, 'reason': str(reason or '')[:300], 'at': int(time.time())})
     if len(m['reports']) >= hide_at:
         m['hidden'] = True
@@ -302,7 +299,6 @@ def report(pid, reason, who='', hide_at=REPORT_HIDE):
     return m
 
 
-# ── routes ──
 def _is_owner():
     return session.get('role') != 'viewer' and bool(session.get('user_id'))
 
@@ -531,7 +527,7 @@ def api_community_remote():
             if size > MAX_PACK:
                 return jsonify({'error': 'Paquet trop volumineux.'}), 400
             buf.write(chunk)
-        meta = store_pack(buf.getvalue(), origin=f"instance {d.get('instance_id')}")          # validé avant d'entrer dans l'étagère
+        meta = store_pack(buf.getvalue(), origin=f"instance {d.get('instance_id')}")
     except ValueError as e:
         return jsonify({'error': 'Paquet refusé : %s' % e}), 400
     except Exception as e:

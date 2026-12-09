@@ -7,7 +7,7 @@ import re
 import requests
 
 _REQUIRED = ('app_logger',)
-_ROUTES = ()          # pas de route propre : les clés et la liste des modèles passent par le hub ai_providers
+_ROUTES = ()
 PID = 'anthropic'
 META = {'label': 'Claude (Anthropic)', 'default_model': 'claude-haiku-5-5', 'key_url': 'https://console.anthropic.com/settings/keys'}
 _hub = None

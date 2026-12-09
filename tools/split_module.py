@@ -26,7 +26,6 @@ for n in tree.body:
     (defs_in if inblk(n) else defs_out).update(defined(n))
     if isinstance(n, (ast.Import, ast.ImportFrom)) and not inblk(n):
         for x in n.names: imp_names[(x.asname or x.name).split('.')[0]] = n.lineno
-# noms liés dans des instructions composées de haut niveau (try/if/with…) : ex. `try: import paho… except: HAS_MQTT = False`
 optional_names = set()
 def _bind(node, in_try_import=False):
     for x in ast.walk(node):
@@ -49,7 +48,6 @@ for n in tree.body:
             if isinstance(x, ast.Try):
                 for h in x.handlers: walk(h.body, True)
     walk([n], False)
-# nœuds hors bloc qui chevauchent partiellement -> erreur
 for n in tree.body:
     if (a <= n.lineno <= b) != (a <= n.end_lineno <= b): sys.exit(f"bornes coupent le nœud {n.lineno}-{n.end_lineno}")
 blk_nodes = [n for n in tree.body if inblk(n)]
@@ -62,18 +60,14 @@ needed = {u for u in used if u not in defs_in and u not in bi and (u in defs_out
 std_needed = {u for u in needed if u in STD}
 required = sorted(needed - STD - optional_names)
 optional = sorted((needed & optional_names) - STD)
-# noms utilisés ailleurs dans main.py
 inb = set()
 for n in tree.body:
     if not inblk(n):
         for x in ast.walk(n):
             if isinstance(x, ast.Name) and x.id in defs_in: inb.add(x.id)
-# main.py garde TOUS les noms du bloc (autres modules et overlay démo les lisent via les globals de main) ;
-# sauf ceux réaffectés via `global` dans le bloc (l'état doit rester dans le module).
 glob_names = {n for nd in blk_nodes for x in ast.walk(nd) if isinstance(x, ast.Global) for n in x.names}
 for g_ in sorted(glob_names & inb): print('⚠ nom réaffecté via global ET utilisé par main.py :', g_)
 inb = {n for n in defs_in if not n.startswith('__')} - glob_names - LATE_NAMES
-# imports locaux du module : on réimporte tout STD vu dans main
 std_imports = {'os':'import os','sys':'import sys','re':'import re','io':'import io','json':'import json','time':'import time','uuid':'import uuid','math':'import math',
  'shutil':'import shutil','socket':'import socket','sqlite3':'import sqlite3','hashlib':'import hashlib','base64':'import base64','secrets':'import secrets',
  'datetime':'import datetime','logging':'import logging','threading':'import threading','subprocess':'import subprocess','zipfile':'import zipfile','tempfile':'import tempfile',
@@ -82,14 +76,12 @@ std_imports = {'os':'import os','sys':'import sys','re':'import re','io':'import
  'asyncio':'import asyncio','tarfile':'import tarfile','rarfile':'import rarfile','requests':'import requests','np':'import numpy as np',
  'Path':'from pathlib import Path','wraps':'from functools import wraps','urlparse':'from urllib.parse import urlparse, unquote','unquote':'from urllib.parse import urlparse, unquote'}
 imports = sorted({std_imports[s] for s in std_needed})
-# top-level non-def statements qui utilisent des services injectés à l'import -> problème
 bad = []
 late = []
 routes = []
 body_parts = []
 for n in blk_nodes:
     seg_start = (min([d.lineno for d in n.decorator_list]) if getattr(n, 'decorator_list', None) else n.lineno)
-    # inclure commentaires juste au-dessus
     s = seg_start
     while s - 2 >= 0 and L[s - 2].startswith('#') and s - 1 > (a - 1): s -= 1
     text = '\n'.join(L[s - 1:n.end_lineno])
@@ -121,7 +113,7 @@ print("réimportés :", sorted(inb))
 if bad: print("⚠ À TRAITER À LA MAIN :", *bad, sep='\n  ')
 if dry or bad: sys.exit(1 if bad else 0)
 body = '\n\n'.join(body_parts).rstrip() + '\n'
-body = body.replace("globals().get(", "_MAIN.get(")   # les globals de main.py se lisent via _MAIN
+body = body.replace("globals().get(", "_MAIN.get(")
 head = f'"""Stellio — {doc}\n\nModule séparé de main.py (même schéma que print_session.py) : main.py appelle `{name}.init(globals())` une fois\ntoutes ses fonctions définies ; init() reçoit les services de main.py puis enregistre les routes.\nGénéré avec tools/split_module.py ; les tests importent ce module directement avec de faux services.\n"""\n'
 head += '\n'.join(imports) + '\n\n' if imports else '\n'
 head += f"_REQUIRED = (\n" + ''.join(f"    '{r}',\n" for r in required_all) + ")\n"
@@ -154,7 +146,6 @@ tail += '''def init(ns, routes=True):
 tail = tail.replace('@@LATE@@', late_code).replace('@@LATEDICT@@', ', '.join(f"'{n}': g['{n}']" for n in late_names))
 for n_ in late_names: head += f"{n_} = None\n"
 open(f'modules/{name}.py', 'w', encoding='utf-8').write(head + body + tail)
-# main.py : remplace le bloc
 inb = inb - set(late_names)
 imp = ''
 if inb:
@@ -168,8 +159,6 @@ assert out.count(mk) == 1
 call = f"{name}.init(globals())" if not late_names else f"globals().update({name}.init(globals()))"
 out = out.replace(mk, f"\n{call}\n" + mk, 1)
 open('main.py', 'w', encoding='utf-8').write(out)
-# empaquetage : build-and-sign.yml copie tout le dossier modules/ (déclencheur « modules/** ») : rien à modifier.
-# __init__.py : ajoute le module à la liste ALL
 ini = open('modules/__init__.py', encoding='utf-8').read()
 if f"'{name}'," not in ini:
     ini = ini.replace('\n)\n', f"\n    '{name}',\n)\n", 1) if ini.rstrip().endswith(')') else ini

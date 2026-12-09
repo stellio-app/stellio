@@ -18,9 +18,10 @@
 </p>
 
 <p align="center">
-  <a href="https://stellio-app.com/download.html?os=windows"><img src="https://img.shields.io/badge/Windows-%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="ダウンロード： Windows"></a>
-  <a href="https://stellio-app.com/download.html?os=mac"><img src="https://img.shields.io/badge/macOS-%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89-000000?style=for-the-badge&logo=apple&logoColor=white" alt="ダウンロード： macOS"></a>
-  <a href="https://stellio-app.com/download.html?os=linux"><img src="https://img.shields.io/badge/Linux-%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="ダウンロード： Linux"></a>
+  <a href="https://stellio-app.com/download.html?os=windows"><img src="buttons/download-windows.ja.svg" width="480" alt="ダウンロード： Windows"></a><br>
+  <a href="https://stellio-app.com/download.html?os=mac"><img src="buttons/download-macos.ja.svg" width="480" alt="ダウンロード： macOS"></a><br>
+  <a href="https://stellio-app.com/download.html?os=linux"><img src="buttons/download-linux.ja.svg" width="480" alt="ダウンロード： Linux"></a><br>
+  <a href="https://github.com/stellio-app/stellio/releases/latest"><img src="https://img.shields.io/github/v/release/stellio-app/stellio?label=Latest&color=ff7a1a&style=flat-square" alt="Latest release"></a>
 </p>
 <p align="center"><sub>Windows：インストーラーまたはポータブル版 · macOS：Apple Silicon と Intel（.dmg）· Linux：AppImage · <a href="https://github.com/stellio-app/stellio/releases/latest">最新リリースのすべてのファイル</a></sub></p>
 

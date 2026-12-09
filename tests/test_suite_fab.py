@@ -18,8 +18,8 @@ def test_wilson_et_pistes():
     adv = f.advice_for(['Décollement du plateau', 'décollement du plateau', 'stringing', 'cause mystère', ''])
     by = {x['reason']: x for x in adv}
     assert adv[0]['count'] == 2 and 'plateau' in adv[0]['tips'][0].lower()
-    assert by['cause mystère']['tips'] == [] and by['stringing']['tips']              # motif inconnu : pas de piste inventée
-    assert len(adv) == 3                                                               # raison vide ignorée
+    assert by['cause mystère']['tips'] == [] and by['stringing']['tips']
+    assert len(adv) == 3
 
 
 def test_facteurs_au_dessus_de_la_moyenne():
@@ -28,7 +28,7 @@ def test_facteurs_au_dessus_de_la_moyenne():
            [{'failed': False, 'material': 'PLA', 'printer': 'A', 'nozzle_band': None} for i in range(10)] + [{'failed': True, 'material': 'TPU', 'printer': 'B', 'nozzle_band': None}] * 2
     base = 100 * sum(r['failed'] for r in rows) / len(rows)
     gaps = f.factor_gaps(rows, base)
-    assert [(g['factor'], g['value']) for g in gaps] == [('material', 'ABS')] and gaps[0]['rate'] == 80.0       # TPU : 2 impressions < minimum, ignoré
+    assert [(g['factor'], g['value']) for g in gaps] == [('material', 'ABS')] and gaps[0]['rate'] == 80.0
     assert f.nozzle_band(215) == '210–219 °C' and f.nozzle_band(None) is None
 
 
@@ -76,7 +76,7 @@ def _env(tmp_path):
 def test_diagnostic_chiffre_et_pistes(tmp_path):
     f, cl, _ = _env(tmp_path)
     r = cl.post('/api/fab/ask', json={'query': 'diagnose_failure', 'params': {'model': 'vase'}}).get_json()
-    assert r['summary'] == {'rated': 11, 'failed': 4, 'failure_rate': 36.4}                                  # l'échec d'un autre compte n'est pas compté
+    assert r['summary'] == {'rated': 11, 'failed': 4, 'failure_rate': 36.4}
     assert r['rows'][0]['factor'] == 'material' and r['rows'][0]['value'] == 'ABS' and r['rows'][0]['rate'] == 80.0
     assert r['tips'][0]['count'] == 4 and 'plateau' in r['tips'][0]['tips'][0].lower()
     assert r['proposals'][0]['target'] == 'Fragile en ABS' and r['via'] == 'direct'
@@ -103,7 +103,7 @@ def test_ia_hors_catalogue_rejetee_au_profit_des_regles(tmp_path):
     f, cl, get_db = _env(tmp_path); c = get_db()
     r = f.ask(c, 1, 'pourquoi ABS rate', ai_choose=lambda p: '{"query": "DROP TABLE users", "params": {}}')
     assert r['via'] == 'rules' and r['ai_note'].startswith('ai_rejected') and r['query'] == 'diagnose_failure'
-    r = f.ask(c, 1, 'pourquoi ABS rate', ai_choose=lambda p: '{"query": "diagnose_failure", "params": {"printer_id": 2}}')   # imprimante d'un autre compte
+    r = f.ask(c, 1, 'pourquoi ABS rate', ai_choose=lambda p: '{"query": "diagnose_failure", "params": {"printer_id": 2}}')
     assert r['via'] == 'rules' and 'unknown_printer' in r['ai_note']
     r = f.ask(c, 1, 'x', ai_choose=lambda p: 1 / 0); assert r['via'] == 'rules' and r['ai_note'] == 'ai_error'
 
@@ -111,8 +111,8 @@ def test_ia_hors_catalogue_rejetee_au_profit_des_regles(tmp_path):
 def test_proposition_appliquee_seulement_apres_confirmation(tmp_path):
     f, cl, get_db = _env(tmp_path)
     body = {'action': 'tag', 'path': '/src/vase.stl', 'target': 'Fragile en ABS'}
-    assert cl.post('/api/fab/apply', json=body).status_code == 400                                          # pas de confirmation
-    assert cl.post('/api/fab/apply', json=dict(body, confirm=True, path='/ailleurs/x.stl')).status_code == 400  # hors sources
+    assert cl.post('/api/fab/apply', json=body).status_code == 400
+    assert cl.post('/api/fab/apply', json=dict(body, confirm=True, path='/ailleurs/x.stl')).status_code == 400
     assert cl.post('/api/fab/apply', json=dict(body, confirm=True, action='delete')).status_code == 400
     assert cl.post('/api/fab/apply', json=dict(body, confirm=True)).status_code == 200
     assert get_db().execute("SELECT t.name FROM file_tags f JOIN tags t ON t.id=f.tag_id WHERE f.file_path='/src/vase.stl'").fetchone()[0] == 'Fragile en ABS'

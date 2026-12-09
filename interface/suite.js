@@ -1,5 +1,3 @@
-/* Stellio — v1.1.7 : « Atelier avancé ». Une page (menu Outils), un onglet par fonction (tâches, journal, équipes, compatibilité, organisation, diff 3D,
-   pièces similaires, plugins, synchro, plateau, communauté, sessions, archives G-code, licences, assistant de fabrication). Réservé au propriétaire ; les chemins se saisissent ou se choisissent dans la bibliothèque (source, recherche, miniatures). */
 (function () {
 'use strict';
 const $ = (id) => document.getElementById(id);
@@ -22,13 +20,10 @@ function table(rows, cols) {
         `<tr>${cols.map(c => cell(c[2] ? c[2](r[c[0]], r) : r[c[0]])).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 const note = (box, msg, bad) => { const p = box.querySelector('.suite-msg') || box.insertAdjacentElement('afterbegin', Object.assign(document.createElement('p'), { className: 'suite-msg settings-hint' })); p.textContent = msg; p.style.whiteSpace = 'pre-line'; p.style.color = bad ? 'var(--danger, #e5484d)' : ''; };
-/* 1.2.0 : un plugin à code intégré (signé) ne se charge qu'au démarrage : après chaque installation ou mise à jour, on le dit et on propose le redémarrage. */
 const offerRestart = (box, pl) => { if (!(pl && pl.host)) return; note(box, '✓ ' + tr('restart_after_install', 'Plugin installé : redémarrez Stellio pour le charger (ou pour appliquer la mise à jour).')); setTimeout(() => { const b = document.getElementById('su-restart'); if (b) b.click(); }, 300); };
-/* Avancement d'une tâche longue : dans le bandeau d'activité s'il existe (Diff 3D…), sinon message ordinaire. */
 const prog = (box, msg) => { const wk = box.querySelector('.su-work-auto span'); if (!wk) return note(box, msg); const m = String(msg || '').trim().replace(/^[a-z_]+\s*/i, ''); wk.textContent = tr('working', 'Calcul en cours…') + (m ? ' ' + m : ''); };
 const field = (id, label, ph, cls) => `<label class="suite-field${cls ? ' ' + cls : ''}"><span>${esc(label)}</span><input type="text" id="${id}" class="settings-select" placeholder="${esc(ph || '')}" autocomplete="off"></label>`;
 const btn = (id, label, cls) => `<button type="button" id="${id}" class="btn ${cls || 'btn-primary'} btn-sm">${esc(label)}</button>`;
-/* Champ « chemin » : saisie libre + bouton qui ouvre la bibliothèque (source, recherche, miniatures). */
 const pickBtn = (id, multi) => `<button type="button" class="btn btn-secondary btn-sm suite-pick" data-pick="${id}" data-multi="${multi ? 1 : 0}"><i class="fa-solid fa-images"></i> ${esc(tr('pick', 'Choisir dans la bibliothèque'))}</button>`;
 const pfield = (id, label, ph) => `<div class="suite-field"><span>${esc(label)}</span><div class="suite-path"><input type="text" id="${id}" class="settings-select" placeholder="${esc(ph || '/…/piece.stl')}" autocomplete="off">${pickBtn(id, false)}</div></div>`;
 const mfield = (id, label, rows) => `<div class="suite-field"><span>${esc(label)}</span><div class="suite-path suite-path-multi"><textarea id="${id}" class="settings-select" rows="${rows || 3}"></textarea>${pickBtn(id, true)}</div></div>`;
@@ -69,7 +64,6 @@ async function pickModel(multi) {
     const all = (typeof allFiles !== 'undefined' && Array.isArray(allFiles)) ? allFiles.filter(f => f && f.path) : [];
     const sel = $('sp-src');
     sel.innerHTML = `<option value="">${esc(tr('pick_all', 'Toutes les sources'))} (${all.length.toLocaleString()})</option>` + srcs.map((x, i) => `<option value="${i}">${esc(x.name)}</option>`).join('');
-    /* Filtre par format : la liste des extensions présentes (avec leur nombre) est lue dans la bibliothèque déjà chargée. */
     const exts = new Map(); all.forEach(f => { const e = extOf(f); if (e) exts.set(e, (exts.get(e) || 0) + 1); });
     const esel = $('sp-ext');
     esel.innerHTML = `<option value="">${esc(tr('pick_ext_all', 'Tous les formats'))}</option>` + [...exts.entries()].sort((a, b) => b[1] - a[1]).map(([e, n]) => `<option value="${esc(e)}">${esc(e)} (${n.toLocaleString()})</option>`).join('');
@@ -121,7 +115,6 @@ const lines = (id) => val(id).split(/\n|;/).map(s => s.trim()).filter(Boolean);
 function wire(box, id, fn) {
     const b = $(id); if (!b) return;
     b.onclick = async () => {
-        /* Repère visuel : bouton « occupé » + bandeau d'activité (roue, texte, barre) tant que la tâche tourne. */
         const w = document.createElement('div');
         w.className = 'su-work su-work-auto'; w.setAttribute('role', 'status'); w.setAttribute('aria-live', 'polite');
         w.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>' + esc(tr('working', 'Calcul en cours…')) + '</span><span class="su-work-bar" aria-hidden="true"><i></i></span>';
@@ -133,7 +126,6 @@ function wire(box, id, fn) {
         w.remove(); b.disabled = false; b.classList.remove('su-btn-busy'); b.removeAttribute('aria-busy');
     };
 }
-/* Avancement d'une tâche : { done, total, message } (ou un nombre 0..1) → texte lisible, jamais « NaN ». */
 function pct(p) {
     if (p == null) return '';
     if (typeof p === 'number') return Math.round(p * 100) + ' %';
@@ -150,7 +142,6 @@ async function waitJob(id, box) {
     throw new Error('timeout');
 }
 
-/* ── aides pures (testées dans un vrai navigateur) ── */
 const H = {
     snap(v, step) { step = step > 0 ? step : 1; return Math.round(v / step) * step; },
     bounds(pts) {
@@ -160,21 +151,18 @@ const H = {
         const c = lo.map((v, k) => (v + hi[k]) / 2);
         return { c, r: Math.max(1e-6, Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2) };
     },
-    /* Z vers le haut ; yaw autour de Z, pitch autour de X. Retourne [x écran, y écran (vers le bas), profondeur]. */
     project(p, c, yaw, pitch) {
         const x = p[0] - c[0], y = p[1] - c[1], z = p[2] - c[2];
         const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
         const x1 = x * cy - y * sy, y1 = x * sy + y * cy;
         return [x1, -(z * cp + y1 * sp), y1 * cp - z * sp];
     },
-    /* 12 arêtes du parallélépipède d'une pièce posée sur le plateau (x, y = coin avant-gauche, z de 0 à h). */
     boxEdges(a) {
         const x0 = a.x, x1 = a.x + a.w, y0 = a.y, y1 = a.y + a.d, z0 = 0, z1 = Math.max(0.5, a.h || 0);
         const v = [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]];
         return [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]].map(e => [v[e[0]], v[e[1]]]);
     },
     rotate90(it) { return Object.assign({}, it, { w: it.d, d: it.w, rot: it.rot === 90 ? 0 : 90 }); },
-    /* Contour réel : prisme (bas + haut + montants) d'une pièce dont le serveur a fourni les anneaux relatifs à sa boîte. */
     shapeEdges(a) {
         const z0 = 0, z1 = Math.max(0.5, a.h || 0), out = [];
         for (const ring of (a.outline || [])) {
@@ -184,7 +172,6 @@ const H = {
         }
         return out;
     },
-    /* Deux contours (anneaux relatifs + décalage de la pièce) se recouvrent-ils ? Croisement strict d'arêtes ou sommet à l'intérieur. */
     polyOverlap(a, b) {
         const rings = (it) => (it.outline || []).map(r => r.map(q => [it.x + q[0], it.y + q[1]]));
         const A = rings(a), B = rings(b), e = 1e-6;
@@ -205,7 +192,6 @@ const H = {
         else if (mode === 'center-x') o.x = (plate.w - it.w) / 2; else if (mode === 'center-y') o.y = (plate.d - it.d) / 2;
         return o;
     },
-    /* Même règles que le serveur (`check_layout`) ; le serveur reste l'autorité. */
     issues(list, plate) {
         const out = [], e = 1e-6;
         list.forEach((a, i) => {
@@ -214,7 +200,7 @@ const H = {
             for (let j = i + 1; j < list.length; j++) {
                 const b = list[j];
                 if (a.x < b.x + b.w - e && b.x < a.x + a.w - e && a.y < b.y + b.d - e && b.y < a.y + a.d - e) {
-                    if (a.outline && b.outline && !H.polyOverlap(a, b)) continue;                 // boîtes qui se recouvrent mais pas les vraies formes : imbrication valide
+                    if (a.outline && b.outline && !H.polyOverlap(a, b)) continue;
                     out.push({ i, j, issue: 'overlap' });
                 }
             }
@@ -224,7 +210,6 @@ const H = {
 };
 const COLORS = { removed: '#e5484d', added: '#30a46c', same: '#8b8d98' };
 
-/* Nuage de points 3D (diff coloré) : canvas, rotation au glisser, zoom à la molette. Retourne { draw, state }. */
 function cloudView(host, points, edges) {
     const all = [].concat(points.removed || [], points.added || [], points.same || []);
     const { c, r } = H.bounds(all);
@@ -278,7 +263,6 @@ TABS.db = { fb: 'Base de données', icon: 'database', async render(box) {
     box.innerHTML = `<p class="settings-hint">${esc(tr('schema', 'Version du schéma'))} : <b>${esc(d.user_version)}</b> / ${esc(d.latest)} — ${d.migrations.every(m => !m.pending) ? esc(tr('db_ok', 'toutes les migrations sont appliquées')) : esc(tr('db_pending', 'des migrations sont en attente'))}</p>` +
         table(d.migrations, [['version', 'N°'], ['name', 'Migration'], ['ok', 'État', (v, r) => r.pending ? '⏳' : (v ? '✓' : '✗')], ['applied_at', 'Appliquée le', v => v ? fmt(v) : ''], ['error', 'Erreur']]);
 } };
-/* Journal d'audit : quelques lignes à la fois (25 par défaut), le reste se pagine ; l'affichage ne bloque jamais sur le chargement. */
 let auditSize = 25;
 TABS.audit = { fb: 'Journal d\'audit', icon: 'clipboard-list', async render(box, page) {
     page = page || 0;
@@ -310,7 +294,6 @@ TABS.sessions = { fb: 'Sessions', icon: 'shield-halved', async render(box) {
     box.onclick = async (e) => { const b = e.target.closest('[data-revoke]'); if (!b) return; try { await api(`/api/sessions/${b.dataset.revoke}/revoke`, {}); await TABS.sessions.render(box); } catch (x) { note(box, x.message, true); } };
     wire(box, 'su-srevall', async () => { const r = await api('/api/sessions/revoke-others', {}); await TABS.sessions.render(box); note(box, `${r.revoked} ✓`); });
 } };
-/* Toutes les notifications : filtres par rubrique (filament faible, à recommander, pièces, impression…), recherche, pagination. Ouvert depuis « Tout voir » du centre de notifications. */
 const NTF = { cat: '', state: 'all', q: '', source: '', page: 0, size: 25 };
 const ntfSrc = (s) => s === '@license' ? tr('ntf_src_license', 'Licences') : s === '@digest' ? tr('ntf_src_digest', 'Résumé périodique') : s;
 const NTF_CATS = [['filament_low', 'Filament faible', 'circle-exclamation'], ['restock', 'Filament à recommander', 'cart-shopping'], ['parts', 'Pièces à recommander', 'screwdriver-wrench'],
@@ -351,7 +334,6 @@ TABS.notifications = { fb: 'Notifications', icon: 'bell', async render(box) {
         if (!row.dataset.link) again();
     });
 } };
-/* Collections : une section dépliable par collection (nom, nombre de fichiers) ; au dépliage, la liste des fichiers avec miniature, quantité et ouverture de la fiche. */
 TABS.collections = { fb: 'Collections', icon: 'layer-group', plain: true, async render(box) {
     const d = await api('/api/collections');
     const open0 = new Set([...box.querySelectorAll('.inv-section:not(.inv-collapsed)')].map(s => s.dataset.cid));
@@ -366,7 +348,7 @@ TABS.collections = { fb: 'Collections', icon: 'layer-group', plain: true, async 
             `<button type="button" class="btn btn-ghost btn-sm" data-cdel="${c.id}" data-cname="${esc(c.name)}"><i class="fa-solid fa-trash"></i> <span>${esc(tr('col_delete', 'Supprimer'))}</span></button></div>` +
             `<div class="col-body" data-cbody="${c.id}"></div></div>`).join('')
             : `<p class="settings-hint">${esc(tr('col_empty', "Aucune collection pour l'instant. Créez-en une ci-dessus, puis ajoutez-y des fichiers depuis la bibliothèque."))}</p>`) + '</div>';
-    const root = box.querySelector('.col-root');   // recréé à chaque affichage : les écouteurs ne s'empilent pas
+    const root = box.querySelector('.col-root');
     const fill = async (sec) => {
         const body = sec.querySelector('.col-body'); body.innerHTML = '<p class="settings-hint">…</p>';
         try {
@@ -394,8 +376,6 @@ TABS.collections = { fb: 'Collections', icon: 'layer-group', plain: true, async 
     open0.forEach(id => { const s = box.querySelector(`.inv-section[data-cid="${id}"]`); if (s) toggle(s); });
     wire(box, 'su-cadd', async () => { const n = val('su-cname').trim(); if (!n) return; await api('/api/collections/save', { name: n }); await TABS.collections.render(box); });
 } };
-/* BigPrint : les projets générés par BigPrint (dossiers « …_bigprint » de la bibliothèque), une section dépliable par dossier, comme Collections.
-   L'entrée du menu n'apparaît que s'il en existe un ; elle se met à jour à chaque rechargement de la bibliothèque (voir refreshBigPrintNav). */
 function bigprintGroups(files) {
     const m = new Map();
     for (const f of files || []) {
@@ -432,10 +412,9 @@ TABS.bigprintproj = { fb: 'BigPrint', icon: 'up-right-and-down-left-from-center'
         const bn = e.target.closest('.source-banner-collection'); if (bn) toggle(bn.closest('.inv-section'));
     });
     root.addEventListener('keydown', (e) => { if (e.key !== 'Enter' && e.key !== ' ') return; const f = e.target.closest('[data-cpath]'); if (f && typeof window.openFileInfoModal === 'function') { e.preventDefault(); window.openFileInfoModal(f.dataset.cpath); } });
-    const toOpen = [...open0];   // repliées par défaut ; seules les sections que l'utilisateur avait ouvertes le restent à la mise à jour
+    const toOpen = [...open0];
     toOpen.forEach(k => { const s = [...box.querySelectorAll('.inv-section')].find(x => x.dataset.bkey === k); if (s) toggle(s); });
 } };
-/* Montre l'entrée « BigPrint » du menu Bibliothèque seulement s'il existe des fichiers BigPrint ; réaffiche la page si elle est ouverte. */
 function refreshBigPrintNav(count) {
     const n = Number(count) || 0;
     const btn = document.getElementById('nav-bigprint-projects'); if (btn) btn.style.display = n ? '' : 'none';
@@ -452,7 +431,6 @@ TABS.compat = { fb: 'Compatibilité', icon: 'print', async render(box) {
         $('su-cout').innerHTML = table(d.printers, [['printer', 'Imprimante'], ['status', 'Verdict'], ['checks', 'Détails', v => (v || []).filter(c => c.status !== 'ok').map(c => c.message).join(' · ')]]);
     });
 } };
-/* Organisation : des règles « si… alors… » (étiquette, collection ou dossier suggéré). Aperçu d'abord, rien n'est écrit tant qu'on n'applique pas. */
 const ORG_FIELD = { ext: ['Extension', 'stl  ou  stl, 3mf'], name: ['Nom du fichier', 'boîte'], license_commercial: ['Usage commercial', ''], material: ['Matière', 'PLA'], printer: ['Imprimante', 'Ender'],
     size_mb: ['Taille (Mo)', '50'], printed: ['Déjà imprimé', ''], author: ['Auteur', 'nom'], category: ['Catégorie (étiquette existante)', 'Figurines'], age_days: ['Ancienneté (jours)', '90'] };
 const ORG_OP = { is: 'est', in: 'est parmi', contains: 'contient', not_contains: 'ne contient pas', gt: 'est supérieur à', lt: 'est inférieur à' };
@@ -545,7 +523,6 @@ TABS.diff = { fb: 'Diff 3D', icon: 'code-compare', async render(box) {
 TABS.similar = { fb: 'Similaires', icon: 'clone', async render(box) {
     box.innerHTML = '<p class="settings-hint" id="su-sidx"><i class="fa-solid fa-spinner fa-spin"></i> ' + esc(tr('sim_checking', 'Lecture de l\'index de similarité…')) + '</p>' +
         '<div class="su-line">' + pfield('su-sp', tr('path', 'Chemin du modèle')) + btn('su-sgo', tr('search', 'Chercher')) + btn('su-sbuild', tr('build', 'Construire l\'index'), 'btn-ghost') + '</div><div id="su-sout"></div>';
-    /* L'état de l'index (nombre de modèles, temps restant) demande de compter la bibliothèque : il se remplit après l'affichage, sans le retarder. */
     const loadStatus = async () => {
         const st = await api('/api/similar/status').catch(() => null), el = $('su-sidx'); if (!el) return;
         if (!st) { el.textContent = ''; return; }
@@ -561,7 +538,6 @@ TABS.similar = { fb: 'Similaires', icon: 'clone', async render(box) {
             d.results.map(r => `<tr><td>${th(r.path)}</td><td><b>${esc(r.name || baseName(r.path))}</b></td><td class="su-dim" title="${esc(r.path)}">${esc(dir(r.path))}</td><td>${r.similarity == null ? '' : esc(r.similarity) + ' %'}</td></tr>`).join('') + '</tbody></table></div>'
             : `<p class="settings-hint">${esc(tr('empty', 'Rien à afficher pour le moment.'))}</p>`;
     });
-    /* L'indexation d'une grosse bibliothèque dure plusieurs minutes : on la suit tant que l'onglet est ouvert, sans abandonner au bout de 4 min (elle continue de toute façon côté serveur). */
     wire(box, 'su-sbuild', async () => {
         const j = await api('/api/similar/build', {});
         for (let i = 0; box.isConnected; i++) {
@@ -574,7 +550,6 @@ TABS.similar = { fb: 'Similaires', icon: 'clone', async render(box) {
         if (box.isConnected) { note(box, '✓'); loadStatus(); }
     });
 } };
-/* Fichiers ignorés par l'index de similarité : liste avec miniature, cause et solution ; « Réessayer » les remet dans l'indexation. */
 const SKIP_CODES = ['too_big', 'empty', 'unreadable', 'missing'];
 async function openSkipped(box, refresh) {
     let dlg = $('modal-suite-skipped');
@@ -619,11 +594,9 @@ const auditChip = (lv) => {
     const m = { ok: ['su-chip-ok', 'audit_ok', 'Audit : rien à signaler'], warn: ['su-chip-muted', 'audit_warn', 'Audit : points à lire'], danger: ['su-chip-warn', 'audit_danger', 'Audit : code dangereux (risque accepté)'] }[lv];
     return m ? `<span class="su-chip ${m[0]}">${esc(tr(m[1], m[2]))}</span>` : '';
 };
-/* Pas d'avertissement quand le noyau ne restreint rien (retiré en 1.1.9) : seule la restriction réellement active est indiquée. */
 const sandboxNotice = (sb) => !sb || !sb.enforced ? ''
     : (sb.filesystem ? tr('sb_full', "Sous Linux, le noyau restreint chaque plugin : fichiers (lecture seule, écriture dans son dossier data/) et réseau (selon ses permissions). Un plugin autorisé à utiliser le réseau n'est pas limité à certains sites.")
         : tr('sb_net', "Le noyau restreint le réseau des plugins sans permission « network ». Les fichiers ne sont pas restreints sur ce noyau (Landlock absent) : n'activez que du code que vous avez lu."));
-/* Installation avec les deux confirmations explicites du serveur : risque détecté par l'audit, changement de clé de signature. */
 async function installFlow(send, opts) {
     let extra = {};
     for (let i = 0; i < 4; i++) {
@@ -634,7 +607,6 @@ async function installFlow(send, opts) {
                 if (!await ask(`${tr('risk_title', 'Code dangereux détecté')}\n\n${list}\n\n${tr('risk_confirm', 'Installer malgré ce risque ?')}`, { danger: true })) throw e;
                 extra = Object.assign({}, extra, { accept_risk: true });
             } else if ((code === 'host_unsigned' || code === 'host_no_key') && opts && opts.unsigned && !extra.accept_unsigned) {
-                /* installation directe depuis un .zip : la signature n'est pas exigée, mais l'utilisateur doit accepter la responsabilité */
                 if (!await ask(`${tr('unsigned_title', 'Plugin non signé')}\n\n${tr('unsigned_body', "Ce plugin n'est pas signé : son auteur et son contenu ne sont pas vérifiés, et il exécutera du code directement dans Stellio, avec accès à vos fichiers et à votre compte.\n\nStellio et l'équipe de développement ne peuvent en aucun cas être tenus pour responsables des dégâts, pertes de données ou failles causés par ce plugin. N'installez que du code dont vous avez confiance en la source.")}\n\n${tr('unsigned_confirm', 'Je comprends et j\'accepte ce risque : installer quand même ?')}`, { danger: true })) throw e;
                 extra = Object.assign({}, extra, { accept_unsigned: true });
             } else if (code === 'key_changed' && !extra.accept_key_change) {
@@ -644,8 +616,8 @@ async function installFlow(send, opts) {
         }
     }
 }
-const plOpen = new Set();   // sections dépliées pendant la visite en cours (vide à chaque ouverture de la page)
-let plSource = null;      // source de catalogue choisie pendant la session (le stockage du navigateur n'est qu'un confort)
+const plOpen = new Set();
+let plSource = null;
 TABS.plugins = { fb: 'Plugins', icon: 'puzzle-piece', async render(box) {
     const lang = (window.I18N && I18N.lang) || 'fr';
     const d = await api('/api/plugins?lang=' + encodeURIComponent(lang));
@@ -678,7 +650,6 @@ TABS.plugins = { fb: 'Plugins', icon: 'puzzle-piece', async render(box) {
             `<div class="su-actions"><button type="button" class="btn btn-${p.enabled ? 'ghost' : 'secondary'} btn-sm" data-hp="${p.enabled ? 'off' : 'on'}" data-id="${esc(p.id)}">${esc(p.enabled ? tr('disable', 'Désactiver') : tr('enable', 'Activer'))}</button></div></div>`).join('')}</div>` : '') +
         `<div class="su-actions"><button type="button" class="btn btn-${b.some(x => x.restart_required) ? 'primary' : 'ghost'} btn-sm" id="su-restart"><i class="fa-solid fa-rotate"></i> ${esc(tr('restart_btn', 'Redémarrer Stellio'))}</button></div>`; };
     const op = (id) => (plOpen.has(id) ? ' open' : '');
-    /* 1.2.5 : « Proposer un plugin » : fiche à champs obligatoires qui prépare une proposition (issue pré-remplie) sur le dépôt officiel des plugins. */
     const PROP_REPO = 'https://github.com/stellio-app/stellio-plugins';
     const propSection = () => `<details class="su-card su-fold" id="su-plprop"${op('su-plprop')}><summary><h4><i class="fa-solid fa-lightbulb"></i> ${esc(tr('prop_title', 'Proposer un plugin'))}</h4></summary>` +
         `<p class="settings-hint">${esc(tr('prop_hint', "Vous avez créé un plugin ? Remplissez cette fiche : elle prépare une proposition sur GitHub que l'équipe examine avant de l'ajouter au catalogue officiel. Les champs marqués * sont obligatoires."))}</p>` +
@@ -726,7 +697,6 @@ TABS.plugins = { fb: 'Plugins', icon: 'puzzle-piece', async render(box) {
         const host = $('su-plstore'); if (!host) return;
         const rb = $('su-plref'); if (refresh) { bust = Date.now(); if (rb) { rb.disabled = true; rb.querySelector('i').classList.add('fa-spin'); } host.classList.add('su-loading'); }
         if (!refresh && !host.dataset.sig && !loadStore._fast) {
-            /* affichage immédiat : dernière lecture vérifiée du catalogue (disque, sans réseau), puis lecture en direct juste après */
             loadStore._fast = 1;
             try {
                 const f = await api('/api/plugins/catalog', Object.assign({ lang, cached: true }, custom ? { url: custom } : {}));
@@ -736,7 +706,7 @@ TABS.plugins = { fb: 'Plugins', icon: 'puzzle-piece', async render(box) {
                     if ($('su-plcn')) { $('su-plcn').hidden = false; $('su-plcn').textContent = f.count; }
                     host.querySelectorAll('img.su-logo').forEach(im => im.addEventListener('error', () => im.replaceWith(Object.assign(document.createElement('span'), { className: 'su-logo su-logo-ph', innerHTML: '<i class="fa-solid fa-puzzle-piece"></i>' }))));
                 }
-            } catch (x) { /* pas de lecture mémorisée : la lecture en direct ci-dessous s'en charge */ }
+            } catch (x) { }
         }
         try {
             const c = await api('/api/plugins/catalog', Object.assign({ lang }, custom ? { url: custom } : {}, refresh ? { refresh: true } : {}));
@@ -744,12 +714,9 @@ TABS.plugins = { fb: 'Plugins', icon: 'puzzle-piece', async render(box) {
             loadStore._soft = 0; clearTimeout(loadStore._t);
             if ($('su-plcn')) { $('su-plcn').hidden = false; $('su-plcn').textContent = c.count; }
             if ($('su-plupd')) { const nu = c.plugins.filter(x => x.update_available).length; $('su-plupd').hidden = !nu; $('su-plupd').style.display = nu ? '' : 'none'; $('su-plupd').title = nu ? String(nu) : ''; }
-            /* pas de redessin (donc pas de clignotement ni de rechargement des logos) quand le catalogue n'a pas changé */
             const gridHtml = c.plugins.length ? `<div class="su-store-grid">${c.plugins.map(card).join('')}</div>` : `<p class="settings-hint">${esc(tr('store_empty', 'Aucun plugin dans ce catalogue pour le moment.'))}</p>`;
             const gridSig = gridHtml.replace(/&t=\d+/g, '');
             if (host.dataset.sig !== gridSig || (!c.stale && host.querySelector('.su-soft')) || refresh) { host.innerHTML = gridHtml; host.dataset.sig = gridSig; }
-            /* catalogue toujours consultable : en cas de lecture difficile (hors connexion, GitHub en retard), la dernière version vérifiée s'affiche avec un bandeau calme ;
-               relecture automatique (15 s, puis toutes les 2 min), et actualisation silencieuse toutes les 5 min quand tout va bien */
             clearTimeout(loadStore._t);
             if (c.stale) {
                 if (!host.querySelector('.su-soft')) host.insertAdjacentHTML('afterbegin', `<div class="su-soft su-soft-slim"><i class="fa-solid fa-rotate fa-spin"></i><div><b>${esc(tr('catalog_updating', 'Le catalogue se met à jour…'))}</b> <span class="settings-hint">${esc(tr('catalog_stale_hint', 'Dernière version vérifiée affichée ; nouvelle lecture automatique.'))}</span></div></div>`);
@@ -762,8 +729,6 @@ TABS.plugins = { fb: 'Plugins', icon: 'puzzle-piece', async render(box) {
             host.querySelectorAll('img.su-logo').forEach(im => im.addEventListener('error', () => im.replaceWith(Object.assign(document.createElement('span'), { className: 'su-logo su-logo-ph', innerHTML: '<i class="fa-solid fa-puzzle-piece"></i>' }))));
         } catch (x) {
             if ($('su-plstore') && (x.data && x.data.code === 'catalog_signature')) {
-                /* Juste après une publication, GitHub peut servir un instant le catalogue et sa signature de deux versions différentes : ce n'est pas une panne.
-                   Message rassurant avec repère visuel, et nouvelle tentative automatique (4 fois, toutes les 15 s) avant de proposer de réessayer soi-même. */
                 const n = refresh ? 0 : (loadStore._soft || 0);
                 const waiting = n < 4;
                 host.dataset.sig = '';
@@ -777,7 +742,6 @@ TABS.plugins = { fb: 'Plugins', icon: 'puzzle-piece', async render(box) {
             if ($('su-plstore')) $('su-plstore').classList.remove('su-loading');
         }
     };
-    // mise à jour « en douceur » : on ne redessine que la liste des installés (et le catalogue en arrière-plan), sans reconstruire toute la page
     const reloadInstalled = async () => { const nd = await api('/api/plugins?lang=' + encodeURIComponent(lang)); const sec = $('su-plinst'); if (sec) sec.innerHTML = instHtml(nd); const sb = $('su-plbuilt'); if (sb) sb.innerHTML = builtHtml(nd); };
     box.onclick = async (e) => {
         if (e.target.closest('#su-pp-go')) { e.preventDefault(); propSubmit(); return; }
@@ -791,7 +755,7 @@ TABS.plugins = { fb: 'Plugins', icon: 'puzzle-piece', async render(box) {
             fetch(`${API}/api/app/quit`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ restart: true }), keepalive: true }).catch(() => {});
             const t0 = Date.now(); let down = false;
             const poll = setInterval(async () => {
-                try { const r = await fetch(`${API}/api/plugins/features`, { cache: 'no-store' }); if (r.ok && down) { clearInterval(poll); location.reload(); } else if (r.ok && Date.now() - t0 > 4000) { /* toujours l'ancien processus */ } }
+                try { const r = await fetch(`${API}/api/plugins/features`, { cache: 'no-store' }); if (r.ok && down) { clearInterval(poll); location.reload(); } else if (r.ok && Date.now() - t0 > 4000) { } }
                 catch (_) { down = true; }
                 if (Date.now() - t0 > 120000) { clearInterval(poll); rb.disabled = false; }
             }, 1500);
@@ -822,8 +786,6 @@ TABS.plugins = { fb: 'Plugins', icon: 'puzzle-piece', async render(box) {
         const all = Array.from($('su-plf').files);
         const zips = all.filter(x => /\.zip$/i.test(x.name)); if (!zips.length) throw new Error(tr('pick_zip', 'Choisissez un fichier .zip.'));
         const others = all.filter(x => !/\.zip$/i.test(x.name));
-        /* signature détachée (fichier .signature.json de signer-plugin.bat, ou hexadécimal brut) : chaque .zip prend le fichier « <nom>.zip.signature.json » ;
-           avec un seul .zip, n'importe quel autre fichier choisi fait l'affaire */
         const sigFor = async (f) => {
             const sf = others.find(x => x.name.toLowerCase().startsWith(f.name.toLowerCase())) || (zips.length === 1 ? others[0] : null);
             if (!sf) return '';
@@ -847,10 +809,10 @@ TABS.plugins = { fb: 'Plugins', icon: 'puzzle-piece', async render(box) {
         if (last && last.plugin) flash(box, last.plugin.id);
         if (failed.length) note(box, (done.length ? '✓ ' + done.join(', ') + '\n' : '') + '✗ ' + failed.join('\n'), true);
         else note(box, '✓ ' + (done.length > 1 ? done.length + ' ' + tr('plugins_installed', 'plugins installés') + ' : ' + done.join(', ') : ((last && last.note) || tr('installed_ok', 'Plugin installé'))));
-        if (needRestart) offerRestart(box, { host: true });      // une seule demande de redémarrage, une fois tous les plugins installés
+        if (needRestart) offerRestart(box, { host: true });
     });
-    wire(box, 'su-plcuse', async () => { custom = plSource = val('su-plcu'); try { localStorage.setItem('stellio-plugins-source', custom); } catch (e) { /* facultatif */ } await TABS.plugins.render(box); });
-    wire(box, 'su-plcdef', async () => { plSource = ''; try { localStorage.removeItem('stellio-plugins-source'); } catch (e) { /* facultatif */ } await TABS.plugins.render(box); });
+    wire(box, 'su-plcuse', async () => { custom = plSource = val('su-plcu'); try { localStorage.setItem('stellio-plugins-source', custom); } catch (e) { } await TABS.plugins.render(box); });
+    wire(box, 'su-plcdef', async () => { plSource = ''; try { localStorage.removeItem('stellio-plugins-source'); } catch (e) { } await TABS.plugins.render(box); });
     loadStore();
     refreshPluginNav();
 } };
@@ -873,7 +835,6 @@ TABS.plate = { fb: 'Plateau', icon: 'table-cells-large', async render(box) {
         `<label class="suite-field suite-field-md"><span>${esc(tr('nest_mode', 'Disposition'))}</span><select id="su-pmode" class="settings-select"><option value="shape">${esc(tr('nest_shape', 'Forme réelle (imbrication)'))}</option><option value="box">${esc(tr('nest_box', 'Boîte englobante'))}</option></select></label>` +
         `<label class="suite-field suite-field-sm"><span>${esc(tr('nest_rot', 'Rotation automatique'))}</span><select id="su-pstep" class="settings-select"><option value="90">90°</option><option value="45">45°</option><option value="30">30°</option><option value="15">15°</option><option value="0">${esc(tr('nest_norot', 'Aucune'))}</option></select></label>` +
         `<div class="su-actions">${btn('su-pgo', tr('arrange', 'Disposer automatiquement'))}<span id="su-pbusy" class="settings-hint su-busy" hidden><i class="fa-solid fa-spinner fa-spin"></i> ${esc(tr('computing', 'Calcul de la disposition…'))}</span></div></div><div id="su-pout"></div>`;
-    /* Liste des modèles : une ligne par fichier avec son bouton « retirer » (le champ texte reste modifiable à la main). */
     const splitLine = (l) => { const m = l.match(/^(.*\S)\s+[x×]\s*(\d+)$/i); return { path: m ? m[1].trim() : l, n: m ? Math.max(1, Math.min(50, +m[2])) : 1 }; };
     const drawList = () => {
         const cnt = {}, ord = []; lines('su-pp').forEach(l => { const q = splitLine(l); if (!(q.path in cnt)) { cnt[q.path] = 0; ord.push(q.path); } cnt[q.path] += q.n; });
@@ -900,7 +861,6 @@ TABS.plate = { fb: 'Plateau', icon: 'table-cells-large', async render(box) {
         const step = Number(val('su-pstep') || 90), L = Number(val('su-pwl')) || 256, P = Number(val('su-pwd')) || L, H = Number(val('su-pwh')) || 256;
         return { paths: order, counts, plate: { w: L, d: P, z: H }, margin: Number(val('su-pm') || 3), mode: val('su-pmode') === 'box' ? 'box' : 'shape', rotate: step > 0, rotation_step: step || 90 };
     };
-    /* « Organisation automatique » de l'éditeur : redispose, avec les réglages du formulaire, les pièces qui restent sur les plateaux. */
     const rearrange = async (placements) => {
         const counts = {}, order = []; placements.forEach(a => { if (!(a.id in counts)) { counts[a.id] = 0; order.push(a.id); } counts[a.id]++; });
         const d = await api('/api/plate/arrange', Object.assign(body(), { paths: order, counts }));
@@ -951,7 +911,6 @@ function plateEditor(host, st, unplaced, rearrange) {
         host.querySelectorAll('[data-plate]').forEach(b => b.classList.toggle('active', Number(b.dataset.plate) === st.cur));
         info(); if (!cv3.hidden) draw3d(bad);
     }
-    /* Vue 3D : plateau + pièces en fil de fer (hauteurs réelles), rotation au glisser, molette = zoom ; en rouge ce qui pose problème. */
     const cv3 = host.querySelector('#su-bed3d'), g3 = cv3.getContext('2d'), v3 = { yaw: -0.6, pitch: 0.7, zoom: 1 };
     function draw3d(bad) {
         const pl = st.plate, list = cur().placements, c = [pl.w / 2, pl.d / 2, Math.min(pl.z, 60) / 2], r = Math.hypot(pl.w, pl.d, Math.min(pl.z, 60)) / 2;
@@ -986,7 +945,6 @@ function plateEditor(host, st, unplaced, rearrange) {
     };
     host.onclick = (e) => { const lg = e.target.closest('.suite-legend-item'); if (lg) { st.sel = Number(lg.dataset.i); draw(); return; } const b = e.target.closest('[data-plate]'); if (b) { st.cur = Number(b.dataset.plate); st.sel = -1; draw(); serverCheck(); } };
     const edit = (fn) => { const l = cur().placements; if (st.sel < 0 || !l[st.sel]) throw new Error(tr('select_hint', 'Sélectionnez une pièce.')); l[st.sel] = fn(l[st.sel]); draw(); return serverCheck(); };
-    /* Rotation : le serveur renvoie la taille et le contour exacts ; on garde le centre de la boîte puis on rentre la pièce dans le plateau. */
     wire(host, 'su-prot', async () => {
         const l = cur().placements, a0 = l[st.sel]; if (st.sel < 0 || !a0) throw new Error(tr('select_hint', 'Sélectionnez une pièce.'));
         const ang = Number($('su-pang').value); if (!Number.isFinite(ang) || !ang) throw new Error(tr('angle_bad', 'Angle invalide.'));
@@ -1005,7 +963,6 @@ function plateEditor(host, st, unplaced, rearrange) {
         } catch (e) { note(host, e.message, true); }
     }
     wire(host, 'su-pcheck', serverCheck);
-    /* Repère visuel pendant un calcul long : bandeau animé + bouton grisé en rotation (retiré à la fin, succès ou erreur). */
     const working = async (id, msg, fn) => {
         const w = $('su-pwork'), b = $(id); w.querySelector('span').textContent = msg; w.hidden = false; host.classList.add('su-busy-plate');
         if (b) { b.classList.add('su-btn-busy'); b.setAttribute('aria-busy', 'true'); }
@@ -1017,14 +974,12 @@ function plateEditor(host, st, unplaced, rearrange) {
         const nm = `plateau-${st.cur}.3mf`, a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(await r.blob()), download: nm }); a.click();
         note(host, '✓ ' + nm + ' — ' + tr('exported', 'exporté'));
     }));
-    /* Retirer la pièce sélectionnée du plateau (un plateau vidé disparaît, les autres sont renumérotés). */
     wire(host, 'su-pdel', async () => {
         const l = cur().placements; if (st.sel < 0 || !l[st.sel]) throw new Error(tr('select_hint', 'Sélectionnez une pièce.'));
         l.splice(st.sel, 1); st.sel = -1;
         if (!l.length && st.plates.length > 1) { st.plates = st.plates.filter(p => p !== cur()); st.plates.forEach((p, i) => { p.index = i + 1; }); st.cur = 1; }
         plateEditor(host, st, unplaced, rearrange);
     });
-    /* Organisation automatique : toutes les pièces restantes sont redisposées, regroupées au centre de chaque plateau. */
     wire(host, 'su-pauto', async () => {
         const all = st.plates.flatMap(p => p.placements); if (!all.length || !rearrange) return;
         const n = await working('su-pauto', tr('computing', 'Calcul de la disposition…'), () => rearrange(all));
@@ -1092,9 +1047,7 @@ TABS.gcode = { fb: 'Archives G-code', icon: 'file-zipper', async render(box) {
     });
     wire(box, 'su-gdel', async () => { await api(`/api/print-history/${id()}/gcode`, undefined, 'DELETE'); note(box, '✓'); });
 } };
-/* Rendu Markdown minimal et SÛR (1.2.5) : tout le texte est échappé d'abord ; seuls titres, gras, italique, code, listes, citations et liens http(s) sont reconnus. */
 const mdToHtml = (src) => {
-    // Les segments déjà rendus (code, liens) sont mis de côté : aucun style ne s'applique ensuite à leur contenu ni à l'adresse du lien.
     const emph = (x) => x
         .replace(/\*\*\*([^*]+)\*\*\*/g, '<strong><em>$1</em></strong>')
         .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
@@ -1105,7 +1058,6 @@ const mdToHtml = (src) => {
         const hold = (h) => '\u0001' + (keep.push(h) - 1) + '\u0001';
         let x = esc(String(t).replace(/\u0001/g, ''));
         x = x.replace(/`([^`]+)`/g, (m, c) => hold('<code>' + c + '</code>'));
-        // adresse http(s) ; un niveau de parenthèses est admis dans l'adresse (ex. https://fr.wikipedia.org/wiki/Cube_(forme))
         x = x.replace(/\[([^\]]+)\]\((https?:\/\/(?:[^\s()]|\([^\s()]*\))+)\)/g, (m, label, url) => hold('<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + emph(label) + '</a>'));
         x = emph(x);
         const back = (y) => y.replace(/\u0001(\d+)\u0001/g, (m, i) => keep[+i]);
@@ -1124,7 +1076,6 @@ const mdToHtml = (src) => {
     close();
     return out.join('');
 };
-/* Dates : on les AFFICHE dans le format de l'utilisateur (réglage de sa langue / de son système), on les ENVOIE toujours en AAAA-MM-JJ. */
 const dayFmt = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); if (!m) return iso || ''; try { return new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString(); } catch (e) { return iso; } };
 TABS.licenses = { fb: 'Licences', icon: 'file-contract', async render(box) {
     const d = await api('/api/licenses/expiring?days=60');
@@ -1154,7 +1105,7 @@ TABS.part = { fb: 'Fiche pièce', icon: 'cube', async render(box) {
             `<div class="su-actions">${btn('su-pnsave', tr('part_notes_save', 'Enregistrer la note'))}</div><div id="su-pnview" class="su-md"></div>`;
         const pnPath = d.path || val('su-pp');
         const pnShow = () => { $('su-pnview').innerHTML = mdToHtml($('su-pn').value); };
-        try { const nn = await api(`/api/model-notes?path=${encodeURIComponent(pnPath)}`); $('su-pn').value = nn.body || ''; pnShow(); } catch (e) { /* pas de note */ }
+        try { const nn = await api(`/api/model-notes?path=${encodeURIComponent(pnPath)}`); $('su-pn').value = nn.body || ''; pnShow(); } catch (e) { }
         $('su-pn').oninput = pnShow;
         wire(box, 'su-pnsave', async () => { await api('/api/model-notes', { path: pnPath, body: $('su-pn').value }, 'PUT'); note(box, '✓ ' + tr('part_notes_saved', 'Note enregistrée')); });
     });
@@ -1249,20 +1200,16 @@ TABS.fab = { fb: 'Assistant fabrication', icon: 'robot', async render(box) {
 } };
 
 let current = 'jobs';
-/* Onglets présents mais grisés (pas encore proposés dans cette version). Les tests peuvent les rouvrir. */
 const SOON = { community: true };
-/* « Plugins » n'est plus un onglet de l'Atelier avancé : il a sa propre page dans le menu Outils. */
 const HIDDEN = { plugins: true };
-/* Onglets fournis par un plugin intégré : masqués tant que ce plugin n'est pas activé (voir applyHostFeatures) */
 const TAB_PLUGIN = { plate: 'plate-studio', sync: 'sharing', community: 'sharing', needs: 'stellio-pro', fab: 'ai-assistant' };
 function serverEdition() { try { return !!(typeof stellioAppConfig !== 'undefined' && stellioAppConfig && stellioAppConfig.server_edition); } catch (e) { return false; } }
 const serverOnly = (k) => k === 'sync' && !serverEdition();
 function build(root) {
     root.innerHTML = '<div id="su-body" class="suite-body bp-card"></div>';
 }
-/* Bouton « Réinitialiser » : remet les champs à leur valeur d'origine et efface les résultats affichés. */
 function addReset(box) {
-    if (box.querySelector('.su-audit-bar')) return;                              // le journal n'a pas de champs à vider : sa liste « lignes par page » doit rester
+    if (box.querySelector('.su-audit-bar')) return;
     const host = box.querySelector('.su-line, .su-actions'); if (!host || host.querySelector('.su-reset')) return;
     const b = Object.assign(document.createElement('button'), { type: 'button', className: 'btn btn-ghost btn-sm su-reset', title: tr('reset_tip', 'Vider les champs et les résultats') });
     b.innerHTML = '<i class="fa-solid fa-rotate-left"></i> ' + esc(tr('reset', 'Réinitialiser'));
@@ -1278,19 +1225,18 @@ function addReset(box) {
 let showSeq = 0;
 async function show(k) {
     current = k;
-    const my = ++showSeq;                                   // un onglet lent (Similaires…) ne doit pas écraser celui qu'on vient d'ouvrir
+    const my = ++showSeq;
     const h = document.getElementById('suite-page-title'); if (h && TABS[k]) h.innerHTML = `<i class="fa-solid fa-${TABS[k].icon}"></i> ${esc(tr('tab_' + k, TABS[k].fb))}`;
     const host = $('su-body'); host.innerHTML = '';
     const need = TAB_PLUGIN[k];
-    if (need && window.STELLIO_FEATURES && window.STELLIO_FEATURES[need] === false) {      // plugin désactivé : message clair au lieu d'une erreur « 404 »
+    if (need && window.STELLIO_FEATURES && window.STELLIO_FEATURES[need] === false) {
         host.innerHTML = `<div class="su-pane"><p class="settings-hint"><i class="fa-solid fa-puzzle-piece"></i> ${esc(tr('needs_plugin', 'Cette page est fournie par un plugin intégré qui n\'est pas activé. Activez-le dans Plugins, puis redémarrez Stellio.'))}</p></div>`;
         return;
     }
-    host.classList.toggle('su-plain', !!(TABS[k] && TABS[k].plain));   // page sans cadre global (Collections : bannières posées directement sur la page, comme Filament)
+    host.classList.toggle('su-plain', !!(TABS[k] && TABS[k].plain));
     const box = Object.assign(document.createElement('div'), { className: 'su-pane' }); box.innerHTML = `<p class="settings-hint su-wait"><i class="fa-solid fa-spinner fa-spin"></i> ${esc(tr('loading', 'Chargement…'))}</p>`; host.appendChild(box);
     try { await TABS[k].render(box); if (my === showSeq) addReset(box); } catch (e) { if (my !== showSeq) return; box.innerHTML = `<p class="settings-hint">${esc(e.data && e.data.code === 'server_edition_only' ? tr('server_only', 'Fonction réservée à l\'édition serveur.') : (e.message || tr('unavailable', 'Indisponible.')))}</p>`; }
 }
-/* Appelée par la navigation quand la page « Atelier avancé » s'affiche. */
 let pendingTab = '';
 function onShow() {
     let root = $('suite-root');
@@ -1298,12 +1244,11 @@ function onShow() {
     try { if (typeof IS_VIEWER !== 'undefined' && IS_VIEWER && !window.STELLIO_DEMO) { root.innerHTML = `<p class="settings-hint">${esc(tr('owner_only', 'Réservé au propriétaire.'))}</p>`; return; } } catch (e) { return; }
     if (!root.querySelector('#su-body')) build(root);
     const nb = document.querySelector('.nav-btn.active[data-suite-tab]');
-    if (pendingTab) { current = pendingTab; pendingTab = ''; } else if (nb) current = nb.dataset.suiteTab;   // un onglet demandé sans entrée de menu (Notifications) ne doit pas être écrasé par l'entrée active
+    if (pendingTab) { current = pendingTab; pendingTab = ''; } else if (nb) current = nb.dataset.suiteTab;
     return show(TABS[current] && !SOON[current] && !HIDDEN[current] && !serverOnly(current) ? current : 'jobs');
 }
-/* Page « Plugins » du menu Outils. */
 function onShowPlugins() {
-    plOpen.clear();   // sections repliées à chaque nouvelle visite de la page
+    plOpen.clear();
     let root = $('plugins-root');
     if (!root) { root = Object.assign(document.createElement('div'), { id: 'plugins-root', className: 'suite-body bp-card' }); document.body.appendChild(root); }
     try { if (typeof IS_VIEWER !== 'undefined' && IS_VIEWER && !window.STELLIO_DEMO) { root.innerHTML = `<p class="settings-hint">${esc(tr('owner_only', 'Réservé au propriétaire.'))}</p>`; return; } } catch (e) { return; }
@@ -1311,7 +1256,6 @@ function onShowPlugins() {
     const box = Object.assign(document.createElement('div'), { className: 'su-pane' }); box.innerHTML = '<p class="settings-hint">…</p>'; root.innerHTML = ''; root.appendChild(box);
     return TABS.plugins.render(box).catch((e) => { box.innerHTML = `<p class="settings-hint">${esc(e.message || tr('unavailable', 'Indisponible.'))}</p>`; });
 }
-/* Ouvre la page (et l'onglet demandé). Sans navigation dans la page (tests), la zone est créée sur place. */
 function open(tab) {
     if (tab === 'plugins') { const nb = document.querySelector('.nav-btn[data-page="plugins"]'); if (nb) { nb.click(); return; } return onShowPlugins(); }
     if (tab && TABS[tab] && !SOON[tab] && !serverOnly(tab)) { current = tab; pendingTab = tab; setTimeout(() => { pendingTab = ''; }, 1000); }
@@ -1320,10 +1264,6 @@ function open(tab) {
     return onShow();
 }
 
-/* ───────── Plugins avec une page : menu « Plugins » + cadre isolé ─────────
-   La page du plugin est un HTML autonome affiché dans un <iframe sandbox="allow-scripts"> (origine opaque : ni cookies, ni stockage de Stellio)
-   avec une politique CSP qui lui interdit tout accès réseau. Elle ne parle à Stellio que par cette passerelle (postMessage), en LECTURE SEULE
-   (GET /api/…), et seulement si le plugin a la permission « api:read ». */
 const PV_DENY = ['plugins', 'auth', 'settings', 'accounts', 'account-models', 'security', 'sessions', 'guests', 'backup', 'audit', 'diagnostic', 'update', 'smtp', 'mqtt', 'push', 'users', 'tokens', 'api-keys'].map(d => '/api/' + d);
 const PV_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'";
 const PV_CLIENT = "(function(){var n=0,w={};var S=window.stellio={theme:{},lang:'fr',ready:false,api:function(p,as,o){return new Promise(function(ok,ko){var i=++n;w[i]={ok:ok,ko:ko};parent.postMessage({type:'stellio.api',id:i,path:p,as:as||'json',method:(o&&o.method)||'GET',body:(o&&o.body)},'*');});}};" +
@@ -1337,12 +1277,11 @@ function pvTheme() {
     Object.keys(PV_VARS).forEach(k => { t[k] = (cs.getPropertyValue(PV_VARS[k]) || '').trim(); });
     return t;
 }
-function pvPost(msg) { const f = $('pv-frame'); try { f.contentWindow.postMessage(msg, '*'); } catch (e) { /* cadre fermé */ } }
+function pvPost(msg) { const f = $('pv-frame'); try { f.contentWindow.postMessage(msg, '*'); } catch (e) { } }
 async function pvApi(m) {
     const path = String(m.path || ''), pl = PV.plugin;
     const reply = (o) => pvPost(Object.assign({ type: 'stellio.reply', id: m.id }, o));
     if (!pl || !(pl.permissions || []).includes('api:read')) return reply({ ok: false, error: 'Permission « api:read » absente du plugin.' });
-    // 1.2.0 : écriture (POST JSON) réservée aux plugins SIGNÉS à code intégré, et uniquement vers leur propre espace /api/x/<id>/ (permission « api:write »)
     const post = m.method === 'POST';
     if (post && !(pl.host && (pl.permissions || []).includes('api:write') && path.startsWith(['', 'api', 'x', pl.id, ''].join('/')) && !path.includes('..') && /^\/api\/x\/[a-z0-9_-]+\/[A-Za-z0-9_\-./]*$/.test(path))) return reply({ ok: false, error: 'Écriture non autorisée pour ce plugin.' });
     if (!/^\/api\/[A-Za-z0-9_\-./?=&%:,+~@]*$/.test(path) || path.includes('..') || path.includes('//') || PV_DENY.some(d => path === d || path.startsWith(d + '/') || path.startsWith(d + '?'))) return reply({ ok: false, error: 'Chemin non autorisé.' });
@@ -1361,12 +1300,8 @@ window.addEventListener('message', (e) => {
     const m = e.data || {}; if (m.type === 'stellio.api') pvApi(m);
 });
 
-/* 1.2.3 : un travail est en cours (plugin, conversion, découpe en plateaux, diff, allègement…) et on change de page → confirmation.
-   Tout POST /api/… qui répond {job_id} est suivi (fetch enveloppé). « Continuer » reste sur la page (le travail continue) ;
-   « Changer de page quand même » annule le travail puis navigue. Les tâches du gestionnaire se lisent sur /api/jobs/<id>,
-   les conversions et découpes sur leur propre route (même forme : <base>/<id> et <base>/<id>/cancel). */
-const BUSY = new Map();   // job_id → base de l'API
-const BUSY_REQ = new Set();   // requêtes IA longues en vol (pas de job_id : annulées par AbortController)
+const BUSY = new Map();
+const BUSY_REQ = new Set();
 const BUSY_AI = /^\/api\/(assistant\/ask|ai\/(photo-search|predict-print-time))$/;
 (function wrapFetch() {
     const orig = window.fetch; if (!orig || orig._stBusy) return;
@@ -1386,7 +1321,7 @@ const BUSY_AI = /^\/api\/(assistant\/ask|ai\/(photo-search|predict-print-time))$
             if (method === 'POST' && path.startsWith('/api/') && !/\/cancel$/.test(path)) {
                 p.then(r => { if (r && r.ok) r.clone().json().then(j => { if (j && j.job_id) BUSY.set(String(j.job_id), /^\/api\/files\/(convert-batch|split-plates)$/.test(path) ? path : '/api/jobs'); }).catch(() => {}); }).catch(() => {});
             }
-        } catch (e) { /* suivi facultatif */ }
+        } catch (e) { }
         return p;
     };
     window.fetch._stBusy = true;
@@ -1398,7 +1333,7 @@ async function busyRunning() {
             const r = await fetch(`${API}${base}/${encodeURIComponent(id)}`, { credentials: 'same-origin' });
             const j = r.ok ? await r.json() : null; const st = j && (j.state || (j.job && j.job.state));
             if (st === 'running' || st === 'queued' || st === 'paused') out.push([id, base]); else BUSY.delete(id);
-        } catch (e) { /* injoignable : ignoré */ }
+        } catch (e) { }
     }
     BUSY_REQ.forEach(t => out.push(t));
     return out;
@@ -1445,15 +1380,15 @@ function paintPluginNav(items) {
 async function refreshPluginNav() {
     try { if (typeof IS_VIEWER !== 'undefined' && IS_VIEWER && !window.STELLIO_DEMO) return; } catch (e) { return; }
     const box = $('plugin-nav-list'); if (!box) return;
-    if (!box.children.length) box.innerHTML = `<div class="plugin-nav-sub su-wait-s" data-cat="plugins"><i class="fa-solid fa-spinner fa-spin"></i> ${esc(tr('loading', 'Chargement…'))}</div>`;   // repère visuel pendant la lecture
+    if (!box.children.length) box.innerHTML = `<div class="plugin-nav-sub su-wait-s" data-cat="plugins"><i class="fa-solid fa-spinner fa-spin"></i> ${esc(tr('loading', 'Chargement…'))}</div>`;
     let d; try { const r = await fetch(`${API}/api/plugins`, { credentials: 'same-origin' }); if (!r.ok) { if (box.querySelector('.su-wait-s')) box.innerHTML = ''; return; } d = await r.json(); } catch (e) { if (box.querySelector('.su-wait-s')) box.innerHTML = ''; return; }
     const items = (d.plugins || []).filter(p => p.ui);
-    try { localStorage.setItem(PNAV_KEY, JSON.stringify(items.map(p => ({ id: p.id, name: p.name, enabled: !!p.enabled, ui: { icon: p.ui.icon, title: p.ui.title } })))); } catch (e) { /* confort seulement */ }
+    try { localStorage.setItem(PNAV_KEY, JSON.stringify(items.map(p => ({ id: p.id, name: p.name, enabled: !!p.enabled, ui: { icon: p.ui.icon, title: p.ui.title } })))); } catch (e) { }
     paintPluginNav(items);
 }
 function wirePluginNav(box) {
     box.querySelectorAll('[data-plugin-ui]').forEach(b => b.addEventListener('click', () => {
-        if (b.classList.contains('plugin-off')) { document.getElementById('plugins-btn')?.click(); return; }      // désactivé : on va l'activer dans le catalogue
+        if (b.classList.contains('plugin-off')) { document.getElementById('plugins-btn')?.click(); return; }
         document.querySelectorAll('.nav-btn').forEach(x => x.classList.remove('active')); b.classList.add('active');
         document.querySelectorAll('.page').forEach(x => x.classList.remove('active')); $('page-plugin-view')?.classList.add('active');
         const h = $('header-page-title'); if (h) h.innerHTML = `<i class="fa-solid ${esc(b.dataset.icon)}"></i> ${esc(b.querySelector('span').textContent)}`;
@@ -1463,7 +1398,6 @@ function wirePluginNav(box) {
     }));
 }
 document.getElementById('sidebar-rail')?.addEventListener('click', (e) => { if (e.target.closest('[data-rail="plugins"]')) refreshPluginNav(); });
-// Plugins intégrés : tout élément portant data-host-plugin="<id>" disparaît tant que ce plugin n'est pas activé (une feuille de style, donc aussi pour les éléments créés plus tard)
 async function applyHostFeatures() {
     try {
         const r = await fetch(`${API}/api/plugins/features`, { credentials: 'same-origin' }); if (!r.ok) return;
@@ -1472,24 +1406,22 @@ async function applyHostFeatures() {
         let st = document.getElementById('hp-style'); if (!st) { st = document.createElement('style'); st.id = 'hp-style'; document.head.appendChild(st); }
         st.textContent = off.map(k => `[data-host-plugin="${k}"]{display:none !important}`).join('\n');
         document.documentElement.dataset.hpOff = off.join(' ');
-        // Menu Administration : visible seulement sur une instance reliée à d'autres (appairée, ou sollicitée pour être supervisée), jamais sur une instance supervisée
         let net = false;
         if (d.features && d.features.administration) {
             try {
                 const o = await fetch(`${API}/api/admin/overview`, { credentials: 'same-origin', cache: 'no-store' });
                 if (o.ok) { const ov = await o.json(); net = ov.role !== 'supervised' && !!((ov.instances || []).length || ov.request); }
-            } catch (e) { /* injoignable : on garde l'état précédent */ net = document.documentElement.dataset.netOk === '1'; }
+            } catch (e) { net = document.documentElement.dataset.netOk === '1'; }
         }
         if (net) document.documentElement.dataset.netOk = '1'; else delete document.documentElement.dataset.netOk;
-        try { document.dispatchEvent(new Event('stellio-features')); } catch (e) { /* facultatif */ }
-    } catch (e) { /* facultatif : sans réponse, tout reste visible */ }
+        try { document.dispatchEvent(new Event('stellio-features')); } catch (e) { }
+    } catch (e) { }
     finally { document.documentElement.dataset.hpReady = '1'; }
 }
 applyHostFeatures();
-// la liaison entre instances peut changer (appairage, acceptation) : on relit au retour sur la page et chaque minute
 window.addEventListener('focus', () => applyHostFeatures());
 setInterval(() => { if (!document.hidden) applyHostFeatures(); }, 60000);
-try { const c = JSON.parse(localStorage.getItem(PNAV_KEY) || '[]'); if (Array.isArray(c) && c.length) paintPluginNav(c.filter(p => p && p.id && p.ui)); } catch (e) { /* pas de copie mémorisée */ }   // liste affichée tout de suite, puis mise à jour
+try { const c = JSON.parse(localStorage.getItem(PNAV_KEY) || '[]'); if (Array.isArray(c) && c.length) paintPluginNav(c.filter(p => p && p.id && p.ui)); } catch (e) { }
 [0, 1500, 5000].forEach(ms => setTimeout(refreshPluginNav, ms));
 function registerTab(k, def) { if (k && def && typeof def.render === 'function') { TABS[k] = def; window.StellioSuite.tabs = Object.keys(TABS); } }
 window.StellioSuite = { registerTab, _tabs: TABS, _applyHostFeatures: applyHostFeatures, _refreshPluginNav: refreshPluginNav, refreshBigPrintNav, _openPluginView: openPluginView, _pvTheme: pvTheme, _pct: pct, open, onShow, onShowPlugins, _soon: SOON, tabs: Object.keys(TABS), _h: H, _pager: pagerHtml, _cloudView: cloudView, _plateEditor: plateEditor };

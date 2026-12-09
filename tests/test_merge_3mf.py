@@ -57,7 +57,6 @@ def test_pieces_trop_nombreuses_plusieurs_plateaux(tmp_path):
     d = r.get_json()
     assert r.status_code == 200 and d['plate_count'] >= 2 and d['piece_count'] == 5
     assert sum(len(p) for p in d['plates']) == 5
-    # Stellio relit le fichier comme un 3MF multi-plateaux
     import sys; sys.path.insert(0, ROOT)
     ns = load_from_main(['_parse_3mf_plate_object_ids'], extra_ns={'zipfile': zipfile, 'io': __import__('io'),
                         '_safe_xml_parse': __import__('xml.etree.ElementTree', fromlist=['x']).parse})
@@ -91,7 +90,7 @@ def test_nom_et_dossier_choisis(tmp_path):
     d = c.post('/api/files/merge-3mf', json={'paths': paths, 'source_id': 7, 'target_subfolder': 'Echecs/pions', 'filename': 'Mon jeu: v2.3mf'}).get_json()
     assert d['output_path'] == str(dest / 'Echecs' / 'pions' / 'Mon jeu_ v2.3mf'), d
     d2 = c.post('/api/files/merge-3mf', json={'paths': paths, 'source_id': 7, 'target_subfolder': 'Echecs/pions', 'filename': 'Mon jeu: v2'}).get_json()
-    assert d2['output_path'].endswith('Mon jeu_ v2_2.3mf')            # jamais d'écrasement
+    assert d2['output_path'].endswith('Mon jeu_ v2_2.3mf')
     assert c.post('/api/files/merge-3mf', json={'paths': paths, 'source_id': 7, 'target_subfolder': '../x'}).status_code == 400
 
 
@@ -146,6 +145,6 @@ def test_suppression_sur_partage_reseau_avec_identifiants_de_la_source(tmp_path)
     mod.init(ns)
     r = app.test_client().post('/api/files/delete-batch', json={'file_paths': ['//nas/stl/a.stl', '//nas/stl/absent.stl']})
     d = r.get_json()
-    assert d['deleted_count'] == 1 and len(d['errors']) == 1 and not share        # supprimé sur le partage
-    assert not th.exists()                                                          # miniature retirée après succès
-    assert any((tmp_path / 'trash').rglob('a.stl'))                                  # copie en corbeille (annulable)
+    assert d['deleted_count'] == 1 and len(d['errors']) == 1 and not share
+    assert not th.exists()
+    assert any((tmp_path / 'trash').rglob('a.stl'))

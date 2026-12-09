@@ -1,7 +1,3 @@
-// Stellio SDK pour JavaScript (1.1.7) — Node 18+ ou navigateur ; aucune dépendance.
-//   import { Stellio } from './stellio-sdk.mjs';
-//   const s = new Stellio('http://localhost:8765', 'stl_...');   // jeton : Paramètres > API publique
-//   console.log(await s.printers());
 export class StellioError extends Error {
   constructor(status, message, code) { super(`${status} ${message}`); this.status = status; this.code = code; }
 }

@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Michael Christopher Stone
 """Cut planning and splitting a model into bed-sized pieces.
 
 Cuts are axis-aligned planes forming a (possibly uneven) grid. For each axis we
@@ -21,11 +19,10 @@ from shapely.geometry import MultiPolygon, Polygon
 from shapely.geometry.base import BaseGeometry
 
 AXES = "xyz"
-# Plane frame for a cut normal to axis k: (u, v) axes, cyclic so u x v = +k.
 PLANE_UV = {0: (1, 2), 1: (2, 0), 2: (0, 1)}
 
-SECTION_EPS = 0.01  # mm offset used when slicing just inside a cut face
-MIN_PIECE_VOLUME = 1.0  # mm^3; smaller fragments are numerical debris
+SECTION_EPS = 0.01
+MIN_PIECE_VOLUME = 1.0
 
 
 def to_plane_frame(m: Manifold, axis: int) -> Manifold:
@@ -47,13 +44,12 @@ def cross_section_to_shapely(cs: CrossSection) -> BaseGeometry:
     polys = [p.buffer(0) for p in polys if p.area > 0]
     if not polys:
         return Polygon()
-    # Even-odd composition handles holes and islands-in-holes.
     return reduce(lambda a, b: a.symmetric_difference(b), polys)
 
 
 @dataclass
 class CutPlan:
-    cuts: dict[int, list[float]]  # axis -> sorted cut positions
+    cuts: dict[int, list[float]]
     bounds: tuple[float, ...]
 
     def describe(self) -> str:
@@ -68,7 +64,7 @@ class CutPlan:
 @dataclass
 class Cell:
     index: tuple[int, int, int]
-    bounds: tuple[float, ...]  # x0, y0, z0, x1, y1, z1
+    bounds: tuple[float, ...]
     solid: Manifold
     hollow: bool = False
 
@@ -76,7 +72,7 @@ class Cell:
 @dataclass
 class Piece:
     id: str
-    solid: Manifold  # in model (assembled) coordinates
+    solid: Manifold
     cell: tuple[int, int, int]
     hollow: bool = False
     neighbors: list[str] = field(default_factory=list)
@@ -118,7 +114,6 @@ def _optimise_axis(
     step = max(1.0, extent / 600)
     cand = np.arange(lo + step, hi - step / 2, step)
     cost = _area_profile(m, axis, cand)
-    # Light preference for even spacing breaks ties in empty regions.
     spacing = extent / (n_cuts + 1)
     min_cell = min(0.25 * max_cell, 0.9 * spacing)
 
@@ -285,8 +280,6 @@ def find_joints(pieces: list[Piece], plan: CutPlan, min_area: float = 4.0) -> li
     tol = 1e-3
     for axis in range(3):
         for c in plan.cuts.get(axis, []):
-            # Merged pieces may straddle a plane, so test for material on each
-            # side rather than requiring a bounding-box face on the plane.
             boxes = {p.id: p.solid.bounding_box() for p in pieces}
             below = [p for p in pieces if boxes[p.id][axis] < c - tol and boxes[p.id][axis + 3] > c - tol]
             above = [p for p in pieces if boxes[p.id][axis + 3] > c + tol and boxes[p.id][axis] < c + tol]

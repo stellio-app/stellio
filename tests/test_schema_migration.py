@@ -46,7 +46,6 @@ def test_ancienne_base_rejoint_le_schema_courant(tmp_path):
     _upgrade(ns_new)
     old_path = str(tmp_path / 'old.db')
     c = sqlite3.connect(old_path)
-    # anciennes formes : colonnes ajoutées depuis par des ALTER TABLE
     c.executescript("""
         CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE, password_hash TEXT,
                             email TEXT, created_at TIMESTAMP, reset_code TEXT, reset_expiry TIMESTAMP);
@@ -60,9 +59,9 @@ def test_ancienne_base_rejoint_le_schema_courant(tmp_path):
     _upgrade(ns_old)
     a, b = _schema(old_db), _schema(new_db)
     manquantes = {t: sorted(set(cols) - set(a.get(t, []))) for t, cols in b.items() if set(cols) - set(a.get(t, []))}
-    assert not manquantes, manquantes                                           # rien ne manque après mise à niveau
+    assert not manquantes, manquantes
     cc = old_db()
-    assert cc.execute("SELECT COUNT(*) FROM print_history").fetchone()[0] == 1   # les données survivent
+    assert cc.execute("SELECT COUNT(*) FROM print_history").fetchone()[0] == 1
     assert cc.execute("SELECT role FROM users WHERE username='romain'").fetchone()[0] == 'user'
     assert cc.execute("PRAGMA user_version").fetchone()[0] == ns_old['DB_SCHEMA_VERSION']
     cc.close()

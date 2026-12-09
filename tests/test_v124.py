@@ -19,7 +19,6 @@ def _load_tool():
     return m
 
 
-# ── fédération : fonctions pures ──
 def test_sign_and_verify_roundtrip():
     priv, pub = fed.new_keypair()
     doc = fed.sign_payload({'version': 1, 'items': []}, priv, pub)
@@ -79,7 +78,6 @@ def test_one_private_record_among_public_refused():
         fed.check_public_url('https://rebind.example/', resolver=mixed)
 
 
-# ── fédération : routes (Flask isolé) ──
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     from flask import Flask, jsonify, request, session, send_file
@@ -113,7 +111,7 @@ def test_enable_share_and_feed_verifies(client):
     _login(client)
     r = client.post('/api/federation/settings', json={'enabled': True, 'name': 'Atelier', 'shared': ['/lib/a.stl']})
     assert r.get_json()['enabled'] and r.get_json()['pubkey']
-    client.get('/')  # no-op
+    client.get('/')
     with client.session_transaction() as s:
         s.clear()
     doc = client.get('/api/federation/feed').get_json()
@@ -143,7 +141,6 @@ def test_remote_requires_followed_instance(client):
     assert client.get('/api/federation/remote-thumb?u=https://example.org&i=abc').status_code == 404
 
 
-# ── outil de création de plugins ──
 def test_scaffold_events_and_pack(tmp_path):
     t = _load_tool()
     out = tmp_path / 'p'
@@ -199,7 +196,6 @@ def test_accounting_example_writes_csv(tmp_path):
     assert rows[0].startswith('date,evenement') and rows[1].endswith('P1,x.gcode,90.0,3.0,EUR')
 
 
-# ── intégration : langues, docs, changelog, page ──
 LANGS = ('fr', 'en', 'de', 'es', 'pt', 'it', 'zh', 'ja')
 
 
@@ -216,8 +212,8 @@ def test_federation_keys_in_all_languages():
 def test_changelog_1_2_4_has_8_languages():
     for p in ('changelog.json', 'languages/changelog.json'):
         d = json.load(open(os.path.join(ROOT, p), encoding='utf-8'))
-        assert d[7]['version'] == '1.2.4' and set(d[5]['items']) == set(LANGS)
-        assert all(len(v) == 4 for v in d[7]['items'].values())
+        assert d[8]['version'] == '1.2.4' and set(d[6]['items']) == set(LANGS)
+        assert all(len(v) == 4 for v in d[8]['items'].values())
 
 
 def test_wiki_documents_publishing_and_federation():
@@ -233,7 +229,7 @@ def test_page_and_link_exist():
 
 def test_routes_registered_in_main():
     src = open(os.path.join(ROOT, 'main.py'), encoding='utf-8').read()
-    assert 'federation.init(globals())' in src and 'CURRENT_VERSION = "1.3.1"' in src
+    assert 'federation.init(globals())' in src and 'CURRENT_VERSION = "1.3.2"' in src
 
 
 def test_official_key_built_in_and_fresh_asset(monkeypatch):

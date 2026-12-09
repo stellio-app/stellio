@@ -30,7 +30,7 @@ SERVER_NAME = 'stellio'
 SERVER_VERSION = '1.3.1'
 PROTOCOL_VERSION = '2024-11-05'
 HTTP_TIMEOUT = 20
-MAX_TEXT = 60000        # taille maximale d'une réponse renvoyée à l'assistant (évite d'inonder son contexte)
+MAX_TEXT = 60000
 
 
 def _obj(props=None, required=None):
@@ -43,7 +43,6 @@ def _obj(props=None, required=None):
 _INT = {'type': 'integer'}
 _STR = {'type': 'string'}
 
-# nom, description, méthode, chemin ({id} remplacé), schéma d'entrée, écriture ?
 TOOLS = (
     ('stellio_me', "Identité et droit du jeton utilisé (lecture ou écriture) et version de Stellio.", 'GET', '/api/v1/me', _obj(), False),
     ('stellio_search_files', "Cherche des fichiers 3D de la bibliothèque (nom contenant le texte, extension, pagination).", 'GET', '/api/v1/files',
@@ -61,7 +60,6 @@ TOOLS = (
     ('stellio_list_projects', "Projets et avancement.", 'GET', '/api/v1/projects', _obj(), False),
     ('stellio_get_project', "Un projet et ses pièces.", 'GET', '/api/v1/projects/{id}', _obj({'id': _INT}, ['id']), False),
     ('stellio_list_import_links', "Liens de modèles reçus (extension navigateur, assistant) et pas encore importés.", 'GET', '/api/v1/imports', _obj(), False),
-    # --- écriture : seulement avec STELLIO_MCP_WRITE=1 ---
     ('stellio_send_model_link', "Envoie l'adresse d'un modèle (Printables, MakerWorld…) dans la boîte de réception de Stellio ; rien n'est téléchargé, l'utilisateur lance l'import (écriture).",
      'POST', '/api/v1/imports', _obj({'url': _STR, 'title': _STR}, ['url']), True),
     ('stellio_create_task', "Crée une tâche d'impression (écriture).", 'POST', '/api/v1/tasks',
@@ -165,7 +163,7 @@ def handle(msg):
     """Traite un message JSON-RPC ; renvoie la réponse (dict) ou None pour une notification."""
     mid = msg.get('id')
     method = msg.get('method')
-    if mid is None:                      # notification (notifications/initialized, …) : pas de réponse
+    if mid is None:
         return None
 
     def ok(result):
@@ -190,7 +188,7 @@ def handle(msg):
             return err(-32602, 'Outil inconnu ou désactivé : %s' % name)
         try:
             return ok({'content': [{'type': 'text', 'text': call_api(spec, params.get('arguments') or {})}], 'isError': False})
-        except Exception as e:           # erreur d'outil : renvoyée à l'assistant, pas une erreur de protocole
+        except Exception as e:
             return ok({'content': [{'type': 'text', 'text': str(e)}], 'isError': True})
     return err(-32601, 'Méthode non prise en charge : %s' % method)
 

@@ -30,14 +30,14 @@ def _setup(tmp_path):
 def test_alertes_creees_une_fois_par_compte_et_par_etat(tmp_path):
     m, sent, push, native, db = _setup(tmp_path)
     today = datetime.date(2026, 11, 18)
-    assert m.alerts_once(today) == 3                                               # a (expirée), b (J-7), d (autre compte, expirée) ; c trop loin, e sans date
+    assert m.alerts_once(today) == 3
     kinds = sorted((u, t) for u, t, *_ in sent); assert kinds == [(1, 'license_expired'), (1, 'license_soon'), (2, 'license_expired')]
     assert len(push) == 3 and len(native) == 3 and all(s[4] == 'library' for s in sent)
-    assert m.alerts_once(today) == 0 and m.alerts_once(today + datetime.timedelta(days=1)) == 0     # pas de répétition tant que rien ne change d'état
-    assert m.alerts_once(datetime.date(2026, 11, 26)) == 1                                           # b passe d'« bientôt » à « expirée » : nouvelle alerte
+    assert m.alerts_once(today) == 0 and m.alerts_once(today + datetime.timedelta(days=1)) == 0
+    assert m.alerts_once(datetime.date(2026, 11, 26)) == 1
     assert 'b.stl' in sent[-1][3] and sent[-1][1] == 'license_expired'
-    n = db().execute("SELECT COUNT(*) FROM file_origins").fetchone()[0]; assert n == 5               # aucune suppression
-    assert m.alerts_once(today, days=400) == 1                                                       # c entre dans la fenêtre élargie
+    n = db().execute("SELECT COUNT(*) FROM file_origins").fetchone()[0]; assert n == 5
+    assert m.alerts_once(today, days=400) == 1
 
 
 def test_sans_service_de_notification_ou_colonne_rien_ne_casse(tmp_path):
@@ -49,7 +49,7 @@ def test_sans_service_de_notification_ou_colonne_rien_ne_casse(tmp_path):
     db = sqlite3.connect(str(tmp_path / 'vide.db')); db.row_factory = sqlite3.Row; db.execute("CREATE TABLE file_origins (file_path TEXT, user_id INT)")
     m2.init(dict(app=flask.Flask('x'), app_logger=logging.getLogger('t'), get_db=lambda: type('C', (), {'execute': lambda s, *a: db.execute(*a), 'close': lambda s: None})(),
                  jsonify=flask.jsonify, login_required=lambda f: f, request=flask.request, session=flask.session, _insert_notification_once=lambda *a: True))
-    assert m2.alerts_once() == 0                                                                     # base non migrée : aucune erreur
+    assert m2.alerts_once() == 0
 
 
 def test_boucle_et_branchement_main():

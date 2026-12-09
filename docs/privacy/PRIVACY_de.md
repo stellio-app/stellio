@@ -18,7 +18,7 @@ Folgende Elemente werden nur auf Ihrem Gerät gespeichert:
 - Ihre 3D-Dateibibliothek und deren Metadaten (Tags, Beschreibungen, Statistiken).
 - Lokal generierte 3D-Thumbnails (über PyRender oder Matplotlib).
 - Ihre Drucker- und Slicer-Konfigurationen.
-- Ihre API-Schlüssel und Anmeldedaten (lokal gespeichert und über AES-CFB verschlüsselt).
+- Ihre API-Schlüssel und Anmeldedaten (lokal gespeichert und über AES-256-GCM verschlüsselt).
 - Druckverlauf und zugehörige Fotos.
 - Aktivitätsprotokolle zur Diagnose.
 
@@ -39,7 +39,7 @@ Um zu funktionieren, können bestimmte *optionale* Funktionen von Stellio mit ex
 - **Andere Stellio-Instanzen (optional)**: Wenn Sie eine entfernte Stellio-Instanz hinzufügen oder die Suchfunktion nutzen (die Ihr lokales Netzwerk durchsucht), kontaktiert Stellio die jeweiligen Adressen. Die Dateien oder Ordner, die Sie senden möchten, werden direkt an die von Ihnen gewählte Instanz übertragen, authentifiziert über deren Zugriffsschlüssel, und laufen nie über unsere Server.
 
 ## 5. Datensicherheit
-- **Verschlüsselung**: Sensible Daten (wie API-Schlüssel oder Druckerpasswörter) werden lokal mit dem AES-CFB-Algorithmus verschlüsselt.
+- **Verschlüsselung**: Sensible Daten (wie API-Schlüssel oder Druckerpasswörter) werden lokal mit dem AES-256-GCM-Algorithmus verschlüsselt.
 - **Diagnose**: Wenn Sie auf einen Fehler stoßen, können Sie ein Diagnoseprotokoll aus den Einstellungen exportieren. Stellio maskiert automatisch Geheimnisse und sensible Informationen vor dem Export. Wir sammeln diese Protokolle nicht automatisch.
 
 ## 6. Ihre Rechte

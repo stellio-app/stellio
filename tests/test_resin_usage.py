@@ -66,7 +66,7 @@ def test_modele_stl_estimation_avec_marge(tmp_path):
     trimesh = pytest.importorskip('trimesh')
     m, c = _db()
     p = tmp_path / 'cube.stl'
-    trimesh.creation.box(extents=(20, 20, 20)).export(str(p))      # 8 000 mm³ = 8 ml
+    trimesh.creation.box(extents=(20, 20, 20)).export(str(p))
     files = [{'name': 'cube.stl', 'path': str(p)}]
     r = m.apply_usage(c, 7, 3, 'cube.sl1', 'finished', 100, 'm', overhead_pct=25, files=files)
     assert r['status'] == 'deducted' and r['source'] == 'model' and r['ml'] == 10.0

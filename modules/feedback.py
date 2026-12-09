@@ -34,11 +34,10 @@ _REQUIRED = (
     'login_required',
     'request',
 )
-_OPTIONAL = ()   # fournis seulement s'ils existent dans main.py (import facultatif)
+_OPTIONAL = ()
 _OVERRIDABLE = ('datetime', 'platform', 're', 'requests', 'time', )
 
-_MAIN = {}   # globals de main.py (vue vivante) : pour les noms définis plus tard, ex. _MAIN.get('SERVER_PORT')
-# Valeurs réelles posées par init() (None tant que le module n'est pas branché).
+_MAIN = {}
 CURRENT_VERSION = None
 FEEDBACK_LIMITS = None
 FEEDBACK_MIN_SUBMIT_INTERVAL = None
@@ -62,11 +61,10 @@ login_required = None
 request = None
 
 
-# ── pièces jointes : captures d'écran et vidéos, déposées dans le relais (bucket R2) puis liées dans l'issue ──
 MEDIA_MAX_IMAGE = 8 * 1024 * 1024
 MEDIA_MAX_VIDEO = 40 * 1024 * 1024
 MEDIA_MAX_FILES = 5
-_MEDIA_ID = re.compile(r'^(?:[0-9a-f]{32}|gh-\d{1,12})$')   # bucket R2 ou pièce d'une release GitHub
+_MEDIA_ID = re.compile(r'^(?:[0-9a-f]{32}|gh-\d{1,12})$')
 _media_caps_cache = {'at': 0.0, 'url': '', 'caps': None}
 
 
@@ -208,7 +206,7 @@ def api_feedback_submit():
             f"- {p['type']}" + (f" · {p['model']}" if p.get('model') else '') + (" · connectée" if p.get('connected') else " · hors ligne")
             for p in printers[:20]) if printers else "- aucune")
         room = max(0, FEEDBACK_LIMITS['desc_max'] - len(desc))
-        if room >= 40:                                    # la liste complète n'est jamais coupée au milieu d'une ligne
+        if room >= 40:
             payload['description'] = desc + block[:room].rsplit('\n', 1)[0] if len(block) > room else desc + block
         payload.update({'version': CURRENT_VERSION, 'os': f"{platform.system()} {platform.release()}".strip(),
                         'lang': get_user_lang()})

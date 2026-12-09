@@ -16,7 +16,7 @@ def _box(x, y, z, at=(0, 0, 0)):
 
 def _tee(upright=True):
     """Un « T » : pied 10×10×30 et plateau 50×50×5. Pied en bas = grand surplomb ; plateau à plat = aucun."""
-    t = trimesh.boolean.union([_box(10, 10, 30, (0, 0, 15)), _box(50, 50, 5, (0, 0, 32.5))], engine='manifold')   # une seule coque : pas de faces internes
+    t = trimesh.boolean.union([_box(10, 10, 30, (0, 0, 15)), _box(50, 50, 5, (0, 0, 32.5))], engine='manifold')
     if not upright:
         t.apply_transform(trimesh.transformations.rotation_matrix(np.pi, [1, 0, 0]))
     return t
@@ -44,17 +44,17 @@ def test_tee_pied_en_bas_demande_des_supports_et_la_retourne():
     r = m.analyze(_tee(True))
     codes = [i['code'] for i in r['issues']]
     assert 'overhangs' in codes and 'better_orientation' in codes and r['verdict'] == 'warning'
-    assert r['current']['overhang_area'] > 2000 * 0.8                      # dessous du plateau 50×50 moins le pied
-    assert r['best']['metrics']['support_volume_cm3'] == 0 and r['best']['down'] == [0.0, 0.0, 1.0]   # le plateau repose sur le lit
+    assert r['current']['overhang_area'] > 2000 * 0.8
+    assert r['best']['metrics']['support_volume_cm3'] == 0 and r['best']['down'] == [0.0, 0.0, 1.0]
     assert r['gain'] >= 0.9
-    r2 = m.analyze(_tee(False))                                             # déjà à l'endroit : rien à conseiller
+    r2 = m.analyze(_tee(False))
     assert 'overhangs' not in [i['code'] for i in r2['issues']] and 'better_orientation' not in [i['code'] for i in r2['issues']]
 
 
 def test_cone_pointe_en_bas():
     m = _mod()
-    cone = trimesh.creation.cone(radius=30, height=15)                      # évasé : parois à 63° de la verticale
-    cone.apply_transform(trimesh.transformations.rotation_matrix(np.pi, [1, 0, 0]))        # pointe vers le bas
+    cone = trimesh.creation.cone(radius=30, height=15)
+    cone.apply_transform(trimesh.transformations.rotation_matrix(np.pi, [1, 0, 0]))
     r = m.analyze(cone)
     codes = [i['code'] for i in r['issues']]
     assert 'overhangs' in codes and 'small_base' in codes
@@ -63,20 +63,19 @@ def test_cone_pointe_en_bas():
 
 def test_angle_de_surplomb_reglable():
     m = _mod()
-    cone = trimesh.creation.cone(radius=10, height=20)                      # parois à 26,6° de la verticale
-    cone.apply_transform(trimesh.transformations.rotation_matrix(np.pi, [1, 0, 0]))        # pointe vers le bas
-    assert m.analyze(cone, angle=45)['current']['overhang_area'] == 0       # acceptable sans support à 45°
-    assert m.analyze(cone, angle=20)['current']['overhang_area'] > 0        # plus exigeant : surplomb
+    cone = trimesh.creation.cone(radius=10, height=20)
+    cone.apply_transform(trimesh.transformations.rotation_matrix(np.pi, [1, 0, 0]))
+    assert m.analyze(cone, angle=45)['current']['overhang_area'] == 0
+    assert m.analyze(cone, angle=20)['current']['overhang_area'] > 0
 
 
 def test_elancement_et_volume_d_impression():
     m = _mod()
     r = m.analyze(_box(5, 5, 60), bed=[200, 200, 200])
     assert 'tall_thin' in [i['code'] for i in r['issues']]
-    assert r['best']['metrics']['height'] <= 5.0 + 1e-6                     # couchée : plus d'élancement
+    assert r['best']['metrics']['height'] <= 5.0 + 1e-6
     big = m.analyze(_box(300, 300, 300), bed=[200, 200, 200])
     assert big['verdict'] == 'error' and 'too_big' in [i['code'] for i in big['issues']]
-    # ne rentre que couchée : le conseil respecte le volume
     long = m.analyze(_box(10, 10, 250), bed=[260, 260, 100])
     assert long['best']['fits'] and long['best']['metrics']['height'] <= 100
     assert 'fits_only_rotated' in [i['code'] for i in long['issues']]
@@ -84,7 +83,7 @@ def test_elancement_et_volume_d_impression():
 
 def test_maillage_non_etanche_signale():
     m = _mod()
-    b = _box(10, 10, 10); b.update_faces(np.arange(len(b.faces) - 2))       # on retire deux triangles
+    b = _box(10, 10, 10); b.update_faces(np.arange(len(b.faces) - 2))
     assert 'not_watertight' in [i['code'] for i in m.analyze(b)['issues']]
 
 

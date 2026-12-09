@@ -47,10 +47,8 @@ MATERIALS = ('PLA', 'PETG', 'ABS', 'ASA', 'TPU', 'NYLON', 'PA', 'PC', 'PVA', 'HI
 MAX_QUESTION = 400
 DEFAULT_LIMIT = 20
 MAX_LIMIT = 50
-MIN_RATED = 2                      # impressions notées minimum pour parler d'un taux de réussite
+MIN_RATED = 2
 
-# Catalogue fermé : identifiant → description (montrée au modèle) et schéma des paramètres.
-# type : int / str / enum ; les bornes servent à la validation.
 QUERIES = {
     'find_models': {
         'doc': "Cherche des modèles de la bibliothèque en croisant des critères : tient sur une imprimante (volume d'impression), déjà imprimé "
@@ -83,8 +81,6 @@ QUERIES = {
         'params': {}},
 }
 
-
-# ── fonctions pures ───────────────────────────────────────────────────────
 
 def catalog(printers=None):
     """Catalogue présentable (pour l'interface et pour le modèle)."""
@@ -212,7 +208,6 @@ def route_rules(question, printers, model_names=()):
         if mats:
             params['material'] = mats[0]
         return 'most_reliable', params
-    # par défaut : recherche croisée de modèles
     if printer:
         params['printer_id'] = printer['id']
     if mats:
@@ -227,8 +222,6 @@ def route_rules(question, printers, model_names=()):
         params['name'] = model
     return 'find_models', params
 
-
-# ── requêtes (lecture seule, limitées au compte) ───────────────────────────
 
 def _norm(p):
     return (p or '').strip().replace('\\', '/')
@@ -337,7 +330,7 @@ def q_find_models(conn, uid, p):
         if p.get('printed') == 'no' and s['prints'] > 0:
             continue
         if p.get('material') and not p.get('printed') and s['prints'] == 0:
-            continue                                     # « imprimés en PETG » : au moins une impression dans cette matière
+            continue
         if p.get('min_rate') and (s['rate'] is None or s['rate'] * 100 < p['min_rate']):
             continue
         rows.append({'name': f['name'], 'path': f['path'], 'dims': dims.get(f['path']), 'prints': s['prints'], 'success': s['success'],
@@ -474,8 +467,6 @@ def ask(conn, uid, question, ai_choose=None):
     return res
 
 
-# ── routes ────────────────────────────────────────────────────────────────
-
 def _no_viewer():
     if session.get('role') == 'viewer':
         return jsonify({'error': 'Réservé au compte propriétaire.'}), 403
@@ -508,7 +499,7 @@ def api_assistant_ask():
     conn = get_db()
     try:
         uid = session['user_id']
-        if d.get('query'):                                     # relance directe d'une requête du catalogue (pastilles, tri) : pas d'IA
+        if d.get('query'):
             ps = {p['id'] for p in _printers(conn, uid)}
             try:
                 qid, params = validate_call(str(d['query']), d.get('params') or {}, ps)

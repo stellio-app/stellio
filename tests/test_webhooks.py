@@ -17,9 +17,9 @@ def test_signature_verifiable_et_rejouable_seulement_dans_la_fenetre():
     h = m.signature_header('whsec_x', 1000, body)
     assert h.startswith('t=1000,v1=') and len(h) == len('t=1000,v1=') + 64
     assert m.verify_signature('whsec_x', h, body, now=1100)
-    assert not m.verify_signature('whsec_x', h, body, now=1000 + m.TOLERANCE_S + 1)          # trop vieux : rejeu refusé
-    assert not m.verify_signature('whsec_x', h, b'{"a":2}', now=1100)                      # corps modifié
-    assert not m.verify_signature('autre', h, body, now=1100)                              # mauvais secret
+    assert not m.verify_signature('whsec_x', h, body, now=1000 + m.TOLERANCE_S + 1)
+    assert not m.verify_signature('whsec_x', h, b'{"a":2}', now=1100)
+    assert not m.verify_signature('autre', h, body, now=1100)
     assert not m.verify_signature('whsec_x', 'n’importe quoi', body, now=1100)
     assert m.sign('s', 5, 'x') == m.sign('s', 5, b'x')
 
@@ -112,11 +112,10 @@ def test_echec_puis_relance_puis_succes_et_abandon(tmp_path):
     assert m.process_due(now) == 1
     d = db().execute("SELECT * FROM webhook_deliveries").fetchone()
     assert d['status'] == 'pending' and d['attempts'] == 1 and d['error'] == 'HTTP 500' and d['next_try_at'] == pytest.approx(now + 30, abs=1)
-    assert m.process_due(now + 10) == 0                                  # pas encore l'heure
+    assert m.process_due(now + 10) == 0
     state['code'] = 200
     assert m.process_due(now + 31) == 1
     assert db().execute("SELECT status, attempts FROM webhook_deliveries").fetchone()[:] == ('ok', 2)
-    # abandon après MAX_ATTEMPTS échecs
     state['code'] = 'boom'
     m.emit('order.late', {'x': 2}, 1)
     t = now + 100
@@ -159,7 +158,7 @@ def test_rotation_modification_suppression_isolation(tmp_path):
     assert cl.put(f"/api/webhooks/{w['id']}", json={'events': ['printer.overload'], 'name': 'Renommé'}).get_json()['events'] == ['printer.overload']
     assert cl.put(f"/api/webhooks/{w['id']}", json={}).status_code == 400
     m.emit('order.late', {}, 1)
-    assert m.process_due() == 0                                          # plus abonné à order.late
+    assert m.process_due() == 0
     with cl.session_transaction() as s:
         s['user_id'] = 2
     assert cl.get('/api/webhooks').get_json()['webhooks'] == []
@@ -188,7 +187,7 @@ def test_renvoi_manuel_et_filtre_erreurs(tmp_path):
     assert cl.post(f'/api/webhooks/deliveries/{did}/retry').status_code == 200
     m.process_due()
     assert cl.get('/api/webhooks/deliveries?errors=1').get_json()['log'] == []
-    assert cl.post(f'/api/webhooks/deliveries/{did}/retry').status_code == 400      # déjà réussi
+    assert cl.post(f'/api/webhooks/deliveries/{did}/retry').status_code == 400
     assert cl.post('/api/webhooks/deliveries/999/retry').status_code == 404
 
 

@@ -33,7 +33,7 @@ def test_resolve_version_par_empreinte():
     m = _mod()
     vs = [{'version': 1, 'sha256': 'a'}, {'version': 2, 'sha256': 'b'}, {'version': 3, 'sha256': 'a'}]
     assert m.resolve_version(vs, 'b') == 2
-    assert m.resolve_version(vs, 'a') == 3          # doublon : la plus récente
+    assert m.resolve_version(vs, 'a') == 3
     assert m.resolve_version(vs, 'zzz') is None
     assert m.resolve_version(vs, '') is None
 
@@ -53,13 +53,13 @@ def test_meilleure_combinaison_exige_version_connue_et_assez_de_donnees():
     m = _mod()
     assert m.pick_best([]) is None
     only_one = m.aggregate([R(1, 'success')])
-    assert m.pick_best(only_one) is None                      # 1 impression : pas assez
+    assert m.pick_best(only_one) is None
     unsaved = m.aggregate([R(None, 'success'), R(None, 'success'), R(None, 'success')])
-    assert m.pick_best(unsaved) is None                       # version inconnue : non identifiable
+    assert m.pick_best(unsaved) is None
     rows = [R(1, 'success'), R(1, 'success'), R(2, 'success'), R(2, 'success'), R(2, 'success'), R(2, 'failed', profile='Q')]
     best = m.pick_best(m.aggregate(rows))
-    assert best['version'] == 2 and best['profile'] == 'P'      # 3/3 bat 2/2 (Wilson)
-    assert m.pick_best(m.aggregate([R(1, 'failed'), R(1, 'failed')])) is None   # jamais de réussite
+    assert best['version'] == 2 and best['profile'] == 'P'
+    assert m.pick_best(m.aggregate([R(1, 'failed'), R(1, 'failed')])) is None
 
 
 def test_stats_par_version():
@@ -68,8 +68,6 @@ def test_stats_par_version():
     assert s[1]['total'] == 2 and s[1]['rate'] == 0.5
     assert s[2]['total'] == 1 and None not in s
 
-
-# ── base réelle ──────────────────────────────────────────────────────────
 
 def _env(tmp_path):
     tm = _mod()
@@ -95,7 +93,6 @@ def _env(tmp_path):
                     invalidate_cache=lambda: None, send_file=flask.send_file)
     mv.init(services, routes=False)
     tm.init(services)
-    # model_versions.py importe `modules.model_versions` depuis print_traceability : on lui donne le module déjà initialisé
     sys.modules.setdefault('modules', type(sys)('modules'))
     sys.modules['modules'].model_versions = mv
     return tm, mv, app.test_client(), get_db, src
@@ -120,11 +117,11 @@ def test_record_cree_une_version_automatique_puis_la_reutilise(tmp_path):
     assert r1 == {'model_path': path, 'version': 1}
     h2 = _hist(get_db, path)
     r2 = tm.record(conn, 1, h2, path, str(f)); conn.commit()
-    assert r2['version'] == 1                                  # fichier inchangé : même version, pas de doublon
+    assert r2['version'] == 1
     f.write_bytes(b'solid v2 modifie')
     h3 = _hist(get_db, path)
     r3 = tm.record(conn, 1, h3, path, str(f)); conn.commit()
-    assert r3['version'] == 2                                  # fichier modifié : nouvelle version automatique
+    assert r3['version'] == 2
     notes = [r['note'] for r in conn.execute("SELECT note FROM model_versions ORDER BY version").fetchall()]
     assert notes == ['Avant impression', 'Avant impression']
     conn.close()
@@ -143,7 +140,6 @@ def test_gcode_sans_lien_n_a_pas_de_modele_puis_lien_rattache_l_existant(tmp_pat
     assert r.status_code == 200 and r.get_json()['relinked'] == 1 and r.get_json()['version'] == 1
     d = client.get('/api/trace/model', query_string={'path': mp}).get_json()
     assert d['prints'] == 1 and d['versions'][0]['stats']['success'] == 1
-    # un nouveau tir du même G-code est maintenant relié d'office
     conn = get_db()
     h2 = _hist(get_db, gp, 'failed', 'PETG 0.2')
     assert tm.record(conn, 1, h2, gp, str(g))['model_path'] == mp
@@ -208,7 +204,6 @@ def test_projets_meme_piece_plusieurs_fois():
     assert 'window.setProjectFileNeeded' in js and 'class="qty-needed"' in js and '_projectPickerQty.get(el.value)' in js
 
 
-# ── v1.1.7 : empreinte du profil, historique, interface ──────────────────────
 def test_profile_fingerprint_ignore_le_nom_pas_les_reglages():
     m = _mod()
     a = {'name': 'Std', 'slicer': 'prusa', 'layer_height': 0.2, 'nozzle_temp': 210, 'bed_temp': 60}

@@ -34,7 +34,6 @@ class Inst:
         m.init(dict(app=app, app_logger=logging.getLogger('t'), get_current_version=lambda: '1.1.7', get_db=get_db, hash_pw=lambda p: 'h:' + p, hash_pw_strong=lambda p: 'H:' + p,
                     jsonify=flask.jsonify, load_settings=lambda: dict(self.settings), login_required=lambda f: f, request=flask.request, require_peer_key=require_peer_key,
                     save_settings=lambda s: (self.settings.clear(), self.settings.update(s)), session=flask.session))
-        # routes de cœur simulées : invités et équipe (ce que le verrou doit protéger)
         @app.route('/api/auth/guests', methods=['POST'])
         def g_create(): return flask.jsonify({'ok': True})
 
@@ -91,18 +90,16 @@ def test_demande_acceptation_et_controle(duo):
     ca, cb = a.client(), b.client()
     assert ca.post('/api/admin/instances/1/supervise', json={'keep_local': True}).get_json()['state'] == 'pending'
     assert cb.get('/api/admin/overview').get_json()['request']['name'] == 'principale'
-    assert cb.get('/api/admin/overview').get_json()['role'] == 'standalone'                  # tant qu'on n'a pas accepté : rien ne change
+    assert cb.get('/api/admin/overview').get_json()['role'] == 'standalone'
     assert cb.post('/api/auth/guests').status_code == 200
-    assert ca.post('/api/admin/instances/1/command', json={'op': 'guest_role', 'args': {'id': 2, 'role': 'admin'}}).status_code == 404   # pas encore supervisée
+    assert ca.post('/api/admin/instances/1/command', json={'op': 'guest_role', 'args': {'id': 2, 'role': 'admin'}}).status_code == 404
     assert cb.post('/api/admin/supervision/respond', json={'accept': True, 'keep_local': True}).get_json()['state'] == 'supervised'
     st = ca.get('/api/admin/instances/1/status').get_json()
     assert st['state'] == 'supervised' and st['guests'][0]['username'] == 'alice' and 'content' not in st
     assert ca.get('/api/admin/overview').get_json()['role'] == 'primary'
-    # le verrou local : écritures de comptes refusées, lecture et reste libres
     r = cb.post('/api/auth/guests'); assert r.status_code == 423 and r.get_json()['code'] == 'supervised'
     assert cb.put('/api/team/members/2/role').status_code == 423 and cb.get('/api/team').status_code == 200
     assert cb.get('/api/admin/overview').get_json()['role'] == 'supervised'
-    # la principale gère les comptes à distance
     assert ca.post('/api/admin/instances/1/command', json={'op': 'guest_role', 'args': {'id': 2, 'role': 'manager'}}).get_json()['ok']
     assert b.q("SELECT team_role FROM users WHERE id=2")[0][0] == 'manager'
     assert ca.post('/api/admin/instances/1/command', json={'op': 'guest_create', 'args': {'username': 'bob', 'password': 'secret', 'role': 'operator'}}).get_json()['ok']
@@ -116,7 +113,7 @@ def test_contenu_local_conserve_ou_partage(duo):
     a, b = duo
     ca, cb = a.client(), b.client()
     ca.post('/api/admin/instances/1/supervise', json={'keep_local': True})
-    cb.post('/api/admin/supervision/respond', json={'accept': True, 'keep_local': False})            # le propriétaire local tranche à l'acceptation
+    cb.post('/api/admin/supervision/respond', json={'accept': True, 'keep_local': False})
     st = ca.get('/api/admin/instances/1/status').get_json()
     assert st['content'] == {'sources': 2, 'printers': 1}
 
@@ -129,21 +126,21 @@ def test_refus_et_sortie(duo):
     assert ca.get('/api/admin/instances/1/status').get_json()['released'] is True and a.q("SELECT COUNT(*) FROM supervision_links")[0][0] == 0
     ca.post('/api/admin/instances/1/supervise', json={}); cb.post('/api/admin/supervision/respond', json={'accept': True})
     assert cb.post('/api/auth/guests').status_code == 423
-    assert cb.post('/api/admin/supervision/leave').get_json()['state'] == 'none'                       # échappatoire locale
+    assert cb.post('/api/admin/supervision/leave').get_json()['state'] == 'none'
     assert cb.post('/api/auth/guests').status_code == 200
     assert ca.get('/api/admin/instances/1/status').get_json()['released'] is True
     ca.post('/api/admin/instances/1/supervise', json={}); cb.post('/api/admin/supervision/respond', json={'accept': True})
-    assert ca.post('/api/admin/instances/1/release').get_json()['ok'] and cb.post('/api/auth/guests').status_code == 200   # la principale libère
+    assert ca.post('/api/admin/instances/1/release').get_json()['ok'] and cb.post('/api/auth/guests').status_code == 200
 
 
 def test_securite_des_routes_pair(duo):
     a, b = duo
     cl = b.app.test_client()
-    assert cl.post('/api/peer/supervision/request', json={'name': 'x', 'token': 'y' * 30}).status_code == 403            # sans clé d'appairage
+    assert cl.post('/api/peer/supervision/request', json={'name': 'x', 'token': 'y' * 30}).status_code == 403
     h = {'X-Stellio-Peer-Key': 'cle-b'}
     assert cl.post('/api/peer/supervision/request', json={'name': 'x', 'token': 'court'}, headers=h).status_code == 400
     assert cl.post('/api/peer/supervision/request', json={'name': 'x', 'token': 'y' * 30}, headers=h).status_code == 200
-    assert cl.get('/api/peer/supervision/status', headers=h).get_json() == {'state': 'none'}                             # clé seule : rien de révélé
+    assert cl.get('/api/peer/supervision/status', headers=h).get_json() == {'state': 'none'}
     assert cl.post('/api/peer/supervision/command', json={'op': 'guest_delete', 'args': {'id': 2}}, headers=h).status_code == 403
     b.client().post('/api/admin/supervision/respond', json={'accept': True})
     assert cl.post('/api/peer/supervision/command', json={'op': 'guest_delete', 'args': {'id': 2}}, headers={**h, 'X-Stellio-Supervisor-Token': 'z' * 30}).status_code == 403
@@ -155,7 +152,6 @@ def test_pas_de_cascade_ni_double_supervision(duo):
     a, b = duo
     ca, cb = a.client(), b.client()
     ca.post('/api/admin/instances/1/supervise', json={}); cb.post('/api/admin/supervision/respond', json={'accept': True})
-    # une instance supervisée ne supervise personne ; une principale ne devient pas supervisée
     b.q("INSERT INTO remote_instances (user_id, name, url, peer_key) VALUES (1, 'A', 'http://a', 'cle-a')")
     assert cb.post('/api/admin/instances/1/supervise', json={}).status_code == 409
     h = {'X-Stellio-Peer-Key': 'cle-a'}

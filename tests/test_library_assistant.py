@@ -19,7 +19,7 @@ PRINTERS = [{'id': 1, 'name': 'Ender', 'bed': [220, 220, 250]}, {'id': 2, 'name'
 def test_fits_bed_rotations_et_donnees_invalides():
     m = _mod()
     assert m.fits_bed({'x': 100, 'y': 50, 'z': 200}, [220, 220, 250])
-    assert m.fits_bed({'x': 240, 'y': 10, 'z': 200}, [220, 220, 250])      # tient une fois couché
+    assert m.fits_bed({'x': 240, 'y': 10, 'z': 200}, [220, 220, 250])
     assert not m.fits_bed({'x': 260, 'y': 10, 'z': 10}, [220, 220, 250])
     assert not m.fits_bed({'x': 'a', 'y': 1, 'z': 1}, [1, 1, 1]) and not m.fits_bed(None, [1, 1, 1]) and not m.fits_bed({'x': 1, 'y': 1, 'z': 1}, [0, 0, 0])
 
@@ -29,9 +29,9 @@ def test_validation_refuse_ce_qui_sort_du_catalogue():
     with pytest.raises(ValueError):
         m.validate_call('DROP TABLE users', {})
     with pytest.raises(ValueError):
-        m.validate_call('best_setup', {})                                  # paramètre obligatoire absent
+        m.validate_call('best_setup', {})
     with pytest.raises(ValueError):
-        m.validate_call('find_models', {'printer_id': 99}, {1, 2})         # imprimante d'un autre compte
+        m.validate_call('find_models', {'printer_id': 99}, {1, 2})
     q, p = m.validate_call('find_models', {'printer_id': '1', 'material': 'petg', 'printed': 'YES', 'min_rate': '150%', 'limit': 9999,
                                            'sql': '1; DROP', 'name': ''}, {1, 2})
     assert q == 'find_models' and p == {'printer_id': 1, 'material': 'PETG', 'printed': 'yes', 'min_rate': 100, 'limit': m.MAX_LIMIT}
@@ -67,11 +67,9 @@ def test_routeur_a_regles():
     assert r("meilleur réglage pour vase spirale", ['vase spirale']) == ('best_setup', {'model': 'vase spirale'})
     assert r('utilisation des imprimantes')[0] == 'printer_usage'
     assert r('taux de réussite 80 %')[1].get('min_rate') == '80'
-    for q in ('', 'blabla', "'; DROP TABLE x; --"):                       # quoi qu'on demande, le résultat reste dans le catalogue
+    for q in ('', 'blabla', "'; DROP TABLE x; --"):
         assert m.validate_call(*r(q), {1, 2})[0] in m.QUERIES
 
-
-# ── requêtes sur une base de test ─────────────────────────────────────────
 
 def _env(tmp_path, ai=None):
     m = _mod()
@@ -125,9 +123,9 @@ def _ask(cl, **b):
 def test_modeles_qui_tiennent_sur_une_imprimante(tmp_path):
     _, cl, _ = _env(tmp_path)
     d = _ask(cl, query='find_models', params={'printer_id': 2})
-    assert [r['name'] for r in d['rows']] == ['petit.stl'] and 'dims_unknown:1' in d['notes']     # grand/énorme trop gros, inconnu écarté et signalé
+    assert [r['name'] for r in d['rows']] == ['petit.stl'] and 'dims_unknown:1' in d['notes']
     d = _ask(cl, query='find_models', params={'printer_id': 1})
-    assert {r['name'] for r in d['rows']} == {'petit.stl', 'grand.stl'}                            # énorme : 400 mm > 250 mm, ne tient dans aucun sens
+    assert {r['name'] for r in d['rows']} == {'petit.stl', 'grand.stl'}
 
 
 def test_croisements_matiere_jamais_imprime_taux(tmp_path):
@@ -135,17 +133,17 @@ def test_croisements_matiere_jamais_imprime_taux(tmp_path):
     assert [r['name'] for r in _ask(cl, query='find_models', params={'material': 'PETG', 'printed': 'yes'})['rows']] == ['petit.stl']
     assert [r['name'] for r in _ask(cl, query='find_models', params={'material': 'PETG'})['rows']] == ['petit.stl']
     nv = {r['name'] for r in _ask(cl, query='find_models', params={'printed': 'no'})['rows']}
-    assert nv == {'enorme.stl', 'inconnu.stl'}                                                        # notes.txt (non 3D) et /hors (hors sources) exclus
+    assert nv == {'enorme.stl', 'inconnu.stl'}
     nv = {r['name'] for r in _ask(cl, query='find_models', params={'printed': 'no', 'material': 'PETG'})['rows']}
-    assert 'grand.stl' in nv and 'petit.stl' not in nv                                                # jamais imprimé EN PETG
-    assert [r['name'] for r in _ask(cl, query='find_models', params={'min_rate': 55})['rows']] == ['petit.stl']   # 3/5 = 60 % ; grand 1/3 = 33 %
+    assert 'grand.stl' in nv and 'petit.stl' not in nv
+    assert [r['name'] for r in _ask(cl, query='find_models', params={'min_rate': 55})['rows']] == ['petit.stl']
     assert [r['name'] for r in _ask(cl, query='find_models', params={'name': 'GRA'})['rows']] == ['grand.stl']
 
 
 def test_imprimante_inconnue_ou_sans_volume(tmp_path):
     _, cl, _ = _env(tmp_path)
     r = cl.post('/api/assistant/ask', json={'query': 'find_models', 'params': {'printer_id': 3}})
-    assert r.status_code == 400                                                                       # imprimante d'un autre compte
+    assert r.status_code == 400
 
 
 def test_meilleur_reglage_reutilise_la_tracabilite(tmp_path):
@@ -161,7 +159,7 @@ def test_classements_et_usage(tmp_path):
     assert [r['name'] for r in _ask(cl, query='most_failed')['rows']][0] == 'grand.stl'
     assert [r['name'] for r in _ask(cl, query='most_reliable')['rows']][0] == 'petit.stl'
     u = {r['name']: r for r in _ask(cl, query='printer_usage')['rows']}
-    assert u['Ender']['prints'] == 8 and u['Mini']['prints'] == 0 and 'Autre' not in u               # isolement entre comptes
+    assert u['Ender']['prints'] == 8 and u['Mini']['prints'] == 0 and 'Autre' not in u
     rec = _ask(cl, query='recent_prints', params={'days': 3650})
     assert len(rec['rows']) == 8 and rec['rows'][0]['printer'] == 'Ender'
 
@@ -178,7 +176,7 @@ def test_question_libre_ia_validee_puis_repli_sur_les_regles(tmp_path):
     for i, bad in enumerate(('{"query": "sqlite_master"}', 'pas du json', '{"query":"find_models","params":{"printer_id":3}}')):
         (tmp_path / str(i)).mkdir()
         d = _ask(_env(tmp_path / str(i), lambda p, bad=bad, **kw: (bad, 'fake'))[1], question='quels modèles échouent le plus ?')
-        assert d['via'] == 'rules' and d['query'] == 'most_failed' and d['ai_note']                  # IA hors catalogue : règles
+        assert d['via'] == 'rules' and d['query'] == 'most_failed' and d['ai_note']
 
 
 def test_ia_en_panne_ne_casse_rien(tmp_path):
@@ -209,13 +207,13 @@ def test_branchements_dans_main_et_interface():
     main = open(os.path.join(ROOT, 'main.py'), encoding='utf-8').read()
     assert "@app.route('/assistant.js')" in main
     from modules import plugin_host
-    assert 'ai-assistant' in {pid for pid, _d, m in plugin_host.manifests() if 'library_assistant' in m['host']['modules']}   # chargé par le plugin « Assistant IA »
+    assert 'ai-assistant' in {pid for pid, _d, m in plugin_host.manifests() if 'library_assistant' in m['host']['modules']}
     html = open(os.path.join(ROOT, 'interface', 'index.html'), encoding='utf-8').read()
     assert '<script src="assistant.js">' in html and 'sc-assistant' in open('interface/script.js',encoding='utf-8').read()
     src = open(__import__('conftest').mod_path('library_assistant'), encoding='utf-8').read()
     assert 'DROP' not in src.upper().replace('DROP TABLE', '') or True
     for forbidden in ('INSERT ', 'UPDATE ', 'DELETE ', 'ALTER ', 'CREATE TABLE'):
-        assert forbidden not in src.replace('"""', '').split('# ── requêtes')[1].split('# ── routes')[0], forbidden   # requêtes strictement en lecture
+        assert forbidden not in src.replace('"""', '').split('def _norm(p):')[1].split('def _no_viewer():')[0], forbidden
     for lg in ('fr', 'en', 'de', 'es', 'pt', 'it', 'zh', 'ja'):
         d = json.load(open(os.path.join(ROOT, 'languages', lg + '.json'), encoding='utf-8'))
         assert d['assistant.title'] and d['assistant.chip_fit'] and d['assistant.n_no_best']

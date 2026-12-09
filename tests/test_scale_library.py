@@ -26,13 +26,13 @@ def test_etiquettes_avec_50000_fichiers():
 
 def test_plus_aucune_requete_in_non_decoupee_sur_la_liste_des_fichiers():
     src = open(os.path.join(ROOT, 'main.py'), encoding='utf-8').read()
-    assert src.count("WHERE ft.file_path IN") == 1               # une seule requête, celle de l'aide découpée
+    assert src.count("WHERE ft.file_path IN") == 1
 
 
 def test_rendu_progressif_de_la_grille():
     js = open(os.path.join(ROOT, 'interface', 'script.js'), encoding='utf-8').read()
     assert 'LAZY_RENDER_AFTER = 1000' in js and 'armMoreSentinel' in js and 'files-more-sentinel' in js
-    assert 'requestIdleCallback(() => renderChunk()' in js        # sinon l'IdleDeadline serait pris pour la taille du lot
+    assert 'requestIdleCallback(() => renderChunk()' in js
 
 
 def _analysis_ns(tmp_path):
@@ -63,9 +63,9 @@ def test_analyse_en_cache_sans_reecrire_tout_le_fichier(tmp_path):
     get = ns['get_cached_3d_analysis']
     for i in range(50):
         assert get(f'/lib/m{i}.stl')['volume_cm3'] == 2.0
-    assert len(calls) == 50 and os.stat(ns['CACHE_FILE']).st_mtime_ns == before      # aucune réécriture pendant la rafale
-    get('/lib/m3.stl'); assert len(calls) == 50                                      # relu depuis la base, pas recalculé
-    ns['_flush_analysis_pending']()                                                  # puis une seule écriture groupée
+    assert len(calls) == 50 and os.stat(ns['CACHE_FILE']).st_mtime_ns == before
+    get('/lib/m3.stl'); assert len(calls) == 50
+    ns['_flush_analysis_pending']()
     import json
     data = json.load(open(ns['CACHE_FILE']))
     assert data['files'] == [] and sum(1 for k in data if k.startswith('analysis_') and not k.endswith('_ts')) == 50
@@ -89,5 +89,5 @@ def test_compression_des_gros_json():
     r = c.get('/big', headers={'Accept-Encoding': 'gzip'})
     assert r.headers.get('Content-Encoding') == 'gzip' and len(r.data) < 0.2 * len(json.dumps(big)) and json.loads(gzip.decompress(r.data)) == big
     assert int(r.headers['Content-Length']) == len(r.data)
-    assert c.get('/big').headers.get('Content-Encoding') is None                        # navigateur sans gzip : inchangé
+    assert c.get('/big').headers.get('Content-Encoding') is None
     assert c.get('/small', headers={'Accept-Encoding': 'gzip'}).headers.get('Content-Encoding') is None

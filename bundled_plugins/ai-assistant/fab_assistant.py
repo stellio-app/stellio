@@ -38,7 +38,7 @@ _call_ai = None
 is_ai_enabled = None
 
 MIN_GROUP = 3
-GAP_POINTS = 15                 # écart de taux d'échec (points) qui rend un facteur « à surveiller »
+GAP_POINTS = 15
 MAX_QUESTION = 400
 MATERIALS = ('PLA', 'PETG', 'ABS', 'ASA', 'TPU', 'NYLON', 'PA', 'PC', 'PVA', 'HIPS')
 
@@ -54,7 +54,6 @@ QUERIES = {
                        'params': {'model': {'type': 'str', 'max': 80, 'required': True}}},
 }
 
-# (motifs dans la raison d'échec, pistes générales)
 ADVICE = (
     (('warp', 'décoll', 'decoll', 'adh', 'bed', 'plateau', 'curl'),
      ["Nettoyer le plateau (alcool isopropylique) et vérifier le réglage de la première couche.", "Augmenter la température du plateau de 5 °C.",
@@ -125,8 +124,6 @@ def nozzle_band(t):
     return f"{lo}–{lo + 9} °C"
 
 
-# ── validation du catalogue ──
-
 def validate_call(query_id, params, printer_ids=None):
     if query_id not in QUERIES:
         raise ValueError('unknown_query')
@@ -177,8 +174,6 @@ def route_rules(question, printers, model_names=()):
         return 'suggest_settings', {'model': model}
     return 'diagnose_failure', params
 
-
-# ── analyses (lecture seule, limitées au compte) ──
 
 def _norm(p):
     return str(p or '').strip().replace('\\', '/')
@@ -250,7 +245,7 @@ def q_suggest_material(conn, uid, p):
             g[0] += 1
             g[1] += 1 if r['result'] == 'success' else 0
     out = [{'material': m, 'prints': n, 'success': s, 'rate': round(100 * s / n, 1), 'score': round(100 * wilson_lower(s, n), 1), 'source': 'ce modèle'} for m, (n, s) in by.items()]
-    try:                                   # pièces de forme proche : leur matière compte aussi (marquée comme telle)
+    try:
         from modules import shape_search
         names = {_norm(r['file_path']) for r in rows}
         if names:

@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Michael Christopher Stone
 """Choose a print orientation per piece by minimising unsupported overhang.
 
 Candidates are the six axis-aligned "face down" orientations (each with an
@@ -18,8 +16,6 @@ from manifold3d import Manifold
 
 from .split import Joint, Piece
 
-# Rotation (Euler degrees, as Manifold.rotate) that turns an outward normal
-# along (axis, sign) into -Z.
 _FACE_DOWN = {
     (2, -1): (0, 0, 0),
     (2, +1): (180, 0, 0),
@@ -35,10 +31,10 @@ OVERHANG_DEG = 45.0
 @dataclass
 class Placement:
     rotation: tuple[float, float, float]
-    spin: float  # extra rotation about Z, degrees
-    bed_face: tuple[int, int] | None  # (axis, sign) of the face on the bed
+    spin: float
+    bed_face: tuple[int, int] | None
     size: tuple[float, float, float]
-    overhang: float = 0.0  # mm^2 needing support
+    overhang: float = 0.0
 
     def apply(self, m: Manifold) -> Manifold:
         m = m.rotate(list(self.rotation))
@@ -85,7 +81,6 @@ def choose_placement(piece: Piece, joints: list[Joint], bed: tuple[float, float,
         else:
             continue
         overhang, contact = _overhang_and_contact(rotated)
-        # Support area dominates; prefer bigger bed contact and real cut faces to break ties.
         score = overhang - 0.05 * contact - (1.0 if key in cut_faces else 0.0)
         pl = Placement(rot, spin, key if key in cut_faces else None, s, overhang)
         if best is None or score < best[0]:

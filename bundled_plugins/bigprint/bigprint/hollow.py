@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Michael Christopher Stone
 """Shell hollowing with open cut faces and thickened joint collars.
 
 Each cell's cavity is computed from the distance to the *original* model
@@ -36,10 +34,10 @@ from .split import PLANE_UV, Cell, CutPlan, cross_section_to_shapely, section
 
 @dataclass
 class HollowSpec:
-    wall: float = 4.0  # shell thickness away from joints
-    collar: float = 14.4  # collar width at joint faces, in the cut plane
-    collar_depth: float = 17.5  # full-width band on each side of a cut plane
-    voxel: float = 1.5  # grid resolution
+    wall: float = 4.0
+    collar: float = 14.4
+    collar_depth: float = 17.5
+    voxel: float = 1.5
 
     @classmethod
     def for_dowels(cls, wall: float, dowel, voxel: float | None = None):
@@ -79,10 +77,10 @@ def cell_cavity(model: Manifold, cell: Cell, plan: CutPlan, spec: HollowSpec) ->
     """Cavity solid to subtract from a grid cell, or None if nothing to hollow."""
     planes = [(axis, c) for axis, cs in plan.cuts.items() for c in cs]
     if not planes:
-        return None  # whole model in one piece: no open face to drain a cavity
+        return None
 
     h = spec.voxel
-    reach = max(spec.collar, spec.wall) + 3 * h  # distances beyond this never matter
+    reach = max(spec.collar, spec.wall) + 3 * h
     b = cell.solid.bounding_box()
     lo = [math.floor((b[k] - reach) / h) * h for k in range(3)]
     hi = [math.ceil((b[k + 3] + reach) / h) * h for k in range(3)]
@@ -96,14 +94,9 @@ def cell_cavity(model: Manifold, cell: Cell, plan: CutPlan, spec: HollowSpec) ->
     if not inside.any():
         return None
 
-    # Distance from each inside voxel centre to the surface (EDT measures to the
-    # nearest outside voxel centre, ~h/2 beyond the surface).
     dist = distance_transform_edt(inside, sampling=h) - h / 2
     field = np.where(inside, dist - spec.wall, -h).astype(np.float32)
 
-    # Collars: within the band around each plane the cavity must stay at least
-    # `collar` (in-plane) inside the band's core section; past the band that
-    # allowance shrinks 1:1, giving a 45° ramp.
     band = spec.collar_depth
     for axis, coord in planes:
         s_dist = np.abs(axes[axis] - coord)
@@ -122,14 +115,13 @@ def cell_cavity(model: Manifold, cell: Cell, plan: CutPlan, spec: HollowSpec) ->
         d2[~core_mask] = -h
         allowance = (spec.collar - np.clip(s_dist[near] - band, 0, None)).astype(np.float32)
         collar_field = d2[:, :, None] - allowance[None, None, :]
-        # Reorder (u, v, w) dims to (x, y, z).
         collar_field = np.transpose(collar_field, np.argsort([u, v, axis]))
         idx = [slice(None)] * 3
         idx[axis] = np.nonzero(near)[0]
         field[tuple(idx)] = np.minimum(field[tuple(idx)], collar_field)
 
     if field.max() <= h * 0.5:
-        return None  # thinner than its walls: stays solid
+        return None
 
     padded = np.pad(field, 1, constant_values=-h)
     verts, faces, _, _ = marching_cubes(padded, level=0.0, spacing=(h, h, h))
@@ -143,9 +135,6 @@ def cell_cavity(model: Manifold, cell: Cell, plan: CutPlan, spec: HollowSpec) ->
         cavity = trimesh_to_manifold(tm)
         if cavity.is_empty():
             return None
-    # The cavity deliberately pokes through the cut planes (into the
-    # neighbours' space) so subtracting it opens the faces cleanly, with no
-    # coplanar skins left behind.
     return cavity.simplify(h * 0.2)
 
 
@@ -155,6 +144,6 @@ def hollow_cell(model: Manifold, cell: Cell, plan: CutPlan, spec: HollowSpec) ->
     if cavity is None:
         return None
     shell = cell.solid - cavity
-    if cell.solid.volume() - shell.volume() < 1000:  # under 1 cm^3 removed
+    if cell.solid.volume() - shell.volume() < 1000:
         return None
     return shell

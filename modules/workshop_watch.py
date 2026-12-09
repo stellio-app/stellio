@@ -18,11 +18,10 @@ _REQUIRED = (
     'parse_printer_config',
     'printer_hub',
 )
-_OPTIONAL = ()   # fournis seulement s'ils existent dans main.py (import facultatif)
+_OPTIONAL = ()
 _OVERRIDABLE = ('datetime', 'time', )
 
-_MAIN = {}   # globals de main.py (vue vivante) : pour les noms définis plus tard, ex. _MAIN.get('SERVER_PORT')
-# Valeurs réelles posées par init() (None tant que le module n'est pas branché).
+_MAIN = {}
 _insert_notification_once = None
 _push_notify_async = None
 _send_native_notification = None
@@ -131,7 +130,6 @@ def _workshop_watch_once():
             stt['status'] = st
             continue
 
-        # bobine presque vide (AMS / Spoolman)
         if min_g > 0:
             for tray in status.get('ams') or []:
                 rem = tray.get('remaining_g')
@@ -148,7 +146,6 @@ def _workshop_watch_once():
                 elif rem > min_g * 1.5:
                     stt['low'].discard(tid)
 
-        # démarrage / fin d'impression (avancement auto des commandes)
         if st == 'printing' and stt['status'] != 'printing':
             stt['start'] = now
             stt['prog'], stt['prog_ts'], stt['heat'] = None, now, None
@@ -159,7 +156,6 @@ def _workshop_watch_once():
                 _ws_job_progress(p, 'finish', status, (now - stt['start']) / 3600.0)
         stt['status'] = st
 
-        # dérive : température hors consigne, avancement bloqué
         if st == 'printing' and drift_on:
             start = int(stt.get('start') or now)
             try:

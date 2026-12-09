@@ -39,7 +39,7 @@ def test_aller_retour(tmp_path):
     assert man['files'][0]['sha256'] == hashlib.sha256(b'solid a').hexdigest()
     w = m.extract_pack(blob, str(tmp_path / 'dest')); assert sorted(os.path.basename(x) for x in w) == ['a.stl', 'sub.md']
     assert json.load(open(tmp_path / 'dest' / 'STELLIO-PACK.json'))['license'] == 'CC-BY-4.0'
-    m.extract_pack(blob, str(tmp_path / 'dest'))                                                 # 2e import : jamais d'écrasement
+    m.extract_pack(blob, str(tmp_path / 'dest'))
     assert (tmp_path / 'dest' / 'a (1).stl').exists() and (tmp_path / 'dest' / 'a.stl').read_bytes() == b'solid a'
 
 
@@ -108,15 +108,14 @@ def test_etagere_publication_import_moderation(tmp_path):
     assert cl.post('/api/community/publish', json=pub).get_json()['pack']['id'] == pid or True
     imp = cl.post('/api/community/import', json={'pack_id': pid, 'dest': str(src)}).get_json()
     assert imp['ok'] and imp['files'] == 2 and os.path.isfile(os.path.join(imp['folder'], 'x.stl'))
-    assert cl.post('/api/community/import', json={'pack_id': pid, 'dest': str(tmp_path)}).status_code == 403          # destination hors des sources
+    assert cl.post('/api/community/import', json={'pack_id': pid, 'dest': str(tmp_path)}).status_code == 403
     assert cl.post('/api/community/import', json={'pack_id': '../../etc', 'dest': str(src)}).status_code == 404
     up = cl.post('/api/community/import', data={'dest': str(src), 'file': (io.BytesIO(b'pas un zip'), 'x.stlpack')}, content_type='multipart/form-data'); assert up.status_code == 400
-    # signalements : un par personne, masquage automatique à 3
     cl2 = app.test_client()
     for i, expect in ((1, False), (2, False), (3, True)):
         with cl2.session_transaction() as s: s['viewer_id'] = f'g{i}'; s['role'] = 'viewer'
         assert cl2.post(f'/api/community/{pid}/report', json={'reason': 'spam'}).get_json()['hidden'] is expect
-    assert cl2.post(f'/api/community/{pid}/report', json={}).status_code == 404                                         # masqué : introuvable pour un invité
+    assert cl2.post(f'/api/community/{pid}/report', json={}).status_code == 404
     assert cl2.get('/api/community/packs').get_json()['packs'] == [] and len(cl.get('/api/community/packs').get_json()['packs']) == 1
     assert cl2.post(f'/api/community/{pid}/moderate', json={'action': 'unhide'}).status_code == 403
     assert cl.post(f'/api/community/{pid}/moderate', json={'action': 'unhide'}).get_json()['hidden'] is False
@@ -175,17 +174,15 @@ def test_remix_filiation_commentaires_favoris(tmp_path):
     (src / 'x.stl').write_bytes(b'solid x'); (src / 'v2.stl').write_bytes(b'solid v2'); (src / 'v3.stl').write_bytes(b'solid v3')
     root = cl.post('/api/community/publish', json={'paths': [str(src / 'x.stl')], 'title': 'Racine', 'license': 'CC-BY-SA-4.0', 'author': 'A'}).get_json()['pack']['id']
     bad = cl.post('/api/community/publish', json={'paths': [str(src / 'v2.stl')], 'title': 'Remix', 'license': 'MIT', 'remix_of': root})
-    assert bad.status_code == 400 and 'SA' in bad.get_json()['error']                       # SA impose la même licence
+    assert bad.status_code == 400 and 'SA' in bad.get_json()['error']
     assert cl.post('/api/community/publish', json={'paths': [str(src / 'v2.stl')], 'title': 'Remix', 'license': 'MIT', 'remix_of': 'f' * 16}).status_code == 400
     r2 = cl.post('/api/community/publish', json={'paths': [str(src / 'v2.stl')], 'title': 'Remix', 'license': 'CC-BY-SA-4.0', 'remix_of': root}).get_json()['pack']
     assert r2['remix_of']['id'] == root and r2['remix_of']['title'] == 'Racine'
     r3 = cl.post('/api/community/publish', json={'paths': [str(src / 'v3.stl')], 'title': 'Remix du remix', 'license': 'CC-BY-SA-4.0', 'remix_of': r2['id']}).get_json()['pack']
     lin = cl.get(f"/api/community/{r3['id']}/comments").get_json()['lineage']
-    assert [x['title'] for x in lin] == ['Remix', 'Racine']                                  # parent direct puis racine
-    # le paquet exporté porte la filiation, et un import chez un pair la retrouve
+    assert [x['title'] for x in lin] == ['Remix', 'Racine']
     blob = open(os.path.join(m._shelf(), r3['id'], 'pack.stlpack'), 'rb').read()
     assert m.read_pack(blob)['remix_of']['id'] == r2['id']
-    # commentaires
     pid = r3['id']
     assert cl.post(f'/api/community/{pid}/comments', json={'text': '  '}).status_code == 400
     c = cl.post(f'/api/community/{pid}/comments', json={'text': 'Super modèle'}); assert c.status_code == 201
@@ -193,16 +190,14 @@ def test_remix_filiation_commentaires_favoris(tmp_path):
     assert [x['text'] for x in cl.get(f'/api/community/{pid}/comments').get_json()['comments']] == ['Super modèle']
     guest = app.test_client()
     with guest.session_transaction() as s: s['viewer_id'] = 'g1'; s['role'] = 'viewer'; s['user_id'] = 1
-    assert guest.get(f'/api/community/{pid}/comments').status_code == 200                      # lecture ouverte à l'invité
+    assert guest.get(f'/api/community/{pid}/comments').status_code == 200
     assert guest.post(f'/api/community/{pid}/comments', json={'text': 'x'}).status_code == 403
     assert guest.post(f'/api/community/{pid}/favorite').status_code == 403 and guest.delete(f'/api/community/{pid}/comments/{cid}').status_code == 403
     assert cl.delete(f'/api/community/{pid}/comments/{cid}').get_json()['ok'] and cl.delete(f'/api/community/{pid}/comments/{cid}').status_code == 404
-    # favoris : bascule
     assert cl.post(f'/api/community/{pid}/favorite').get_json() == {'ok': True, 'favorite': True, 'favorites': 1}
     assert cl.get(f'/api/community/{pid}/comments').get_json()['favorite'] is True
     assert cl.post(f'/api/community/{pid}/favorite').get_json()['favorites'] == 0
     assert cl.post('/api/community/' + 'e' * 16 + '/favorite').status_code == 404
     top = {p['id']: p for p in cl.get('/api/community/packs').get_json()['packs']}[pid]; assert top['remix_of']['id'] == r2['id'] and top['comments'] == 0
-    # 200 commentaires maximum
     for i in range(m.MAX_COMMENTS): m_ = cl.post(f'/api/community/{pid}/comments', json={'text': f'c{i}'})
     assert cl.post(f'/api/community/{pid}/comments', json={'text': 'de trop'}).status_code == 400

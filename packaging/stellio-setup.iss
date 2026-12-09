@@ -16,7 +16,7 @@ AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 ArchitecturesInstallIn64BitMode=x64compatible
-DefaultDirName={commonappdata}\{#MyAppName}
+DefaultDirName={code:DefaultAppDir}
 DefaultGroupName={#MyAppName}
 AllowNoIcons=yes
 OutputDir={#SourcePath}..\output
@@ -162,15 +162,15 @@ japanese.FailWV2=WebView2 をダウンロードできませんでした。%nStel
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Dirs]
-Name: "{app}"; Permissions: users-full
+Name: "{app}"; Permissions: users-full; Check: IsAdminInstallMode
 
 [Files]
 Source: "{#SourcePath}..\dist\Stellio\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{commonprograms}\{#MyAppName}";             Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"
-Name: "{commonprograms}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"
-Name: "{commondesktop}\{#MyAppName}";              Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
+Name: "{autoprograms}\{#MyAppName}";             Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"
+Name: "{autoprograms}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\{#MyAppName}";              Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}"
@@ -185,6 +185,14 @@ var
 function SendMessageTimeout(hWnd, Msg, wParam: Integer; lParam: String;
   fuFlags, uTimeout: Integer; var lpdwResult: Integer): Boolean;
   external 'SendMessageTimeoutA@user32.dll stdcall';
+
+function DefaultAppDir(Param: String): String;
+begin
+  if IsAdminInstallMode then
+    Result := ExpandConstant('{commonappdata}\{#MyAppName}')
+  else
+    Result := ExpandConstant('{localappdata}\{#MyAppName}');
+end;
 
 // ── Détection VC++ Redistributable ──────────────────────────────────────────
 function IsVCRedistInstalled: Boolean;

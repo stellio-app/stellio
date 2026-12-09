@@ -23,13 +23,13 @@ def test_calcul_manque_et_bobines():
     spools = [{'material': 'PLA', 'remaining_g': 400}, {'material': 'pla', 'remaining_g': 100}, {'material': 'PETG', 'remaining_g': 800}, {'material': 'PLA', 'remaining_g': None}]
     r = {x['material']: x for x in m.compute(items, spools, {'PLA': 50.0})}
     p = r['PLA']
-    assert (p['stock_g'], p['spools'], p['queue_g'], p['projects_g'], p['demand_g']) == (500, 2, 650, 900, 1550)     # 50 g sans matière comptés en PLA
+    assert (p['stock_g'], p['spools'], p['queue_g'], p['projects_g'], p['demand_g']) == (500, 2, 650, 900, 1550)
     assert p['shortfall_g'] == 1050 and p['spools_to_buy'] == 2 and p['surplus_g'] == 0 and p['days_left'] == 10.0 and p['assumed_material'] == 1
     t = r['PETG']
     assert t['shortfall_g'] == 0 and t['spools_to_buy'] == 0 and t['surplus_g'] == 700 and t['rough'] == 1 and t['days_left'] is None
-    assert r['ABS']['unknown_weight'] == 1 and r['ABS']['demand_g'] == 0 and r['ABS']['shortfall_g'] == 0           # poids inconnu : jamais inventé
+    assert r['ABS']['unknown_weight'] == 1 and r['ABS']['demand_g'] == 0 and r['ABS']['shortfall_g'] == 0
     ordered = [x['material'] for x in m.compute(items, spools, {})]
-    assert ordered[0] == 'PLA'                                                                                     # plus gros manque d'abord
+    assert ordered[0] == 'PLA'
 
 
 def _env(tmp_path):
@@ -67,12 +67,12 @@ def test_collecte_file_et_projets(tmp_path):
     conn = get_db()
     it = {i['name']: i for i in m.collect_items(conn, 1)}
     a = it['a.stl']
-    assert a['material'] == 'PETG' and a['grams'] == 40 and a['source'] == 'history' and a['assumed'] is False           # affectation > historique ; moyenne réelle 30/50
+    assert a['material'] == 'PETG' and a['grams'] == 40 and a['source'] == 'history' and a['assumed'] is False
     b = it['b.stl']
-    assert b['grams'] == 35 and b['source'] == 'rough' and b['material'] == '' and b['assumed'] is True                  # géométrique × 0,35, matière supposée
+    assert b['grams'] == 35 and b['source'] == 'rough' and b['material'] == '' and b['assumed'] is True
     c = [v for k, v in it.items() if 'c.stl' in k][0]
-    assert c['grams'] == 20 * 6 and c['source'] == 'history' and c['material'] == 'PLA' and '×6' in c['name']            # 10 voulues − 4 faites ; moyenne réelle 20 g
-    assert not any('d.stl' in k or 'e.stl' in k or 'autre' in k for k in it)                                              # projet terminé, quantité atteinte, autre utilisateur
+    assert c['grams'] == 20 * 6 and c['source'] == 'history' and c['material'] == 'PLA' and '×6' in c['name']
+    assert not any('d.stl' in k or 'e.stl' in k or 'autre' in k for k in it)
     conn.close()
 
 
@@ -100,7 +100,7 @@ def test_analyse_a_la_demande_quand_le_poids_manque(tmp_path):
     m.analyze_3d_file_stored = lambda p: {'weights': {'pla': 200.0}}
     conn = get_db()
     assert m.weight_and_source(conn, 1, str(f)) == (70.0, 'rough')
-    assert m.weight_and_source(conn, 1, str(tmp_path / 'absent.stl')) == (None, None)       # fichier introuvable : poids inconnu, rien d'inventé
+    assert m.weight_and_source(conn, 1, str(tmp_path / 'absent.stl')) == (None, None)
     m.analyze_3d_file_stored = lambda p: (_ for _ in ()).throw(RuntimeError('illisible'))
     assert m.weight_and_source(conn, 1, str(f)) == (None, None)
     conn.close()

@@ -25,10 +25,10 @@ def C(v, **k):
 
 def test_and_binds_tighter_than_or():
     from modules import auto_organize as ao
-    assert ao.rule_matches(dict(C('vase'), extra=[C('zzz'), C('vase', join='or')]), F)               # A ET zzz OU vase
-    assert not ao.rule_matches(dict(C('vase'), extra=[C('zzz', join='and'), C('qqq', join='or')]), F)  # (A ET zzz) OU qqq
-    assert not ao.rule_matches(dict(C('zzz'), extra=[C('vase', join='or'), C('qqq', join='and')]), F)  # zzz OU (vase ET qqq)
-    assert ao.rule_matches(dict(C('zzz'), extra=[C('vase', join='or'), C('stl', join='and')]), F)      # zzz OU (vase ET stl)
+    assert ao.rule_matches(dict(C('vase'), extra=[C('zzz'), C('vase', join='or')]), F)
+    assert not ao.rule_matches(dict(C('vase'), extra=[C('zzz', join='and'), C('qqq', join='or')]), F)
+    assert not ao.rule_matches(dict(C('zzz'), extra=[C('vase', join='or'), C('qqq', join='and')]), F)
+    assert ao.rule_matches(dict(C('zzz'), extra=[C('vase', join='or'), C('stl', join='and')]), F)
 
 
 def test_legacy_logic_still_works():
@@ -71,8 +71,8 @@ def test_plugins_page_is_language_file_driven():
 
 def test_size_budgets():
     """Garde-fous (1.2.8) : l'interface ne doit pas grossir sans qu'on le décide."""
-    budgets = {'script.js': 1800, 'suite.js': 220, 'v113.js': 220, 'management.js': 90, 'style.css': 420, 'index.html': 620}   # Ko bruts
-    gz = {'script.js': 420, 'index.html': 95}                                                                                  # Ko compressés
+    budgets = {'script.js': 1800, 'suite.js': 220, 'v113.js': 220, 'management.js': 90, 'style.css': 420, 'index.html': 620}
+    gz = {'script.js': 420, 'index.html': 95}
     for name, kb in budgets.items():
         raw = open(os.path.join(ROOT, 'interface', name), 'rb').read()
         assert len(raw) / 1024 <= kb, f'{name} dépasse {kb} Ko ({len(raw) // 1024} Ko)'
@@ -86,8 +86,8 @@ def test_bench_tool_present_and_docker_precompiles():
 
 
 def test_version_128():
-    assert 'CURRENT_VERSION = "1.3.1"' in _read('main.py')
+    assert 'CURRENT_VERSION = "1.3.2"' in _read('main.py')
     for p in ('changelog.json', 'languages/changelog.json'):
         d = json.load(open(os.path.join(ROOT, p), encoding='utf-8'))
-        assert d[3]['version'] == '1.2.8' and set(d[3]['items']) == set(LANGS) and len({len(v) for v in d[3]['items'].values()}) == 1
-    assert "versionName '1.3.1'" in _read('apk-src/app/build.gradle')
+        assert d[4]['version'] == '1.2.8' and set(d[4]['items']) == set(LANGS) and len({len(v) for v in d[4]['items'].values()}) == 1
+    assert "versionName '1.3.2'" in _read('apk-src/app/build.gradle')

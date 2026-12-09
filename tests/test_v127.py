@@ -82,9 +82,9 @@ def test_stdio_full_dialogue_read_only(fake):
     names = [t['name'] for t in by[2]['result']['tools']]
     assert 'stellio_search_files' in names and 'stellio_create_task' not in names
     assert by[3]['result']['isError'] is False and 'vase.stl' in by[3]['result']['content'][0]['text']
-    assert by[4]['error']['code'] == -32602                      # outil d'écriture inconnu tant que l'écriture n'est pas activée
-    assert any(r.get('error', {}).get('code') == -32700 for r in out)   # ligne invalide : réponse d'erreur, le serveur continue
-    assert 5 in by                                                # ... et répond encore ensuite
+    assert by[4]['error']['code'] == -32602
+    assert any(r.get('error', {}).get('code') == -32700 for r in out)
+    assert 5 in by
     assert 'q=vase' in _Fake.seen[0][1] and _Fake.seen[0][2] == 'Bearer stl_ok'
 
 
@@ -133,9 +133,9 @@ def test_markdown_renderer_cases(tmp_path):
 
 
 def test_docs_and_version():
-    assert 'CURRENT_VERSION = "1.3.1"' in _read('main.py')
+    assert 'CURRENT_VERSION = "1.3.2"' in _read('main.py')
     for p in ('changelog.json', 'languages/changelog.json'):
         d = json.load(open(os.path.join(ROOT, p), encoding='utf-8'))
-        assert d[4]['version'] == '1.2.7' and set(d[4]['items']) == set(LANGS) and len({len(v) for v in d[4]['items'].values()}) == 1
-    assert "versionName '1.3.1'" in _read('apk-src/app/build.gradle')
+        assert d[5]['version'] == '1.2.7' and set(d[5]['items']) == set(LANGS) and len({len(v) for v in d[5]['items'].values()}) == 1
+    assert "versionName '1.3.2'" in _read('apk-src/app/build.gradle')
     assert 'jeton en lecture seule' in _read('docs/api.md').lower() and "SERVER_VERSION = '1.3.1'" in _read('tools/stellio_mcp.py')

@@ -26,7 +26,7 @@ def test_manifeste_valide_et_refus():
     p = _mod('plugins')
     assert p.validate_manifest(MANIFEST)[1] is None
     for bad in (dict(MANIFEST, id='Démo!'), dict(MANIFEST, api=2), dict(MANIFEST, name=''), dict(MANIFEST, entry='../x.py'), dict(MANIFEST, entry='run.sh'),
-                dict(MANIFEST, events=['print.exploded']), dict(MANIFEST, permissions=['root']), dict(MANIFEST, permissions=[])):   # évènements sans permission « events »
+                dict(MANIFEST, events=['print.exploded']), dict(MANIFEST, permissions=['root']), dict(MANIFEST, permissions=[])):
         assert p.validate_manifest(bad)[1], bad
     assert p.validate_manifest('pas un dict')[1]
 
@@ -35,7 +35,7 @@ def test_extraction_sure(tmp_path):
     p = _mod('plugins')
     z = _zip({'plugin.json': json.dumps(MANIFEST), 'main.py': 'print(1)', 'lib/aide.py': 'x=1'})
     m = p.safe_extract(z, str(tmp_path / 'a')); assert m['id'] == 'demo' and (tmp_path / 'a' / 'lib' / 'aide.py').exists()
-    z = _zip({'demo/plugin.json': json.dumps(MANIFEST), 'demo/main.py': 'print(1)'})                       # dossier racine unique toléré
+    z = _zip({'demo/plugin.json': json.dumps(MANIFEST), 'demo/main.py': 'print(1)'})
     assert p.safe_extract(z, str(tmp_path / 'b'))['id'] == 'demo' and (tmp_path / 'b' / 'main.py').exists()
     for bad, why in ((_zip({'plugin.json': json.dumps(MANIFEST), 'main.py': 'x', '../evil.py': 'x'}), 'zip-slip'),
                      (_zip({'plugin.json': json.dumps(MANIFEST), 'main.py': 'x', '/abs.py': 'x'}), 'absolu'),
@@ -52,7 +52,7 @@ def test_environnement_nettoye_et_jeton_selon_permission():
     m = dict(MANIFEST, permissions=['events'])
     env = p.build_env(m, {'token': 'stl_x', 'api_url': 'http://h', 'reglage': 'a'})
     assert 'SECRET_STELLIO' not in env and 'STELLIO_API_TOKEN' not in env and 'STELLIO_API_URL' not in env
-    assert json.loads(env['STELLIO_PLUGIN_CONFIG']) == {'reglage': 'a'}                                  # le jeton n'est jamais dans la config
+    assert json.loads(env['STELLIO_PLUGIN_CONFIG']) == {'reglage': 'a'}
     env2 = p.build_env(dict(m, permissions=['events', 'api:read']), {'token': 'stl_x', 'api_url': 'http://h'})
     assert env2['STELLIO_API_TOKEN'] == 'stl_x' and env2['STELLIO_API_URL'] == 'http://h'
 
@@ -87,7 +87,7 @@ def test_erreur_et_delai(tmp_path):
     d, m = _plugin(tmp_path, "import time\ntime.sleep(5)\n")
     t0 = time.time(); r = p.run_plugin(d, m, 'print.finished', {}, {}, timeout=1)
     assert not r['ok'] and 'Délai' in r['error'] and time.time() - t0 < 4
-    r = p.run_plugin(str(tmp_path / 'absent'), m, 'print.finished', {}, {}); assert not r['ok']          # ne lève jamais
+    r = p.run_plugin(str(tmp_path / 'absent'), m, 'print.finished', {}, {}); assert not r['ok']
 
 
 def _env(tmp_path):
@@ -111,13 +111,13 @@ def test_cycle_installation_activation_evenement_journal(tmp_path):
     p, cl, get_db = _env(tmp_path)
     r = _install(cl, "import sys, json; print('E=' + json.loads(sys.stdin.read())['event'])"); assert r.status_code == 200
     lst = cl.get('/api/plugins').get_json()['plugins']; assert lst[0]['id'] == 'demo' and lst[0]['enabled'] is False
-    assert cl.put('/api/plugins/demo', json={'enabled': True}).status_code == 400                         # permissions à accepter explicitement
+    assert cl.put('/api/plugins/demo', json={'enabled': True}).status_code == 400
     assert cl.put('/api/plugins/demo', json={'enabled': True, 'ack_permissions': ['network']}).status_code == 400
     assert cl.put('/api/plugins/demo', json={'enabled': True, 'ack_permissions': ['events']}).status_code == 200
     with cl.application.test_request_context():
         assert p.dispatch('print.finished', {'file_name': 'x'}, 1) == 1
-        assert p.dispatch('order.late', {}, 1) == 0                                                           # pas abonné
-        assert p.dispatch('print.finished', {}, 2) == 0                                                       # autre compte
+        assert p.dispatch('order.late', {}, 1) == 0
+        assert p.dispatch('print.finished', {}, 2) == 0
         assert p.dispatch('evenement.inconnu', {}, 1) == 0
     for _ in range(100):
         log = cl.get('/api/plugins/log').get_json()['log']
@@ -127,7 +127,7 @@ def test_cycle_installation_activation_evenement_journal(tmp_path):
     assert p.has_active(1) and not p.has_active(2)
     assert cl.put('/api/plugins/demo', json={'enabled': False}).status_code == 200
     with cl.application.test_request_context():
-        assert p.dispatch('print.finished', {}, 1) == 0                                                       # désactivé : plus rien
+        assert p.dispatch('print.finished', {}, 1) == 0
     assert cl.delete('/api/plugins/demo').status_code == 200 and cl.get('/api/plugins').get_json()['plugins'] == []
 
 
@@ -135,7 +135,7 @@ def test_essai_manuel_et_config_masquee(tmp_path):
     p, cl, _ = _env(tmp_path); _install(cl, "import os; print(os.environ['STELLIO_PLUGIN_CONFIG'])", permissions=['events', 'api:read'])
     assert cl.put('/api/plugins/demo', json={'config': {'token': 'stl_abc', 'api_url': 'http://h', 'x': 'y'}}).status_code == 200
     shown = cl.get('/api/plugins').get_json()['plugins'][0]['config']; assert shown['token'] == '••••' and shown['x'] == 'y'
-    assert cl.put('/api/plugins/demo', json={'config': {'token': '••••', 'x': 'z'}}).status_code == 200      # le masque ne remplace pas le vrai jeton
+    assert cl.put('/api/plugins/demo', json={'config': {'token': '••••', 'x': 'z'}}).status_code == 200
     r = cl.post('/api/plugins/demo/test', json={}).get_json(); assert r['ok'] and json.loads(r['output']) == {'x': 'z'}
     assert cl.post('/api/plugins/inconnu/test', json={}).status_code == 404
 
@@ -171,7 +171,7 @@ def test_versions_et_catalogue_pur():
     assert p.compare_versions('1.10.0', '1.9.9') == 1 and p.compare_versions('1.0', '1.0.0') == 0 and p.compare_versions('0.9', '1.0') == -1
     sha = 'a' * 64
     good = {'id': 'meteo', 'name': 'Météo', 'version': '1.2', 'url': 'https://x.org/m.zip', 'sha256': sha.upper(), 'permissions': ['events', 'nimporte']}
-    cat = p.validate_catalog({'plugins': [good, dict(good, id='meteo'),                                     # doublon
+    cat = p.validate_catalog({'plugins': [good, dict(good, id='meteo'),
                                           dict(good, id='http', url='http://x.org/a.zip'), dict(good, id='nosha', sha256='abc'),
                                           dict(good, id='Bad Id'), 'texte', {}]})
     assert [e['id'] for e in cat] == ['meteo'] and cat[0]['sha256'] == sha and cat[0]['permissions'] == ['events']
@@ -185,15 +185,15 @@ def test_mise_a_jour_garde_config_et_exige_nouvelles_permissions(tmp_path):
     p, cl, _ = _env(tmp_path)
     assert _install(cl, version='1.0').get_json()['action'] == 'installed'
     assert cl.put('/api/plugins/demo', json={'enabled': True, 'ack_permissions': ['events'], 'config': {'x': 'garde'}}).status_code == 200
-    r = _install(cl, "print('v2')", version='1.1').get_json()                                                  # même permissions
+    r = _install(cl, "print('v2')", version='1.1').get_json()
     assert r['action'] == 'updated' and r['previous_version'] == '1.0' and not r['reack_required']
     pl = cl.get('/api/plugins').get_json()['plugins'][0]; assert pl['version'] == '1.1' and pl['enabled'] and pl['config'] == {'x': 'garde'}
-    r = _install(cl, version='1.2', permissions=['events', 'network']).get_json()                              # nouvelle permission
+    r = _install(cl, version='1.2', permissions=['events', 'network']).get_json()
     assert r['reack_required'] and r['added_permissions'] == ['network']
     pl = cl.get('/api/plugins').get_json()['plugins'][0]; assert pl['enabled'] is False and pl['config'] == {'x': 'garde'}
-    assert cl.put('/api/plugins/demo', json={'enabled': True, 'ack_permissions': ['events']}).status_code == 400   # doit accepter la nouvelle liste
+    assert cl.put('/api/plugins/demo', json={'enabled': True, 'ack_permissions': ['events']}).status_code == 400
     assert cl.put('/api/plugins/demo', json={'enabled': True, 'ack_permissions': ['events', 'network']}).status_code == 200
-    z = _install(cl, version='0.5'); assert z.status_code == 409                                               # retour en arrière refusé
+    z = _install(cl, version='0.5'); assert z.status_code == 409
     assert cl.get('/api/plugins').get_json()['plugins'][0]['version'] == '1.2'
     z = _zip({'plugin.json': json.dumps(dict(MANIFEST, version='0.5', permissions=['events', 'network'])), 'main.py': 'print(1)'})
     ok = cl.post('/api/plugins/install', data={'file': (io.BytesIO(z), 'p.zip'), 'allow_downgrade': '1'}, content_type='multipart/form-data')
@@ -220,7 +220,7 @@ def test_catalogue_installation_sha_obligatoire(tmp_path, monkeypatch):
     assert cl.post('/api/plugins/catalog', json={'url': ''}).status_code == 400
     assert cl.post('/api/plugins/catalog/install', json={'url': 'https://cdn.example.org/index.json', 'id': 'absent'}).status_code == 404
     bad = cl.post('/api/plugins/catalog/install', json={'url': 'https://cdn.example.org/index.json', 'id': 'faux'})
-    assert bad.status_code == 400 and bad.get_json()['code'] == 'sha_mismatch' and cl.get('/api/plugins').get_json()['plugins'] == []   # rien d'installé
+    assert bad.status_code == 400 and bad.get_json()['code'] == 'sha_mismatch' and cl.get('/api/plugins').get_json()['plugins'] == []
     ok = cl.post('/api/plugins/catalog/install', json={'url': 'https://cdn.example.org/index.json', 'id': 'demo'}).get_json()
     assert ok['ok'] and ok['plugin']['version'] == '2.0' and ok['action'] == 'installed'
     index['plugins'][0]['version'] = '2.1'; served['https://cdn.example.org/index.json'] = json.dumps(index).encode()
@@ -247,15 +247,15 @@ def test_catalogue_par_defaut_logo_et_description_par_langue(tmp_path, monkeypat
         return served[url]
     monkeypatch.setattr(p, 'http_get', fake)
     monkeypatch.delenv('STELLIO_PLUGINS_CATALOG', raising=False)
-    cat = cl.post('/api/plugins/catalog', json={'lang': 'fr'}).get_json()                       # sans adresse : catalogue officiel
+    cat = cl.post('/api/plugins/catalog', json={'lang': 'fr'}).get_json()
     by = {e['id']: e for e in cat['plugins']}
     assert cat['default'] is True and seen[0].split('?t=')[0] == p.DEFAULT_CATALOG_URL
     assert by['meteo']['description'] == 'Prévisions sur le plateau' and by['meteo']['has_logo'] is True and by['meteo']['homepage'] == 'https://github.com/x/meteo'
     assert by['svg']['description'] == 'texte simple' and by['nologo']['has_logo'] is False and 'logo' not in by['meteo'] and 'description_i18n' not in by['meteo']
-    assert cl.post('/api/plugins/catalog', json={'lang': 'de'}).get_json()['plugins'][0]['description'] == 'Forecast on the plate'      # repli anglais
+    assert cl.post('/api/plugins/catalog', json={'lang': 'de'}).get_json()['plugins'][0]['description'] == 'Forecast on the plate'
     r = cl.get('/api/plugins/logo?id=meteo')
     assert r.status_code == 200 and r.mimetype == 'image/png' and r.data == png and r.headers['X-Content-Type-Options'] == 'nosniff' and 'sandbox' in r.headers['Content-Security-Policy']
-    assert cl.get('/api/plugins/logo?id=svg').status_code == 415                                 # SVG refusé (peut contenir du script)
+    assert cl.get('/api/plugins/logo?id=svg').status_code == 415
     assert cl.get('/api/plugins/logo?id=nologo').status_code == 404 and cl.get('/api/plugins/logo?id=absent').status_code == 404
     monkeypatch.setenv('STELLIO_PLUGINS_CATALOG', 'https://autre.example.org/c.json'); assert p.default_catalog_url() == 'https://autre.example.org/c.json'
     monkeypatch.setenv('STELLIO_PLUGINS_CATALOG', 'http://pas-https/c.json'); assert p.default_catalog_url() == p.DEFAULT_CATALOG_URL
@@ -285,24 +285,24 @@ def test_plugin_avec_page_manifeste_installation_et_service(tmp_path):
     p = _mod('plugins')
     ui = {'title': 'Ma page', 'icon': 'fa-cube', 'entry': 'page.html'}
     base = {'id': 'vue', 'name': 'Vue', 'version': '1', 'api': 1, 'permissions': ['ui'], 'ui': ui}
-    m, err = p.validate_manifest(base); assert err is None and m['entry'] == '' and m['ui'] == ui          # page seule : pas de script
+    m, err = p.validate_manifest(base); assert err is None and m['entry'] == '' and m['ui'] == ui
     for bad in (dict(base, permissions=[]), dict(base, ui={'entry': '../x.html'}), dict(base, ui={'entry': '/etc/passwd.html'}), dict(base, ui={'entry': 'x.js'}),
                 dict(base, ui=dict(ui, icon='<b>')), dict(base, ui='page.html')):
         assert p.validate_manifest(bad)[1], bad
-    assert p.validate_manifest(dict(base, ui={'entry': 'page.html'}))[0]['ui']['icon'] == 'fa-puzzle-piece'   # valeurs par défaut
+    assert p.validate_manifest(dict(base, ui={'entry': 'page.html'}))[0]['ui']['icon'] == 'fa-puzzle-piece'
     html = '<!doctype html><title>x</title><p id="a">bonjour</p>'
     _, cl, _ = _env(tmp_path)
     def put(files):
         return cl.post('/api/plugins/install', data={'file': (io.BytesIO(_zip(files)), 'p.zip')}, content_type='multipart/form-data')
-    assert put({'plugin.json': json.dumps(base)}).status_code == 400                                       # page annoncée mais absente
+    assert put({'plugin.json': json.dumps(base)}).status_code == 400
     assert put({'plugin.json': json.dumps(base), 'page.html': html}).status_code == 200
     lst = cl.get('/api/plugins').get_json()['plugins']; assert lst[0]['ui']['title'] == 'Ma page'
-    r = cl.get('/api/plugins/vue/ui'); assert r.status_code == 403 and r.get_json()['code'] == 'plugin_disabled'      # désactivé : rien n'est servi
+    r = cl.get('/api/plugins/vue/ui'); assert r.status_code == 403 and r.get_json()['code'] == 'plugin_disabled'
     assert cl.put('/api/plugins/vue', json={'enabled': True, 'ack_permissions': ['ui']}).status_code == 200
     r = cl.get('/api/plugins/vue/ui'); assert r.status_code == 200 and 'bonjour' in r.get_data(as_text=True)
     assert 'sandbox' in r.headers['Content-Security-Policy'] and r.headers['X-Content-Type-Options'] == 'nosniff'
     assert cl.get('/api/plugins/inconnu/ui').status_code == 404
-    assert cl.post('/api/plugins/vue/test', json={}).get_json()['ok'] is False                              # pas de script à lancer
+    assert cl.post('/api/plugins/vue/test', json={}).get_json()['ok'] is False
     mv, errv = p.validate_manifest({'id': 'page-demo', 'name': 'Page demo', 'version': '1.0.0', 'api': 1, 'permissions': ['ui', 'api:read'], 'ui': {'title': 'Page demo', 'entry': 'page.html'}})
     assert errv is None and mv['ui']['entry'] == 'page.html' and 'api:read' in mv['permissions']
 
@@ -322,12 +322,12 @@ def test_origine_officiel_ou_communautaire_selon_l_adresse_reelle(tmp_path, monk
     served = {'https://x.example/c.json': json.dumps(index).encode(), u1: z1, u2: z2}
     monkeypatch.setattr(p, 'http_get', lambda url, m, timeout=15: served[url])
     cat = {e['id']: e for e in cl.post('/api/plugins/catalog', json={'url': 'https://x.example/c.json'}).get_json()['plugins']}
-    assert cat['off']['official'] is True and cat['comm']['official'] is False             # le champ « official » du catalogue est ignoré
+    assert cat['off']['official'] is True and cat['comm']['official'] is False
     for pid in ('off', 'comm'):
         assert cl.post('/api/plugins/catalog/install', json={'url': 'https://x.example/c.json', 'id': pid}).get_json()['ok']
     org = {x['id']: x['origin'] for x in cl.get('/api/plugins').get_json()['plugins']}
     assert org == {'off': 'official', 'comm': 'community'}
-    r = cl.post('/api/plugins/install', data={'file': (io.BytesIO(z1), 'p.zip'), 'allow_downgrade': '1'}, content_type='multipart/form-data')   # zip manuel : communautaire
+    r = cl.post('/api/plugins/install', data={'file': (io.BytesIO(z1), 'p.zip'), 'allow_downgrade': '1'}, content_type='multipart/form-data')
     assert r.status_code == 200 and cl.get('/api/plugins').get_json()['plugins'][1]['origin'] == 'community'
     assert cl.delete('/api/plugins/comm').status_code == 200 and 'comm' not in p._origins()
 
@@ -339,7 +339,7 @@ def test_actualiser_le_catalogue_vide_les_caches(tmp_path, monkeypatch):
     p._catalog_cache['https://x.example/c.json'] = (time.time(), []); p._logo_cache['u'] = (time.time(), b'x', 'image/png')
     assert cl.post('/api/plugins/catalog', json={'url': 'https://x.example/c.json'}).status_code == 200 and 'u' in p._logo_cache
     assert cl.post('/api/plugins/catalog', json={'url': 'https://x.example/c.json', 'refresh': True}).status_code == 200
-    assert 'u' not in p._logo_cache and p._catalog_cache['https://x.example/c.json'][1]      # caches vidés puis relus (le catalogue frais sert aux logos)
+    assert 'u' not in p._logo_cache and p._catalog_cache['https://x.example/c.json'][1]
 
 
 def test_description_lue_dans_le_plugin_json_sur_github(tmp_path, monkeypatch):
@@ -357,11 +357,11 @@ def test_description_lue_dans_le_plugin_json_sur_github(tmp_path, monkeypatch):
         raise ValueError('introuvable')
     monkeypatch.setattr(p, 'http_get', fake)
     def ask(lang, **kw): return {e['id']: e['description'] for e in cl.post('/api/plugins/catalog', json=dict({'url': 'https://x.example/c.json', 'lang': lang}, **kw)).get_json()['plugins']}
-    assert ask('fr') == {'meteo': 'Prévisions sur le plateau', 'autre': 'repli catalogue'}       # GitHub d'abord, copie du catalogue en repli
+    assert ask('fr') == {'meteo': 'Prévisions sur le plateau', 'autre': 'repli catalogue'}
     assert ask('de')['meteo'] == 'Forecast on the plate'
     pj['description'] = {'en': 'Updated'}
-    assert ask('en')['meteo'] == 'Forecast on the plate'                                         # lecture mise en cache...
-    assert ask('en', refresh=True)['meteo'] == 'Updated'                                         # ...jusqu'à « Actualiser »
+    assert ask('en')['meteo'] == 'Forecast on the plate'
+    assert ask('en', refresh=True)['meteo'] == 'Updated'
     m, err = p.validate_manifest({'id': 'tt', 'name': 'T', 'version': '1', 'api': 1, 'entry': 'main.py', 'description': {'fr': 'a', 'en': 'b'}})
     assert err is None and m['description'] == 'b' and m['description_i18n']['fr'] == 'a'
 
@@ -380,7 +380,7 @@ def test_catalogue_affichage_immediat_depuis_la_derniere_lecture_verifiee(tmp_pa
     url = 'https://x.example/c.json'
     cat = json.dumps({'plugins': [{'id': 'aa', 'name': 'N', 'version': '1', 'url': 'https://x.example/a.zip', 'sha256': 'c' * 64}]}).encode()
     monkeypatch.setattr(p, 'http_get', lambda u, m, timeout=15: cat)
-    assert cl.post('/api/plugins/catalog', json={'url': url}).status_code == 200            # 1re lecture : mémorisée sur disque
+    assert cl.post('/api/plugins/catalog', json={'url': url}).status_code == 200
 
     def boom(*a, **k):
         raise AssertionError('aucune requête réseau attendue')
@@ -389,4 +389,4 @@ def test_catalogue_affichage_immediat_depuis_la_derniere_lecture_verifiee(tmp_pa
     d = r.get_json()
     assert r.status_code == 200
     assert [x['id'] for x in d['plugins']] == ['aa']
-    assert cl.post('/api/plugins/catalog', json={'url': 'https://y.example/none.json', 'cached': True}).get_json()['plugins'] == []   # rien de mémorisé : vide, sans erreur
+    assert cl.post('/api/plugins/catalog', json={'url': 'https://y.example/none.json', 'cached': True}).get_json()['plugins'] == []

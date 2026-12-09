@@ -56,13 +56,6 @@ import java.util.Date;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/**
- * Stellio Companion : ouvre un serveur Stellio (Raspberry Pi / LXC) dans une WebView plein écran.
- * Deux adresses possibles : interne (réseau local) et externe (accès distant). L'application essaie d'abord l'interne,
- * sinon l'externe, et bascule toute seule de l'une à l'autre quand le réseau change (contrôle toutes les 20 s).
- * Liaison par QR code : stellio://connect?local=…&remote=… (scanner intégré ou appareil photo du téléphone).
- * Étiquettes NFC OpenPrintTag : voir NfcBridge (lecture / écriture, le codage est fait par le serveur).
- */
 public class MainActivity extends Activity {
     private static final String PREFS = "stellio";
     private static final String KEY_LOCAL = "local";
@@ -83,15 +76,15 @@ public class MainActivity extends Activity {
     private EditText remoteInput;
     private TextView setupStatus;
     private TextView offlineAddr;
-    private TextView offlineStatus;   // « Connexion en cours… » / « Toujours injoignable (heure) »
-    private ProgressBar offlineSpin;  // cercle animé pendant une tentative
+    private TextView offlineStatus;
+    private ProgressBar offlineSpin;
     private Button retryBtn;
-    private static final long MIN_TRY_MS = 900;   // une tentative reste visible au moins ce temps, même si l'échec est instantané
+    private static final long MIN_TRY_MS = 900;
     private Button connectBtn;
 
-    private String local = "";      // adresse interne, sans « / » final
-    private String remote = "";     // adresse externe
-    private String current = "";    // adresse actuellement chargée
+    private String local = "";
+    private String remote = "";
+    private String current = "";
     private int fails = 0;
     private boolean pageFailed = false;
     private long lastBack = 0;
@@ -143,7 +136,6 @@ public class MainActivity extends Activity {
         handleLink(intent == null ? null : intent.getDataString());
     }
 
-    // ── Interface (construite en code, sans fichiers de mise en page) ──
     private int dp(int v) { return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()); }
 
     private TextView text(String s, int sp, int color, boolean bold) {
@@ -192,14 +184,14 @@ public class MainActivity extends Activity {
         s.setDatabaseEnabled(true);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
-        s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);   // serveur en http local
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setSupportZoom(false);
         s.setUserAgentString(s.getUserAgentString() + " StellioCompanion/1.0.8");
         CookieManager cm = CookieManager.getInstance();
         cm.setAcceptCookie(true);
         cm.setAcceptThirdPartyCookies(web, false);
-        nfc = new NfcBridge(this, web, ui);                       // v1.0.8 : lecture / écriture des étiquettes OpenPrintTag
+        nfc = new NfcBridge(this, web, ui);
         web.addJavascriptInterface(nfc, "StellioAndroid");
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
@@ -226,13 +218,12 @@ public class MainActivity extends Activity {
                 filePathCallback = cb;
                 pendingParams = p;
                 if (acceptsImage(p) && !hasCamera() && !cameraAsked) {
-                    cameraAsked = true;      // une seule demande ; en cas de refus, seule la galerie est proposée
+                    cameraAsked = true;
                     requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAM_FILE);
                     return true;
                 }
                 return launchChooser();
             }
-            // Caméra demandée par la page elle-même (getUserMedia, uniquement sur une adresse https)
             @Override public void onPermissionRequest(PermissionRequest req) {
                 runOnUiThread(() -> {
                     boolean video = false;
@@ -300,7 +291,6 @@ public class MainActivity extends Activity {
         root.addView(sv);
     }
 
-    /** Logo Stellio (fond transparent) affiché en haut des pages de configuration et « serveur injoignable ». */
     private ImageView logo() {
         ImageView iv = new ImageView(this);
         iv.setImageResource(R.drawable.logo_stellio);
@@ -360,8 +350,6 @@ public class MainActivity extends Activity {
         root.addView(c);
     }
 
-    // ── Affichage ──
-    /** Retour visuel d'une tentative de connexion (écran « Serveur injoignable ») : cercle animé, bouton grisé, message. */
     private void setTrying(boolean trying, boolean failed) {
         if (offlineView == null) return;
         offlineSpin.setVisibility(trying ? View.VISIBLE : View.GONE);
@@ -391,7 +379,6 @@ public class MainActivity extends Activity {
         ui.removeCallbacks(retryTask); ui.postDelayed(retryTask, RETRY_MS);
     }
 
-    // ── Choix de l'adresse : interne d'abord, sinon externe ──
     private boolean isOwnHost(Uri u) {
         String h = u.getHost();
         if (h == null) return false;
@@ -403,7 +390,6 @@ public class MainActivity extends Activity {
         return false;
     }
 
-    /** Cherche l'adresse joignable (en tâche de fond) puis charge ou bascule. `forceReload` : recharge même si l'adresse ne change pas. */
     private void reach(final boolean forceReload) {
         if (local.isEmpty() && remote.isEmpty()) { showSetup(); return; }
         if (!resolving.compareAndSet(false, true)) return;
@@ -440,7 +426,6 @@ public class MainActivity extends Activity {
         if (switched) Toast.makeText(this, pick.equals(local) ? R.string.to_local : R.string.to_remote, Toast.LENGTH_SHORT).show();
     }
 
-    /** Un serveur Stellio sert /manifest.json (PWA) qui contient « Stellio ». */
     private static boolean isStellio(String base, int timeoutMs) {
         HttpURLConnection c = null;
         try {
@@ -457,8 +442,6 @@ public class MainActivity extends Activity {
         }
     }
 
-    // ── Saisie des adresses, QR code ──
-    /** Retourne l'adresse nettoyée, "" si vide, null si invalide. */
     private static String normalize(String raw) {
         String s = raw == null ? "" : raw.trim();
         if (s.isEmpty()) return "";
@@ -519,7 +502,6 @@ public class MainActivity extends Activity {
         return false;
     }
 
-    /** stellio://connect?local=…&remote=… (QR de liaison) ou simple adresse http(s). Retourne true si le lien a été utilisé. */
     private boolean handleLink(String raw) {
         if (raw == null || raw.isEmpty()) return false;
         String l = "", r = "";
@@ -528,7 +510,7 @@ public class MainActivity extends Activity {
             if ("stellio".equals(u.getScheme()) && "connect".equals(u.getHost())) {
                 l = normalize(u.getQueryParameter("local")) == null ? "" : normalize(u.getQueryParameter("local"));
                 r = normalize(u.getQueryParameter("remote")) == null ? "" : normalize(u.getQueryParameter("remote"));
-                if (l.isEmpty()) l = local;      // le QR ne contient pas toujours l'adresse externe : on garde celle déjà enregistrée
+                if (l.isEmpty()) l = local;
                 if (r.isEmpty()) r = remote;
             } else if ("http".equals(u.getScheme()) || "https".equals(u.getScheme())) {
                 String n = normalize(raw);
@@ -550,7 +532,6 @@ public class MainActivity extends Activity {
         return true;
     }
 
-    // ── Réseau, retour, fichiers ──
     private void registerNetworkMonitor() {
         try {
             ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
@@ -564,7 +545,6 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) { }
     }
 
-    // ── Photos : appareil photo ou galerie ──
     private boolean hasCamera() { return checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED; }
 
     private static boolean acceptsImage(WebChromeClient.FileChooserParams p) {
@@ -585,7 +565,6 @@ public class MainActivity extends Activity {
 
     private void dropPhoto(Uri u) { try { if (u != null) getContentResolver().delete(u, null, null); } catch (Exception ignored) { } }
 
-    /** Champ « capture » → appareil photo direct ; champ image sans capture → choix galerie / appareil photo ; sinon sélecteur de fichiers. */
     private boolean launchChooser() {
         WebChromeClient.FileChooserParams p = pendingParams;
         try {
@@ -636,8 +615,8 @@ public class MainActivity extends Activity {
             Uri[] result = null;
             if (res == RESULT_OK) {
                 result = WebChromeClient.FileChooserParams.parseResult(res, data);
-                if (result == null && cameraUri != null) result = new Uri[]{cameraUri};          // photo prise
-                else if (cameraUri != null) dropPhoto(cameraUri);                                 // fichier choisi : photo inutile
+                if (result == null && cameraUri != null) result = new Uri[]{cameraUri};
+                else if (cameraUri != null) dropPhoto(cameraUri);
             } else {
                 dropPhoto(cameraUri);
             }

@@ -1,672 +1,2650 @@
-# CODEMAP — Stellio v1.0.4
+# CODEMAP — Stellio v1.3.2
 
-Carte de navigation du code. **Version décrite : 1.0.7** (`CURRENT_VERSION = "1.0.7"`, `main.py` l.23350 ; le code 1.0.4 est dans `print_session.py` (hors `main.py`, qui gagne seulement ~15 lignes d'import/branchement et les appels aux lignes 13 775, 24 106, 24 159, 24 512, 30 992 environ) ; numéros du bloc 1.0.3 : numéros du bloc « Version 1.0.2 » à +10 lignes près dans `main.py` après la ligne 5 044 (1.0.3 ajoute 3 lignes), le reste inchangé). Les numéros du bloc « Version 0.9.9 » sont **exacts** pour les fichiers actuels (`main.py` 34 761 lignes  `script.js` 25 639  `index.html` 4 989  `style.css` 9 109). Ceux des blocs « Version 0.9.8 » et antérieurs datent de leur version (la 0.9.9 a ajouté des lignes dans `main.py` avant la ligne 10 000 et dans `script.js` : décalage) : pour retrouver un élément, préférer `grep -n "nom_de_fonction" main.py`. Ce fichier est à la racine du dépôt et référencé par `llms.txt`.
+Carte de navigation du code, **générée** par `tools/gen_codemap.py` (numéros de ligne exacts pour cette version). Ne pas la modifier à la main : relancer le script. L'ancienne carte rédigée à la main (jusqu'à la 1.0.7, numéros de ligne périmés) est conservée dans `docs/CODEMAP-historique.md`.
 
-> **Modules séparés de `main.py`** (v1.0.4, outils `tools/split_module.py`, `tools/range.py`, `tools/smoke_boot.py`) : 14 modules dans le dossier `modules/` (35 depuis la v1.1.1 : + `ai_features`, `ai_providers`, `account_platforms`, `backup_restore`, `file_convert`, `file_origin_delete`, `gcode_archive`, `integrity_check`, `photo_search`, `slicer_import`, `trash_core`, `workshop_watch` ; `main.py` ~29 400 lignes) (avec `__init__.py` qui liste `ALL`), à côté de `main.py` (qui passe de ~36 000 à ~33 200 lignes). Schéma commun : `_REQUIRED` (services de `main.py`), `_OPTIONAL` (imports facultatifs, ex. `mqtt`), `_ROUTES` (routes + décorateurs), `init(globals())` appelé par `main.py` juste avant `if __name__ in (...)` ; `main.py` réimporte tous les noms de chaque module (`from <module> import …`) pour que les autres modules et l'overlay démo les retrouvent dans ses globals. Les noms définis plus tard dans `main.py` (ex. `SERVER_PORT`) se lisent via `_MAIN.get(...)`. Les constantes calculées à l'import (ex. `TIMELAPSE_DIR` depuis `DATA_DIR`) sont posées par `init()`. **Les numéros de lignes de `main.py` plus bas dans ce fichier sont décalés (jusqu'à −2 800 lignes) : préférer `grep -n`.** Tests : `tests/test_modules.py` (branchement, services, routes), `tests/test_api_behavior.py` (v1.1.1 : charge le vrai `main.py` et interroge les routes : accès sans connexion, connexion, CSRF, chemins, pas de 500), `tests/test_e2e_smoke.py` (navigateur, `STELLIO_E2E=1`) ; `tests/conftest.py::load_from_main` cherche aussi dans `modules/*.py` ; contrôle complet : `python tools/smoke_boot.py main.py routes.json` (charge le vrai `main.py`, compare les routes avant/après).
+## 1. Vue d'ensemble
 
-| Module | Contenu | Routes |
+| Élément | Fichier | Lignes |
 |---|---|---|
-| `modules/print_session.py` | consommation électrique réelle (prise connectée), photo de fin, surveillance IA | /api/printers/<id>/meter/test, /api/printers/meters/live, /api/energy/* |
-| `modules/share_link.py` | lien d'état partageable (lecture seule) | /api/status-links*, page publique |
-| `modules/order_tracking.py` | page de suivi client (un lien public par commande) | /api/orders/track* |
-| `modules/timelapse.py` | timelapse des impressions (images, assemblage vidéo) | /api/timelapses*, /api/timelapse/settings |
-| `modules/mqtt_publisher.py` | publication MQTT / Home Assistant | /api/mqtt/* |
-| `modules/tigertag.py` | inventaire TigerTag (Firebase, références, étiquettes) | — (fonctions) |
-| `modules/push_notify.py` | notifications push (ntfy, Telegram, Discord, webhook) | /api/push/test + surveillance |
-| `modules/auto_backup_routes.py` | sauvegarde automatique (configuration, liste, restauration) | /api/auto-backup/* |
-| `modules/feedback.py` | suggestions / signalements → issues GitHub | /api/feedback/* |
-| `modules/sosprint_helpers.py` | S.O.S Print : conversations, cas de référence, réglages | — (fonctions) |
-| `modules/remote_instances.py` | instances Stellio distantes, envoi, découverte LAN | /api/remote-instances/*, /api/peer/* |
-| `modules/slicer_profiles.py` | profils de slicer (import, affectation, autodétection) | /api/slicer-profiles/* |
-| `modules/clients.py` | carnet de clients (CRM, import) | /api/clients* |
-| `modules/trash_routes.py` | corbeille (liste, restauration, purge) | /api/trash/* |
-| `modules/quote_portal.py` | lien de suivi client d'un devis : acceptation / refus en ligne, infos d'acompte | /api/quotes/<id>/portal, /api/quote-portal/*, /quote/<jeton>* (public) |
-| `modules/accounting_zip.py` | export comptable mensuel (ZIP : CSV, PDF, récapitulatif) | /api/quotes/export-zip, /api/quotes/export-zip-native |
-| `modules/parts_stock.py` | stock de pièces finies, seuil d'alerte, réassort | /api/parts-stock* |
-| `modules/production_flow.py` | production assistée : proposer (imprimante + profil), contrôler, valider (humain), envoyer, relever le résultat | /api/production* |
-| `modules/plugin_security.py` | plugins externes : signature Ed25519, audit statique, restrictions Landlock/seccomp (Linux) | /api/plugins/security |
-| `bundled_plugins/resin/resin_usage.py` | résine : flacon actif par imprimante, déduction automatique, historique annulable | /api/resin/printers, printer-bottle, usage |
-| `modules/printer_dispatch.py` | répartition intelligente des tâches entre imprimantes (assigne, ne lance jamais) | /api/dispatch/* |
-| `modules/digest.py` | résumé quotidien / hebdomadaire (notification + push), planificateur | /api/digest/* |
-| `modules/filament_weighing.py` | pesées de bobines (TigerTag, manuelle), prévision de rupture | /api/filament/forecast, weigh*, weighings |
-| `modules/profile_share.py` | partage de profils de slicer entre instances | /api/slicer-profiles/<id>/export, send-to-instance, /api/peer/receive-profile |
-| `modules/openprinttag.py` | étiquettes NFC OpenPrintTag (codec CBOR/NDEF en Python pur, import/export, zone auxiliaire) | /api/openprinttag/decode, import, export/<id>, aux |
-| `modules/open_filament_db.py` | catalogue Open Filament Database (cache SQLite, recherche, création de bobine) | /api/ofd/status, refresh, import-file, search, brands, add |
-| `modules/model_versions.py` | versions de modèles (copie, comparaison, restauration) | /api/versions* |
-| `modules/merge_3mf.py` | fusion de plusieurs modèles en un 3MF (un plateau si tout tient, sinon plusieurs plateaux, structure Bambu/Orca) | /api/files/merge-3mf |
-| `modules/collections_sets.py` | collections de fichiers par thème, quantités, ajout à la file d'impression | /api/collections* |
-| `modules/energy_tariff.py` | tarif heures creuses / pleines, coût réel, simulateur, rappel (ne lance jamais d'impression) | /api/tariff* |
-| `modules/obico.py` | alertes Obico (détection d'échec par caméra) -> notification push | /api/obico* |
-| `modules/printers_extra.py` | imprimantes Duet / RepRapFirmware et Repetier-Server (état, envoi), parseurs tolérants | (appelé par `PrinterManager`) |
-| `modules/failure_stats.py` | statistiques des causes d'échec (motif, matière, imprimante, profil, jour, heure) et pistes | /api/failure-stats |
-| `modules/resin_printers.py` | imprimantes résine : Formlabs (API web), Anycubic Photon Wi-Fi (TCP 6000), alias `chitu_sdcp` du code SDCP | (appelé par `PrinterManager`) |
-| `modules/resin_inventory.py` | inventaire **manuel** de flacons de résine : table `resin_bottles`, volume restant, « utiliser X ml » | `/api/resin`, `/api/resin/save`, `/api/resin/use`, `/api/resin/delete`, `/api/resin/restock*` (À commander : seuil, case manuelle, « commandé ») |
+| Serveur Flask (routes, base SQLite, services) | `main.py` | 29647 |
+| Interface (une seule page) | `interface/index.html` | 5918 |
+| Logique de l'interface | `interface/script.js` | 29401 |
+| Styles | `interface/style.css` | 11130 |
 
-> **Version 1.3.1** — Interface : `.header-filters-btn` (#header-filters-btn, caché hors Bibliothèque via `updateHeaderVisibilityForPage`) ; Traçabilité, Historique, Déjà imprimés et Archives G-code passent en `data-cat="track"` (rail Suivi) ; `management.js` : `SP_TYPES` (type de pièce → champs affichés après le choix). `modules/extras131.py` (étiquettes QR, `/api/shop/*` WooCommerce/Shopify → projets, `/api/slicer/*` slicer en ligne de commande, `/api/imports`), `public_api.py` : `/api/v1/imports` + table `import_inbox` ; `browser-extension/` (MV3) ; `tools/stellio_mcp.py` : 2 outils.
+- Version : `CURRENT_VERSION = "1.3.2"` (`main.py` l.21359).
+- Pas de framework front : les pages sont des `<div class="page" id="page-*">` affichées/masquées, les fenêtres ont l'id `modal-*`.
+- Toutes les chaînes de l'interface passent par l'i18n (`languages/*.json`, `data-i18n` / `I18N.t`).
 
-> **Version 1.3.0** — Grille paginée des très grosses bibliothèques. `interface/paged.js` (route `/paged.js`, `window.StellioPaged`, état `window.__paged`) : au-delà de 30 000 fichiers (`localStorage['stellio-paged-threshold']`, 0 = jamais) `loadFiles()` (script.js) entre en mode paginé via `StellioPaged.enter(pd)` ; `renderChunk` appelle `StellioPaged.armMore` en fin de liste (sentinelle `#files-page-sentinel`, pages de 500) ; `renderFiles/applySorting` sont enveloppés pour aligner serveur et interface (`sync()` : tri `name|size|date`, recherche `q` ; tout autre filtre, tri dossier/étiquette, favoris, IA → `toFull()` = un chargement complet, puis comportement classique). Surveillance automatique, scan, tableau de bord (récents/favoris via `recent()`/`byPaths()`), page « déjà imprimé » (`lookupInto`) adaptés. Serveur : `_files_page_fast` (page sans enrichir toute la bibliothèque : tri mémorisé par `_listing_sorted`, `_listing_bp_paths`, `_enrich_listing_page`), `sort=` aussi sur le chemin classique, `GET /api/files/summary`, `POST /api/files/lookup`, `_cache_listing_shared` (index partagé en lecture seule). Tests : `tests/test_v130.py` (dont 3 essais dans Chromium via `tests/_ui_env.py`, ignorés si Playwright est absent), `docs/LARGE-LIBRARIES.md`.
-> **Version 1.2.9** — `_read_cache_for_listing` (mémoïse l'index analysé selon `(mtime_ns, taille, inode)` ; chaque requête reçoit des copies superficielles des entrées, le cache partagé n'est jamais modifié) et `_MD5_PATH_CACHE` (empreinte md5 des chemins, borné à 400 000) dans `api_get_files` ; `tools/bench_library.py` (bibliothèque synthétique jusqu'à 100 000 fichiers) ; `tools/validate_plugin_proposal.py` (contrôle des issues `plugin-proposal`, modèle de workflow dans `.github/plugin-repo-templates/`) ; signatures : `tools/sign_windows.ps1` (Authenticode facultatif, secrets `WINDOWS_CERTIFICATE[_PWD]`), `SHA256SUMS.txt` dans la release, `plugin_sign.py batch` et clé `env` (`STELLIO_PLUGIN_KEY`), `docs/SIGNING.md`. Tests : `tests/test_v129.py`.
-> **Version 1.2.8** — `auto_organize.rule_matches` : chaque condition supplémentaire porte un `join` (and/or), ET prioritaire sur OU ; UI dynamique (`xadd/xcollect`, `su-oextra`) ; page Plugins du site pilotée par `assets/languages/*.json` (`plugins.*`) ; `tools/bench_startup.py` ; `tests/test_v128.py` (budgets de taille de l'interface).
-> **Version 1.2.7** — `tools/stellio_mcp.py` : `_hint` explique les refus 401/403 (jeton, lecture seule, `forbidden_scope`) ; `mdToHtml` (suite.js) met code et liens de côté (placeholders `\u0001`), admet un niveau de parenthèses dans l'adresse et l'imbrication gras/italique. Tests : `tests/test_v127.py` (dialogue stdio réel avec faux serveur HTTP, Node requis pour le test Markdown).
-> **Version 1.2.6** — `_follow_model_notes(old, new)` (main.py, appelée par renommage, déplacement et annulation du journal) fait suivre `model_notes` ; `loadFiles` (script.js) affiche d'abord une page (`FIRST_PAGE_SIZE` = 300, `/api/files?limit=…`), puis la liste complète ; `modules/thumb_recent.py` (fonction pure `recent_items`) ; `.gitattributes` force le CRLF des `.bat`. Tests : `tests/test_v126.py`.
-> **Version 1.2.5** — Performances : `_gzip_static_files` (after_request : UI statique compressée une fois, cache par ETag/mtime), `GZIP_JSON_MIN_BYTES = 8 Ko`, mémoïsation de `/api/files/changes` (signature stat), `/api/files` (scandir, `_md5p`, JSON UTF-8 compact), `get_db` (synchronous=NORMAL, temp_store=MEMORY, cache_size), 4 index ; `script.js` suspend ses sondages quand `document.hidden`. Nouveautés : `tools/stellio_mcp.py` (serveur MCP stdio, JSON-RPC 2024-11-05, outils lecture sur `/api/v1`, écriture seulement avec `STELLIO_MCP_WRITE=1`), pagination facultative `limit/offset/q` de `/api/files` (réponse `{files,total,offset,limit}`, inchangée sans paramètre), table `model_notes` + routes `GET/PUT /api/model-notes` (Markdown brut, 20 000 caractères, rendu sûr par `mdToHtml` dans `suite.js`), `auto_organize.rule_matches` (NON, ET/OU, `extra` jusqu'à 4 conditions ; colonnes `negate/logic/extra` ajoutées par `_ensure`), « Proposer un plugin » (`propSection/propSubmit` dans `suite.js` ; issue pré-remplie sur `stellio-app/stellio-plugins`, étiquette `plugin-proposal`). Tests : `tests/test_v125.py`.
-> **Version 1.1.7 — Atelier avancé** (points 9 à 25 de la roadmap + compléments). Modules : `job_manager` (tâches de fond), `migrations` (migrations versionnées, `run_pending_safe`), `print_enrich`, `license_watch` (échéances + `alerts_once`/`_loop` → notifications dédoublonnées), `audit_log`, `access_control` (rôles `user/operator/manager/admin`, permissions, espaces ; `_viewer_guard` appelle `team_decision`), `session_manager` (table `active_sessions`, `before_request` qui suit/coupe les sessions, fusion des requêtes simultanées), `print_gcode_archive` (NE PAS confondre avec `gcode_archive` = archive G-code d'un projet), `compat`, `auto_organize` (champs extension/nom/licence/matière/taille/auteur/catégorie/age_days), `model_diff` (STEP via le service `_step_to_trimesh` de main.py = cascadio ; « version A/B » = NUMÉRO de version, pas l'id), `shape_search` (tables `shape_index` et `shape_skip` : modèles illisibles comptés « ignorés »), `admin_console` (plugin `administration` : page Administration, supervision d'instances ; table `supervision_links` côté principale, réglage `supervision` côté instance visée ; verrou `before_request` 423 sur `/api/auth/guests*` et `/api/team/*` ; `interface/suite.js` expose `registerTab`/`_tabs`, `bundled_plugins/administration/administration.js` s'y enregistre ; `plugin.json` `host.default_on` = actif d'office), `model_lighten` (version allégée d'un STL géant : POST `/api/files/lighten`, copie simplifiée à côté de l'original via `stl_cluster_decimate`, jamais de remplacement ; la réparation refusée pour taille renvoie 413 `model_too_large`), `plugins` (processus séparé, pas un bac à sable ; mise à jour `install_bytes`, catalogue `validate_catalog`/`http_get`), `part_dossier` (fiche pièce : assemble versions/traçabilité/licence/G-code/photos, GET `/api/part-dossier`, sections tolérantes), `print_check` (vérif. avant impression : `analyze`/`evaluate`/`candidates` purs, POST `/api/print-check`, GET `/api/print-check/oriented` ; charge via `model_diff.load_mesh`), `material_needs` (besoins file + projets contre stock, GET `/api/filament/needs` ; `compute` pur ; poids history > slicer > rough ×0,35), `fab_assistant`, `library_sync` (plan trois voies, jamais de suppression, pairs via `require_peer_key`), `plate_studio` (MaxRects + 3MF + `/api/plate/check` + export d'une disposition retouchée), `community` (`.stlpack`, licence obligatoire, sha256, modération, remix/commentaires/favoris) ; `public_api` étendu (portées de jeton, écritures matières/projets). **Rentabilité par imprimante** : `production_planning.printer_profit` (pur ; `_g` tolère les colonnes absentes), exposé dans `/api/planning` sous `printer_profit`, rendu par `renderProfit` (`planning.js`, `#pl-profit`). **Grandes bibliothèques** : `_tags_for_paths` (requêtes découpées, limite SQLite ~32 000 variables), `_bulk_source_scope` (une seule lecture des sources pendant un parcours de toute la bibliothèque), `get_cached_3d_analysis` lit d'abord `file_analysis` (base) et regroupe les écritures du fichier cache (`_queue_analysis_for_cache`), `_gzip_big_json` (after_request), rendu progressif de la grille (`LAZY_RENDER_AFTER` dans `script.js`). **Piège** : `_is_path_within_sources(path, user_id)` exige l'identifiant utilisateur (les tests utilisent des faux STRICTS). SDK : `sdk/`. UI : `interface/suite.js` (aides pures `H`, `cloudView`, `plateEditor`) ; `interface/script.js` commence par un wrapper `fetch` qui recharge la page sur 401 `session_revoked`. Tests : `tests/test_suite_*.py` dont `test_suite_browser.py` (vrai Chromium, réseau simulé). Docs : `docs/atelier-avance.md`, `docs/api.md`, `docs/plugins.md`.
+## 2. `main.py` — routes
 
-> **Version 1.1.7** — **Assistant de bibliothèque**. Module `modules/library_assistant.py` : catalogue FERMÉ de requêtes en lecture seule (`QUERIES` : find_models, best_setup, most_failed, most_reliable, recent_prints, printer_usage) ; l'IA (`_call_ai`) ne fait que choisir `{query, params}`, validé par `validate_call` (id connu, paramètres bornés, imprimante du compte) ; sinon routeur à règles `route_rules`. `fits_bed` compare les dimensions triées (analyse `file_analysis`) au volume `printers.config`. Routes `GET /api/assistant/queries`, `POST /api/assistant/ask` (hors invité). UI : `interface/assistant.js` (bouton baguette de l'en-tête). Tests : `tests/test_library_assistant.py`.
+| Ligne | Méthodes | Chemin | Fonction |
+|---|---|---|---|
+| 9166 | POST | `/api/files/analyze` | `api_analyze_file` |
+| 9258 | GET | `/` | `index` |
+| 9258 | GET | `/index.html` | `index` |
+| 9263 | GET | `/script.js` | `ui_script` |
+| 9268 | GET | `/paged.js` | `ui_paged_script` |
+| 9273 | GET | `/v113.js` | `ui_v113_script` |
+| 9279 | GET | `/planning.js` | `ui_planning_script` |
+| 9286 | GET | `/suite.js` | `suite_js` |
+| 9291 | GET | `/assistant.js` | `ui_assistant_script` |
+| 9296 | GET | `/api_tokens.js` | `ui_api_tokens_script` |
+| 9301 | GET | `/loginlog.js` | `ui_loginlog_script` |
+| 9306 | GET | `/trace.js` | `ui_trace_script` |
+| 9310 | GET | `/management.js` | `ui_management_script` |
+| 9314 | GET | `/filament_tags.js` | `ui_filament_tags_script` |
+| 9319 | GET | `/style.css` | `ui_style` |
+| 9324 | GET | `/sw.js` | `ui_service_worker` |
+| 9368 | GET | `/api/auth/first-launch` | `api_first_launch` |
+| 9402 | POST | `/api/auth/register` | `api_register` |
+| 9450 | POST | `/api/auth/login` | `api_login` |
+| 9492 | POST | `/api/auth/logout` | `api_logout` |
+| 9499 | GET | `/api/auth/me` | `api_me` |
+| 9506 | GET | `/api/auth/guests` | `api_guests_list` |
+| 9521 | POST | `/api/auth/guests` | `api_guests_create` |
+| 9545 | PUT | `/api/auth/guests/<int:guest_id>` | `api_guests_update` |
+| 9566 | DELETE | `/api/auth/guests/<int:guest_id>` | `api_guests_delete` |
+| 9582 | GET | `/api/auth/security-question` | `api_get_security_question` |
+| 9600 | POST | `/api/auth/recovery-code/regenerate` | `api_regenerate_recovery_code` |
+| 9620 | POST | `/api/auth/reset-with-recovery` | `api_reset_with_recovery` |
+| 9665 | GET | `/api/app-config` | `api_app_config` |
+| 9675 | GET | `/api/sources` | `api_get_sources` |
+| 9754 | GET | `/api/sources/status` | `api_sources_status` |
+| 9808 | GET | `/api/sources/suggestions` | `api_source_suggestions` |
+| 9860 | POST | `/api/sources` | `api_add_source` |
+| 9902 | POST | `/api/sources/drop` | `api_add_sources_from_drop` |
+| 9973 | POST | `/api/files/upload-drop` | `api_upload_dropped_files` |
+| 10053 | PUT | `/api/sources/<int:source_id>` | `api_update_source` |
+| 10106 | DELETE | `/api/sources/<int:source_id>` | `api_delete_source` |
+| 10180 | GET | `/api/accounts` | `api_get_accounts` |
+| 10198 | GET | `/api/accounts/<platform>` | `api_get_account` |
+| 10221 | GET | `/api/accounts/<platform>/key` | `api_get_account_key` |
+| 10245 | POST | `/api/accounts/thingiverse/validate` | `validate_thingiverse_account` |
+| 10332 | POST | `/api/accounts` | `api_save_account` |
+| 10510 | POST | `/api/accounts/nexprint/browser-login` | `api_nexprint_browser_login` |
+| 10593 | GET | `/api/accounts/nexprint/browser-login/status` | `api_nexprint_browser_login_status` |
+| 10765 | POST | `/api/accounts/<platform>/browser-login` | `api_platform_browser_login` |
+| 10872 | GET | `/api/accounts/<platform>/browser-login/status` | `api_platform_browser_login_status` |
+| 10881 | POST | `/api/accounts/printables` | `api_save_printables_account` |
+| 10905 | DELETE | `/api/accounts/<platform>` | `api_delete_account` |
+| 10979 | GET | `/api/file/mesh` | `api_file_mesh` |
+| 11118 | GET | `/api/file/plate-count` | `api_file_plate_count` |
+| 11355 | POST | `/api/files/split-plates` | `api_split_plates` |
+| 11434 | GET | `/api/files/split-plates/<job_id>` | `api_split_plates_status` |
+| 11445 | POST | `/api/files/split-plates/<job_id>/cancel` | `api_split_plates_cancel` |
+| 11603 | POST | `/api/ui/activity` | `api_ui_activity` |
+| 11612 | GET | `/api/thumb` | `api_get_thumb` |
+| 11787 | GET | `/api/thumb/failures` | `api_thumb_failures` |
+| 11799 | POST | `/api/thumb/check` | `api_check_thumb` |
+| 11942 | GET | `/api/journal` | `api_journal_list` |
+| 11972 | POST | `/api/journal/undo` | `api_journal_undo` |
+| 12015 | POST | `/api/thumb/cancel` | `api_thumb_cancel` |
+| 12041 | GET | `/api/thumb/progress` | `api_thumb_progress` |
+| 12080 | POST | `/api/thumb/pause` | `api_thumb_pause` |
+| 12091 | GET | `/api/thumb/summary` | `api_thumb_summary` |
+| 12101 | POST | `/api/thumb/generate-now` | `api_generate_thumb_now` |
+| 12140 | POST | `/api/thumb/regen-batch` | `api_regen_thumb_batch` |
+| 12181 | POST | `/api/analysis/run` | `api_analysis_run` |
+| 12189 | POST | `/api/files/analyze-now` | `api_analyze_now` |
+| 12201 | GET | `/api/tags` | `api_get_tags` |
+| 12213 | POST | `/api/tags` | `api_create_tag` |
+| 12237 | PUT | `/api/tags/<int:tag_id>` | `api_update_tag` |
+| 12262 | DELETE | `/api/tags/<int:tag_id>` | `api_delete_tag` |
+| 12280 | POST | `/api/tags/restore` | `api_restore_tag` |
+| 12305 | POST | `/api/files/tags` | `api_assign_tags` |
+| 12333 | POST | `/api/files/tags/bulk-add` | `api_assign_tags_bulk_add` |
+| 13080 | GET | `/api/files/print-columns` | `api_file_print_columns` |
+| 13201 | GET | `/api/files/summary` | `api_files_summary` |
+| 13230 | POST | `/api/files/lookup` | `api_files_lookup` |
+| 13262 | GET | `/api/files` | `api_get_files` |
+| 13465 | GET | `/api/files/changes` | `api_check_changes` |
+| 13505 | POST | `/api/files/invalidate-cache` | `api_invalidate_cache_route` |
+| 13511 | GET | `/api/scan/status` | `api_scan_status` |
+| 13517 | GET | `/api/scan/delta` | `scan_delta` |
+| 13538 | POST | `/api/files/share` | `api_create_share_link` |
+| 13574 | GET | `/api/slicer-fetch/<token>/<path:fname>` | `slicer_fetch_file` |
+| 13606 | GET | `/share/<token>` | `download_shared_file` |
+| 13653 | GET | `/api/peer/handshake` | `api_peer_handshake` |
+| 13663 | POST | `/api/peer/receive-file` | `api_peer_receive_file` |
+| 13896 | POST | `/api/files/open-with` | `api_open_file_with` |
+| 13935 | GET | `/api/files/exists` | `api_file_exists` |
+| 13993 | POST | `/api/files/restore-batch` | `api_restore_trash_batch` |
+| 14074 | POST | `/api/files/rename` | `api_rename_file` |
+| 14143 | GET | `/api/files/duplicates` | `api_find_duplicates` |
+| 14257 | GET | `/api/files/duplicates/similar` | `api_find_similar_duplicates` |
+| 14354 | GET | `/api/stats` | `api_get_stats` |
+| 14496 | GET | `/api/print-history` | `api_get_print_history` |
+| 14601 | DELETE | `/api/print-history/<int:entry_id>` | `api_delete_print_history` |
+| 14619 | DELETE | `/api/print-history/clear` | `api_clear_print_history` |
+| 14659 | POST | `/api/print-history/manual` | `api_manual_print_history` |
+| 14759 | GET | `/api/printed-files` | `api_printed_files` |
+| 14783 | DELETE | `/api/print-history/by-file` | `api_print_history_delete_by_file` |
+| 14848 | POST | `/api/print-history/sent` | `api_print_history_mark_sent` |
+| 14877 | GET | `/api/print-history/by-file` | `api_print_history_by_file` |
+| 14909 | POST | `/api/print-history/<int:entry_id>/rate` | `api_rate_print_history` |
+| 14950 | POST | `/api/print-history/<int:entry_id>/cost` | `api_set_print_history_cost` |
+| 14994 | GET | `/api/print-photos` | `api_get_print_photos` |
+| 15024 | POST | `/api/print-photos` | `api_add_print_photo` |
+| 15076 | GET | `/api/print-photos/<int:photo_id>/image` | `api_get_print_photo_image` |
+| 15095 | PATCH | `/api/print-photos/<int:photo_id>` | `api_update_print_photo` |
+| 15113 | DELETE | `/api/print-photos/<int:photo_id>` | `api_delete_print_photo` |
+| 15134 | POST | `/api/browse-folder` | `api_browse_folder` |
+| 15156 | POST | `/api/files/move` | `api_move_file` |
+| 15250 | POST | `/api/files/decompress` | `api_decompress_archive` |
+| 15315 | POST | `/api/archive/extract-entry` | `api_archive_extract_entry` |
+| 15354 | POST | `/api/files/cleanup-archive` | `api_cleanup_archive` |
+| 16308 | POST | `/api/slicer/pre-slice-estimate` | `api_request_slice_estimate` |
+| 16353 | GET | `/api/slicer/pre-slice-estimate` | `api_get_slice_estimate` |
+| 16600 | GET | `/api/slicer/process-profiles` | `api_slicer_process_profiles` |
+| 16633 | POST | `/api/slicer/send` | `api_send_to_slicer` |
+| 16831 | POST | `/api/slicer/send-batch` | `api_slicer_send_batch` |
+| 16938 | POST | `/api/picker/folder` | `api_pick_folder` |
+| 16958 | POST | `/api/picker/file` | `api_pick_file` |
+| 16983 | POST | `/api/test-connection` | `api_test_connection` |
+| 17079 | POST | `/api/download/create-folder` | `api_create_download_folder` |
+| 17241 | GET | `/api/download/progress/<int:download_id>` | `api_download_progress` |
+| 17256 | POST | `/api/download/cancel/<int:download_id>` | `api_download_cancel` |
+| 17796 | POST | `/api/accounts/makerworld/login` | `makerworld_login_step1` |
+| 17829 | POST | `/api/accounts/makerworld/verify` | `makerworld_login_step2` |
+| 17858 | DELETE | `/api/accounts/makerworld/disconnect` | `makerworld_disconnect` |
+| 18384 | POST | `/api/download/preview` | `api_download_preview` |
+| 18429 | POST | `/api/download` | `api_download_file` |
+| 19173 | GET | `/api/download-history` | `api_get_download_history` |
+| 19190 | DELETE | `/api/download-history/clear` | `api_clear_download_history` |
+| 19206 | GET | `/api/file/data` | `api_get_file_data` |
+| 19262 | GET | `/api/model-notes` | `api_model_notes_get` |
+| 19277 | PUT | `/api/model-notes` | `api_model_notes_put` |
+| 19302 | GET | `/api/favorites` | `api_get_favorites` |
+| 19322 | POST | `/api/favorites` | `api_toggle_favorite` |
+| 19360 | GET | `/api/print-queue` | `api_get_print_queue` |
+| 19378 | POST | `/api/print-queue` | `api_add_to_print_queue` |
+| 19413 | DELETE | `/api/print-queue` | `api_remove_from_print_queue` |
+| 19436 | POST | `/api/print-queue/reorder` | `api_reorder_print_queue` |
+| 19460 | POST | `/api/presence/heartbeat` | `api_presence_heartbeat` |
+| 19486 | GET | `/api/presence/active` | `api_presence_active` |
+| 19514 | GET | `/api/notifications` | `api_get_notifications` |
+| 19742 | POST | `/api/notifications` | `api_create_notification` |
+| 19784 | POST | `/api/notifications/<int:notif_id>/read` | `api_mark_notification_read` |
+| 19850 | GET | `/api/notifications/all` | `api_notifications_all` |
+| 19883 | POST | `/api/notifications/clear-read` | `api_notifications_clear_read` |
+| 19895 | POST | `/api/notifications/read-all` | `api_mark_all_notifications_read` |
+| 19914 | DELETE | `/api/notifications/<int:notif_id>` | `api_delete_notification` |
+| 19943 | GET | `/api/projects` | `api_get_projects` |
+| 19985 | POST | `/api/projects` | `api_create_project` |
+| 20018 | GET | `/api/projects/<int:project_id>` | `api_get_project` |
+| 20064 | PUT | `/api/projects/<int:project_id>` | `api_update_project` |
+| 20095 | DELETE | `/api/projects/<int:project_id>` | `api_delete_project` |
+| 20131 | POST | `/api/projects/restore` | `api_restore_project` |
+| 20164 | POST | `/api/projects/<int:project_id>/files` | `api_add_project_files` |
+| 20198 | PUT | `/api/projects/<int:project_id>/files` | `api_update_project_file` |
+| 20783 | GET | `/api/feedback/config` | `api_feedback_config` |
+| 20792 | GET | `/api/system/modules` | `api_system_modules` |
+| 21078 | GET | `/api/diagnostic/health` | `api_diagnostic_health` |
+| 21090 | GET | `/api/logs/export` | `api_export_logs` |
+| 21102 | POST | `/api/logs/export-native` | `api_export_logs_native` |
+| 21135 | GET | `/api/logs/tail` | `api_logs_tail` |
+| 21175 | GET | `/api/debug/session` | `api_debug_session_status` |
+| 21181 | POST | `/api/debug/enable` | `api_debug_session_enable` |
+| 21194 | GET | `/api/settings` | `api_get_settings` |
+| 21229 | POST | `/api/settings/undo` | `api_undo_settings` |
+| 21243 | POST | `/api/settings` | `api_save_settings` |
+| 21383 | GET | `/api/suggestions` | `api_get_suggestions` |
+| 21444 | GET | `/api/onboarding/status` | `api_onboarding_status` |
+| 21478 | POST | `/api/onboarding/dismiss` | `api_onboarding_dismiss` |
+| 21491 | GET | `/api/changelog/latest` | `api_changelog_latest` |
+| 21517 | GET | `/api/changelog/recent` | `api_changelog_recent` |
+| 21538 | POST | `/api/changelog/seen` | `api_changelog_seen` |
+| 22061 | GET | `/api/update/check` | `api_check_update` |
+| 22085 | GET | `/api/update/version` | `api_get_version` |
+| 22094 | POST | `/api/update/download` | `api_download_update` |
+| 22119 | POST | `/api/update/install` | `api_install_update` |
+| 22135 | GET | `/api/printers` | `api_get_printers` |
+| 22175 | POST | `/api/printers` | `api_add_printer` |
+| 22237 | GET | `/api/printers/discover` | `api_discover_printers` |
+| 22300 | GET | `/api/printers/<int:pid>/job-thumb` | `api_printer_job_thumb` |
+| 22328 | GET | `/api/printers/<int:pid>/status` | `api_printer_status` |
+| 22383 | POST | `/api/printers/<int:pid>/upload` | `api_printer_upload` |
+| 22414 | PUT | `/api/printers/<int:pid>/brand` | `api_printer_set_brand` |
+| 22438 | PUT | `/api/printers/<int:pid>/power` | `api_printer_set_power` |
+| 22467 | GET | `/api/printers/<int:pid>/camera/stream` | `api_printer_camera_stream` |
+| 22512 | PUT | `/api/printers/<int:pid>` | `api_edit_printer` |
+| 22599 | DELETE | `/api/printers/<int:pid>` | `api_delete_printer` |
+| 22721 | POST | `/api/bambuddy/printers` | `api_bambuddy_printers` |
+| 22754 | GET | `/api/printers/<int:pid>/camera/bambuddy` | `api_printer_camera_bambuddy` |
+| 23143 | GET | `/api/printers/<int:pid>/camera` | `api_printer_camera` |
+| 23211 | GET | `/api/printers/<int:pid>/maintenance` | `api_printer_maintenance_list` |
+| 23268 | POST | `/api/printers/<int:pid>/maintenance` | `api_printer_maintenance_create` |
+| 23307 | POST | `/api/printers/maintenance/<int:task_id>/reset` | `api_printer_maintenance_reset` |
+| 23347 | PUT | `/api/printers/maintenance/<int:task_id>` | `api_printer_maintenance_update` |
+| 23386 | DELETE | `/api/printers/maintenance/<int:task_id>` | `api_printer_maintenance_delete` |
+| 23404 | POST | `/api/printers/<int:pid>/hours/add` | `api_printer_add_hours` |
+| 23430 | GET | `/api/printers/maintenance/due` | `api_printer_maintenance_due` |
+| 23590 | POST | `/api/app/quit` | `api_quit_app` |
+| 23609 | POST | `/api/app/save-cache` | `api_save_cache` |
+| 23698 | POST | `/api/ollama/sos-print/questions` | `api_ollama_sos_print_questions` |
+| 23797 | POST | `/api/ollama/sos-print/next-question` | `api_ollama_sos_print_next_question` |
+| 23992 | POST | `/api/ollama/sos-print` | `api_ollama_sos_print` |
+| 24254 | GET | `/api/sos-print/conversations` | `api_sos_print_conversations_list` |
+| 24277 | GET | `/api/sos-print/conversations/<int:conv_id>` | `api_sos_print_conversation_get` |
+| 24286 | DELETE | `/api/sos-print/conversations/<int:conv_id>` | `api_sos_print_conversation_delete` |
+| 24314 | GET | `/api/sos-print/conversations/photo/<path:filename>` | `api_sos_print_conversation_photo` |
+| 24336 | POST | `/api/sos-print/conversations/<int:conv_id>/photo` | `api_sos_print_conversation_add_photo` |
+| 24361 | POST | `/api/sos-print/conversations/<int:conv_id>/resolve` | `api_sos_print_conversation_resolve` |
+| 24393 | POST | `/api/sos-print/conversations/<int:conv_id>/reopen` | `api_sos_print_conversation_reopen` |
+| 24403 | POST | `/api/ollama/semantic-search` | `api_ollama_semantic_search` |
+| 24731 | POST | `/api/ollama/recommend-profile` | `api_ollama_recommend_profile` |
+| 24982 | POST | `/api/nesting/arrange` | `api_nesting_arrange` |
+| 25085 | POST | `/api/ollama/recommend-profile-batch` | `api_ollama_recommend_profile_batch` |
+| 25238 | GET | `/api/ai/restock-check` | `api_ai_restock_check` |
+| 25426 | GET | `/api/eco/estimate` | `api_eco_estimate` |
+| 25581 | POST | `/api/accounts/tigertag/login` | `tigertag_password_login` |
+| 25767 | POST | `/api/accounts/tigertag/auto-detect-studio` | `tigertag_auto_detect_studio` |
+| 25834 | GET | `/api/filament/spools` | `api_filament_spools` |
+| 25968 | GET | `/api/links` | `api_links` |
+| 26111 | GET | `/api/filament/buy-links` | `api_filament_buy_links` |
+| 26249 | GET | `/api/reports/monthly` | `api_report_monthly` |
+| 26268 | GET | `/api/reports/period` | `api_report_period` |
+| 26376 | POST | `/api/reports/export` | `api_report_export` |
+| 26389 | POST | `/api/reports/export-native` | `api_report_export_native` |
+| 26423 | GET | `/api/filament/spool-report` | `api_spool_report` |
+| 26743 | POST | `/api/model-updates/check` | `api_model_updates_check` |
+| 26757 | GET | `/api/model-updates` | `api_model_updates_list` |
+| 26784 | POST | `/api/model-updates/<int:item_id>/dismiss` | `api_model_updates_dismiss` |
+| 27410 | GET | `/api/filament/shop-availability` | `api_filament_shop_availability` |
+| 27424 | GET | `/api/filament/low-stock` | `api_filament_low_stock` |
+| 27586 | GET | `/api/filament/restock` | `api_filament_restock` |
+| 27655 | POST | `/api/filament/restock/flag` | `api_filament_restock_flag` |
+| 27682 | POST | `/api/filament/restock/snooze` | `api_filament_restock_snooze` |
+| 27781 | POST | `/api/files/pre-print-check` | `api_pre_print_check` |
+| 27863 | GET | `/api/filament/compatibility` | `api_filament_compatibility` |
+| 27943 | GET | `/api/filament/printable-files` | `api_filament_printable_files` |
+| 27993 | GET | `/api/filament/printable-now` | `api_filament_printable_now` |
+| 28066 | GET | `/api/filament/tigertag` | `api_list_tigertag_spools` |
+| 28265 | POST | `/api/filament/manual/import/preview` | `api_manual_spools_import_preview` |
+| 28287 | POST | `/api/filament/manual/import` | `api_manual_spools_import` |
+| 28403 | GET | `/api/slicers/installed` | `api_slicers_installed` |
+| 28417 | GET | `/api/slicers/discover` | `api_slicers_discover` |
+| 28451 | POST | `/api/slicers/discover/decline` | `api_slicers_discover_decline` |
+| 28459 | GET | `/manifest.json` | `pwa_manifest` |
+| 28494 | GET | `/api/network-info` | `api_network_info` |
+| 28504 | GET | `/api/ping` | `api_ping` |
+| 28727 | GET | `/api/qrcode` | `api_qrcode` |
+| 28797 | GET | `/api/remote-access` | `api_remote_access` |
+| 28807 | POST | `/api/remote-access/toggle` | `api_remote_access_toggle` |
+| 28865 | POST | `/api/remote-access/custom` | `api_remote_access_custom` |
+| 28887 | POST | `/api/remote-access/disable-custom` | `api_remote_access_disable_custom` |
+| 28904 | POST | `/api/remote-access/configure` | `api_remote_access_configure` |
+| 28932 | POST | `/api/remote-access/disable-fixed` | `api_remote_access_disable_fixed` |
 
-> **Version 1.1.7** — **Webhooks sortants**. Module `modules/webhooks.py` : tables `webhooks` (secret `whsec_…`) et `webhook_deliveries` (file + journal), évènements `print.finished|print.failed|order.late|printer.overload` déclenchés par `_webhook_emit()` (main.py ; appelé par `push_notify._push_watch_once` — actif même sans push — et `production_planning._notify`), signature `X-Stellio-Signature: t=…,v1=HMAC-SHA256(t.corps)`, relances 30 s/2 min/10 min/1 h/6 h (6 essais), abandon à 24 h, thread `webhooks.start_worker()`, routes `/api/webhooks*` (session, hors invité). UI : `interface/webhooks.js` (Paramètres › Webhooks), doc dans `/api/v1/docs#webhooks`. Tests : `tests/test_webhooks.py`.
-
-> **Version 1.1.7** — **API publique (partie 1)**. Module `modules/public_api.py` : jetons `stl_…` (SHA-256 seul stocké, affichés une fois, droits read/write, révocation) dans `api_tokens`, journal `api_log` (2000 dernières lignes, limite de 20 mauvais jetons/min/IP), routes `/api/v1/*` (fichiers, imprimantes, état, tâches = `print_jobs`) enregistrées depuis `PUBLIC_ROUTES`, qui alimente aussi `build_openapi()` (`/api/v1/openapi.json`, `/api/v1/docs`). Gestion : `/api/tokens` (session, hors invité). UI : `interface/api_tokens.js` (Paramètres › API publique). Tests : `tests/test_public_api.py`.
-
-> **Version 1.1.7** — **Planning coûts/rendement + traçabilité étendue**. `production_planning.order_cost/production_stats` (coût total, rendement, retards ; `build_plan()['stats']`, rendu `planning.js` `renderStats`). `print_traceability.profile_fingerprint` (empreinte des réglages du profil, colonne `profile_fp`, agrégation par empreinte), `api_get_print_history` renvoie `trace_model/trace_version`, boîte `StellioTrace.openAttach` (rattacher une impression à une version / associer un G-code à son modèle).
-
-> **Version 1.1.6** — **Traçabilité d'impression** (page Impression). Module `modules/print_traceability.py` : chaque ligne de `print_history` créée à l'envoi ou à la saisie manuelle est reliée (`print_traceability.record()`, appelé depuis les 3 `INSERT INTO print_history` de `main.py`, jamais bloquant) à la version exacte du modèle : table `print_trace(history_id, model_path, model_version, …)`, version retrouvée par SHA-256 parmi `model_versions`, version automatique « Avant impression » si le fichier est nouveau ; table `trace_links` (G-code → modèle). Calculs purs `wilson_low` / `aggregate` / `pick_best` / `resolve_version` (classement par borne basse de Wilson). Routes `/api/trace/model|overview|link|entry`. Interface : `interface/trace.js` (page `#page-trace`, route `/trace.js`, encart `StellioTrace.decorate` dans la fenêtre « Versions du modèle » de `v113.js`). Tests : `tests/test_print_traceability.py`.
->
-> **Version 1.1.5** — **Planning et capacité de production** (page Impression). Module `modules/production_planning.py` : fonctions pures `plan()` / `position_after()` / `on_time_rate()` (testées sans base), routes `/api/planning` et `/api/planning/settings`, table `planning_capacity` (heures/jour et jours travaillés par imprimante ; ligne `printer_id=0` = défaut), colonne `print_jobs.est_hours` (durée par pièce ; sinon `cost_model.hours` du devis), alertes `planning_alerts_once()` (boucle `_planning_loop` toutes les 30 min, notifications dédoublonnées). Interface : `interface/planning.js` (page `#page-planning`, route `/planning.js`), champ « durée par pièce » dans la fenêtre Commandes. Tests : `tests/test_production_planning.py`.
->
-> **Version 1.1.4** — **BigPrint** (page Outils). Moteur open source copié dans `bundled_plugins/bigprint/bigprint/` (depuis la 1.1.7) (PooterTF/bigprint, AGPL-3.0, fichiers inchangés ; voir `bigprint/NOTICE-STELLIO.md`). Module `modules/bigprint_tool.py` (routes `/api/bigprint/*` : config, model, upload, preview, job, cancel, preview.html, save, close ; une session par utilisateur, le calcul tourne dans un processus « spawn » annulable ; la copie vers le dossier de destination — local ou SMB — est faite par Stellio et l'état « terminé » n'est annoncé qu'après la copie). Interface : `interface/bigprint.js` (servi à `/bigprint.js`, `window.StellioBigPrint`), page `#page-bigprint` et fenêtre `#modal-bp-picker` dans `index.html`, textes `bigprint.*` dans `languages/*.json`, styles `.bp-*` en fin de `style.css`. Nouvelles dépendances Python : `manifold3d`, `scipy`, `scikit-image` (à ajouter à `requirements.txt` / `check_deps.py` ; flags `--collect-all` ajoutés au workflow). Tests : `tests/test_bigprint_tool.py`.
-
-> **Version 1.1.3** — **6 modules** (`model_versions`, `collections_sets`, `energy_tariff`, `obico`, `printers_extra`, `failure_stats`, même schéma `_REQUIRED` / `_ROUTES` / `init`). Interface : `interface/v113.js` (autonome, 8 langues intégrées, servi à `/v113.js`, exposé en `window.StellioV113` : puces de collections, fenêtres Versions/Collections, section « Pourquoi mes impressions ratent » de la page Statistiques, sections Électricité et Obico des Réglages), entrées « Versions » et « Ajouter à une collection » du menu du fichier, styles `.v13-*` à la fin de `style.css`. Duet et Repetier-Server sont des types HTTP de plus de `PrinterManager` (`HTTP_PRINTER_TYPES`). Tests : `tests/test_v113.py` (16). Non testé sur matériel réel : Duet, Repetier, Obico (parseurs tolérants, couverts par des tests sur des réponses simulées).
-
-> **Version 1.0.6** — **Écran « Gestion » et 7 modules** (`modules/quote_portal`, `accounting_zip`, `parts_stock`, `printer_dispatch`, `digest`, `filament_weighing`, `profile_share`, même schéma `_REQUIRED` / `_ROUTES` / `init`). Interface : `interface/management.js` (autonome, 8 langues intégrées, servi à `/management.js`), page `#page-management` dans `index.html`, hook `window.StellioManagement.load()` dans le gestionnaire de navigation de `script.js`, styles `.mg-*` à la fin de `style.css`, clé `nav.management`. Le résumé démarre son planificateur par `digest.start_worker()` (dans `run_backend_startup`) ; il appelle aussi `parts_stock.check_low_stock`. Tests : `tests/test_v106.py` (12). Les fonctions de routes du stock de pièces s'appellent `api_pstock_*` (`api_parts_*` existe déjà dans `main.py`).
-
-> **Version 1.1.7 (suite des plugins intégrés)** — sortis de `modules/` vers `bundled_plugins/<id>/` : `sharing` (share_link, profile_share, remote_instances, library_sync, community), `spoolman` (`spoolman.py` : routes `/api/spoolman/*`, restes en g, découverte LAN ; l'attribution des bobines et les colonnes de base restent dans le cœur), IA (`ai-ollama`, `ai-openai`, `ai-anthropic`, `ai-gemini` : un fournisseur chacun, enregistré dans le hub `modules/ai_providers.py` ; `ai-assistant` : ai_features, library_assistant, fab_assistant, photo_search ; `is_ai_enabled()` exige le plugin assistant) et `stellio-pro` (pro_quotes = devis/factures/logo/SMTP/CSV/PDF, pro_orders = commandes, clients, quote_portal, order_tracking, accounting_zip, energy_tariff, production_planning, material_needs, parts_stock). Passerelles du cœur dans `main.py` : `_hosted(...)`, `_safe_quote_pdf_filename`, `_ensure_quote_columns`, `_migrate_legacy_quote_logo`, `QUOTE_LOGO_FILE`, `QUOTES_DIR`. Les numéros de lignes des sections ci-dessous sont **décalés** (≈ −3 800 lignes dans `main.py`). Les modules d'un plugin se transmettent leurs services par le dict renvoyé par `init` (`_EXPORTS`). Le coût d'impression par tirage (`_compute_estimated_cost`) reste dans le cœur.
-
-> **Version 1.0.8** — **OpenPrintTag et Open Filament Database** (MIT). `modules/openprinttag.py` : CBOR/NDEF en Python pur (tables de la spécification, UUID dérivés, mise à jour de la seule zone auxiliaire), colonnes `opt_instance_uuid`, `opt_json` (champs non stockés, conservés pour la ré-écriture) et `ofd_id` ajoutées à `manual_filament_spools`. `modules/open_filament_db.py` : catalogue au format Spoolman (`https://api.openfilamentdatabase.org/spoolman/filaments.json`, ETag, actualisation en arrière-plan après 7 jours, import manuel possible). Interface : `interface/filament_tags.js` (autonome, 8 langues ; bouton « Catalogue & étiquettes » + export/écriture NFC par bobine dans l'inventaire manuel, route `/filament_tags.js`). Android : `apk-src/.../NfcBridge.java` (`window.StellioAndroid.nfcRead/nfcWrite`, résultat par `window.__stellioNfcResult`). Tests : `tests/test_v108.py` (cbor2 / ndeflib en `importorskip`).
-
-> **Version 1.0.5** — **Réorganisation des fichiers** : (1) les 14 modules sont dans `modules/` (voir tableau ci-dessus) ; (2) l'interface est dans `interface/` (`index.html`, `script.js`, `style.css`) : `main.py` définit `INTERFACE_DIR`, `_ui_file(nom)` (repli sur la racine pour une ancienne installation) et sert `/`, `/index.html`, `/script.js`, `/style.css` depuis ce dossier, donc **les adresses web ne changent pas** (`index.html` charge toujours `script.js` et `style.css?v=…`) ; (3) `before_request` `_block_source_files` : `.py`, `.sh`, `.yml`, `.db`… et `/modules/`, `/tests/`, `/tools/` renvoient 404 ; (4) `_find_real_content_dir` reconnaît aussi `interface` et `modules` ; (5) workflow : déclencheurs `modules/**` et `interface/**`, copie `Copy-Item -Recurse` / `cp -R`. (6) `packaging/` (`launcher.py`, `stellio-setup.iss` avec `{#SourcePath}..\\`, `entitlements.plist` utilisé tel quel par le workflow) ; `interface/sw.js` servi par la route `/sw.js` (en-tête `Service-Worker-Allowed`) ; `tools/stellio_manager.bat` (se place à la racine du dépôt par `cd /d "%~dp0.."`) ; `release-notes/notes_version_*.txt`. Arborescence complète : `docs/ARCHITECTURE.md`. Les numéros de ligne de `script.js`, `index.html` et `style.css` plus bas restent valables, seuls les chemins changent.
-
-> **Version 1.0.4** — **Architecture : premier module séparé** — tout le code v1.0.4 vit dans `modules/print_session.py` (775 lignes) ; `main.py` ne contient que l'import (`main.py` ~25 200, `from print_session import _ensure_v104_tables, _v104_apply_config, _v104_public_config, _measured_avg_power_w, _start_v104_worker`) et l'appel `print_session.init(globals())` juste avant `if __name__ in ('__main__', 'stellio_main')` (~l.35 486), qui fournit au module les services de `main.py` (liste `_REQUIRED` : `get_db`, `app_logger`, `_call_ai`, `_ws_alert`, caméra, chiffrement…) et enregistre les 4 routes (`_ROUTES`). Les tests importent le module directement et lui injectent de faux services (`init(ns, routes=False)`). Packaging : le dossier `modules/` est copié en bloc dans `app/` par `build-and-sign.yml` (Windows, macOS, Linux ; déclencheur `modules/**`). Modèle à suivre pour les prochaines fonctions (plugins). (1) **Consommation réelle** (fonctions de `print_session.py`) : un seul suivi de session d'impression `_V104_SESS` (par imprimante) alimente l'énergie, la photo de fin et la surveillance IA ; thread `_v104_loop` démarré par `_start_v104_worker` (après `_start_timelapse_worker`). Prises : `_meter_read` (Shelly Gen1/Gen2, Tasmota, Home Assistant), `_meter_clean_host`, jeton chiffré (`encrypt_password`, jamais renvoyé : `_v104_public_config` → `has_token`), config dans le JSON `config` de l'imprimante (`meter`, `end_photo`, `ai_watch`) via `_v104_clean_config` / `_v104_apply_config` (appelée dans `api_add_printer` et `api_edit_printer`). Énergie : table `print_energy` (créée par `_ensure_v104_tables`), `_v104_record_energy` lie la mesure à `print_history` (colonnes `energy_wh`, `energy_measured`), `_measured_avg_power_w` remplace la puissance estimée dans les coûts/devis (≥ 2 impressions de plus de 15 min). Routes (via `init`) : `POST /api/printers/<id>/meter/test`, `GET /api/printers/meters/live`, `GET /api/energy/summary`, `DELETE /api/energy/sessions/<id>`. (2) **Caméra** : `_v104_save_photo` ajoute la photo de fin à `print_photos` ; `_v104_ai_check` / `_v104_parse_verdict` (Ollama de vision local uniquement, 2 verdicts « échec » consécutifs avant alerte, intervalle réglage `ai_watch_interval_min`, 5 min par défaut, notification `print_failed`, jamais de pause automatique). Front : champs prise/photo/IA dans la fenêtre imprimante (`index.html`), watts sur la carte, fenêtre `openEnergyModal` / `_renderEnergy` / `deleteEnergySession` (`script.js` ~26 200), puce ⚡ dans l'historique. 53 clés i18n ajoutées (`printers.meter_*`, `printers.end_photo_*`, `printers.ai_watch_*`, `energy.*`, `history.energy_title`, `notif.ai_*`, `photo.*`). Tests : `tests/test_v104.py` (24, dont le branchement module ↔ `main.py`).
-
-> **Version 1.0.3** — (1) **Comptes externes pour les invités** : `GET /api/accounts/status` est autorisée aux comptes invités (`_viewer_guard`, exception à côté de `/api/update/version`) et, pour un invité, `api_accounts_status` ne renvoie que des booléens (jamais d'e-mail ni d'identifiant) ; le widget `_loadDashboardAccounts` (`script.js`) n'affiche donc plus « Erreur de connexion » chez les invités. (2) **Démo** (`stellio_demo_overlay.py`, à réinstaller avec `install-demo-overlay.sh`) : `_demo_seed_extras` remplit les widgets G-code (table `project_gcodes`, 6 fichiers liés aux modèles de démo) et S.O.S Print (tables `sos_print_conversations` / `sos_print_messages`, 3 diagnostics dont 1 en cours), idempotent ; `_demo_guard` répond à `/api/accounts/status` avec 4 comptes fictivement connectés (Thingiverse, MakerWorld, Creality Cloud, TigerTag).
-> **Version 1.0.2** — numéros **exacts** pour les fichiers livrés (`main.py` 35976 lignes, `script.js` 26553, `index.html` 5115, `style.css` 9857) ; `CURRENT_VERSION` l.23320. Les blocs 1.0.1 et 1.0.0 ci-dessous gardent leurs numéros de l'époque : chercher par nom (`grep -n`).
-> **1.0.0 → 1.0.2, résumé.** *Serveur* (`main.py`) : (1) **Garde-fou de mise à jour** : `UPDATE_MIN_RELEASE_AGE_MIN` (l.23562, 10 min), `_release_age_minutes` (l.23565), `check_for_updates(force=False)` (l.23574) ; `GET /api/update/check?force=1` contourne le délai (bouton « Vérifier les mises à jour », `manualCheckUpdate` `script.js` l.21102), le téléchargement appelle `check_for_updates(force=True)`. (2) **Splash coloré** : `_early_splash_theme` (l.107) lit `app_settings.json` → `splash_theme` (5 couleurs hex `bg/fg/muted/trough/accent`, validées dans `api_save_settings` l.23204) ; l'interface l'écrit via `_syncSplashTheme` (`script.js` l.12291). (3) **Pause des miniatures** : `POST /api/thumb/generate-now` (l.10877) renvoie `{paused: true}` pour les demandes `auto` de la grille tant que `_thumb_paused` ; côté interface `requestThumbGeneration` (l.2051) n'envoie plus rien en pause, `_applyThumbPausedUI` (l.7555) relance les cartes visibles à la reprise. (4) **MakerWorld / téléchargements** : `makerworld_get_model_files` (l.16332, en-têtes Bambu Studio, repli `design-service/instance/<id>/f3mf`), cache de bibliothèque mis à jour directement après un téléchargement (`_norm_source_path` l.5595, `_cache_add_downloaded_file` l.5599, `_invalidate_cache_after_download` l.5663), 3MF : pièces non imprimées exclues (`_non_printed_parts` l.6254/6265), `VIEWER_CACHE_VERSION = 5` (l.9730) ; `_viewer_guard` (l.5044) laisse passer `GET /api/update/version`. *Interface* (`script.js`, `index.html`, `style.css`) : (5) **Accessibilité** (Paramètres › Accessibilité) : `setTextSize` (l.2101, classes `html.text-large/-xlarge` → variable `--fs`, **toutes** les `font-size` sont écrites `calc(Npx * var(--fs, 1))`), `setColorblindMode` (l.2106, attribut `data-colorblind="rg|by"` ; variables `--success/--warning/--danger` et `--cb-ok/--cb-warn/--cb-bad` en `!important`, `style.css` l.9464+ ; les couleurs d'état en dur sont `var(--cb-ok, #22c55e)`…), sélecteurs `#text-size-selector` (`index.html` l.1291) et `#colorblind-selector` (l.1303) + aperçu `.colorblind-preview`. (6) **Palettes** : 33 entrées dans `STELLIO_PALETTES` (`script.js` l.2060 ; blocs `[data-palette="…"]` dans `style.css`, noms `palette.<id>` dans les 8 langues), liste dépliable `#palette-details` (`buildThemeEditor` l.11749) et défilante (`.palette-grid` `style.css` l.9334). (7) **Image de fond** : options `fit` (cover/contain/tile), `zoom`, `x`, `y` dans `_getBgOpts` (l.11648) / `applyBackgroundImage` (l.11655), contrôles `#bg-fit #bg-zoom #bg-x #bg-y #bg-frame-reset`. (8) **Miniatures et thème** : réglage `#thumb-manual-toggle` (`index.html` l.1248, `setThumbManual` l.12319) : désactivé (défaut) = les miniatures prennent `--accent` (`_followThumbColor` l.12331, appelée après palette / marque / accent) ; activé = couleur manuelle prioritaire (`stellio-thumb-manual-color`). (9) **Pastilles de bobines** visibles en noir/blanc : `_filamentSwatchStyle` (l.5000). (10) **Fenêtre de destination** (Mes likes / Mes créations) : `_acctDestPopup` (l.26359) / `_acctDownloadUrls` (l.26436), même balisage que la fenêtre Télécharger. (11) Widgets : `.dashboard-widget-body` a `padding-right` + `scrollbar-gutter: stable`. *Démo* : mise à jour automatique par minuteur (`install-autoupdate.sh`, `demo-autoupdate.sh`, `update-demo.sh` : sauvegarde vzdump, arrêt du service, `update-stellio`, contrôle `"demo": true`, retour arrière) ; conteneur de la démo : 4 Go de RAM recommandés (2 Go insuffisants pendant pip).
-
-> **Version 1.0.0** — correctif de la 0.9.9 : `main.py` doit rester lisible par Python 3.11 (pas d'antislash dans une expression d'f-string ; test `test_main_py_compiles_on_old_python`, CI sous Python 3.11). Pour le reste, numéros de la 0.9.9, **exacts**. (1) **Rendu logiciel vectorisé** : `_raster_zbuffer` (`main.py` l.7194, appelé l.7340 sous `_raster_cpu_lock`) remplace la boucle triangle par triangle (lots de `RASTER_BATCH_PIXELS` pixels, `np.lexsort` par pixel et profondeur, le premier triangle gagne les égalités, annulable via `cancelled`) ; résultat identique, jusqu'à 12× plus rapide à 330 000 faces. (2) **Santé de Stellio** : `_collect_health_info` (l.20139) et `GET /api/diagnostic/health` (`api_diagnostic_health` l.20203 ; 403 pour un invité ou la démo) ; interface `_healthRows` (`script.js` l.21228), `refreshDiagnosticHealth` (l.21250) dans `#accord-diagnostic` (`index.html` l.2521, grille `#diag-health-grid` l.2545). (3) **Annulation étendue** : `POST /api/thumb/cancel` (`api_thumb_cancel` l.10592), `POST /api/integrity/cancel` (`api_integrity_cancel` l.19064) ; `cancelIntegrityCheck` (`script.js` l.21289), `cancelThumbQueue` (l.21295) ; textes d'aide `modal.split_plates_cancel_hint`, `converter.cancel_hint`, `integrity.cancel_hint`. (4) **Journal des opérations** : table `file_journal` (`init_db`, l.2356), `journal_log` (l.1548, 10 points d'appel : suppression, restauration, renommage, déplacement, ajout par dépôt, conversion, découpe), `JOURNAL_MAX_ROWS_PER_USER` (l.1544) et rétention 90 jours, `_journal_entry_can_undo` (l.10505), `GET /api/journal` (l.10520), `POST /api/journal/undo` (l.10550) ; annulation possible seulement pour renommage/déplacement (si l'ancien emplacement est libre) et suppression (tant que le fichier est dans la corbeille, `TRASH_RETENTION_SECONDS` = 300) ; interface `#modal-journal` (`index.html` l.3628), `openJournalModal` … `undoJournalEntry` (`script.js` l.21090–21127), touche J (l.1849), entrée de palette `cmdpalette.journal`, CSS `.journal-*` (`style.css` l.9090). (5) **Raccourcis** : J, flèches de la grille, Entrée (listes dans la page Paramètres et `#modal-shortcuts`). (6) **Widgets du tableau de bord** `health`, `trash`, `changelog` (ajoutés à `DASHBOARD_WIDGET_IDS` ; HTML `index.html` l.846, chargeurs `_loadDashboardHealth` l.21140, `_loadDashboardTrash` l.21161 avec compte à rebours et `restoreTrashBatch`, `_loadDashboardChangelog` l.21200 ; CSS `style.css` l.9100) ; routes `GET /api/trash` (`api_trash_list` l.12805, lots de l'utilisateur encore restaurables) et `GET /api/changelog/recent?lang=xx&limit=3` (`api_changelog_recent` l.22027, texte dans la langue de l'interface, repli en puis fr, rechargé sur `i18n:ready`). (7) **Tests** : dossier `tests/` (`conftest.py` extrait des fonctions de `main.py` via `ast` sans importer le module ; `test_core.py` : raster, journal, langues, changelog, clés `data-i18n`, syntaxe JS), `.github/workflows/tests.yml`, commande `python -m pytest tests -q`. (8) **Palettes et couleurs personnalisables** : 12 palettes générées depuis une table unique (`style.css` l.109, sélecteurs `[data-palette="…"]` placés avant les règles `[data-fabricant]` donc une couleur de marque garde la priorité sur l'accent ; `data-theme` reste dark/light selon le mode de la palette) ; `script.js` : constantes `STELLIO_PALETTES` / `THEME_COLOR_GROUPS` (l.2054, avant `applyThemeOnLoad`), `applyPalette`, `applyCustomColors`, `buildThemeEditor`, `refreshThemeEditor` (l.11582) ; conteneur `#theme-editor` dans `index.html` (l.1215) et amorçage avant premier rendu dans le `<script>` de la ligne 4 (clés `localStorage` : `stellio-palette`, `stellio-custom-colors`) ; export/import JSON `{stellio_theme:1,palette,mode,accent,colors}`. Reste non variabilisé : environ 200 couleurs écrites en dur dans `style.css`. (9) **Image de fond** : `applyBackgroundImage` (`script.js` l.11590, appelée dans `applyThemeOnLoad`), `setBackgroundImageFromFile` (réduction à 1920 px en JPEG via canvas, repli 1280 px si > 3,5 Mo), `removeBackgroundImage`, `refreshBackgroundControls` ; clés `localStorage` `stellio-bg-image` (data URL) et `stellio-bg-opts` ({dim, blur, alpha}) ; calque `#app-bg` (z-index -1) et classe `html.has-bg-image` qui rend barre latérale, en-tête, widgets, cartes et accordéons translucides via `color-mix` (`style.css` l.9334) ; les fenêtres restent opaques ; l'image n'est pas synchronisée entre appareils ni incluse dans l'export de thème. (10) **Démo = `main.py` officiel + fichier de bridage séparé** : `main.py` ne contient AUCUN code démo (ni `IS_DEMO` ni `STELLIO_DEMO`). `main.py` accepte `__name__ in ('__main__', 'stellio_main')` (repère unique, `grep -n "stellio_main" main.py`) ; le lanceur `demo-overlay/stellio_demo.py` lit `main.py`, injecte `_STELLIO_DEMO_INSTALL(globals())` avant ce repère et l'exécute dans un module `stellio_main` ; `demo-overlay/stellio_demo_overlay.py` (IS_DEMO, bootstrap, `_demo_guard`, `/api/demo/enter`, `first-launch` avec `version`, changelog masqué) est exécuté dans les globals de `main` ; échec = arrêt code 3 (fail-closed). **Ne pas renommer** les noms listés dans `_REQUIRED` de l'overlay sans lancer `python demo-overlay/check_overlay.py main.py`. Côté front : hooks inoffensifs `window.STELLIO_DEMO` (`UpdateManager.init`, `checkWhatsNew`, widget `changelog`). Pages « Mes likes / Mes créations » en démo : `stellio_demo_overlay.py` remplit `account_models` avec des modèles fictifs (`_demo_seed_account_models`, vignettes SVG `_demo_acct_thumb`) et `_demo_guard` répond `/api/account-models/overview` (`_demo_acct_overview`) ; `sync`/`debug` refusés ; côté front, `refreshAcctModelsNav` s'exécute aussi pour l'invité si `window.STELLIO_DEMO`, le bouton Télécharger affiche « Démo : lecture seule ». Scripts hors dépôt : `demo-update/` (`update-demo.sh`, `demo-autoupdate.sh`, `install-autoupdate.sh`) et `demo-overlay/install-demo-overlay.sh`.
-(11) **Corbeille unifiée** : fichiers = lots dans `TRASH_DIR/<lot>` (registre `_trash_registry` + manifeste `.stellio-manifest.json`, rechargé au démarrage par `_trash_load_registry`) ; autres éléments (devis/factures `quote`, `client`, `order`, `project`, `spool`) = instantané SQL dans la table `trash_items` + pièces jointes déplacées dans `TRASH_ITEMS_DIR/<id>` (`trash_record`, `_trash_restore_row`, `_trash_insert` ignore les colonnes inconnues et attribue un nouvel id si l'ancien est repris). Routes : `GET /api/trash/items`, `POST /api/trash/restore` `{key}`, `POST /api/trash/purge` `{key}` ou `{all:true}` (clés `files:<lot>` / `row:<id>`). Durée : paramètre `trash_retention_days` (30 par défaut, 0 = jamais). Les routes DELETE concernées renvoient `trash_key` ; le front affiche `showTrashedToast()` (Annuler). Front : `openTrashModal`, `loadTrashModal`, `_loadDashboardTrash`, badge `#trash-count`. Pour mettre un nouveau type d'élément en corbeille : `trash_record(...)` dans sa route DELETE + un `elif kind == ...` dans `_trash_restore_row`. Tests : `tests/test_trash.py`.
-(12) **Mes likes / Mes créations** : modèles des comptes externes mis en cache (tables `account_models`, `account_models_sync`, créées par `_acct_models_ensure`). Un adaptateur par plateforme dans `ACCT_MODELS_PLATFORMS` (`fetch(token, kind)` → liste normalisée). Endpoints connus : MakerWorld (`/my/design/like`, `/favorites/designs/{uid}`) et Thingiverse (`/users/{nom}/likes|things`). Endpoints NON documentés (marqués `experimental`) : MakerWorld créations, Creality Cloud (`_CREALITY_PATHS`, POST cookies), Snapmaker Space (`_SNAPMAKER_PATHS`, GET JWT), Nexprint (`_NEXPRINT_PATHS`, GET puis POST), Printables (GraphQL `api.printables.com`, profil collé dans Paramètres + jeton facultatif stockés dans `account_credentials` platform `printables` : email = `@pseudo_id`, api_key = jeton ; `_acct_fetch_printables` journalise une introspection du schéma puis essaie des requêtes candidates ; route `POST /api/accounts/printables`) : `_acct_run_candidates` essaie chaque variante, mémorise la première qui renvoie des modèles (`_acct_endpoint_memo`) et le schéma est lu par `_acct_deep_items` + `_acct_norm_generic`. Toute requête passe par `_acct_probe` qui journalise (`[Comptes] …`, secrets masqués par `_acct_redact`, tampon `_acct_probe_log`). `GET /api/account-models/debug` lance une synchro et renvoie le rapport texte ; bouton Paramètres → Diagnostic (`runAcctDiagnostic`). Routes : `GET /api/account-models/overview`, `GET /api/account-models/<likes|creations>`, `POST /api/account-models/sync`. Les plateformes expérimentales en échec ne sont retentées automatiquement que toutes les 24 h. Front : `refreshAcctModelsNav`, `loadAcctModels`, pages `#page-acct-likes|creations`. Pour corriger un endpoint deviné : modifier la liste de chemins d'après le rapport. Tests : `tests/test_account_models.py`.
-
-> **Version 0.9.8** — numéros **exacts**. **État d'avancement et annulation des opérations longues** (audit de toutes les routes POST et de leurs appels dans `script.js` ; les opérations sur un seul fichier rapide, la génération de miniatures, les téléchargements de modèles, le contrôle d'intégrité et l'analyse de réparation avaient déjà une barre ou sont instantanées). (1) **Découpe des plateaux d'un 3MF** (la fonction existait ; elle n'affichait qu'un sablier) : tâche de fond que l'interface interroge toutes les 0,5 s. Serveur : `_split_jobs` (l.10077, protégé par `_split_jobs_lock`), `_JobCancelled` (l.10082, exception d'annulation), `_convert_jobs` (l.10086), `_purge_split_jobs` (l.10089, purge les deux registres, tâches terminées retirées après 15 min), `_run_split_plates` (l.10097, tout-ou-rien, inscrit `done`/`current`, regarde `job['cancel']` avant chaque plateau), `POST /api/files/split-plates` (`api_split_plates` l.10133 ; avec `"async": true` renvoie 202 + `job_id` + `total` et rend la même tâche si la même découpe est en cours ; sans, synchrone comme avant), `GET /api/files/split-plates/<job_id>` (`api_split_plates_status` l.10208 ; `state` = `running`/`done`/`cancelled`/`error`, `done`, `current`, `total`, `count`, `files`, `error` ; 404 si inconnue ou d'un autre utilisateur), `POST /api/files/split-plates/<job_id>/cancel` (`api_split_plates_cancel` l.10219 : le plateau en cours se termine, puis tout ce qui a été créé est supprimé). Helpers : `_unique_file_path` l.9929, `_split_3mf_plate_to_3mf` l.10027, `_split_3mf_plate_to_stl` l.10068. Client : `_setSplitProgress` (`script.js` l.21272), `cancelSplitPlates` (l.21285 : sans tâche en cours ferme la fenêtre, sinon demande l'annulation), `_setSplitBusy` (l.21294, le bouton « Annuler » reste actif pendant la découpe), `confirmSplitPlates` (l.21310 ; 6 échecs réseau de suite = erreur ; la fenêtre se ferme à la fin ou à l'annulation, reste ouverte en cas d'erreur) ; HTML : `#split-plates-progress` dans `#modal-split-plates` (`index.html` l.4597), bouton `#split-plates-cancel-btn` → `cancelSplitPlates()`. (2) **Conversion en lot** : `POST /api/files/convert-batch` (`api_convert_file_batch` l.18750) accepte `"async": true` (202 + `job_id` + `total`, fil `convert-batch`, une entrée `results` par fichier, `converted`), `GET /api/files/convert-batch/<job_id>` (`api_convert_file_batch_status` l.18814 ; mêmes états ; `results` seulement une fois terminé ; 404 si inconnue/autre utilisateur), `POST /api/files/convert-batch/<job_id>/cancel` (`api_convert_file_batch_cancel` l.18827 : s'arrête après le fichier en cours ; les fichiers déjà convertis restent, et leurs originaux déjà supprimés ne reviennent pas) ; sans `async`, comportement d'avant. Client : le gestionnaire du bouton `#converter-convert-btn` (`script.js` l.17912) interroge la tâche, affiche « n / total » sur le bouton et dans un toast avec barre et bouton « Annuler ». (3) **Deux aides génériques** (`script.js`) : `showProgressToast(texte, onCancel)` (l.6214 ; renvoie `{set(pct, texte), close()}` ; `pct = null` = barre indéterminée ; `onCancel` ajoute le bouton « Annuler ») et `postFormWithProgress(url, formData, onProgress)` (l.6242 ; XMLHttpRequest pour avoir la progression d'envoi, envoie l'en-tête `X-CSRF-Token` comme le `fetch` enveloppé ; rappelle `onProgress(null, null)` quand l'envoi est fini, le serveur travaille alors). Utilisées par `_uploadDroppedFiles` (l.16516, glisser-déposer navigateur → `/api/files/upload-drop`) et `importBackup` (l.723 → `/api/backup/import`) : pourcentage d'envoi puis « Traitement par le serveur… ». CSS : bloc « v0.9.8 : toast avec barre de progression » (`style.css` l.9069) ; `index.html` l.43 passe à `style.css?v=20261112`. Textes : `modal.split_plates_progress`, `modal.split_plates_starting`, `toast.progress_converting`, `toast.progress_uploading`, `toast.progress_processing`, `toast.progress_cancelling`, `toast.split_plates_cancelled`, `toast.convert_cancelled` dans les 8 langues (paramètres en `{{nom}}`). Hors périmètre volontairement : suppression/déplacement (un fichier, instantané sur disque local), placement automatique (un seul calcul, spinner), export de sauvegarde (le serveur fabrique le zip, durée inconnue). (4) **Nombre de plateaux sur la miniature** : le badge `.file-multiplate-badge` (grille et vue détails, `script.js` l.7987 ; CSS `style.css` l.1579) affiche l'icône et `plate_count` (déjà fourni par `/api/files`), infobulle « Plateau multiple : 6 ». Le viewer 3D affichait déjà « Plateau n/N » (`updatePlateNavUI`). (5) **Licences** : nouveau fichier `THIRD_PARTY_LICENSES.md` (bibliothèques Python, UnRAR, ressources `assets/vendor/`, logos). Constats : `pymeshfix` est sous AGPL v3 (compatible) ; `UnRAR` demande de joindre la licence de RARLAB ; dans la copie examinée, `assets/vendor/inter/inter.css` et `assets/vendor/mdi/css/materialdesignicons.min.css` font 0 octet (à vérifier dans le dépôt). `languages/changelog.json` (celui que lit `load_changelog`, `CHANGELOG_FILE`) est maintenant identique au `changelog.json` de la racine. Tests faits : routes (suivi, annulation avec retour arrière, autre utilisateur, tâche inconnue, mode synchrone conservé) et interface (étapes affichées, annulation, erreur, en-tête CSRF) en isolation ; pas Stellio entier.
-
-> **Version 0.9.7** — numéros valables pour les fichiers de la 0.9.7. Mémoire des miniatures, à partir du `stellio.log` d'un utilisateur (Windows, 0.9.4, 1 450 fichiers : 93 dépassements de délai en 3 h 30 sur 38 fichiers lourds, relancés 3 à 5 fois chacun ; erreurs « Chargement mesh » au message vide = mémoire épuisée). (1) **Plus de relance en boucle** : `_thumb_timed_out` (l.6766) + `_consume_thumb_timeout` (l.6775) ; `generate_thumbnail_pyrender` (l.6814) y inscrit le fichier quand son rendu dépasse le délai (retiré s'il réussit) ; le worker (`thumb_worker` l.5497, ligne `timed_out = (not success) and _consume_thumb_timeout(...)` l.5584) et la pré-génération (`[THUMBS] Génération`, l.10410) passent `give_up=True` à `update_cache_thumb_status` (l.10319) ; `flush_pending_thumb_updates` (l.10332) met alors `thumb_fallback_retries` à `MAX_THUMB_FALLBACK_RETRIES` (l.10311, = 3) au lieu d'ajouter 1, donc `reconcile_thumbnails_with_disk` (l.10489, branche `thumb_fallback and retries < MAX`) ne remet plus le fichier en file ; la miniature de remplacement est conservée ; un fichier reste relançable une fois par démarrage et à la demande (priorité haute). La variable `timed_out` du worker, jamais renseignée avant, l'est maintenant : la notification d'échec dit `timeout`. (2) **Gros fichiers un par un** : `THUMB_HEAVY_BYTES` (l.6761, 20 Mo), `THUMB_HEAVY_WAIT_S` (l.6762, 900 s), `_thumb_heavy_sem` (l.6763, `BoundedSemaphore(1)`) : `generate_thumbnail_pyrender` prend le jeton avant de lancer le thread de rendu, et **c'est le thread de rendu qui le rend** (`finally` de `_run`) : un rendu abandonné qui tourne encore garde le jeton ; au bout de `THUMB_HEAVY_WAIT_S` le rendu part quand même (journal `[MEMOIRE]`). Mesure faite : un maillage de 1,3 million de faces occupe ~1 Go de RAM au chargement. (3) **Affichage mobile** (portrait, ≤ 860 px) : bloc « v0.9.6 : téléphone » de `style.css` (l.9027, variable `--bottom-nav-h`) qui empile la barre du bas, la pastille invité `.viewer-banner`, le widget `.mini-printer-widget` et le bouton `.scroll-to-top` (avant, tous posés au même endroit) ; `index.html` l.43 passe à `style.css?v=20261109` : **changer ce numéro à chaque modification du CSS** (Cloudflare et les navigateurs gardent l'ancienne version sinon). **Cause mesurée sur `Head_nez0.stl`** (STL binaire de 67 Mo, 1 344 888 faces ; chargement 2 s et ~860 Mo de RAM, contrôle d'intégrité 1,5 s, décimation à 300 000 faces 1,7 s, `fix_normals` 12 s) : le rendu CPU `_generate_thumbnail_raster` (l.7147) est une boucle Python triangle par triangle (jusqu'à 350 000 faces, tampon 1 536 × 1 536) ; seul il prend 6 s, mais à six en parallèle (6 workers, partage du GIL) chacun prend 109 s, soit 17 fois plus, d'où les dépassements de délai (~417 s pour un fichier de cette taille) et des fantômes qui gardaient chacun ~1 Go. (4) **Rendu CPU un seul à la fois** : `_raster_cpu_lock` (l.6772), pris dans `_generate_thumbnail_raster` autour de la boucle (l.7218–7252 ; un rendu abandonné n'attend pas le verrou et s'arrête) : mesuré, six rendus lancés ensemble passent de 109 s chacun à 37,7 s au total. (5) **`fix_normals` sauté sur le chemin CPU** : `_cpu_render_path` (l.7019) ; le rendu CPU recalcule ses normales et éclaire la face visible, donc l'image est identique (0 pixel de différence mesuré) et on gagne 12 s par gros maillage. Reste ouvert : le rendu CPU lui-même (6 s pour 300 000 faces) pourrait être vectorisé. Changelog : ligne ajoutée dans les 8 langues.
-
-> **Version 0.9.6** — numéros **exacts**. **Garde-fou** contre l'empilement de rendus de miniatures abandonnés (un thread Python ne peut pas être tué : un rendu qui dépasse son délai continuait de tourner pendant que le fichier suivant démarrait) : `THUMB_MAX_GHOSTS = 2` (l.6753), `THUMB_GHOST_WAIT_S = 180` (l.6754), liste `_thumb_ghosts` ; `_live_thumb_ghosts` (l.6784, compte les rendus abandonnés encore actifs), `_render_cancelled` (l.6791, lit `stellio_abandoned` sur le thread courant), `_wait_for_thumb_ghosts` (l.6796, suspend un nouveau rendu tant que 2 fantômes ou plus tournent, 180 s au plus, puis reprend ; journal `[MEMOIRE]`). `generate_thumbnail_pyrender` marque le thread `stellio_abandoned = True` au dépassement du délai et le message `[TIMEOUT]` indique le nombre de fantômes. Points de contrôle dans `_generate_thumbnail_pyrender_impl` (l.6876) : après le chargement (l.6968), après la décimation (l.7010), avant le dessin (l.7048) ; le rendu CPU contrôle aussi l'annulation toutes les 2 048 faces (l.7223). `CURRENT_VERSION = "0.9.6"` (0.9.7 depuis).
-
-> **Version 0.9.5** — numéros **exacts** (voir ci-dessus). (1) **Suivi client par commande** : colonnes `print_jobs.track_token` / `client_note` (ALTER dans `_ensure_workshop_tables`, `main.py` l.24298 ; exposées par `_job_dict` l.24405 et `client_note` autorisé dans `_job_fields`) ; `_share_base_url()` (l.24551, URL Cloudflare si prête sinon `http://IP:port`) ; `POST|DELETE /api/orders/<id>/track` (`api_orders_track_create` l.24560 / révocation, jeton `secrets.token_urlsafe(18)`, enregistre le message client) ; routes **publiques** `GET /order/<token>` (`order_track_page` l.24691, en-têtes `Cache-Control: no-store`, `X-Robots-Tag: noindex`, `Referrer-Policy: no-referrer`) et `GET /order/<token>/data` (`api_order_track_data` l.24607 : pièce, quantités, statut, échéance, message, progression en direct ; **jamais** prix, marge, notes internes, imprimante) ; `_order_by_track_token` (l.24595, refuse les jetons vides/courts) ; page `_ORDER_TRACK_PAGE` (l.24643, dictionnaire 8 langues intégré, rafraîchie toutes les 15 s). Client : bouton lien dans `_ordersRender` (`script.js` l.4243), fenêtre `window._orderTrack` (l.4310 : message, copie, révocation) ; clés `orders.track*`. (2) **Filtre « Imprimable chez moi maintenant »** : `GET /api/filament/printable-now` (`api_filament_printable_now`, `main.py` l.32086) = fichier déjà analysé (cache `analysis_<md5>` : `dimensions`, `weights.pla`) dont le poids ≤ meilleure bobine (manuel + Spoolman + TigerTag + AMS via `_get_bambu_ams_slots` l.28914) ET qui tient (`_bed_fit` l.31802) sur au moins une imprimante (volume non renseigné = non exclu) ; renvoie `printable{chemin: [imprimantes]}`, aucune analyse lancée. Option `<option value="now">` dans `#filter-stock` (`index.html` l.3766), appel dans `applyFiltersFromModal` (`script.js` l.9451), clés `filters.stock_now`, `filters.now_no_printers`. Les couleurs d'un fichier ne sont pas lues (l'analyse n'en contient pas) : l'AMS ne sert que de stock de poids. (3) **Recherche par photo (Ollama de vision, local uniquement)** : bloc « Recherche par photo » de `main.py` l.26849–27119 : `_VISUAL_PROMPT` (8 à 14 mots-clés anglais), `_visual_tokens` (l.26890), `_visual_thumb_b64` (l.26901, miniature réduite en JPEG), `_visual_local_check` (refuse si IA coupée ou fournisseur en ligne), `_visual_index_worker` (l.26944 : thread `visual-index`, une image à la fois, pause si `_thumb_paused`, arrêt si `_low_memory()`, arrêt `no_vision` si le modèle ne gère pas les images, mode « doux » par défaut : pause tant que l'utilisateur est actif (`_user_is_active`) ou que le CPU dépasse 70 %, `num_thread` = moitié des cœurs, cycle de service (sommeil = durée de l'appel), `keep_alive` 30 s puis `_visual_unload_model()` ; mode `fast` optionnel (`mode` du POST), un seul appel modèle à la fois (`_visual_call_lock`)), table `visual_index(file_path, user_id, caption, model, indexed_at)` (créée dans `_ensure_workshop_tables`), `GET|POST /api/ai/photo-index` (état / `action: stop` / `limit`, l.27028 (POST) et 27017 (GET)), `POST /api/ai/photo-search` (l.27059 : un seul appel au modèle pour la photo, classement local par recoupement de mots-clés pondéré IDF ; renvoie `results` et `keywords` ; erreurs `ai_disabled`, `local_only`, `no_vision`, `not_indexed`, `low_memory`, `ai_error`, `bad_image`). Client : bouton `#photo-search-btn` (`index.html` l.382, `style.css` l.8943+), `window.openPhotoSearch` (`script.js` l.16734 : indexation avec barre de progression, choix/glisser/coller d'image réduite à 512 px par `_photoResize`, résultats injectés comme une recherche IA : `lastSemanticResultPaths` / `rebuildFilteredFiles` l.358), clés `photosearch.*` ; si le fournisseur d'IA n'est pas Ollama (`blocked` = `local_only` / `ai_disabled`), la fenêtre affiche un encadré d'avertissement, un toast, et désactive le glisser-déposer et le bouton Chercher (`_photoBlocked`), en plus du refus 403 du serveur. 8 langues : 2 617 clés chacune.
-> **Version 0.9.5 (suite)** — numéros **exacts**. (4) **Langue système** : `_system_ui_lang` (`main.py` l.7749 ; ordre `STELLIO_DEFAULT_LANG` > `install-lang.txt` à côté de l'app > `GetUserDefaultUILanguage` Windows > `LANG`, sinon `en`) ; `api_first_launch` (l.7782, public : `first_launch`, `server_edition`, `system_lang`) ; `GET /api/settings` met `lang` par défaut à la langue système hors édition serveur (l.21077) ; client : `detectBrowserLang` (`script.js` l.62), `I18N.init` interroge `first-launch` si aucune langue mémorisée, sélecteur `.auth-lang-selector` (`index.html` l.182) masqué hors édition serveur ; installateur `stellio-setup.iss` : `[Languages]` EN/FR/DE/ES/IT/PT-BR/JA, `ShowLanguageDialog=no`, `[CustomMessages]`, écrit `{app}\install-lang.txt`. (5) **Thème auto** par défaut : `applyThemeOnLoad` (`script.js` l.2038), `applyTheme` (l.11427), script d'amorçage en `<head>` de `index.html` (évite le flash). (6) **Convertisseur** : `CONVERT_SOURCE_FORMATS` (`main.py` l.18099), `CONVERT_TARGET_FORMATS` (l.18101), `_convert_single_file` (l.18164, `export_type`/`target_ext`). (7) **Non-manifold** : colonne `file_analysis.integrity` (ALTER l.2416), `analysis_db_put` (l.7308), `analyze_3d_file_stored(path, full=False)` (l.7328 ; le worker de fond passe `full=True`), `_integrity_hints` / `_record_integrity_hint` / `_take_integrity_hint` (l.7525–7545), appel depuis la génération de miniature (l.6888). (8) **Interface** : page Réparation `#page-repair` (`index.html` l.2526 ; `repairLibraryTotals`/`_repairCountLabel`/`updateRepairHero`/`renderRepairFiles`/`scanUnanalyzedFiles`, `script.js` l.17434–17506 ; `.repair-hero` `style.css` l.8963) ; popup Filtres `#modal-filters` (`index.html` l.3667, grille `style.css` l.8995, ouverture `openFiltersModal` `script.js` l.9430 qui bascule d'abord sur la bibliothèque) ; bloc partenaire `.about-partner` (`index.html` l.3558, `style.css` l.8953) avec `assets/tigertag-logo.svg` ; inventaire manuel masqué quand `manual_inventory_enabled` est faux (`loadSpoolmanPage`).
-> **Version 0.9.5 (démo)** — (9) **Démo publique** : `IS_DEMO` (`main.py` l.7786, `STELLIO_DEMO=1`), `_demo_generate_models`, `_demo_bootstrap` (l.7841 : crée `demo-owner`, invité `demo` en lecture seule, source `demo_models`, scan), `_demo_guard` (l.7874, bloque IA coûteuse/nesting/inscriptions), `POST /api/demo/enter` (`api_demo_enter` l.7884, session invitée) ; `first-launch` expose `demo` ; client : `showDemoBanner` + entrée directe dans `checkAuth` (`script.js` l.2732 s.), `#demo-banner` (`style.css`, fin de fichier) ; clés `demo.banner`/`demo.get` ; guide `docs/DEMO.md`, médias `docs/demo.gif` et `docs/screenshots/`. Les numéros de `main.py` après l.7786 ont glissé d'environ 150 lignes par rapport aux blocs précédents (pour retrouver un élément : `grep -n`).
->
-> **Versions 0.8.8 → 0.9.8 (résumé ; recherche par nom, numéros non recensés ici)** — *0.8.8* : section Paramètres « Coûts, devis et facturation » (interrupteur général), contrôle et choix de la bobine à l'envoi au slicer (409 `stock_insufficient`, `ignore_stock`), file de commandes `print_jobs` / `/api/orders*` (`_create_jobs_from_quote` l.24279, `_workshop_watch_loop` l.24804) avec marge réelle, alertes proactives (bobine, dérive de température, avancement bloqué), maintenance prédictive, suivi des paiements, carnet de clients (`clients`), e-mail SMTP et export comptable CSV, factures d'acompte et avoirs (`doc_type` quote/invoice/deposit/credit). *0.8.9* : appareil MQTT « Stellio » avec une quarantaine de capteurs (`_mqtt_app_metrics` l.23434) et nouveaux capteurs par imprimante. *0.9.0* : archive G-code par projet, « Mes G-code » par fichier, widget G-code, vue 3D au clic sur une pièce de projet, surveillance des sources en deux temps (réseau puis source), miniatures assombries et viewer bloqué si la source est indisponible, fichiers conservés quand la source tombe pendant un scan, invite d'ajout de source sur bibliothèque vide, disque LXC 32 Go. *0.9.1* : correctif du script Proxmox (`storage_type`), « Quoi de neuf » après la visite guidée, « Démarrage » masqué en édition serveur, envoi au slicer du PC depuis le serveur (y compris sources SMB). *0.9.2* : progression Klipper alignée sur Mainsail (position dans le G-code), protection CPU/RAM de l'édition serveur (`_effective_cpu_count` l.981 = cœurs réels du conteneur, `_low_memory` l.1098, miniatures en pause) et plafonds 75 % RAM/CPU dans `stellio-lxc.sh`. *0.9.3* : cartes imprimantes hors ligne (logo à la place de la caméra), champ « Adresse externe » (Klipper/OctoPrint/PrusaLink, bascule automatique), estimation Klipper réaliste, miniatures adaptatives (`_thumb_allowed_workers` l.1124) avec bouton pause/reprise. *0.9.4* : défilement du tableau de bord sur la version serveur (`.dashboard-widget-body { overscroll-behavior: auto }`) et traductions manquantes. *0.9.5* : voir le bloc « Version 0.9.5 ». *0.9.6* : garde-fou contre l'empilement de rendus de miniatures abandonnés (blocs ci-dessus). *0.9.7* : plus de relance en boucle des miniatures dont le rendu dépasse le délai, gros fichiers (20 Mo et plus) rendus un par un, affichage mobile des éléments flottants du bas. *0.9.8* : avancement de la découpe des plateaux 3MF, de la conversion en lot, de l'envoi de fichiers par glisser-déposer et de l'import de sauvegarde (voir le bloc « Version 0.9.8 »). Voir `languages/changelog.json` pour le détail.
-
-> **Version 0.8.7** — (0) Bambuddy : type d'imprimante `bambuddy` (bloc « v0.8.7 — Bambuddy » de main.py : `_bambuddy_base/_bambuddy_get/_bambuddy_status/_bambuddy_clean_config`, route `/api/bambuddy/printers`, relais caméra `/api/printers/<id>/camera/bambuddy`, branche dans `connect_printer`, `get_status`, `_resolve_printer_camera`, `_timelapse_grab_frame`) ; config `{port, bambuddy_id, https}`, clé API dans `api_key` (en-tête `X-API-Key`) ; UI `#group-bambuddy`, `loadBambuddyPrinters`. (1) Prévision de filament : `_forecast_daily_use`, `_restock_forecast_days` et `/api/filament/restock` (`days_left`, `daily_g`, `by_forecast`), réglage `restock_forecast_days` (champ `#restock-forecast-days`). (2) MQTT / Home Assistant (édition serveur uniquement : `IS_SERVER_EDITION`, bloc `#mqtt-server-block`) : bloc « v0.8.7 » de main.py (`_mqtt_pub_cfg`, `_mqtt_pub_tick/_mqtt_pub_loop` démarrés par `_start_mqtt_publisher`, `_mqtt_discovery_configs`, topics `{base}/printer/<id>/state|event`, `{base}/status` en LWT, découverte `homeassistant/…/config`), routes `/api/mqtt/test` et `/api/mqtt/status`, réglages `mqtt_*`, UI `loadMqttSettings/saveMqttSettings/testMqtt`. (3) Collections intelligentes : `SMART_COLLECTIONS`, `renderSmartCollections`, `toggleSmartCollection`, état `activeSmartCollection` pris en compte par `_filterByAdvancedFilters`, conteneur `#smart-collections`.
-
-> **Version 0.8.6** — (1) Timelapse : bloc « v0.8.6 » de main.py (`_timelapse_loop/_timelapse_tick`, `_timelapse_grab_frame`, `_timelapse_assemble`, `_resolve_printer_camera` extrait de la route `/camera`) ; config d'imprimante `timelapse: true` (via `_extract_bed_config`) ; données dans `DATA_DIR/timelapse/<printer_id>/*.mp4` + table `timelapses` ; routes `/api/timelapses`, `/api/timelapses/<id>/video`, `/api/timelapse/settings` ; UI `openTimelapseModal` (script.js), case `#printer-timelapse`. (2) Liens d'état en lecture seule : table `share_links`, routes `/api/status-links`, page publique `/status/<token>` + `/status/<token>/data` (`_STATUS_SHARE_PAGE`, cache `_printer_status_cached`), UI `openStatusLinksModal` (bouton dans le mode atelier) — distincts des liens de partage de fichiers `/share/<token>`. (3) Dérive de qualité : `_compute_quality_drift` (main.py) → suggestion `quality_drift` de `/api/suggestions`, rendu dans `_loadDashboardSuggestions`. (4) Correctif : le modèle Bambu (`config.model`) est conservé à l'ajout/édition d'une imprimante.
-
-> **Version 0.8.5** — Tableau de bord : le widget « Mise à jour » (`_renderDashboardUpdate`, script.js) ouvre `UpdateManager.showUpdateModal(window._dashboardUpdateCache)` au lieu de naviguer vers les paramètres. (2) Vérification avant impression : `_bed_fit` / `_append_bed_fit_warnings` (main.py, appelés par `/api/files/pre-print-check`) renvoient `bed_fits` (niveau `ok`), `bed_unknown`, `oversized` + `oversized_alt` (autres imprimantes où la pièce tient) ; `_prePrintWarningHtml` gère le niveau `ok`. Suggestion de volume d'impression à l'ajout d'imprimante : `PRINTER_BED_SIZES` / `suggestBedSize` / `applyBedSizeSuggestion` (script.js, champs `#printer-bed-x/y/z`, indicateur `#printer-bed-suggest`, `dataset.auto`). (3) Rapport d'impression partageable : `openPrintReport(entryId)` + `_renderPrintReportCanvas` (script.js, canvas 1200×630 → PNG, bouton `history-entry-reprint` avec icône partage) ; `/api/print-history` renvoie en plus `printer_id`, `printer_name`, `estimated_seconds`, `actual_seconds`, `spool_weight_used_g`, `filament_material`, `filament_label`. (4) Mode atelier : `openWorkshopMode` (script.js, overlay `#workshop-overlay`, sondage 5 s de `/api/printers/<id>/status`, Wake Lock, `#workshop` dans l'URL), bouton `#nav-workshop-btn`, styles `.ws-*` (style.css).
-
-> **Version 0.8.4** — (1) Ajout d'imprimante : `PRINTER_COMPATIBILITY` (script.js) mis à jour (Bambu X1E/X2D/P2S/H2D/H2S/H2C ; Elegoo Centauri Carbon 1 → `elegoo_sdcp`, Centauri Carbon 2 → `elegoo_cc2`, résines Saturn/Mars ; FlashForge 5M/5M Pro/AD5X → `flashforge` ; Creality K1/K2/Ender-3 V3/Hi → `creality`) ; `checkPrinterCompatibility` donne priorité aux correspondances « la saisie contient le modèle » (score +1000) sur les saisies partielles ; nouvelles clés `printers.note_elegoo_cc2`, `note_elegoo_resin`, `note_creality_native`. Libellé Bambu du `<select id="printer-type">` élargi. (2) Badge « Nouveau » traduit (`card.new_badge`). (3) Documentation : README ×8 (captures `images/*.png`, section « Imprimantes prises en charge »).
-> **Version 0.8.3** — (1) Miniatures : nombre de rendus simultanés piloté par `_thumb_allowed_workers()` (modes `THUMB_PERF_MODES`, réglage `thumb_perf_mode` = auto/eco/normal/fast, sélecteur `#thumb-perf-select`, pause si l'utilisateur est actif) ; `thumb_render_migration_worker` + `THUMB_RENDER_VERSION = 8` refont les miniatures concernées ; pyrender limité à `MAX_RENDER_FACES` (400 000 triangles), repli CPU `_generate_thumbnail_raster`. 3MF : `_extract_3mf_embedded_preview` renvoie `None` pour les fichiers PrusaSlicer (`slic3r_pe.config`) → rendu 3D du maillage complet, couleur via `_prusa_mono_filament_rgb` (tous filaments identiques = pièce unie) ; `_extract_3mf_plate_montage` pour les gros 3MF multi-plateaux. (2) Robustesse : `_read_cache_json_safe` (verrou + dernier cache valide), garde réseau du front (`/api/files` 300 s, liste conservée, nouvelle tentative `_loadFilesRetryTimer`) ; SMB : `_smb_thumb_sem`, copie par blocs de 1 Mio, disjoncteur `_smb_host_down` ; journaux `smbprotocol` réduits à ERROR (sauf debug). (3) pywebview : constantes `FileDialog` via `_wv_dialog` / `_wv_save_dialog` ; repli sans `storage_path` si le navigateur intégré du mode portable échoue ; icône de zone de notification Windows `_start_tray_icon` (API Win32 via ctypes, menu Ouvrir/Quitter). (4) Tarifs : réglage `print_cost_margin_pct` (champ `#settings-margin-pct`, `savePrintCostSettings` / `loadPrintCostSettings`) repris par le calculateur et les devis ; l'historique affiche le prix de vente (`_renderHistoryCostBadge`, variable `printCostMarginPct`) sans modifier les coûts stockés. (5) Visite guidée v2 avec fichier de démo hors bibliothèque (`getTourSteps`, `openFileInfoModal(path, {demo})`, clé `stellio_tour_done_v2`).
-> **Version 0.8.2** — `stellio-lxc.sh` : choix du stockage du conteneur (`var_storage`, rootdir) et des modèles (`var_template_storage`, vztmpl) via l'entrée de menu « Paramètres par défaut + choix des stockages » (`CHOOSE_STORAGE` / `var_choose_storage=1`) ou le mode avancé ; `pick_storage` propose la liste avec l'espace libre, validation d'existence/contenu et contrôle de l'espace libre ≥ `var_disk`.
-> **Version 0.8.1** — (1) Types de fichiers masqués par source (`PUT /api/sources/<id>` avec `extensions`) : le cache n'est plus supprimé, `_drop_disabled_type_files` masque aussitôt à la lecture ; nouveau `GET /api/scan/status` (`{running}`) interrogé par `saveSourceTypes` (script.js) pour recharger la bibliothèque à la fin du rescan. (2) Notifications Windows : `_send_native_notification` → `_send_windows_toast` (toast PowerShell/WinRT, identité `Stellio.App` enregistrée en HKCU par `_register_toast_identity`, nom « Stellio » + `assets/logo-stellio.png`), repli plyer. (3) Premier plan au lancement : `_bring_to_front` (Win32 `SetForegroundWindow` + `AttachThreadInput` + bascule `on_top`) branché sur `window.events.shown/loaded`. 3MF : `_resolve_3mf_plate_mesh(source, None)` reconstruit toutes les pièces du `<build>`. (4) Case « À commander » dans le widget de stock faible : `POST /api/filament/restock/flag` ({vendor, material, color_hex, name, flagged}) stocke `restock_manual` (réglages) ; `GET /api/filament/restock` ajoute ces filaments (`manual: true`, hors seuil/snooze) et renvoie `manual_keys` ; « Commandé » (`/snooze`) retire aussi le marquage manuel. Client : `toggleRestockFlag`, `_restockKeyOf` (même clé que `_restock_key`), `_stockLowSlots`.
-> **Version 0.8.0 (31/10/2026)** — numéros **exacts** dans les fichiers livrés (`main.py` 27 670 lignes, `script.js` 21 664, `index.html` 4 603, `style.css` 8 675 ; `CURRENT_VERSION = "0.8.0"` l.17938) ; ils remplacent tout numéro antérieur pour ces éléments :
-> - **Historique paginé par semaine, jours repliés** : `api_get_print_history` (`main.py` l.10860) accepte `?week=AAAA-MM-JJ` (lundi, 7 jours, jusqu'à 500 entrées) et renvoie toujours `weeks: [{start, count}]` (du plus récent au plus ancien) ; côté client `_historyFilterParams` (`script.js` l.15953), `_renderHistoryPager` (l.15977), `loadHistory` (l.15997, 1ʳᵉ requête `limit=1` pour l'index des semaines puis `?week=`), `historyGoToWeek`, ensemble `_historyExpandedDays` (tout est replié par défaut, remplace `_historyCollapsedDays`) ; HTML `#history-pager` (remplace `#history-load-more`), CSS `.history-pager`.
-> - **Anti-gel** : en tête de `script.js`, surcharge de `window.setInterval` (un tick asynchrone n'est pas relancé tant que le précédent n'a pas fini) et de `window.fetch` (GET sans `signal` : délai de 120 s, sauf URL de flux/téléchargement/scan/etc.) ; `main.py` : waitress `threads=32, channel_timeout=120, cleanup_interval=15, connection_limit=300, asyncore_use_poll=True`, et thread `_server_watchdog` (l.27349) qui ping `/api/ping` toutes les 60 s et journalise la pile de tous les threads après 3 échecs.
-> - **Types de fichiers par source** : `config.extensions` (JSON de la source), `SOURCE_TYPE_GROUPS`, `_source_allowed_exts`, `_filter_files_for_source` (`main.py`, avant `_do_background_scan`), appliqués aux scans local/SMB/archives et aux files de miniatures ; `PUT /api/sources/<id>` accepte `{extensions:[stl,3mf,obj,ply,amf,step]}` puis relance un scan ; client `openSourceTypes`/`saveSourceTypes`/`toggleAllSourceTypes` (`script.js`), modale `#modal-source-types`.
-> - **Rappel de réapprovisionnement (widget « À commander »)** : `main.py` `RESTOCK_DEFAULT_G`, `_restock_threshold_g`, `_restock_collect_spools`, `GET /api/filament/restock` (regroupe par marque+matière+couleur, somme du restant, ≤ seuil `restock_threshold_g` ; 0 = désactivé ; infos boutiques via `_spool_buy_info`) et `POST /api/filament/restock/snooze` (réglage `restock_snoozed`, 14 jours) ; client `_loadDashboardRestock`, `restockOrder` (réutilise `showLowStockShopPopup`), `restockSnooze`, widget `restock` (`DASHBOARD_WIDGET_IDS`, `#dashboard-widget-restock`), champ `#restock-grams` dans `#lowstock-settings`.
-> - **Fermeture sans confirmation** : `confirm_close=False` dans `_window_kwargs` (pywebview).
-> - **Bouton « Réparer le fichier »** : `#ctx-repair-btn` dans `#modal-file-actions` (`index.html`), clé i18n `modal.repair_file`, `repairFileFromMenu` (`script.js` l.18303) → `POST /api/files/repair` ; masqué pour les entrées virtuelles (archives).
-> - **Non-manifold aligné sur les slicers** : `_mesh_open_edge_count` (`main.py` l.5973, fusion des sommets + retrait des faces dégénérées/dupliquées, compte les arêtes partagées par une seule face) et `mesh_really_needs_repair` (l.6000) utilisés par `analyze_3d_file` : normales inversées et arêtes à plus de 2 faces ne comptent plus. La réparation explicite (`api_repair_file`, l.15606) reste stricte.
-> - **Délais dépassés (intégrité/réparation)** : `INTEGRITY_CHECK_BASE_TIMEOUT=120`, `_PER_MB=3.0`, `_MAX=900`, workers `min(3, cpu//2)`, somme de contrôle seulement ≤ 64 Mo ; `_run_integrity_check` (l.16009) démarre le décompte à la prise en charge réelle (`started_at`), remet les fichiers lents dans `retry_paths` (seconde passe seule, délai ×3) ; `api_repair_file` n'attend plus le thread de lecture (`shutdown(wait=False)`) ; le scan client `scanUnanalyzedFiles` coupe chaque analyse après 180 s.
-
-> **Version 0.7.9 (31/10/2026)** — numéros **exacts** dans les fichiers livrés (`main.py` 27 531 lignes, `script.js` 21 546, `index.html` 4 586, `style.css` 8 670 ; `CURRENT_VERSION = "0.7.9"` l.17829) ; ils remplacent tout numéro antérieur pour ces éléments :
-> - **Formats STEP/STP, PLY, AMF** : `SUPPORTED_EXTENSIONS` / `SUPPORTED_3D_EXTS` (l.4333), `SUPPORTED_EXTENSIONS_TUPLE`, `STEP_EXTENSIONS`, `_step_to_trimesh` (l.4423, module facultatif `cascadio` = OpenCASCADE, résultat glTF en mètres remis à l'échelle en mm, réparé à la demande par `_ensure_optional_module('cascadio', 'cascadio')`), `_amf_to_trimesh` (l.4455, XML ou ZIP, unités, constellations, DTD refusées), **`load_model_mesh`** (l.4526, chargeur unique pour tout format hors 3MF, chemin ou octets). Branché dans les scans (`scan_local_folder`, `scan_smb_folder_recursive`, `extract_archive_to_disk`, miniatures de fond), le rendu des miniatures, `/api/file/mesh` (fichier et archive), `analyze_3d_file`, réparation, conversion (entrées uniquement), ré-orientation, `/api/picker/file`. Envoi au slicer : `_prepare_model_for_slicer` (l.11444) convertit en STL temporaire le PLY (toujours) et STEP/AMF quand le slicer n'est pas de la famille Orca/Bambu/Qidi/Prusa/Elegoo/Anycubic/Creality (`_slicer_reads_cad_natively`) ; l'estimation de tranchage (`process_slice_estimate_queue`) convertit toujours. Les doublons « similaires » ignorent STEP (conversion CAO trop lente). **Dépendance à déclarer** : `cascadio` dans `requirements.txt`, `check_deps.REQUIRED_MODULES`, la liste de repli de `main.py` et les `--collect-all` du workflow.
-> - **Blocage du navigateur sur PC (Windows uniquement, `BLOCK_PC_BROWSER`, l.4230)** : jeton aléatoire `DESKTOP_APP_TOKEN` par lancement, `_desktop_url()` l'ajoute à l'URL de la fenêtre pywebview (`?stellio_app=`) qui reçoit un cookie ; `_desktop_only_guard` (l.4284) renvoie une page « Stellio n'est pas accessible depuis le navigateur » (403, JSON `browser_blocked` pour `/api/*`) aux requêtes venant de l'adresse du PC lui-même sans jeton ni cookie ; mobile/APK (autres IP) et tunnel Cloudflare (en-têtes `CF-*`/`X-Forwarded-For`) restent autorisés ; Linux/Pi/macOS inchangés. Garde-fou d'usage, pas une barrière de sécurité.
-> - **Seuil de filament bas réglable** : réglages `low_stock_threshold_percent` (défaut 15) et `low_stock_threshold_g` (défaut 100, utilisé si la capacité est inconnue), validés dans `api_save_settings`, lus par `_low_stock_thresholds()` / `_is_low_stock` (l.23882) ; côté client `loadLowStockSettings`, `saveLowStockSettings` (`script.js` l.4405), `_isLowStockUI` (widget Stock) ; bloc `#lowstock-settings` en haut de `#page-spoolman`.
-> - **Disponibilité des sources** : `GET /api/sources/status` (`api_sources_status`, l.6474 ; test parallèle avec délai de 6 s, cache 10 s, `?force=1`) ; `script.js` `loadSourceStatus` (l.5732), ligne `.meta-source-row` (coche verte/croix rouge) dans la bulle de survol de `renderFileCard`, carte atténuée `.source-offline`, widget `sources` du tableau de bord (`_loadDashboardSources` l.5762, `DASHBOARD_WIDGET_IDS`, `#dashboard-widget-sources`) ; 14 clés i18n ajoutées (`card.tooltip_source`, `card.source_*`, `dashboard.sources_*`, `lowstock.*`), 2 127 clés par langue.
-> - Les 8 README listent maintenant les 19 slicers détectés (`_SLICER_CANDIDATES`) et les formats STEP/PLY/AMF.
-
-> **Lecture des numéros de ligne (recalculé le 23/10/2026)** — fichiers actuels : `main.py` 26 250 lignes (+203 le 23/10, voir le décalage ci-dessous), `script.js` 20 352 (+143 le 23/10), `index.html` 4 370 (+1), `style.css` 8 464 (+8). Pour un numéro cité dans les §2 à §6 (hors blocs « Modifications / Corrections » ci-dessous, qui sont des archives datées), ajouter le décalage de la dernière zone dont le numéro de départ est ≤ au numéro cité. Ces décalages sont calculés à partir de repères nommés (fonctions, classes, ids) retrouvés dans les fichiers actuels ; ils sont exacts aux repères et à ±quelques lignes entre deux repères. Les numéros < au premier repère ne sont pas corrigés.
-> - `main.py` : **+22** à partir de l.76, **+455** à partir de l.152, **+487** à partir de l.1718, **+453** à partir de l.5295, **+485** à partir de l.5308, **+487** à partir de l.5901, **+1089** à partir de l.6379, **+1283** à partir de l.9950, **+1323** à partir de l.10992, **+1708** à partir de l.12115, **+1732** à partir de l.13185, **+1748** à partir de l.14444, **+1899** à partir de l.15144, **+1964** à partir de l.16657, **+1994** à partir de l.20391, **+2052** à partir de l.21037, **+2302** à partir de l.22630.
-> - `script.js` : **+0** à partir de l.215, **+20** à partir de l.529, **+40** à partir de l.878, **+72** à partir de l.1176, **+82** à partir de l.2439, **+92** à partir de l.2491, **+409** à partir de l.3708, **+420** à partir de l.4259, **+424** à partir de l.5400, **+445** à partir de l.6473, **+450** à partir de l.6727, **+452** à partir de l.9448, **+549** à partir de l.10562, **+619** à partir de l.11267, **+674** à partir de l.12118, **+685** à partir de l.13060, **+674** à partir de l.14592, **+781** à partir de l.14935, **+795** à partir de l.15941, **+936** à partir de l.18408, **+964** à partir de l.18910.
-> - `index.html` : **+0** à partir de l.511, **+36** à partir de l.738, **+44** à partir de l.868, **+49** à partir de l.967, **+129** à partir de l.2072, **+132** à partir de l.2513, **+134** à partir de l.3185, **+195** à partir de l.3408, **+204** à partir de l.3595, **+209** à partir de l.3667, **+237** à partir de l.3838.
-> - `style.css` : **+0** à partir de l.338, **+5** à partir de l.923, **+0** à partir de l.8114.
->
-> **Décalage du 23/10/2026 (corrections 0.7.6 et 0.7.7 : 3MF multi-plateaux dans un projet, Spoolman « non configuré », slicer/IA après mise à jour, ajout sans blocage, plateaux séparés masqués, miniatures instantanées, recherche conservée à l'actualisation et recherche IA annulable, génération de miniatures en pause pendant l'utilisation, séparateur du menu)** — les numéros de `main.py` cités au §16 et dans le tableau ci-dessus ont été calculés **avant** ces corrections ; leur ajouter : **+1** à partir de l.679, **+12** à partir de l.691, **+13** à partir de l.703, **+18** à partir de l.708, **+24** à partir de l.4442, **+28** à partir de l.4446, **+29** à partir de l.4547, **+194** à partir de l.7391, **+195** à partir de l.7483, **+196** à partir de l.8027, **+192** à partir de l.14501, **+208** à partir de l.14538, **+207** à partir de l.14654, **+203** à partir de l.14659 (`CURRENT_VERSION` : l.17039 → l.17242). `script.js` : **+15** à partir de l.221, **+16** à partir de l.291, **+17** à partir de l.2522, **+30** à partir de l.2530, **+29** à partir de l.6918, **+32** à partir de l.6933, **+76** à partir de l.13376, **+81** à partir de l.13425, **+84** à partir de l.13451, **+88** à partir de l.13483, **+87** à partir de l.13500, **+89** à partir de l.15335, **+95** à partir de l.19214, **+98** à partir de l.19219, **+105** à partir de l.19221, **+106** à partir de l.19470, **+109** à partir de l.19501, **+112** à partir de l.19514, **+143** à partir de l.19518 ; `index.html` : **+1** à partir de l.225 ; `style.css` : **+7** à partir de l.511.
->
-> **Décalage du 24/10/2026 (vue 3D projet, « Coût du projet » avec devis, boutique du fabricant)** — à ajouter aux numéros calculés avant ce jour. `script.js` : **+22** à partir de l.16528 (`brandSection` et lecture de `brand_shops` dans `showLowStockShopPopup`), puis cumulés : **+35** à partir de l.17966 (`_COST_IDS`, `_costSaveSettings(ids)`, `_exportQuote`), **+469** à partir de l.19131 (bloc « Coût du projet », avant `openPrintCostModal`), **+484** à partir de l.19382 (`openProjectFile3D`), **+485** à partir de l.19482 (`open3d` de `renderProjectCard`), **+486** à partir de l.19496 (bouton « coût » de la carte) ; `style.css` **+1** à partir de l.955 (`scrollbar-gutter` de `.main-content`), **+10** à partir de l.7575 (`.project-thumb-3d` inclus) ; `languages/*.json` : **+4** à partir de l.1555 (clés `spoolman.low_stock_brand_*`) puis **+12** à partir de l.1973 (clés `projects.cost*`), 2 030 clés par langue métadonnées comprises ; `main.py` : **+55** à partir de l.22825 (helpers de marque, avant `_spool_buy_info`), **+61** à partir de l.22833, **+66** à partir de l.22838, **+70** à partir de l.24476 (`brand_shops` dans `_search_spool_in_shops`), **+83** à partir de l.24546. Fichiers livrés : `script.js` 20 900 lignes, `main.py` 26 438.
->
-> **Décalage supplémentaire du 24/10/2026 (aide à l'import + dossier de profils surveillé, version 0.7.8)** — à ajouter *après* les décalages ci-dessus (numéros du livrable précédent) : `main.py` **+8** à partir de l.17375 (validation de `slicer_profiles_watch_dir` dans `api_save_settings`), **+31** à partir de l.20888 (constantes et helpers du dossier surveillé), puis +3, +1, +4 et +2 dans `_scan_dir_for_profiles` / `_autodetect_new_slicer_profiles` / `api_slicer_profiles_autodetect` (total **+47**, fichier de 26 485 lignes) ; `script.js` **+1** à partir de l.8019, **+1** l.8025, **+2** l.8426, **+35** à partir de l.8440 (`saveSlicerProfilesWatchDir`) (total **+39**, 20 939 lignes) ; `index.html` **+27** à partir de l.1502 (aide et champ) ; `languages/*.json` **+16** à partir de l.955 (clés `settings.slicer_profiles_howto_*`, `_watch_*`, `_no_source`, 2 046 clés par langue métadonnées comprises).
->
-> **Décalage supplémentaire du 24/10/2026 (IA en ligne + verrou « édition serveur », version 0.7.8)** — à ajouter *après* les décalages ci-dessus (numéros du livrable précédent) : `main.py` **+16** à partir de l.1098 (`IS_SERVER_EDITION`), **+1** l.4213, **+1** l.6170 (`server_edition` dans `/api/app-config`), **+14** l.17375 (validation des réglages), **+334** l.19113 (bloc fournisseurs d'IA), **+5** l.19127 (aiguillage dans `_call_ai`), puis +1 / +1 / +2 / +1 / +1 / +1 (total **+374**, 26 859 lignes) ; `script.js` **+1** l.402, **+11** l.407 (`applyServerEditionUI`), **+5** l.9079, **+182** l.9690 (fonctions `*AiProvider*`) (total **+199**, 21 138 lignes) ; `index.html` **+35** à partir de l.1354 (bloc `ai-provider-server-block`), **+1** l.1502 et **+1** l.1527 (enveloppe `slicer-profiles-server-block`) (total **+37**, 4 445 lignes) ; `languages/*.json` **+27** à partir de l.766 (clés `settings.ai_provider_*`, `settings.ai_key_*`, `settings.ai_cloud_*`, `settings.ai_model_*`, `settings.ai_test_*`, 2 073 clés par langue métadonnées comprises).
->
-> **Décalage supplémentaire du 24/10/2026 (TigerTag en édition serveur, version 0.7.8)** — à ajouter *après* les décalages ci-dessus (numéros du livrable précédent) : `main.py` **+8** à partir de l.17407 (validation de `tigertag_studio_dir`), **+27** à partir de l.22942 (`TIGERTAG_STUDIO_EXTRA_ROOT_MAX_FILES`, `_tigertag_server_extra_roots`), puis +1, +1, +3 et +6 dans `_tigertag_studio_candidate_roots` / `_tigertag_studio_scan_tokens` / `tigertag_auto_detect_studio` (total **+47**, 26 906 lignes) ; `script.js` **+1** l.417 puis **+41** l.12866 (`loadTigerTagStudioDir`, `saveTigerTagStudioDir`) (total **+42**, 21 180 lignes) ; `index.html` **+11** à partir de l.1647 (bloc `tigertag-server-block`, 4 456 lignes) ; `languages/*.json` **+6** à partir de l.1585 (clés `settings.tigertag_server_hint`, `settings.tigertag_studio_dir_*`, 2 079 clés par langue métadonnées comprises).
->
-> **Décalage supplémentaire du 24/10/2026 (réglages dans le S.O.S Print, version 0.7.8)** — à ajouter *après* les décalages ci-dessus (numéros du livrable précédent) : `main.py` **+6** à partir de l.2061 (migration `print_settings`), **+67** à partir de l.20159 (constantes et helpers des réglages), puis +2, +1, +1 (net), +1, +1, +1, +1, +3, +1, +1 dans les trois routes du S.O.S Print et `_sosprint_serialize_conversation` (total **+85**, 26 991 lignes) ; `script.js` **+30** à partir de l.10126 (`getSosprintPrintSettings`, `setSosprintPrintSettings`), **+1** l.10624, **+0** l.10739 (corps de la requête `/questions`) (total **+31**, 21 211 lignes) ; `index.html` **+47** à partir de l.2456 (bloc `sosprint-settings-details`, 4 503 lignes) ; `languages/*.json` **+13** à partir de l.1056 (clés `sosprint.settings_*` et `sosprint.set_*`, 2 092 clés par langue métadonnées comprises).
->
-> **Décalage supplémentaire du 24/10/2026 (profil dans le S.O.S Print, connexion TigerTag par e-mail, JSON Orca Cloud, version 0.7.8)** — à ajouter *après* les décalages ci-dessus (numéros du livrable précédent) : `main.py` **+12** à partir de l.20202 (profil dans `_sosprint_clean_settings`), **+16** l.20211 (bloc de prompt du profil), **+40** à partir de l.21528 (`api_slicer_profiles_import_json`), **+97** à partir de l.23036 (connexion TigerTag par e-mail) (total **+165**, 27 155 lignes) ; `script.js` **+29** à partir de l.8461 (`importSlicerProfileJson`), **+10** l.10138 et **+70** l.10141 (profil S.O.S Print), **+2** l.10154, **+30** à partir de l.12898 (`tigerTagPasswordLogin`) (total **+141**, 21 351 lignes) ; `index.html` **+1**, **+6**, **+9**, **+1** dans les blocs TigerTag/profils et **+12** dans le S.O.S Print (total **+34**, 4 531 lignes) ; `languages/*.json` **+5** à partir de l.985, **+9** l.1069, **+5** l.1599 (19 clés, 2 111 clés par langue métadonnées comprises).
->
-> **Décalage supplémentaire du 24/10/2026 (refonte du bloc « Réglages utilisés » du S.O.S Print, passage en 0.7.8)** — à ajouter *après* les décalages ci-dessus (numéros du livrable précédent) : `main.py` **±0** (seule la ligne `CURRENT_VERSION` change, l.17475) ; `script.js` **+18** net entre l.10159 et l.10264 (bloc réécrit, remplace l'ancien : voir les nouveaux numéros dans la puce ci-dessous), puis **+1** l.13605 (chargement des profils à l'ouverture de la page S.O.S) (total **+18**, 21 369 lignes) ; `style.css` **+174** à partir de l.5865 (classes `.sosprint-settings*`, `.sosprint-choice*`, `.sosprint-profile-*`) (8 664 lignes) ; `index.html` **+4** net à partir de l.2473 (bloc réécrit, 4 535 lignes) ; `languages/*.json` **+2** l.1063 et **−1** l.1076 (clés `sosprint.profile_unspecified` / `sosprint.profile_manual` ajoutées, `sosprint.profile_none` retirée ; 2 112 clés par langue métadonnées comprises).
->
-> **Décalage supplémentaire du 24/10/2026 (rechargement après mise à jour, mode portable, workflow UnRAR)** — à ajouter *après* les décalages ci-dessus (numéros du livrable précédent) : `main.py` **+14** à partir de l.14 (`_portable_data_dir`), **+2** l.19, **+2** l.1089, **+5** l.4282 (en-tête `Cache-Control` en édition serveur), **+3** l.18117 (`STELLIO_BOOT_ID`), **+1** l.18122 (`boot_id` dans `/api/update/version`), **+3** l.27145 (options de `webview.start`) (total **+30**, 27 185 lignes) ; `script.js` **+45** à partir de l.408 (surveillance du redémarrage), **+1** l.417, **+1** l.17611 (appel après installation) (total **+47**, 21 416 lignes) ; `languages/*.json` **+1** l.1383 (clé `update.reloading`, 2 113 clés par langue métadonnées comprises) ; `.github/workflows/build-and-sign.yml` : voir la puce ci-dessous (820 lignes).
->
-> Les blocs ci-dessous (« Modifications d'octobre 2026 », « Mise à jour 0.7.2… », « Corrections du 18/10 » et « du 20/10/2026 ») sont conservés comme **historique** : leurs numéros correspondent aux fichiers de l'époque et leurs tableaux de décalage ne doivent plus être utilisés.
-
-> **Modifications d'octobre 2026** (Qidi Studio, bulle de survol des cartes, import de bobines depuis un tableur, logo TigerTag, `plyer`) : les numéros de ligne cités plus bas correspondent aux fichiers **avant** ces modifications ; pour retrouver une ligne dans les fichiers actuels, ajouter le décalage suivant (nombre de lignes ajoutées avant la ligne citée).
-> - `main.py` (24 207 lignes) : **+3** à partir de l.54, **+17** à partir de l.1248 (table `file_origins`), **+168** à partir de l.8310 (route `/api/files/origin` et helpers), **+169** à partir de l.8573 (hook renommage), **+170** à partir de l.9276 (hook déplacement), **+178** à partir de l.9586, **+181** à partir de l.10257, **+182** à partir de l.18744, **+184** à partir de l.20372, **+211** à partir de l.20387 (liste de secours des liens utiles agrandie), **+213** à partir de l.22012, **+199** à partir de l.22035 (lecture de `filament_shops.json` supprimée), **+463** à partir de l.22630, **+464** à partir de l.22742 (à ±1 près dans les zones modifiées). Repères actuels : `_SLICER_CANDIDATES` l.9741, `CURRENT_VERSION` l.15321, `_spool_import_*` l.22832–23084, point d'entrée l.23760.
-> - `script.js` (19 290 lignes) : **+4** à partir de l.5139, **+5** à partir de l.7502, **+7** à partir de l.10124, **+9** à partir de l.10128, **+102** à partir de l.10486, **+46** à partir de l.13705 (une partie de ces écarts vient de modifications de `script.js` faites en dehors de cette carte).
-> - `index.html` (4 136 lignes) : **+1** à partir de l.1367, **+2** à partir de l.1394, **+5** à partir de l.2362.
-> - `style.css` (8 278 lignes) : **+5** à partir de l.5358, **+10** à partir de l.8269.
->
-> **Mise à jour 0.7.2 + fonctions restaurées de la 0.6.9** : cette carte décrit les fichiers `main.py`, `script.js`, `index.html`, `style.css` et `languages/*.json` **après** le portage dans la 0.7.2 de sept fonctions de la 0.6.9 qui avaient disparu : séchage des bobines, calibrations, pièces d'usure, rapports mensuels, mises à jour de modèles, notifications push, rôle invité (et le téléchargement Nexprint). Les numéros de ligne sont ceux des fichiers fusionnés (`CURRENT_VERSION = "0.7.2"`, `main.py` l.15140). Les fichiers non refournis (`sw.js`, `launcher.py`, `worker.py`, workflow, `.iss`, `install-pi.sh`, APK, docs traduites, LICENSE…) sont décrits dans les §9–14 d'après la version précédente ; les points non revérifiés sont signalés. La liste de ce qui a été (ou n'a pas été) restauré est au §15.
-
-> **Corrections du 18/10/2026** : (1) licence — `LICENSE` remplacé par le texte de l'AGPL v3 (README et traductions déjà conformes) et clé `about.legal` des 8 fichiers `languages/*.json` + texte de repli d'`index.html` l.3002 remplacés par « © 2026 Stellio Project. Distribué sous licence GNU AGPL v3 » (traduit dans les 7 autres langues) ; (2) signature — décision de ne pas signer Windows pour l'instant : `CODE_SIGNING_POLICY.md` réécrite, section « Code Signing » des 8 README corrigée, et `build-and-sign.yml` modifié (ffmpeg épinglé par version + SHA-256 sur Windows/Linux/macOS, contrôle SHA-256 d'UnRAR à renseigner) ; (3) route `/api/files/origin` restaurée dans `main.py` (+167 lignes : table `file_origins`, routes GET/POST, helper `_follow_file_origin` appelé par le renommage et le déplacement) — le tableau de décalages de `main.py` ci-dessus a été étendu en conséquence ; (4) dépendances — `openpyxl` et `xlrd` ajoutés à `check_deps.REQUIRED_MODULES` (listes synchronisées, 31 entrées), `plyer`/`openpyxl`/`xlrd` ajoutés à `launcher._PRELOAD_MODULES`, `--collect-all` pour `reportlab`, `psutil`, `plyer`, `openpyxl`, `xlrd`, `pyaes` ajoutés aux 3 jobs du workflow ; `telethon` et l'absence de versions dans `requirements.txt` conservés sur décision ; (5) confidentialité (19/10/2026) — les 8 `PRIVACY*.md` mis à jour (date, Nexprint, 7 nouvelles puces : push, TigerTag, signalements, mises à jour de modèles, boutiques, instances distantes, ressources web des CDN) ; (6) vérification de `script.js` : les doublons de `addPrinter`, `openAddPrinterModal` et `togglePrinterFields` n'existent plus dans le fichier fourni (rien à corriger, seule la documentation est mise à jour) ; (7) `install-pi.sh` installe le vrai `unrar` avec repli sur `unrar-free` (README mis à jour dans les 8 langues) ; (8) README (8 langues) : `worker.py` décrit comme squelette non utilisé (l.284, fichier conservé) et `Stellio-Setup-<version>.exe` (l.184) ; (9) liens utiles — `filament_shops.json` supprimé, `_DEFAULT_USEFUL_LINKS` = copie complète du JSON, `bambuwiki` ajouté (`main.py` +17 lignes, décalages recalculés ci-dessus). `script.js` et `style.css` sont inchangés ; `index.html` et `languages/*.json` ne changent que par le texte `about.legal` (une ligne remplacée, aucun décalage). Les numéros de ligne de `build-and-sign.yml` cités ont été recalculés (760 lignes).
-
-> **Corrections du 20/10/2026** (numéros de ligne **absolus dans les fichiers livrés ce jour-là** : `main.py` 24 896 lignes, `script.js` 19 475, `style.css` 8 319, `index.html` 4 158 ; `CURRENT_VERSION = "0.7.3"` à `main.py` l.15995) :
-> 1. **Contrôle complet des modules requis au premier lancement de chaque version + réparation** (version empaquetée uniquement ; hors PyInstaller, `check_deps`/pip fait déjà ce travail). `_early_extra_libs_dir` (l.15) et `_EXTRA_LIBS_DIR` : dossier `<données>/extra_libs`, ajouté **en fin** de `sys.path` (un module embarqué reste prioritaire) ; `_FROZEN_REPAIR_WHEELS` (l.178) : roues pures Python **épinglées (version + SHA-256)** pour `plyer`, `reportlab` (+ `charset-normalizer`), `openpyxl` (+ `et-xmlfile`), `xlrd` ; `_frozen_install_wheel` (l.205). Pour **tous les autres** modules de `_REQUIRED_MODULES` (numpy, trimesh, Pillow, shapely, pymeshfix…) : `_frozen_resolve_dist` (l.404) prend la dernière version ayant une **roue compatible avec ce Python et ce système** (`packaging.tags`), vérifie son SHA-256 contre l'empreinte publiée par PyPI, installe aussi les dépendances absentes (lues dans `METADATA`) ; `_frozen_install_pure_sdist` (l.360) est le dernier recours quand PyPI ne publie aucune roue (cas de `rectpack`) : copie du dossier du paquet **sans exécuter de code**, refusée s'il contient du code natif. `_frozen_repair_one` (l.477), `_ensure_optional_module` (l.504, réparation à la demande), `_early_app_version` (l.524, lit `CURRENT_VERSION` dans le fichier car il est défini bien plus bas), **`_frozen_repair_modules` (l.535)** appelé par `_run_startup_module_check` (l.607 ; appel l.625, **avant** les imports lourds de la l.~630). Logique : état dans `<données>/modules_check.json` (`version`, `attempts`, `still_missing`) ; à la **première exécution d'une version** tout est contrôlé et réparé ; ensuite les modules manquants sont contrôlés à chaque lancement mais un échec n'est **retenté qu'après 24 h** ; budget réseau 240 s, roue ≤ 200 Mo ; modules « légers » (ceux de `_FROZEN_REPAIR_WHEELS`) testés par import réel, les autres par `find_spec` du nom racine (pas d'import anticipé). Désactivable avec `STELLIO_NO_AUTO_INSTALL=1`. `_MODULES_REPORT` (l.1119) garde le résultat de `_check_required_modules`. Limites : une dépendance déjà satisfaite n'est pas vérifiée en version ; un paquet à bibliothèque système externe (OpenGL natif, GTK…) peut s'installer sans fonctionner.
-> 2. **Devis PDF** — `_build_quote_pdf_with_repair` (l.15760) réessaie après réparation de `reportlab` ; `/api/quote/export[-native]` (l.15780, 15823) répondent `503 {"error":"missing_module","module":…}` au lieu d'un message technique.
-> 3. **`GET /api/system/modules`** (l.15118) : `{version, frozen, first_launch_after_update, missing[{module,feature,reason}], repaired[], still_missing[]}`. Côté client : `checkModulesOnStartup` (`script.js` l.929, appelé l.2527) affiche un toast « modules réparés », « modules manquants » ou « mise à jour terminée : tous les modules requis sont présents » (une fois par session et par version) ; clés `modules.repaired_toast`, `modules.missing_toast`, `modules.update_ok_toast`, `cost.quote_missing_module`.
-> 4. **Suivi des demandes GitHub** — `_feedback_public` (`main.py` l.15050) expose en plus `new_replies` (commentaires non lus) et `status_changed` ; `script.js` : `openFeedbackOnGithub` (l.641), `_fbNewReplyBadge` (l.647), lignes de `loadFeedbackList` = `div.fb-row` avec bouton GitHub (`.fb-gh-btn`) et badge `.fb-new-reply`, même ajout dans le widget `_loadDashboardIssues`, toast « Nouvelle réponse » dans `checkFeedbackUpdatesOnStartup` (l.910) ; CSS `.fb-new-reply`, `.fb-gh-btn`, `.fb-row-unread` (`style.css` l.8085–8092) ; clés `feedback.new_reply`, `feedback.new_replies`, `feedback.new_reply_toast` (8 langues, fournies dans `i18n_nouvelles_cles.json` + `merge_i18n.py`, 7 clés au total avec celles des modules).
-> 5. **Création anonyme des issues** — aucun changement dans `main.py` : le relais (`FEEDBACK_RELAY_URL`, Cloudflare Worker hors dépôt) crée les issues avec une **GitHub App** (« Stellio Feedback », auteur `stellio-feedback[bot]`) ; source de référence : `relay-worker.js` (secrets `GITHUB_APP_ID`, `GITHUB_INSTALLATION_ID`, `GITHUB_APP_PRIVATE_KEY` en PKCS#8, `MANAGE_SECRET` ; variable `GITHUB_REPO`).
-> 6. **Three.js et Inter servis en local** : `index.html` l.43 charge `assets/vendor/inter/inter.css` et l.46–51 `assets/vendor/threejs/…` (plus de CDN) : la visionneuse 3D fonctionne hors ligne. La mention des CDN Three.js/Google Fonts doit donc être retirée des 8 `PRIVACY*.md`, qui doivent en revanche mentionner `pypi.org` / `files.pythonhosted.org` (réparation des modules).
->
-> Les numéros de ligne cités **plus bas** (§1 à §15) correspondent encore aux fichiers d'avant octobre (voir le tableau de décalages ci-dessus). Pour `main.py`, **en plus**, relativement au fichier reçu le 20/10 (24 411 lignes), les ajouts de ce jour décalent les lignes d'environ **+19** à partir de l.13, **+600 à +1100** entre l.155 et l.830 (blocs de réparation des modules) puis **+290 à +300** pour tout ce qui suit l.830 (l'écart exact se lit en comparant avec `CURRENT_VERSION` : l.15701 avant, l.15995 maintenant).
-
-| Fichier | Lignes | Rôle |
-|---|---|---|
-| `main.py` | 24 896 | Backend Flask monolithique (277 routes, 699 fonctions de premier niveau, 833 au total, 9 classes de premier niveau + 4 imbriquées) |
-| `interface/script.js` | 19 475 | Frontend : toute la logique client (562 fonctions `function` de premier niveau + de nombreux `window.xxx = function`) |
-| `interface/index.html` | 4 158 | SPA : sidebar, 14 pages, 35 modales |
-| `interface/style.css` | 8 319 | Thèmes, composants, vues galerie/détails |
-| `check_deps.py` | 227 | Vérificateur/réparateur de dépendances Python (voir §9 ; `openpyxl` et `xlrd` ajoutés à sa liste le 18/10/2026) |
-| `requirements.txt` | 44 lignes | Dépendances pip (ajout de `pyaes` depuis la 0.6.9, puis de `openpyxl` et `xlrd` pour l'import de bobines) |
-| `sw.js` | 71 | Service worker PWA (cache `stellio-v5`) — non revérifié |
-| `worker.py` | 27 | Squelette de worker 3MF — **non utilisé** par `main.py` (voir §9) |
-| `conftest.py` | 61 | Configuration pytest : stubs de modules lourds, `STELLIO_DATA_DIR` temporaire |
-| `stellio-setup.iss` | 242 | Script Inno Setup de l'installeur Windows |
-| `entitlements.plist` | 14 | Droits de signature macOS (hardened runtime) |
-| `README.md` | 381 | Présentation publique (EN), fonctionnalités, installation, raccourcis |
-| `LICENSE` | 661 | Texte intégral de la **GNU AGPL v3** (19 novembre 2007), cohérent avec le README (voir §13) |
-| `CODE_SIGNING_POLICY.md` | 126 | Politique de signature de code (EN), réécrite le 18/10/2026 selon l'état réel : Windows/Linux non signés, mesures d'intégrité en place, politique cible (voir §13) |
-| `assets/logo-nom-stellio.ico` | 145 Ko | Icône de l'app, 7 tailles de 16 à 256 px (voir §13) |
-| `assets/tigertag-logo.svg` | 89 | Logo TigerTag monochrome, bannière filament (voir §13) |
-| `stellio_manager.bat` | 284 | Menu de développement Windows (voir §14) |
-| `.gitignore` | — | Exclusions du dépôt (voir §14) |
-| `assets/*.png`, `assets/vendor/` | — | Logos et polices/icônes locaux (voir §14) |
-| `images/library.png`, `images/monitoring.png`, `images/slicer.png`, `images/nesting.png` | 1920 px | Captures d'écran du README |
-| `launcher.py` | 159 | Point d'entrée des builds PyInstaller : charge `app/main.py` via `runpy` |
-| `install-pi.sh` | 197 | Installeur Raspberry Pi/Linux (venv + service systemd), voir §10 |
-| `.github/workflows/build-and-sign.yml` | 760 | Workflow GitHub Actions : build Windows/macOS/Linux + release ; binaires ffmpeg épinglés par SHA-256 (voir §10) |
-| `apk/stellio.apk` | 4,8 Mo | App Android compagnon (`com.stellioapp.companion`), WebView — voir §11 |
-| `docs/readme/README.{fr,de,es,it,pt,ja,zh}.md` | ~381 chacun | README traduits |
-| `docs/privacy/PRIVACY[.fr,.de,…].md` | 62 chacun | Politique de confidentialité en 8 langues (EN = `PRIVACY.md`) |
-| `languages/{fr,en,de,es,it,ja,pt,zh}.json` | 1989 clés chacun (+ 3 métadonnées) | Traductions (clés plates `section.cle`), jeux de clés identiques dans les 8 langues |
-| `languages/changelog.json` | 5 entrées | Notes de version par langue (0.7.2, 0.7.1, 0.7.0, 0.6.9, 0.6.8) |
-| `languages/useful_links.json` | 41 liens (23 avec `search_url`) | Liens utiles par défaut, également source des boutiques du stock bas ; « Bambu Lab Wiki » ajouté le 19/10/2026 (groupe Ressources) |
-
----
-
-## 1. Architecture générale
+## 3. `main.py` — fonctions et classes de premier niveau
 
 ```
-pywebview (fenêtre) ──► http://127.0.0.1:5000 ◄── navigateur / mobile / APK
-                              │
-                    waitress (threads=16) ── Flask (main.py)
-                              │
-        ┌─────────────┬───────┴────────┬──────────────────┐
-     SQLite       file_cache.json   thumbnails/       imprimantes (MQTT/WS/HTTP)
-   (stellio.db)   (index fichiers)  (pyrender…)       Spoolman / TigerTag / Ollama
+    33  def _portable_data_dir
+    47  def _early_extra_libs_dir
+    68  def _early_splash_wanted
+    80  def _early_splash_version
+    90  def _early_splash_texts
+   120  def _early_splash_theme
+   136  def _early_splash_run
+   212  class _EarlySplash
+   234  def _early_splash_status
+   302  def _find_owning_packages
+   314  def _deep_check_module
+   328  def _auto_install_missing_modules
+   429  def _frozen_install_wheel
+   475  def _frozen_http_json
+   483  def _frozen_http_bytes
+   502  def _frozen_supported_tags
+   518  def _frozen_pick_wheel
+   543  def _frozen_dist_importable
+   555  def _frozen_extract_wheel
+   582  def _frozen_install_pure_sdist
+   626  def _frozen_resolve_dist
+   699  def _frozen_repair_one
+   726  def _ensure_optional_module
+   746  def _early_app_version
+   757  def _frozen_repair_modules
+   832  def _module_check_key
+   860  def _module_check_stamp_valid
+   880  def _module_check_stamp_write
+   895  def _run_startup_module_check
+   941  class _LazyImport
+  1035  def _user_is_active
+  1047  def _queue_thumb_task
+  1063  def _release_thumb_inflight
+  1068  def _is_ignored_recently
+  1077  def _load_repair_ignored
+  1086  def _save_repair_ignored
+  1095  def mark_repair_attempted
+  1104  def _release_persistent_renderer
+  1114  def _effective_cpu_count
+  1140  def _smb_host_of
+  1144  def _smb_host_is_paused
+  1148  def _smb_host_mark_down
+  1161  def _machine_is_modest
+  1172  def _rss_cap_bytes
+  1182  def _process_rss
+  1193  def _trim_memory
+  1217  def _trim_memory_if_needed
+  1226  def _low_memory
+  1252  def _thumb_allowed_workers
+  1297  def _thumb_session_note_start
+  1310  def _thumb_session_note_result
+  1318  def _thumb_session_maybe_finish
+  1334  def get_thumb_timeout
+  1347  def _wv_dialog
+  1353  def _wv_save_dialog
+  1370  def _webview2_runtime_version
+  1441  def _find_chromium_app_browser
+  1456  def _open_app_window_fallback
+  1477  def _tell_window_fallback
+  1500  def _start_tray_icon
+  1650  def _lower_thread_priority
+  1671  def _prevent_system_sleep
+  1706  def get_base_path
+  1709  def get_data_path
+  1724  def _detect_server_edition
+  1741  def _port_is_free
+  1753  def _port_held_by_stellio
+  1763  def _resolve_server_port
+  1788  def _local_port
+  1844  def _trash_retention_seconds
+  1853  def _trash_save_manifest
+  1866  def _trash_load_registry
+  1884  def _purge_expired_trash
+  1906  def journal_log
+  1929  def _journal_convert_results
+  1936  def _move_file_to_trash
+  1980  def setup_logging
+  2047  def _check_required_modules
+  2113  def _modules_report_get
+  2123  def _modules_report_background
+  2138  def formatSize
+  2149  def _setup_rar_tool
+  2179  def _setup_ffmpeg_tool
+  2228  def load_settings
+  2238  def save_settings
+  2249  def _get_startup_launch_command
+  2260  def _get_startup_launch_args
+  2268  def _macos_launch_agent_path
+  2271  def _linux_autostart_desktop_path
+  2274  def _read_startup_registry_command
+  2288  def is_startup_enabled
+  2296  def is_startup_minimized
+  2310  def set_startup_enabled
+  2394  def save_cache_on_exit
+  2426  def _cleanup_expired_shares
+  2438  def _cleanup_slicer_fetch_links
+  2445  def _smb_kwargs_for_path
+  2469  def encrypt_password
+  2480  def _decrypt_v2
+  2488  def decrypt_password
+  2536  def _is_encrypted_format
+  2539  def _is_legacy_encrypted
+  2542  def decrypt_account_secret
+  2550  def _safe_int
+  2558  def migrate_account_passwords_to_random_iv
+  2599  def upgrade_legacy_secrets_to_gcm
+  2639  def migrate_printer_api_keys
+  2661  def get_db
+  2670  def _tags_for_paths
+  2686  def init_db
+  3073  def migrate_print_history
+  3117  def migrate_printer_maintenance
+  3150  def migrate_stellio_extras
+  3267  def migrate_print_photos
+  3281  def migrate_manual_filament_spools
+  3313  def migrate_users_recovery_code
+  3336  def stamp_schema_version
+  3402  def _build_bambu_result_from_state
+  3470  class BambuPersistentConnection
+  3558  def _ensure_bambu_connection
+  3578  def _stop_bambu_connection
+  3585  def _generate_bambu_mjpeg_stream
+  3650  def _generate_bambu_auto_stream
+  3661  def _generate_bambu_rtsp_mjpeg_stream
+  3715  def _elegoo_sdcp_discover
+  3736  def _elegoo_cc2_discover
+  3755  def _hosted
+  3765  def _safe_quote_pdf_filename
+  3774  def _ensure_quote_columns
+  3781  def _migrate_legacy_quote_logo
+  3787  def _discover_usb_if_loaded
+  3792  def _discover_bambu_ssdp
+  3839  def _sdcp_is_resin
+  3849  def _discover_photon
+  3892  def _discover_elegoo_broadcast
+  3965  def _discover_flashforge
+  4004  def _get_all_lan_prefixes
+  4023  def _scan_lan_for_printers
+  4110  def _build_elegoo_sdcp_result
+  4134  class ElegooSDCPConnection
+  4271  def _ensure_elegoo_sdcp_connection
+  4291  def _stop_elegoo_sdcp_connection
+  4298  def _build_creality_result
+  4333  class CrealityConnection
+  4418  def _ensure_creality_connection
+  4433  def _stop_creality_connection
+  4440  def _build_flashforge_result
+  4463  class FlashForgePersistentConnection
+  4538  def _ensure_flashforge_connection
+  4558  def _stop_flashforge_connection
+  4575  def _klipper_gcode_meta
+  4601  def _klipper_gcode_bounds
+  4608  def _build_elegoo_cc2_result
+  4636  class ElegooCC2Connection
+  4744  def _ensure_elegoo_cc2_connection
+  4769  def _fetch_klipper_spoolman_active_spool
+  4805  def _stop_elegoo_cc2_connection
+  4819  def _clean_external_url
+  4835  def _printers_ext_reload
+  4862  def _local_printer_reachable
+  4877  def _pbase
+  4888  def _pbase_is_external
+  4892  def _extra_printer_port
+  4900  class PrinterManager
+  5386  def parse_printer_config
+  5405  def is_first_launch
+  5413  def hash_pw
+  5418  def _scrypt_hex
+  5421  def hash_pw_strong
+  5425  def verify_pw_strong
+  5446  def _is_legacy_hash
+  5455  def generate_recovery_code
+  5462  def normalize_answer
+  5465  def hash_answer
+  5468  def verify_answer
+  5471  def login_required
+  5489  def _block_source_files
+  5518  def _desktop_url
+  5525  def _own_ip_addresses
+  5550  def _browser_blocked_response
+  5569  def _is_extension_origin
+  5574  def _extension_cors_preflight
+  5587  def _extension_cors_headers
+  5595  def _desktop_only_guard
+  5617  def _desktop_only_cookie
+  5624  def _csrf_protect
+  5668  def _is_viewer
+  5671  def _viewer_sanitize
+  5680  def _viewer_guard
+  5720  def _gzip_big_json
+  5748  def _gzip_static_files
+  5788  def _set_security_headers
+  5818  def _handle_payload_too_large
+  5822  def _handle_internal_error
+  5832  def _step_to_trimesh
+  5861  def _amf_to_trimesh
+  5936  def _stl_huge_limit
+  5951  class ModelTooLargeError
+  5955  def _stl_is_huge
+  5965  def _stl_binary_count
+  5982  def _stl_looks_ascii
+  5987  def _stl_is_ascii
+  6000  def _stl_ascii_chunks
+  6044  def _stl_iter_chunks
+  6063  def stl_stream_stats
+  6084  def stl_cluster_decimate
+  6122  def _check_mesh_fits_in_memory
+  6137  def load_model_mesh
+  6176  class UnsafeArchiveError
+  6179  def _assert_safe_member_path
+  6190  def safe_extract_zip
+  6195  def safe_extract_tar
+  6208  def safe_extract_rar
+  6213  def safe_extract_7z
+  6223  def is_virtual_archive_path
+  6226  def split_virtual_archive_path
+  6230  def read_archive_entry_bytes
+  6251  def get_cache_key
+  6255  def load_file_cache
+  6282  def _read_cache_json_safe
+  6303  def _atomic_replace
+  6321  def save_file_cache
+  6349  def note_deleted_paths
+  6361  def drop_recently_deleted
+  6381  def invalidate_cache
+  6389  def _migrate_file_cache_schema
+  6461  def _backfill_multiplate_tags
+  6523  def _norm_source_path
+  6527  def _cache_add_downloaded_file
+  6591  def _invalidate_cache_after_download
+  6603  def mark_download_complete_and_refresh_thumbnail
+  6621  def process_generation_queue
+  6820  def _get_transformed_scene_geometries
+  6840  def _concatenate_filtering_outliers
+  6878  def _parse_3mf_plate_object_ids
+  6910  def get_3mf_plate_count
+  6919  def _plate_count_memoized
+  6932  def _hex_to_rgb
+  6943  def _decode_paint_state
+  6977  def _read_3mf_color_context
+  7024  def _read_3mf_material_groups
+  7042  def _export_colored_stl
+  7066  def _fast_parse_mesh_block
+  7129  def _resolve_3mf_plate_mesh
+  7459  def load_3mf_mesh
+  7601  def _build_multiplate_overview_mesh
+  7666  def create_fallback_thumbnail
+  7704  def _draw_fallback_cube
+  7719  def _thumb_base_rgb
+  7730  def _clean_preview_background
+  7764  def _prusa_mono_filament_rgb
+  7784  def _extract_3mf_embedded_preview
+  7834  def _extract_3mf_plate_montage
+  7901  def _consume_thumb_timeout
+  7910  def _live_thumb_ghosts
+  7917  def _render_cancelled
+  7922  def _wait_for_thumb_ghosts
+  7946  def _thumb_sig
+  7954  def _thumb_json_load
+  7963  def _thumb_json_save
+  7973  def _thumb_crash_init
+  7993  def _thumb_crashed_before
+  8002  def _thumb_inflight_mark
+  8017  def _thumb_worker_cmd
+  8023  def _thumb_crash_record
+  8031  def _render_thumb_isolated
+  8080  def generate_thumbnail_pyrender
+  8159  def _thumb_tmp_path
+  8169  def _thumb_tmp_dir
+  8180  def _sweep_thumb_tmp
+  8203  def _thumb_tmp_space_ok
+  8212  def _generate_thumbnail_pyrender_impl
+  8494  def _raster_zbuffer
+  8565  def _generate_thumbnail_raster
+  8672  def _mesh_open_edge_count
+  8699  def mesh_really_needs_repair
+  8718  def _analysis_hash
+  8722  def _analysis_stat
+  8730  def analysis_db_get
+  8751  def analysis_db_put
+  8771  def analyze_3d_file_stored
+  8784  def analysis_background_worker
+  8847  def thumb_render_migration_worker
+  8958  def _record_integrity_hint
+  8974  def _take_integrity_hint
+  8983  def _analyze_huge_stl
+  9004  def analyze_3d_file
+  9073  def _flush_analysis_pending
+  9097  def _queue_analysis_for_cache
+  9118  def get_cached_3d_analysis
+  9166  def api_analyze_file
+  9250  def _ui_file
+  9258  def index
+  9263  def ui_script
+  9268  def ui_paged_script
+  9273  def ui_v113_script
+  9279  def ui_planning_script
+  9286  def suite_js
+  9291  def ui_assistant_script
+  9296  def ui_api_tokens_script
+  9301  def ui_loginlog_script
+  9306  def ui_trace_script
+  9310  def ui_management_script
+  9314  def ui_filament_tags_script
+  9319  def ui_style
+  9324  def ui_service_worker
+  9335  def _system_ui_lang
+  9368  def api_first_launch
+  9377  def _check_rate_limit
+  9391  def _record_failed_attempt
+  9396  def _clear_attempts
+  9402  def api_register
+  9450  def api_login
+  9492  def api_logout
+  9499  def api_me
+  9506  def api_guests_list
+  9521  def api_guests_create
+  9545  def api_guests_update
+  9566  def api_guests_delete
+  9582  def api_get_security_question
+  9600  def api_regenerate_recovery_code
+  9620  def api_reset_with_recovery
+  9665  def api_app_config
+  9675  def api_get_sources
+  9691  def _network_up
+  9715  def _smb_host_reachable
+  9727  def _check_one_source_available
+  9754  def api_sources_status
+  9789  def _count_3d_files
+  9808  def api_source_suggestions
+  9860  def api_add_source
+  9902  def api_add_sources_from_drop
+  9973  def api_upload_dropped_files
+ 10053  def api_update_source
+ 10106  def api_delete_source
+ 10180  def api_get_accounts
+ 10198  def api_get_account
+ 10221  def api_get_account_key
+ 10245  def validate_thingiverse_account
+ 10332  def api_save_account
+ 10403  def _nexprint_save_token
+ 10418  def _nexprint_save_credentials
+ 10434  def _nexprint_load_credentials
+ 10452  def _nexprint_autofill_js
+ 10492  def _nexprint_cookie_from_window
+ 10510  def api_nexprint_browser_login
+ 10593  def api_nexprint_browser_login_status
+ 10621  def _host_matches
+ 10626  def _clean_cookie_header
+ 10633  def _bl_save_token
+ 10648  def _bl_save_credentials
+ 10663  def _bl_load_credentials
+ 10680  def _bl_autofill_js
+ 10733  def _bl_scan_jwt
+ 10743  def _bl_cookies_from_window
+ 10765  def api_platform_browser_login
+ 10872  def api_platform_browser_login_status
+ 10881  def api_save_printables_account
+ 10905  def api_delete_account
+ 10920  def _viewer_cache_file
+ 10933  def _viewer_cache_store
+ 10965  def _viewer_build_3mf
+ 10979  def api_file_mesh
+ 11118  def api_file_plate_count
+ 11153  def _unique_file_path
+ 11163  def _rewrite_3mf_model_settings
+ 11204  def _rewrite_3mf_build_items
+ 11224  def _rewrite_3mf_xml_parts
+ 11251  def _split_3mf_plate_to_3mf
+ 11292  def _split_3mf_plate_to_stl
+ 11304  class _JobCancelled
+ 11311  def _purge_split_jobs
+ 11319  def _run_split_plates
+ 11355  def api_split_plates
+ 11434  def api_split_plates_status
+ 11445  def api_split_plates_cancel
+ 11459  def _is_hidden_plate_path
+ 11463  def _thumb_base_path
+ 11468  def _has_thumb_on_disk
+ 11473  def _write_thumb_from_3mf_preview
+ 11493  def _hide_dir_on_windows
+ 11502  def _rescan_sources_in_background
+ 11523  def _expand_multiplate_3mf_for_project
+ 11582  def _expand_project_file_items
+ 11603  def api_ui_activity
+ 11612  def api_get_thumb
+ 11641  def update_cache_thumb_status
+ 11661  def _schedule_trailing_thumb_flush
+ 11673  def _run_trailing_thumb_flush
+ 11683  def flush_pending_thumb_updates
+ 11720  def pregenerate_thumbnails_on_startup
+ 11787  def api_thumb_failures
+ 11799  def api_check_thumb
+ 11842  def reconcile_thumbnails_with_disk
+ 11927  def _journal_entry_can_undo
+ 11942  def api_journal_list
+ 11972  def api_journal_undo
+ 12015  def api_thumb_cancel
+ 12041  def api_thumb_progress
+ 12080  def api_thumb_pause
+ 12091  def api_thumb_summary
+ 12101  def api_generate_thumb_now
+ 12140  def api_regen_thumb_batch
+ 12181  def api_analysis_run
+ 12189  def api_analyze_now
+ 12201  def api_get_tags
+ 12213  def api_create_tag
+ 12237  def api_update_tag
+ 12262  def api_delete_tag
+ 12280  def api_restore_tag
+ 12305  def api_assign_tags
+ 12333  def api_assign_tags_bulk_add
+ 12363  def extract_archive_to_disk
+ 12435  def scan_local_folder
+ 12496  def scan_smb_folder_recursive
+ 12584  def _get_or_create_tag
+ 12598  def _auto_tag_new_files
+ 12650  def _source_allowed_exts
+ 12667  def _filter_files_for_source
+ 12674  def _drop_disabled_type_files
+ 12696  def _do_background_scan
+ 12915  def _auto_scan_scheduler
+ 12949  def _md5_path
+ 12959  def _cache_listing_shared
+ 12985  def _read_cache_for_listing
+ 12999  def _fold
+ 13004  def _dir_of
+ 13016  def _listing_sort_spec
+ 13022  def _listing_sorted
+ 13036  def _file_print_columns
+ 13080  def api_file_print_columns
+ 13094  def _enrich_listing_page
+ 13142  def _listing_visible
+ 13147  def _is_bigprint_entry
+ 13154  def _listing_bp_paths
+ 13165  def _files_page_fast
+ 13201  def api_files_summary
+ 13230  def api_files_lookup
+ 13262  def api_get_files
+ 13465  def api_check_changes
+ 13505  def api_invalidate_cache_route
+ 13511  def api_scan_status
+ 13517  def scan_delta
+ 13538  def api_create_share_link
+ 13574  def slicer_fetch_file
+ 13606  def download_shared_file
+ 13623  def _get_or_create_local_peer_key
+ 13630  def _get_primary_user_id
+ 13638  def require_peer_key
+ 13653  def api_peer_handshake
+ 13663  def api_peer_receive_file
+ 13738  class _bulk_source_scope
+ 13751  def _get_all_source_paths
+ 13772  def _is_path_within_sources
+ 13822  def _get_source_root_paths
+ 13835  def _cleanup_empty_parent_dirs
+ 13857  def _show_open_with_dialog_windows
+ 13896  def api_open_file_with
+ 13935  def api_file_exists
+ 13993  def api_restore_trash_batch
+ 14001  def api_restore_trash_batch_core
+ 14074  def api_rename_file
+ 14143  def api_find_duplicates
+ 14190  def _analysis_db_get_many
+ 14215  def _similar_signature
+ 14219  def _group_similar
+ 14238  def _geometric_signatures_match
+ 14257  def api_find_similar_duplicates
+ 14354  def api_get_stats
+ 14496  def api_get_print_history
+ 14601  def api_delete_print_history
+ 14619  def api_clear_print_history
+ 14634  def _sync_print_success_links
+ 14659  def api_manual_print_history
+ 14759  def api_printed_files
+ 14783  def api_print_history_delete_by_file
+ 14825  def _multiplate_sent_from_parts
+ 14848  def api_print_history_mark_sent
+ 14877  def api_print_history_by_file
+ 14909  def api_rate_print_history
+ 14950  def api_set_print_history_cost
+ 14994  def api_get_print_photos
+ 15024  def api_add_print_photo
+ 15076  def api_get_print_photo_image
+ 15095  def api_update_print_photo
+ 15113  def api_delete_print_photo
+ 15134  def api_browse_folder
+ 15156  def api_move_file
+ 15250  def api_decompress_archive
+ 15315  def api_archive_extract_entry
+ 15354  def api_cleanup_archive
+ 15369  def get_slice_temp_dir
+ 15383  def _export_reoriented_mesh
+ 15415  def _slicer_reads_cad_natively
+ 15423  def _prepare_model_for_slicer
+ 15455  def _popen_kwargs_silent
+ 15461  def _slicer_search_roots
+ 15474  def _find_exe_by_glob
+ 15485  def _find_exe_in_registry
+ 15504  def _locate_slicer
+ 15510  def _macos_search_roots
+ 15515  def _macos_bundle_executable
+ 15544  def _find_app_bundle
+ 15557  def _locate_slicer_macos
+ 15743  def locate_slicer_by_id
+ 15769  def _detect_cura
+ 15807  def detect_installed_slicers
+ 15843  def get_cached_installed_slicers
+ 15850  def _parse_duration_to_seconds
+ 15865  def _seconds_to_result
+ 15882  def _extract_gcode_from_gcode3mf
+ 15912  def _filament_length_m_to_weight_g
+ 15917  def _extract_weight_time_from_gcode_text
+ 15954  def parse_bambu_orca_gcode3mf
+ 15961  def parse_slic3r_derived_gcode
+ 15977  def parse_cura_gcode
+ 15988  def parse_generic_output
+ 15998  def _json_profile_type
+ 16006  def run_silent_slice
+ 16138  def _slice_cache_set
+ 16144  def process_slice_estimate_queue
+ 16249  def detect_platform_from_path
+ 16261  def find_slicer_by_name
+ 16273  def _clean_scale_pct
+ 16281  def _slice_estimate_key
+ 16289  def _attached_gcode_estimate
+ 16308  def api_request_slice_estimate
+ 16344  def _get_cached_slice_estimate_seconds
+ 16353  def api_get_slice_estimate
+ 16391  def _resolve_slicer_family
+ 16409  def _profile_fits_family
+ 16418  def _normalize_hex_colour
+ 16425  def _assigned_spool_for_files
+ 16442  def _filament_profiles_with_colour
+ 16490  def _resolve_slicer_profile_paths
+ 16555  def _is_resin_printer_row
+ 16560  def _installed_resin_slicer_value
+ 16573  def _slicer_for_printer
+ 16600  def api_slicer_process_profiles
+ 16633  def api_send_to_slicer
+ 16831  def api_slicer_send_batch
+ 16938  def api_pick_folder
+ 16958  def api_pick_file
+ 16983  def api_test_connection
+ 17048  def _find_covering_source
+ 17079  def api_create_download_folder
+ 17241  def api_download_progress
+ 17256  def api_download_cancel
+ 17274  def printables_get_model_files
+ 17312  def printables_get_download_link
+ 17362  class NexprintError
+ 17368  def _nexprint_clean_token
+ 17378  def _nexprint_json
+ 17402  def _nexprint_auth_strategies
+ 17412  def nexprint_get_model_files
+ 17566  def makerworld_get_model_files
+ 17777  def _makerworld_save_token
+ 17796  def makerworld_login_step1
+ 17829  def makerworld_login_step2
+ 17858  def makerworld_disconnect
+ 17876  class ModelPageError
+ 17882  def _is_public_http_url
+ 17898  def model_page_get_files
+ 17961  def _cookie_header_to_dict
+ 17970  def crealitycloud_get_model_files
+ 18042  def snapmaker_get_model_files
+ 18113  def _download_model_page_platform
+ 18219  def _makerworld_token_for_user
+ 18231  def _makerworld_url_parts
+ 18246  def _dl_tag
+ 18254  def _dl_select
+ 18259  def _dl_target_dir
+ 18281  def _dl_existing_names
+ 18289  def _dl_file_name
+ 18293  def _dl_choices
+ 18317  def _thingiverse_list_files
+ 18337  def _dl_account_secret
+ 18349  def _dl_listing
+ 18384  def api_download_preview
+ 18429  def api_download_file
+ 19122  def _ensure_download_folder_registered
+ 19157  def save_download_history
+ 19173  def api_get_download_history
+ 19190  def api_clear_download_history
+ 19206  def api_get_file_data
+ 19239  def _follow_model_notes
+ 19262  def api_model_notes_get
+ 19277  def api_model_notes_put
+ 19302  def api_get_favorites
+ 19322  def api_toggle_favorite
+ 19360  def api_get_print_queue
+ 19378  def api_add_to_print_queue
+ 19413  def api_remove_from_print_queue
+ 19436  def api_reorder_print_queue
+ 19460  def api_presence_heartbeat
+ 19486  def api_presence_active
+ 19506  def _notif_kind
+ 19514  def api_get_notifications
+ 19542  def _register_toast_identity
+ 19560  def _send_windows_toast
+ 19585  def _toast_worker
+ 19595  def _send_native_notification
+ 19611  def _send_native_notification_now
+ 19640  def _server_t
+ 19655  def _webhook_emit
+ 19676  def _webhook_active
+ 19687  def _push_notify_async
+ 19694  def _push_wanted
+ 19708  def _normalize_dedup_key
+ 19713  def _dedupe_notifications_once
+ 19742  def api_create_notification
+ 19784  def api_mark_notification_read
+ 19804  def _notif_category
+ 19826  def _notif_source
+ 19850  def api_notifications_all
+ 19883  def api_notifications_clear_read
+ 19895  def api_mark_all_notifications_read
+ 19914  def api_delete_notification
+ 19931  def _project_effective_status
+ 19943  def api_get_projects
+ 19985  def api_create_project
+ 20018  def api_get_project
+ 20064  def api_update_project
+ 20095  def api_delete_project
+ 20131  def api_restore_project
+ 20164  def api_add_project_files
+ 20198  def api_update_project_file
+ 20271  def _acct_redact
+ 20280  def _acct_log
+ 20286  def _acct_json_shape
+ 20294  def _acct_probe
+ 20326  def _acct_extract_list
+ 20344  def _acct_deep_items
+ 20366  def _acct_ts
+ 20371  def _acct_first
+ 20379  def _acct_norm_thingiverse
+ 20397  def _acct_norm_makerworld
+ 20424  def _acct_norm_generic
+ 20475  def _acct_token_for
+ 20496  def _acct_run_candidates
+ 20534  def _acct_cands
+ 20582  def _load_mesh_for_conversion
+ 20680  def _feedback_repo
+ 20684  def _feedback_relay
+ 20690  def _feedback_load
+ 20702  def _feedback_save
+ 20709  def _feedback_status
+ 20722  def _feedback_public
+ 20735  def _gh_headers
+ 20743  def _feedback_refresh
+ 20777  def _feedback_find
+ 20783  def api_feedback_config
+ 20792  def api_system_modules
+ 20820  def _redact_secrets
+ 20834  def _get_ram_info
+ 20860  def _printers_tech_summary
+ 20883  def _collect_diagnostic_info
+ 20967  def build_diagnostic_zip_bytes
+ 20983  def _log_tail_counts
+ 21006  def _collect_health_info
+ 21078  def api_diagnostic_health
+ 21090  def api_export_logs
+ 21102  def api_export_logs_native
+ 21135  def api_logs_tail
+ 21175  def api_debug_session_status
+ 21181  def api_debug_session_enable
+ 21194  def api_get_settings
+ 21229  def api_undo_settings
+ 21243  def api_save_settings
+ 21363  def load_changelog
+ 21383  def api_get_suggestions
+ 21444  def api_onboarding_status
+ 21478  def api_onboarding_dismiss
+ 21491  def api_changelog_latest
+ 21517  def api_changelog_recent
+ 21538  def api_changelog_seen
+ 21552  def _fetch_expected_sha256
+ 21583  def _extract_release_notes_for_lang
+ 21603  def get_current_app_language
+ 21611  def get_current_version
+ 21617  def _release_age_minutes
+ 21626  def check_for_updates
+ 21717  def _find_real_content_dir
+ 21729  def install_update
+ 21992  def download_update
+ 22046  def _check_for_updates_cached
+ 22061  def api_check_update
+ 22085  def api_get_version
+ 22094  def api_download_update
+ 22119  def api_install_update
+ 22135  def api_get_printers
+ 22156  def _extract_bed_config
+ 22175  def api_add_printer
+ 22237  def api_discover_printers
+ 22280  def _klipper_fetch_job_thumbnail
+ 22300  def api_printer_job_thumb
+ 22328  def api_printer_status
+ 22383  def api_printer_upload
+ 22414  def api_printer_set_brand
+ 22438  def api_printer_set_power
+ 22467  def api_printer_camera_stream
+ 22512  def api_edit_printer
+ 22599  def api_delete_printer
+ 22622  def _bambuddy_base
+ 22636  def _bambuddy_get
+ 22643  def _bambuddy_clean_config
+ 22660  def _bambuddy_printer_id
+ 22667  def _bambuddy_status
+ 22721  def api_bambuddy_printers
+ 22754  def api_printer_camera_bambuddy
+ 22786  def _resolve_printer_camera
+ 22926  def _ensure_v086_tables
+ 22969  def _printer_status_cached
+ 22987  def _extract_jpeg
+ 22996  def _grab_mjpeg_frame
+ 23019  def _timelapse_grab_frame
+ 23089  def _compute_quality_drift
+ 23143  def api_printer_camera
+ 23160  def _fetch_moonraker_total_print_hours
+ 23174  def _serialize_maintenance_task
+ 23211  def api_printer_maintenance_list
+ 23268  def api_printer_maintenance_create
+ 23307  def api_printer_maintenance_reset
+ 23347  def api_printer_maintenance_update
+ 23386  def api_printer_maintenance_delete
+ 23404  def api_printer_add_hours
+ 23430  def api_printer_maintenance_due
+ 23479  def _ensure_workshop_tables
+ 23522  def _least_loaded_printer
+ 23536  def _num
+ 23561  def _cleanup_before_exit
+ 23590  def api_quit_app
+ 23609  def api_save_cache
+ 23655  def _visual_ollama_opts
+ 23660  def _visual_local_check
+ 23665  def _material_ref_block
+ 23670  def _autofill_actual_print_time
+ 23698  def api_ollama_sos_print_questions
+ 23797  def api_ollama_sos_print_next_question
+ 23962  def _prepare_sosprint_photo_b64
+ 23974  def _save_sosprint_conversation_photo
+ 23992  def api_ollama_sos_print
+ 24216  def _sosprint_serialize_conversation
+ 24254  def api_sos_print_conversations_list
+ 24277  def api_sos_print_conversation_get
+ 24286  def api_sos_print_conversation_delete
+ 24314  def api_sos_print_conversation_photo
+ 24336  def api_sos_print_conversation_add_photo
+ 24361  def api_sos_print_conversation_resolve
+ 24393  def api_sos_print_conversation_reopen
+ 24403  def api_ollama_semantic_search
+ 24523  def _analyze_mesh_for_recommendation
+ 24557  def _get_profile_success_stats
+ 24599  def _build_slim_profiles_with_history
+ 24611  def _resolve_recommended_profile_id
+ 24621  def _profile_matches_printer
+ 24627  def _filter_profiles_by_selection
+ 24639  def _find_selected_filament_profile
+ 24650  def _build_filament_context_note
+ 24668  def _format_duration_fr
+ 24674  def _estimate_print_seconds
+ 24712  def _build_process_filament_note
+ 24731  def api_ollama_recommend_profile
+ 24852  def _pack_footprints_shelf
+ 24887  def _pack_footprints
+ 24915  def _get_polygon_footprint
+ 24924  def _pack_polygons
+ 24982  def api_nesting_arrange
+ 25085  def api_ollama_recommend_profile_batch
+ 25175  def _get_spoolman_slots
+ 25180  def _get_spool_remaining_g
+ 25197  def _check_restock_for_files
+ 25238  def api_ai_restock_check
+ 25250  def _get_required_weight_for_file
+ 25286  def _compute_estimated_cost
+ 25363  def _get_material_for_file
+ 25384  def _compute_eco_estimate
+ 25426  def api_eco_estimate
+ 25437  def _get_bambu_ams_slots
+ 25476  def _get_manual_filament_slots
+ 25532  def _tigertag_lookup_email
+ 25567  def _tigertag_login_throttled
+ 25581  def tigertag_password_login
+ 25647  def _tigertag_server_extra_roots
+ 25671  def _tigertag_studio_candidate_roots
+ 25696  def _tigertag_studio_scan_tokens
+ 25767  def tigertag_auto_detect_studio
+ 25834  def api_filament_spools
+ 25893  def _shop_site_key
+ 25905  def _load_ofd_shops
+ 25919  def _merge_ofd_shops
+ 25943  def load_useful_links
+ 25947  def _load_useful_links_base
+ 25968  def api_links
+ 25987  def _low_stock_thresholds
+ 26001  def _is_low_stock
+ 26010  def _spool_search_query
+ 26021  def _brand_key
+ 26026  def _shop_brand_aliases
+ 26043  def _shop_matches_brand
+ 26061  def _brand_shop_query
+ 26076  def _spool_buy_info
+ 26111  def api_filament_buy_links
+ 26152  def _prev_month
+ 26160  def _report_period_bounds
+ 26178  def _monthly_report_data
+ 26186  def _report_data_range
+ 26249  def api_report_monthly
+ 26268  def api_report_period
+ 26294  def build_report_pdf_bytes
+ 26376  def api_report_export
+ 26389  def api_report_export_native
+ 26423  def api_spool_report
+ 26480  def _model_ref_from_url
+ 26495  def _parse_remote_dt
+ 26512  def _fingerprint
+ 26517  def _printables_fetch_state
+ 26551  def _makerworld_fetch_state
+ 26576  def _thingiverse_fetch_state
+ 26596  def _insert_notification_once
+ 26612  def _model_updates_collect
+ 26632  def _thingiverse_token_for
+ 26646  def _check_one_model_update
+ 26712  def _model_updates_run
+ 26743  def api_model_updates_check
+ 26757  def api_model_updates_list
+ 26784  def api_model_updates_dismiss
+ 26805  def _append_stock_aware_warnings
+ 26886  def _filament_info_for_file
+ 26951  def _shop_norm
+ 26956  def _shop_tokens
+ 26960  def _hex_to_color_group
+ 26992  def _build_spool_spec
+ 27021  def _eval_product
+ 27042  def _shop_http_get
+ 27053  def _shop_platform
+ 27067  def _shop_origin
+ 27073  def _shop_base
+ 27083  def _price_str
+ 27091  def _shop_search_shopify
+ 27124  def _html_text
+ 27129  def _prestashop_parse_html
+ 27151  def _page_availability
+ 27163  def _shop_search_prestashop
+ 27211  def _shop_search_woocommerce
+ 27236  def _check_shop
+ 27268  def load_filament_shops
+ 27281  def _search_spool_in_shops
+ 27410  def api_filament_shop_availability
+ 27424  def api_filament_low_stock
+ 27482  def _restock_threshold_g
+ 27490  def _restock_key
+ 27494  def _restock_collect_spools
+ 27539  def _restock_forecast_days
+ 27547  def _forecast_daily_use
+ 27586  def api_filament_restock
+ 27655  def api_filament_restock_flag
+ 27682  def api_filament_restock_snooze
+ 27709  def _bed_fit
+ 27727  def _append_bed_fit_warnings
+ 27781  def api_pre_print_check
+ 27863  def api_filament_compatibility
+ 27931  def _slot_matches_material
+ 27943  def api_filament_printable_files
+ 27993  def api_filament_printable_now
+ 28066  def api_list_tigertag_spools
+ 28106  def _spool_import_norm
+ 28112  def _spool_import_color_hex
+ 28137  def _spool_import_read_table
+ 28175  def _spool_import_to_float
+ 28188  def _spool_import_cell_text
+ 28198  def _spool_import_parse
+ 28265  def api_manual_spools_import_preview
+ 28287  def api_manual_spools_import
+ 28330  def _consume_filament_slot
+ 28353  def get_local_ip
+ 28403  def api_slicers_installed
+ 28417  def api_slicers_discover
+ 28451  def api_slicers_discover_decline
+ 28459  def pwa_manifest
+ 28494  def api_network_info
+ 28504  def api_ping
+ 28532  def get_remote_state
+ 28537  def _set_remote_state
+ 28542  def _get_cloudflared_path
+ 28575  def start_remote_access
+ 28678  def restart_remote_access
+ 28684  def _kill_orphan_cloudflared
+ 28707  def stop_remote_access
+ 28727  def api_qrcode
+ 28797  def api_remote_access
+ 28807  def api_remote_access_toggle
+ 28829  def _remote_start_kwargs
+ 28837  def _normalize_custom_remote_url
+ 28865  def api_remote_access_custom
+ 28887  def api_remote_access_disable_custom
+ 28904  def api_remote_access_configure
+ 28932  def api_remote_access_disable_fixed
 ```
 
-- Flask sert aussi le frontend : `Flask(__name__, static_folder=BASE_DIR, static_url_path='')` (l.3482) ; `GET /` → `index()` (l.5175).
-- Auth : session cookie (30 jours), `@login_required` (l.3471), CSRF `_csrf_protect` (l.3502, en-tête `X-CSRF-Token` ↔ cookie `stellio_csrf`), en-têtes de sécurité + CSP `_set_security_headers` (l.3571), limite upload 50 Mo, anti-brute-force `_check_rate_limit` (l.5188). **Rôle « invité » en lecture seule** : `_is_viewer` (l.3535), `_viewer_sanitize` (l.3538) et `_viewer_guard` (l.3547, `before_request` : 403 sur toute écriture hors liste blanche) ; la session d'un invité pointe vers les données du propriétaire (`users.owner_id`), routes `/api/auth/guests*` (l.5311–5390).
-- Pairs Stellio ↔ Stellio : clé locale `require_peer_key` (l.7657), routes `/api/peer/*`.
-- Dossiers de données (`get_data_path`, l.434) : `~/.stellio` | `%APPDATA%\Stellio` | `$STELLIO_DATA_DIR`. Contient `stellio.db`, `app_settings.json`, `file_cache.json`, `thumbnails/`, `uploads/`, `print_photos/`, `sosprint_conversation_photos/`, `imported_slicer_profiles/`, `trash/`, `flask_secret.key`, ainsi que les sauvegardes automatiques (dossier configurable, `_auto_backup_folder` l.13796) et le logo de devis.
-- Variables d'environnement lues par `main.py` : `STELLIO_DATA_DIR` (l.435), `STELLIO_ALLOWED_SOURCE_TYPES` (l.450), `STELLIO_NO_AUTO_INSTALL` (l.79), `STELLIO_LAUNCHER_EXE` (l.778, 789, 15455), `STELLIO_HEADLESS` (l.5475, 23299), `STELLIO_START_MINIMIZED` (l.23303), `STELLIO_SERVER_URL` (l.23315), `STELLIO_PORT` (l.7922, 23316), `STELLIO_FEEDBACK_RELAY` (l.14190).
+## 4. `modules/` — modules Python séparés de `main.py`
 
----
+Chaque module expose `init(globals())`, appelé par `main.py` une fois ses services définis (voir `modules/__init__.py`).
 
-## 2. main.py — sections (par ordre de lignes)
+| Module | Lignes | Rôle | Routes déclarées |
+|---|---|---|---|
+| `modules/_goo.py` | 288 | Lecture des fichiers .goo (imprimantes résine Elegoo / Anycubic Photon Mono, format « GOO » v3). | — |
+| `modules/_hashing.py` | 22 | Empreintes non cryptographiques (clés de cache, identifiants de fichiers). | — |
+| `modules/access_control.py` | 472 | Stellio — équipes, rôles et permissions (1.1.7). | `/api/team`, `/api/team/me`, `/api/team/members/<int:guest_id>/role`, `/api/team/permissions` … (+7) |
+| `modules/account_platforms.py` | 729 | Stellio — Plateformes de comptes (Thingiverse, MakerWorld, Creality Cloud, Printables, Nexprint, Snapmaker) : likes et créations | `/api/account-models/overview`, `/api/account-models/<kind>`, `/api/account-models/sync`, `/api/account-models/debug` |
+| `modules/ai_providers.py` | 366 | Stellio — hub des fournisseurs IA : registre, clés, aiguillage des appels (le code de chaque fournisseur est un plugin intégré) | `/api/ai/providers`, `/api/ai/provider-key`, `/api/ai/provider-key/delete`, `/api/ai/cloud-models` … (+1) |
+| `modules/audit_log.py` | 269 | Stellio — journal d'audit général (1.1.7). | `/api/audit`, `/api/audit/export.csv` |
+| `modules/auto_backup_routes.py` | 193 | Stellio — sauvegarde automatique : routes de configuration, liste, restauration | `/api/backup/auto/config`, `/api/backup/auto/config`, `/api/backup/auto/missed`, `/api/backup/auto/missed` … (+4) |
+| `modules/auto_organize.py` | 465 | Stellio — règles d'auto-organisation de la bibliothèque (1.1.7). | `/api/organize/rules`, `/api/organize/rules`, `/api/organize/rules/<int:rid>`, `/api/organize/preview` … (+3) |
+| `modules/backup_restore.py` | 536 | Stellio — Sauvegarde : export, import, restauration, planification automatique (helpers) | `/api/backup/export`, `/api/backup/export-native`, `/api/backup/import` |
+| `modules/collections_sets.py` | 302 | Stellio — collections de modèles (v1.1.3) | `/api/collections`, `/api/collections/<int:cid>`, `/api/collections/save`, `/api/collections/delete` … (+5) |
+| `modules/compat.py` | 278 | Stellio — tests de compatibilité modèle ↔ imprimante (1.1.7). | `/api/compat/model`, `/api/compat/printers`, `/api/compat/printers/<int:pid>` |
+| `modules/extras131.py` | 892 | Stellio 1.3.1 — étiquettes QR (bobines, bacs de pièces), commandes en ligne (WooCommerce / Shopify → projets), slicer sans interface. | `/api/fs/browse`, `/api/labels/spools`, `/api/labels/parts`, `/api/labels/data` … (+18) |
+| `modules/failure_stats.py` | 165 | Stellio — statistiques des échecs d'impression : « pourquoi mes impressions ratent » (v1.1.3) | `/api/failure-stats` |
+| `modules/federation.py` | 378 | Stellio — fédération minimale entre instances publiques (v1.2.4). | `/api/federation/feed`, `/api/federation/thumb/<tid>`, `/api/federation/settings`, `/api/federation/shareable` … (+3) |
+| `modules/feedback.py` | 344 | Stellio — suggestions et signalements envoyés comme issues GitHub | `/api/feedback/submit`, `/api/feedback/media`, `/api/feedback/requests`, `/api/feedback/request/<int:number>` … (+2) |
+| `modules/filament_spools.py` | 249 | Stellio — stocks de bobines manuelles et affectation d'une bobine à un fichier (1.2.1). | `/api/files/assign-filament`, `/api/files/filament-assignment`, `/api/files/unassign-filament`, `/api/filament/manual` … (+3) |
+| `modules/filament_weighing.py` | 261 | Stellio — pesées de bobines (TigerTag, pesée manuelle) et prévision de rupture de filament | `/api/filament/forecast`, `/api/filament/weigh-sync`, `/api/filament/weigh`, `/api/filament/weighings` |
+| `modules/file_origin_delete.py` | 473 | Stellio — Origine du modèle (lien, auteur, licence, notes) et suppression de fichiers | `/api/files/origin`, `/api/files/origin`, `/api/files/license-info`, `/api/files/delete` … (+1) |
+| `modules/gcode_archive.py` | 563 | Stellio — Archive G-code d'un projet | `/api/projects/<int:project_id>/gcodes`, `/api/gcodes`, `/api/files/gcodes`, `/api/files/gcode-estimate` … (+8) |
+| `modules/integrity_check.py` | 333 | Stellio — Vérification d'intégrité des fichiers (état, progression, annulation) | `/api/integrity/check`, `/api/integrity/cancel`, `/api/integrity/progress` |
+| `modules/intelligence.py` | 508 | Stellio Intelligence (v1.1.7) — recommandation de réglages et causes probables d'échec, apprises de TES impressions notées. | `/api/intelligence/feedback`, `/api/intelligence/feedback/add`, `/api/intelligence/overview`, `/api/intelligence/recommend` … (+1) |
+| `modules/job_manager.py` | 310 | Stellio — gestionnaire central des tâches de fond (1.1.7). | `/api/jobs`, `/api/jobs/<job_id>`, `/api/jobs/<job_id>/cancel`, `/api/jobs/<job_id>/pause` … (+1) |
+| `modules/license_watch.py` | 209 | Stellio — alertes d'expiration de licence (1.1.7). | `/api/licenses/expiring`, `/api/files/license-expiry` |
+| `modules/login_log.py` | 151 | Stellio — journal des connexions (1.1.6) : qui s'est connecté, quand, depuis quelle adresse, et les tentatives échouées. | `/api/auth/log` |
+| `modules/migrations.py` | 224 | Stellio — migrations de base de données versionnées (1.1.7). | `/api/db/migrations` |
+| `modules/model_diff.py` | 337 | Stellio — diff 3D visuel entre deux versions d'un modèle (1.1.7). | `/api/model-diff` |
+| `modules/model_lighten.py` | 145 | Stellio — version allégée d'un STL volumineux (1.1.7). | `/api/files/lighten` |
+| `modules/model_versions.py` | 338 | Stellio — versions d'un modèle (v1.1.3) | `/api/versions`, `/api/versions/save`, `/api/versions/restore`, `/api/versions/delete` … (+2) |
+| `modules/open_filament_db.py` | 342 | Stellio — catalogue Open Filament Database (OFD) | `/api/ofd/status`, `/api/ofd/refresh`, `/api/ofd/import-file`, `/api/ofd/search` … (+2) |
+| `modules/openprinttag.py` | 817 | Stellio — OpenPrintTag (étiquettes NFC de bobines, standard ouvert de Prusa Research, licence MIT) | `/api/openprinttag/decode`, `/api/openprinttag/import`, `/api/openprinttag/export/<int:spool_id>`, `/api/openprinttag/aux` |
+| `modules/part_dossier.py` | 143 | Stellio — fiche pièce (1.1.7) : tout ce que Stellio sait d'un modèle, sur une seule page. | `/api/part-dossier` |
+| `modules/plugin_host.py` | 473 | Stellio — plugins intégrés (1.1.7). | — |
+| `modules/plugin_security.py` | 474 | Stellio — durcissement des plugins externes (1.1.8) : signature, audit automatique, restrictions. | `/api/plugins/security` |
+| `modules/plugins.py` | 1164 | Stellio — plugins et SDK (1.1.7). | `/api/plugins`, `/api/plugins/features`, `/api/plugins/install`, `/api/plugins/log` … (+7) |
+| `modules/print_check.py` | 338 | Stellio — vérification avant impression et orientation conseillée (1.1.7). | `/api/print-check`, `/api/print-check/oriented` |
+| `modules/print_enrich.py` | 226 | Stellio — historique d'impression enrichi (1.1.7) : températures réelles et version du slicer. | `/api/history/<int:hid>/enrich`, `/api/history/enrich-all`, `/api/history/<int:hid>/details` |
+| `modules/print_events.py` | 182 | Stellio — surveillance des imprimantes : source des évènements d'impression (1.1.7). | — |
+| `modules/print_gcode_archive.py` | 206 | Stellio — archive du G-code réellement imprimé, rattachée à une ligne de l'historique de fabrication (1.1.7). | `/api/print-history/<int:hid>/gcode`, `/api/print-history/<int:hid>/gcode`, `/api/print-history/<int:hid>/gcode/download`, `/api/print-history/<int:hid>/gcode` |
+| `modules/print_session.py` | 829 | Stellio — suivi des sessions d'impression (v1.0.4). | `/api/printers/<int:pid>/meter/test`, `/api/printers/meters/live`, `/api/energy/summary`, `/api/energy/sessions/<int:sid>` |
+| `modules/print_traceability.py` | 444 | Stellio — traçabilité d'impression : modèle → version → profil de slicer → résultat (v1.1.6 ; empreinte du profil de slicer : v1.1.7) | `/api/trace/model`, `/api/trace/overview`, `/api/trace/link`, `/api/trace/entry` |
+| `modules/printer_dispatch.py` | 185 | Stellio — répartition intelligente des tâches d'impression entre les imprimantes | `/api/dispatch/suggestions`, `/api/dispatch/apply` |
+| `modules/printers_extra.py` | 322 | Stellio — imprimantes Duet (RepRapFirmware) et Repetier-Server (v1.1.3) | — |
+| `modules/production_flow.py` | 475 | Stellio — flux de production assisté (1.1.8) : proposer → valider (humain) → envoyer → vérifier le résultat. | `/api/production`, `/api/production/propose`, `/api/production/<int:rid>/validate`, `/api/production/<int:rid>/send` … (+2) |
+| `modules/public_api.py` | 847 | Stellio — API publique, partie 1 (v1.1.7) : jetons d'accès, routes /api/v1 réduites, documentation OpenAPI, journal. | `/api/tokens`, `/api/tokens`, `/api/tokens/<int:tid>`, `/api/tokens/log` … (+2) |
+| `modules/report_csv.py` | 120 | Stellio — export CSV du bilan d'impression (1.2.2). | `/api/reports/period.csv` |
+| `modules/session_manager.py` | 198 | Stellio — sessions actives : liste, révocation d'une session ou de toutes les autres (1.1.7). | `/api/sessions`, `/api/sessions/<sid>/revoke`, `/api/sessions/revoke-others` |
+| `modules/shape_search.py` | 359 | Stellio — recherche géométrique « pièces similaires » (1.1.7). | `/api/similar`, `/api/similar/status`, `/api/similar/skipped`, `/api/similar/skipped/retry` … (+1) |
+| `modules/slicer_import.py` | 579 | Stellio — Profils de slicer : lecture, normalisation, import (base de slicer_profiles) | — |
+| `modules/slicer_profiles.py` | 398 | Stellio — profils de slicer (import, affectation, détection automatique, synchronisation) | `/api/slicer-profiles`, `/api/slicer-profiles/import`, `/api/slicer-profiles/import-json`, `/api/slicer-profiles/<profile_id>/printer` … (+4) |
+| `modules/sosprint_helpers.py` | 359 | Stellio — S.O.S Print : conversations, cas de référence, réglages | — |
+| `modules/thumb_recent.py` | 54 | Dernières miniatures générées (fonction pure, v1.1.4 / publiée en 1.2.6). | — |
+| `modules/tigertag.py` | 272 | Stellio — inventaire TigerTag (session Firebase, références, étiquettes) | — |
+| `modules/trash_core.py` | 244 | Stellio — Corbeille : enregistrement, purge et restauration (cœur utilisé par les suppressions) | — |
+| `modules/trash_routes.py` | 201 | Stellio — corbeille (liste, restauration, purge) | `/api/trash/items`, `/api/trash/restore`, `/api/trash/purge`, `/api/trash` |
+| `modules/workshop_logs.py` | 493 | Stellio — séchage des bobines, calibrations et pièces d'usure (1.2.2) | `/api/filament/drying`, `/api/filament/drying`, `/api/filament/drying/<int:event_id>`, `/api/filament/drying/due` … (+10) |
+| `modules/workshop_watch.py` | 250 | Stellio — Surveillance atelier : maintenance prédictive, dérive, alertes d'impression | — |
 
-| Lignes | Contenu | Éléments clés |
-|---|---|---|
-| 1–245 | Bootstrap et dépendances | `check_deps` (optionnel, import l.11–19), copie de repli de `_REQUIRED_MODULES` (l.25–60), `_auto_install_missing_modules` (l.76), `_run_startup_module_check` (l.152), imports |
-| 246–430 | File de miniatures | `_queue_thumb_task`, `mark_repair_attempted`, session de génération (`_thumb_session_*`), `get_thumb_timeout`, `_prevent_system_sleep` (l.396) |
-| 431–541 | Chemins, corbeille | `get_base_path` (431), `get_data_path` (434), `BASE_DIR/DATA_DIR/DB_PATH` (446–457), `_purge_expired_trash` (487), `_move_file_to_trash` (502) |
-| 542–776 | Logs, outils externes, réglages | `setup_logging`, `_check_required_modules` (601), `_setup_rar_tool` (677), `_setup_ffmpeg_tool` (707), `SETTINGS_FILE` (753), `load_settings/save_settings` (756/766) |
-| 777–961 | Démarrage auto OS | `is_startup_enabled`, `set_startup_enabled` (838 : registre Windows, LaunchAgent macOS, autostart Linux), `save_cache_on_exit` (922), `_cleanup_expired_shares` (954) |
-| 962–1104 | Chiffrement secrets | `encrypt_password`/`decrypt_password`, `decrypt_account_secret`, `migrate_account_passwords_to_random_iv`, `migrate_printer_api_keys` |
-| 1105–1717 | Base de données | `get_db` (1105), `init_db` (1111), `migrate_*` (print_history 1407, printer_maintenance 1451, print_photos 1599, manual_filament_spools 1613, users_recovery_code 1645) |
-| 1718–2984 | Connexions imprimantes | `_build_bambu_result_from_state` (1718), `BambuPersistentConnection` (1786, MQTT), flux caméra MJPEG/RTSP (1901/1963), découverte LAN (SSDP, broadcast, FlashForge : 2017–2318), `ElegooSDCPConnection` (2343), `CrealityConnection` (2542), `FlashForgePersistentConnection` (2672), `ElegooCC2Connection` (2809), Klipper/Spoolman actif (2942) |
-| 2985–3403 | `PrinterManager` (l.2985) | Dispatch par type (`octoprint`, `prusalink`, `klipper`, `bambu`, `elegoo_sdcp`, `elegoo_cc2`, `creality`, `flashforge`), statut normalisé |
-| 3404–3606 | Sécurité & app Flask | `parse_printer_config` (3404), `is_first_launch`, hash mots de passe (`hash_pw_strong` 3434), code de récupération, `login_required` (3471), `STELLIO_COMPANION_APK_URL` (3480), `app = Flask(...)` (3482), CSRF, en-têtes, gestionnaires 413/500 |
-| 3607–3723 | Archives | `UnsafeArchiveError` (3607), `safe_extract_zip/tar/rar/7z`, chemins virtuels d'archive (`make_virtual_archive_path` 3661), `list_archive_3d_entries` (3664), `read_archive_entry_bytes` (3703) |
-| 3724–3941 | Cache fichiers | `load_file_cache`/`save_file_cache`/`invalidate_cache`, `_migrate_file_cache_schema` (3797), `_backfill_multiplate_tags` (3869), `mark_download_complete_and_refresh_thumbnail` (3928) |
-| 3942–5110 | Miniatures et analyse 3D | `process_generation_queue` (3942, `thumb_worker` 3948), 3MF multi-plaques (`load_3mf_mesh` 4380, `get_3mf_plate_count` 4198), rendu `generate_thumbnail_pyrender` (4615) → `_raster` (4837) → `_matplotlib` (4949) → `create_fallback_thumbnail` (4559), `analyze_3d_file` (5014) |
-| 5111–5478 | Auth & configuration | `POST /api/files/analyze`, `/api/auth/*` (inscription, login, question secrète, récupération), `/api/app-config` |
-| 5479–5833 | Sources | `/api/sources*` (suggestions 5511, ajout 5565, drop 5607), `/api/files/upload-drop` (5678) |
-| 5834–6163 | Comptes externes | `/api/accounts*` (Thingiverse, MakerWorld), `validate_thingiverse_account` (5901) |
-| 6164–6857 | Mesh, miniatures & tags (API) | `/api/file/mesh` (6166), `/api/thumb*` (6306–6684), `reconcile_thumbnails_with_disk` (6488), `pregenerate_thumbnails_on_startup` (6379), `/api/tags*` (6696–6857) |
-| 6858–7586 | Scan des sources | `extract_archive_to_disk` (6858), `scan_local_folder` (6929), `scan_smb_folder_recursive` (6983), `deduplicate_files_hybrid` (7048), `_auto_tag_new_files` (7113), `_do_background_scan` (7160), `_auto_scan_scheduler` (7337), `GET /api/files` (7363), `/api/files/changes`, `/api/scan/delta` (7566) |
-| 7587–8114 | Partage et instances distantes | `/api/files/share`, `/share/<token>`, `/api/remote-instances*`, `/api/peer/*`, `_scan_lan_for_stellio` (7920) |
-| 8115–8743 | Opérations fichiers | `_get_all_source_paths`, `_is_path_within_sources` (8131), `/api/files/{open-with,exists,delete,delete-batch,restore-batch,rename,duplicates,duplicates/similar}`, `GET/POST /api/files/origin` (« Origine du modèle » : `api_get_file_origin`, `api_set_file_origin`, `_origin_norm_path`, `_origin_path_allowed`, ajoutés le 18/10/2026 juste après `/api/files/exists`), `_follow_file_origin` (appelé par `rename` et `move`) |
-| 8744–9189 | Stats, historique, photos | `/api/stats` (8744), `/api/print-history*` (8886, note, coût), `/api/print-photos*` (9068) |
-| 9190–9420 | Déplacer / décompresser | `/api/browse-folder`, `/api/files/{move,decompress,cleanup-archive}` (`move` appelle `_follow_file_origin`), `/api/archive/extract-entry` |
-| 9421–10714 | Slicers | `get_slice_temp_dir`, détection (`_SLICER_CANDIDATES` 9571, `_locate_slicer[_macos]`, `detect_installed_slicers` 9751), `run_silent_slice` (9950), estimation (`process_slice_estimate_queue` 10088), parsing G-code (`parse_bambu_orca_gcode3mf`, `parse_cura_gcode`…), `/api/slicer/*` (10199–10516), `/api/picker/*`, `/api/test-connection` (10648) |
-| 10715–12193 | Téléchargement de modèles | `/api/download*` (dossier, progression, annulation), `printables_get_*` (10904), `makerworld_*` (11197–11445, token 11353), `api_download_file` (11446–12079), `save_download_history` (12115), `/api/download-history` (12129), `/api/file/data` (12162) |
-| 12194–12396 | Favoris, file d'attente, présence | `/api/favorites`, `/api/print-queue*`, `/api/presence/*` |
-| 12397–12721 | Notifications | `/api/notifications*`, `_send_native_notification` (12424, `plyer`) ; **dédoublonnage par sujet** : `_normalize_dedup_key` (l.12588) retire un suffixe de date, `api_create_notification` ne crée qu'une notification par `dedup_key` quelle que soit sa date (met seulement à jour le message), `_dedupe_notifications_once` (l.12594, appelée au chargement l.12618) fusionne les anciens doublons |
-| 12722–13021 | Projets | `/api/projects*` |
-| 13022–13056 | Statut des comptes | `/api/accounts/status` |
-| 13057–13578 | Réparation, conversion, intégrité | `/api/files/{repair,convert,convert-batch}`, `_repair_mesh_inplace` (13185), `/api/integrity/*` (13365–13578) |
-| 13579–14184 | Sauvegarde | `build_backup_zip_bytes` (13579), `/api/backup/{export,export-native,import}`, **sauvegarde automatique** (`_load_auto_backup_config` 13744, `_auto_backup_scheduler` 13914, `run_auto_backup` 13876, `_restore_backup_zip` 13980, `/api/backup/auto/*` 14046–14160) |
-| 14185–14443 | Suggestions & signalements | `_feedback_*` (14185–14285) : issues GitHub via relais, `/api/feedback/{config,submit,requests,request/<n>,close,remove}` (14284–14429) |
-| 14444–14621 | Diagnostic et logs | `_redact_secrets` (14444), `_collect_diagnostic_info` (14484), `build_diagnostic_zip_bytes` (14566), `/api/logs/export[-native]` |
-| 14622–15043 | Devis et débogage | logo du devis (`_load_quote_logo` 14673, `/api/quote/logo` 14688–14714), `_quote_pdf_encryption` (14726, `pyaes` optionnel), `build_quote_pdf_bytes` (14754), `/api/quote/export[-native]`, `/api/logs/tail` (14985), `/api/debug/*` (15025–15031) |
-| 15044–15305 | Réglages, onboarding, changelog | `/api/settings` (+ `/undo`), `CURRENT_VERSION = "0.7.2"` (15140), `load_changelog` (15144), `/api/suggestions` (15162), `/api/onboarding/*`, `/api/changelog/*` |
-| 15306–15832 | Mise à jour | `_fetch_expected_sha256` (15306), `check_for_updates` (15355), `install_update` (15450), `download_update` (15713), `/api/update/*` (15762–15815) |
-| 15833–16656 | Imprimantes (API) | `/api/printers*` (CRUD, découverte, statut, caméra, alimentation, heures), maintenance (`_serialize_maintenance_task` 16365, `/api/printers/maintenance/*`, `.../due` 16610) |
-| 16657–16713 | Arrêt app | `_cleanup_before_exit` (16657), `/api/app/quit`, `/api/app/save-cache` |
-| 16714–17254 | IA (Ollama) | `get_ollama_base_url`, `_call_ollama` (16738), `AIDisabledError` (16760), `_call_ai` (16769), `/api/ollama/models`, `_detect_hardware` (16835), `/api/ollama/recommend-model`, `/api/ai/predict-print-time` (17037), `auto-tag`, `explain-orientation`, `describe-file`, `/api/file-description` |
-| 17255–18148 | SOS Print | `_sosprint_*` (17265–17429), `/api/ollama/sos-print[/questions|/next-question]`, `/api/sos-print/conversations*` (17934–18073), `/api/ollama/semantic-search` (18085) |
-| 18149–19237 | Profils slicer | `load_slicer_profiles` (18149), parsing (`_parse_slicer_profile_file` 18426, `_parse_zip_bundle` 18350), `/api/slicer-profiles*` (18621–18895), `_autodetect_new_slicer_profiles` (18803), `_analyze_mesh_for_recommendation` (18909), `/api/ollama/recommend-profile` (19115) |
-| 19238–19470 | Nesting | `_pack_footprints_shelf`, `_pack_polygons` (19310), `/api/nesting/arrange` (19366) |
-| 19471–19561 | Recommandation de profil par lot | `/api/ollama/recommend-profile-batch` (19469) |
-| 19562–20390 | Filament, coût, TigerTag | `/api/spoolman/spools` (19560), restock (19621–19674), `_compute_estimated_cost` (19695), `/api/eco/estimate` (19830), AMS / manuel (19860–19943), TigerTag Firebase (19944–20322, `tigertag_auto_detect_studio` 20265), `_get_spoolman_slots` (20323), `/api/filament/spools` (20360) |
-| 20391–22207 | Liens utiles et boutiques | `USEFUL_LINKS_FILE` (20371), `_DEFAULT_USEFUL_LINKS` (20372, copie complète des 41 liens du JSON depuis le 19/10/2026), `load_useful_links` (20391), `/api/links`, `/api/filament/buy-links` (20467), moteur de recherche en boutique (`_shop_search_shopify/prestashop/woocommerce` 21834–21979, `load_filament_shops` 22011 (ne lit plus `filament_shops.json`), `_search_spool_in_shops` 22038), `/api/filament/shop-availability` (22138), `/api/filament/low-stock` (22152) |
-| 22208–22662 | Pré-impression & inventaire filament | `/api/files/pre-print-check` (22208), `/api/filament/{compatibility,printable-files}`, `/api/files/{assign-filament,filament-assignment,unassign-filament}`, `/api/filament/{tigertag,manual[/<id>]}`, `_consume_filament_slot` (22630) |
-| 22663–22804 | Découverte LAN | `get_local_ip`, `_scan_lan_for_spoolman` (22675), `/api/spoolman/discover*`, `/api/slicers/discover*` |
-| 22805–22888 | PWA & réseau | `/manifest.json`, `/api/network-info`, `/api/ping`, état d'accès distant |
-| 22889–23295 | Accès distant & QR | `_get_cloudflared_path`, `start_remote_access` (22922), `stop_remote_access` (23054), `/api/qrcode` (23072, `source=apk` l.23083), `/api/remote-access*` (23142–23277), adresse personnalisée |
-| 23296–23743 | Point d'entrée | `if __name__ in ('__main__', 'stellio_main')` (23296), env `STELLIO_*`, waitress `serve` (23385) ou `app.run` (23387), splash tkinter (23524), `StellioDesktopAPI` (23606), `webview.create_window` (23677), `_bind_drag_drop` (23709), `webview.start` (23733) |
+## 5. `bundled_plugins/` — plugins intégrés
 
-### Classes
-Premier niveau : `BambuPersistentConnection` 1786 · `ElegooSDCPConnection` 2343 · `CrealityConnection` 2542 · `FlashForgePersistentConnection` 2672 · `ElegooCC2Connection` 2809 · `PrinterManager` 2985 · `UnsafeArchiveError` 3607 · `NexprintError` 10992 · `AIDisabledError` 16760. Imbriquées : `OPENASINFO` 8220 (ctypes, « ouvrir avec » Windows) · `MEMORYSTATUSEX` 14463 · `_LockedEncryption` 14734 (chiffrement du PDF de devis) · `StellioDesktopAPI` 23606 (pont pywebview).
+| Dossier | Identifiant | Version | Nom | Fichiers Python |
+|---|---|---|---|---|
+| `bundled_plugins/administration/` | `administration` | 1.0.0 | Administration | `admin_console.py` |
+| `bundled_plugins/ai-anthropic/` | `ai-anthropic` | 1.0.0 | Claude (Anthropic) | `ai_anthropic.py` |
+| `bundled_plugins/ai-assistant/` | `ai-assistant` | 1.0.0 | Assistant IA | `ai_features.py`, `fab_assistant.py`, `library_assistant.py`, `photo_search.py` |
+| `bundled_plugins/ai-gemini/` | `ai-gemini` | 1.0.0 | Gemini (Google) | `ai_gemini.py` |
+| `bundled_plugins/ai-ollama/` | `ai-ollama` | 1.0.0 | Ollama (IA locale) | `ai_ollama.py` |
+| `bundled_plugins/ai-openai/` | `ai-openai` | 1.0.0 | ChatGPT (OpenAI) | `ai_openai.py` |
+| `bundled_plugins/bigprint/` | `bigprint` | 1.0.0 | BigPrint | `bigprint_i18n.py`, `bigprint_tool.py` |
+| `bundled_plugins/digest/` | `digest` | 1.0.0 | Résumé périodique | `digest.py` |
+| `bundled_plugins/file-tools/` | `file-tools` | 1.0.0 | Outils de fichiers 3D | `file_convert.py`, `merge_3mf.py` |
+| `bundled_plugins/mqtt/` | `mqtt` | 1.0.0 | MQTT / Home Assistant | `mqtt_publisher.py` |
+| `bundled_plugins/obico/` | `obico` | 1.0.0 | Obico | `obico.py` |
+| `bundled_plugins/plate-studio/` | `plate-studio` | 1.0.0 | Atelier plateau | `plate_studio.py` |
+| `bundled_plugins/push-notify/` | `push-notify` | 1.0.0 | Notifications push | `push_notify.py` |
+| `bundled_plugins/resin/` | `resin` | 1.1.0 | Résine | `resin_inventory.py`, `resin_printers.py`, `resin_usage.py` |
+| `bundled_plugins/sharing/` | `sharing` | 1.0.0 | Partage & synchro | `community.py`, `library_sync.py`, `profile_share.py`, `remote_instances.py`, `share_link.py` |
+| `bundled_plugins/spoolman/` | `spoolman` | 1.0.0 | Spoolman | `spoolman.py` |
+| `bundled_plugins/stellio-pro/` | `stellio-pro` | 1.0.0 | Stellio Pro | `accounting_zip.py`, `clients.py`, `energy_tariff.py`, `material_needs.py`, `order_tracking.py`, `parts_stock.py`, `pro_orders.py`, `pro_quotes.py`, `production_planning.py`, `quote_portal.py` |
+| `bundled_plugins/timelapse/` | `timelapse` | 1.0.0 | Timelapse | `timelapse.py` |
+| `bundled_plugins/usb-printers/` | `usb-printers` | 1.0.0 | Imprimantes USB | `usb_printers.py` |
+| `bundled_plugins/webhooks/` | `webhooks` | 1.0.0 | Webhooks sortants | `webhooks.py` |
 
-### Tables SQLite (`init_db`, l.1111)
-`users` 1118 · `sources` 1128 · `slicer_jobs` 1138 · `tags` 1145 · `file_tags` 1150 · `account_credentials` 1156 · `favorites` 1169 · `print_queue` 1175 · `notifications` 1185 · `remote_instances` 1197 · `printers` 1209 · `download_history` 1220 · `print_history` 1232 · `file_descriptions` 1243 · `file_origins` (ajoutée le 18/10/2026, l.1254 actuelle ; colonnes `file_path`, `user_id`, `source_url`, `author`, `license`, `notes`, `from_download`, `downloaded_at`, `platform`, `updated_at` ; clé `(file_path, user_id)`) · `print_photos` 1251 · `projects` 1260 · `project_files` 1271 · `spool_assignments` 1282 · `filament_assignments` 1294 · `manual_filament_spools` 1308 · `sos_print_diagnostics` 1320 · `sos_print_conversations` 1334 · `sos_print_messages` 1352 · `printer_maintenance_tasks` 1466 · `spool_drying_log`, `filament_calibrations`, `model_updates`, `printer_parts` (créées par `migrate_stellio_extras`, l.1484 ; 29 tables).
+## 6. `interface/` — fichiers du navigateur
 
-### Fonctions restaurées de la 0.6.9 (repères dans le `main.py` fusionné)
-
-| Lignes | Contenu |
+| Fichier | Lignes |
 |---|---|
-| 1484–1599 | `migrate_stellio_extras` (appelée l.1641) : `users.owner_id` et `users.role`, colonnes de `print_history` (`filament_material`, `filament_label`, `spool_source_type`, `spool_source_id`, `assignment_json`), `printer_maintenance_tasks.part_id`, tables `spool_drying_log`, `filament_calibrations`, `printer_parts`, `model_updates` |
-| 3535–3569 | Rôle invité : `_is_viewer`, `_viewer_sanitize` (retire les clés dont le nom contient un indice de secret : clés API, mots de passe, jetons ; appliqué à `/api/settings` et au statut des imprimantes), `_viewer_guard` (`before_request`, vérifie aussi que le compte invité existe encore) |
-| 5311–5390 | `/api/auth/guests` (liste, création, mise à jour, suppression) ; `api_login` (5295) et `api_me` (5308) renvoient `role` ; la session d'un invité porte `viewer_id` |
-| 6049–6160 | Nexprint : `_nexprint_save_token`, `_nexprint_cookie_from_window`, `/api/accounts/nexprint/browser-login[/status]` (fenêtre pywebview sur le site officiel), clé manuelle via `/api/accounts` |
-| 10974–11196 | Nexprint : `NexprintError` (10992), `_nexprint_clean_token`, `_nexprint_json`, `_nexprint_auth_strategies`, `nexprint_get_model_files` (11042) ; branche `nexprint` de `api_download_file` (l.10176 pour l'historique, couleur l.7085) |
-| 12440–12622 | Notifications push (`_PUSH_TAGS`, `_server_t` l.12445) : `_push_http_post`, `_push_deliver` (ntfy, Telegram, Discord, webhook), `_push_notify_async` (appelée à la création d'une notification), `/api/push/test` (l.12520), `_push_watch_once` / `_push_watcher_loop` (thread démarré l.23368) |
-| 20496–20649 | Séchage : `_drying_advice_for`, `_drying_state`, `/api/filament/drying` (GET, POST, DELETE `<id>`), `/api/filament/drying/due` |
-| 20651–20791 | Calibrations : `_clean_calibration`, `/api/calibrations` (GET, POST, DELETE `<id>`), `/api/calibrations/suggest` |
-| 20793–20956 | Pièces d'usure : `_clean_part`, `/api/parts` (GET, POST, PUT/DELETE `<id>`, `/<id>/adjust`, `/low`) ; lien avec les tâches de maintenance (`part_id`, décrémentation du stock à la remise à zéro) |
-| 20958–21163 | Rapports : `_monthly_report_data`, `/api/reports/monthly`, `build_report_pdf_bytes` (21037), `/api/reports/export[-native]` |
-| 21164–21354 | Bilan d'une bobine : `/api/filament/spool-report` (21164) |
-| 21355–21546 | Mises à jour de modèles : `_model_updates_collect`, `_check_one_model_update`, `_model_updates_run` (thread), `/api/model-updates` (GET), `/check`, `/<id>/dismiss` |
-| 21548–21693 | `_append_stock_aware_warnings` (avertissements de pré-impression : buse abrasive, séchage, calibration manquante ; appelée par `/api/files/pre-print-check`) et `_filament_info_for_file` (matière/bobine associées à un fichier, écrites dans `print_history` aux deux `INSERT`, l.10499 et l.10590) |
+| `interface/api_tokens.js` | 88 |
+| `interface/assistant.js` | 128 |
+| `interface/federation.html` | 57 |
+| `interface/filament_tags.js` | 195 |
+| `interface/index.html` | 5918 |
+| `interface/loginlog.js` | 38 |
+| `interface/management.js` | 371 |
+| `interface/paged.js` | 217 |
+| `interface/planning.js` | 248 |
+| `interface/script.js` | 29401 |
+| `interface/style.css` | 11130 |
+| `interface/suite.js` | 1429 |
+| `interface/sw.js` | 72 |
+| `interface/trace.js` | 189 |
+| `interface/v113.js` | 580 |
 
----
+### Pages et fenêtres de `interface/index.html`
 
-## 3. main.py — routes API par domaine
+```
+   661  page-dashboard
+  1035  page-library
+  1045  page-stats
+  1146  page-projects
+  1174  page-management
+  1182  page-print-queue
+  1203  page-gallery
+  1225  page-timelapses
+  1234  page-printed
+  1257  page-history
+  1329  page-filters
+  1355  page-filters-size-min
+  1356  page-filters-size-max
+  1365  page-settings
+  2939  page-repair
+  3005  page-trace
+  3014  page-plugin-view
+  3018  page-plugins
+  3025  page-suite
+  3032  page-planning
+  3067  modal-planning-settings
+  3074  page-bigprint
+  3190  page-converter
+  3266  page-sosprint
+  3526  page-acct-likes
+  3536  page-acct-creations
+  3546  page-printers
+  3561  page-resin
+  3564  page-spoolman
+  3764  modal-select-type
+  3786  modal-backup-options
+  3837  modal-local-manual
+  3863  modal-smb
+  3908  modal-nfs
+  3945  modal-slicer-import-assign
+  3964  modal-slicer
+  4020  modal-merge3mf
+  4058  modal-nesting
+  4117  modal-confirm
+  4135  modal-3d-viewer
+  4198  modal-partners
+  4210  modal-feedback
+  4282  modal-about
+  4350  modal-trash
+  4374  modal-journal
+  4399  modal-shortcuts
+  4439  modal-source-types
+  4468  modal-rename-source
+  4492  modal-filters
+  4636  modal-tag-manager
+  4686  modal-bulk-tag
+  4716  modal-download
+  4927  modal-add-remote-instance
+  4962  modal-add-printer
+  5232  modal-already-printed
+  5265  modal-file-actions
+  5386  modal-file-metadata
+  5396  modal-print-photos
+  5428  modal-photo-source
+  5451  modal-share-file
+  5488  modal-move-file
+  5517  modal-delete-file
+  5535  modal-rename-file
+  5557  modal-split-plates
+  5595  modal-duplicates
+  5630  modal-qrcode-remote
+  5683  modal-qrcode-apk
+  5729  modal-whats-new
+  5760  modal-bulk-rename
+  5831  modal-repair-diff
+  5896  modal-bp-picker
+```
 
-Notation : ligne de la déclaration `@app.route` (numéros du corps à corriger avec le tableau de décalage) ; 291 routes au total dans le fichier actuel (nouvelles routes de la 0.7.5 et de la 0.7.6 : §16).
+### Fonctions de premier niveau de `interface/script.js`
 
-**Auth** (5175–5470) — `GET /` · `GET /api/auth/first-launch` · `POST register|login|logout` · `GET me` · `GET security-question` · `POST recovery-code/regenerate` · `POST reset-with-recovery`
+```
+    66  detectBrowserLang
+   283  installStellioApp
+   295  _getCsrfCookie
+   320  window.fetch
+   347  _isBigPrintPath
+   348  _dedupeFilesByPath
+   370  _fileCountLabel
+   375  rebuildFilteredFiles
+   405  _typeFilterTotal
+   410  hasActiveFilters
+   416  clearSearchAndFilters
+   447  _hoverThrottleSet
+   454  translateSortOptions
+   462  translateAuthFields
+   506  loadAppConfig
+   523  _fetchServerBootId
+   531  _checkServerRestarted
+   542  startServerRestartWatcher
+   550  watchServerRestartFast
+   560  balanceSettingsColumns
+   581  applyServerEditionUI
+   599  applyAllowedSourceTypes
+   622  openLocalManualModal
+   655  exportBackup
+   673  runBackupExport
+   731  importBackup
+   771  showConfirmDialog
+   813  showBackupRestartPopup
+   834  initKofiButton
+   847  _fbT
+   853  _fbStatusLabel
+   858  _fbTypeLabel
+   863  _fbFmtDate
+   868  openFeedbackOnGithub
+   874  _fbNewReplyBadge
+   882  _fbUpdateBadge
+   890  _fbSaveDraft
+   901  _fbLoadDraft
+   912  _fbUpdateCounters
+   917  _fbShowError
+   923  switchFeedbackTab
+   931  openFeedbackModal
+   965  _fbValidate
+   976  _fbMediaKind
+   983  _fbMediaSize
+   984  _fbMediaAdd
+   998  _fbMediaRender
+  1028  _fbMediaClear
+  1029  _fbMediaWire
+  1044  _fbMediaUploadAll
+  1060  submitFeedback
+  1127  openPrefilledIssue
+  1136  loadFeedbackList
+  1173  closeFeedbackDetail
+  1179  openFeedbackDetail
+  1213  closeFeedbackRequest
+  1229  removeFeedbackRequest
+  1245  checkFeedbackUpdatesOnStartup
+  1263  checkModulesOnStartup
+  1288  openBackupSettings
+  1300  _loadDashboardBackups
+  1348  dashboardBackupNow
+  1363  _loadDashboardIssues
+  1401  dashboardOpenIssue
+  1410  _abT
+  1416  _abFmtDate
+  1421  _abFmtSize
+  1426  autoBackupToggleFields
+  1435  _abFillWeekdays
+  1444  _abRenderFolder
+  1453  _abRenderStatus
+  1464  loadAutoBackupSettings
+  1484  _abCollectInclude
+  1490  saveAutoBackupSettings
+  1523  autoBackupBrowseFolder
+  1539  autoBackupResetFolder
+  1547  runBackupNow
+  1570  checkMissedBackupOnStartup
+  1607  loadBackupList
+  1653  restoreBackupFromList
+  1679  deleteBackupFromList
+  1701  startIntegrityCheck
+  1743  pollIntegrityProgress
+  1764  updateIntegrityUI
+  1779  renderIntegrityResults
+  1804  deleteFileFromIntegrity
+  1828  repairFileFromIntegrity
+  1868  isTypingContext
+  1875  _getGridColumnCount
+  1889  _updateKeyboardFocusVisual
+  1901  setupKeyboardShortcuts
+  2022  setupHoverDelegation
+  2074  populateLanguageSelectors
+  2105  window.handleThumbnailError
+  2134  generateVisibleThumbnails
+  2193  _applyTextSize
+  2198  _applyColorblind
+  2202  window.setTextSize
+  2207  window.setColorblindMode
+  2213  window.toggleHighContrast
+  2218  window.toggleReduceMotion
+  2223  _checkSettingsUndoAvailable
+  2233  window.undoLastSettingsChange
+  2250  window.requestThumbGeneration
+  2317  refreshFileThumbnail
+  2342  window.requestMetadataAnalysis
+  2384  _showStockWarningToast
+  2392  checkFavoritesRestock
+  2404  _refreshFavoritesRestockBadge
+  2418  loadFavorites
+  2431  loadSeenFiles
+  2442  _setFavoriteStarDom
+  2453  _removeCardFromFavoritesView
+  2459  _inFavoritesView
+  2460  window.toggleFavorite
+  2517  window.purgeDeletedFromLibrary
+  2532  loadPrintQueueSet
+  2545  updatePrintQueueCount
+  2555  window.togglePrintQueue
+  2587  loadPrintQueue
+  2596  renderPrintQueue
+  2634  setupPrintQueueDragDrop
+  2656  persistPrintQueueOrder
+  2680  updateFavoritesCount
+  2688  toggleFavoritesFilter
+  2735  window.toggleFavoritesFilterFromNav
+  2768  decompressFile
+  2791  extractArchiveEntry
+  2818  showDecompressConfirmToast
+  2833  window.dismissDecompressToast
+  2842  window.confirmArchiveCleanup
+  2874  _b64encodeUtf8
+  2877  _b64decodeUtf8
+  2881  prefillRememberedLogin
+  2898  _isSessionConfirmed
+  2901  _markSessionConfirmed
+  2904  _clearSessionConfirmed
+  2908  showAutoLoginConfirm
+  2930  showDemoBanner
+  2943  checkAuth
+  2988  showPanel
+  2995  showApp
+  3073  checkWhatsNew
+  3090  dismissWhatsNew
+  3104  _syncAppHeight
+  3119  loadDashboard
+  3157  _loadOnboardingChecklist
+  3188  window._runOnboardingAction
+  3192  window.dismissOnboardingChecklist
+  3201  _getStoredDashboardConfig
+  3211  _normalizeDashboardConfig
+  3217  _paintDashboardConfig
+  3235  applyDashboardConfig
+  3273  _getCurrentDashboardOrder
+  3277  _getCurrentDashboardHidden
+  3283  _saveDashboardConfig
+  3302  _widgetLabel
+  3307  _renderHiddenWidgetsPanel
+  3326  window.hideDashboardWidget
+  3331  window.showDashboardWidget
+  3336  window.toggleDashboardEditMode
+  3358  _setupDashboardDragAndDrop
+  3398  _loadDashboardSos
+  3431  _loadDashboardFavorites
+  3464  _loadDashboardGcodes
+  3494  window.openGcodeDetails
+  3554  _loadDashboardProjects
+  3581  _isProjectDone
+  3585  _loadDashboardDoneProjects
+  3621  _dashGalleryStop
+  3625  _dashGalleryStart
+  3637  _dashGalleryGo
+  3648  window.dashboardGalleryStep
+  3654  window.dashboardGalleryOpen
+  3659  _loadDashboardGallery
+  3702  _quoteDateLabel
+  3708  _loadDashboardQuotes
+  3755  _quoteLabels
+  3783  _quoteDiscountCalc
+  3791  _quoteApplyTotals
+  3814  _quoteParseMoney
+  3819  _quoteLongDate
+  3823  _quoteFormOverlay
+  3845  _quoteFetchPayload
+  3851  _quoteBaseValues
+  3864  window.openQuoteEditModal
+  3933  window.openQuoteInvoiceModal
+  4011  _quoteStatusLabel
+  4012  _quoteTypeLabel
+  4013  _isoOffset
+  4017  _isoToLong
+  4018  _isoToShort
+  4021  _quoteClientsLoad
+  4034  _quoteClientDetails
+  4041  _quoteClientInfo
+  4048  _quotePost
+  4054  _quoteRefreshViews
+  4058  window.setQuoteStatus
+  4066  window.openQuoteRowMenu
+  4094  window.openQuoteDepositModal
+  4165  window.openQuoteCreditModal
+  4217  window.openQuoteEmailModal
+  4290  window.openClientsModal
+  4306  _clientsRenderList
+  4329  window._clientsImport
+  4335  window._clientsRenderForm
+  4391  window.openAccountingExportModal
+  4422  _collectSmtpSettings
+  4429  loadSmtpSettings
+  4442  window.saveSmtpSettings
+  4446  window.testSmtp
+  4455  _ordersApi
+  4461  _orderStatusLabel
+  4464  window.openOrdersModal
+  4479  _ordersRender
+  4527  _orderMarginHtml
+  4539  window._orderAdd
+  4550  window._orderSet
+  4555  window._orderTrack
+  4627  window._orderDelete
+  4634  loadWorkshopSettings
+  4643  window.saveWorkshopSettings
+  4653  _renderQuoteHistory
+  4697  window.openQuoteHistoryModal
+  4722  window.openQuotePdf
+  4747  window.downloadStoredQuote
+  4772  window.deleteStoredQuote
+  4790  _loadDashboardTimelapses
+  4829  _loadDashboardMqtt
+  4868  window.openMqttEntitiesModal
+  4924  _loadDashboardStats
+  4949  _loadDashboardMaintenance
+  4985  _loadDashboardQueue
+  5013  _loadDashboardDownloads
+  5046  _loadDashboardInstances
+  5078  _loadDashboardAccounts
+  5130  _loadDashboardUpdate
+  5149  _filamentSwatchStyle
+  5159  _renderDashboardUpdate
+  5175  _loadDashboardSuggestions
+  5231  goToFileInLibrary
+  5246  loadNotifications
+  5265  _updateNotifBadge
+  5272  _notifText
+  5288  _renderNotifList
+  5319  _formatRelativeTime
+  5327  window.toggleNotificationPanel
+  5351  window.handleNotificationClick
+  5364  window.openAllNotifications
+  5370  window.markAllNotificationsRead
+  5380  window.deleteNotificationItem
+  5390  createNotification
+  5405  startNotificationPolling
+  5412  _getPresenceClientId
+  5425  _currentPageName
+  5429  _sendPresenceHeartbeat
+  5450  _renderPresenceIndicator
+  5466  startPresence
+  5473  isFileViewedByOther
+  5480  updateBrowserNotifStatus
+  5498  window.requestBrowserNotifPermission
+  5506  maybeFireBrowserNotifications
+  5525  getTourSteps
+  5602  window.startTour
+  5610  _tourDemoThumb
+  5615  _tourDemoData
+  5631  _tourAddDemoCard
+  5650  _tourRemoveDemo
+  5657  _tourOpenDemoModal
+  5677  _showTourStepAt
+  5710  _isTourTargetVisible
+  5716  _positionTourStep
+  5758  window.nextTourStep
+  5762  window.prevTourStep
+  5766  window.skipTour
+  5770  endTour
+  5781  _markWhatsNewSeen
+  5790  maybePromptAddSource
+  5817  window.closeAddSourcePrompt
+  5818  window.confirmAddSourcePrompt
+  5823  maybeAutoStartTour
+  5832  _staticCommands
+  5846  _navCommands
+  5862  _fileCommands
+  5877  _tagCommands
+  5898  _filamentCommands
+  5912  _slicerProfileCommands
+  5926  _loadCommandPaletteCaches
+  5941  _filterAndScore
+  5949  _rebuildCommandResults
+  5996  _highlightSelectedCommand
+  6003  _executeCommand
+  6010  window.openCommandPalette
+  6020  window.closeCommandPalette
+  6043  _loadDashboardPrinters
+  6091  _stopDashboardCameras
+  6100  _renderDashboardCameras
+  6148  _ensureModal
+  6162  _closeCameraPopup
+  6168  openCameraPopup
+  6203  openCameraPicker
+  6239  _loadDashboardHistory
+  6268  _ensureLowStockThresholds
+  6285  _isLowStockUI
+  6292  loadLowStockSettings
+  6305  window.saveLowStockSettings
+  6334  _loadDashboardStock
+  6384  _restockKeyOf
+  6388  window.toggleRestockFlag
+  6405  _loadDashboardRestock
+  6457  _restockLabel
+  6462  window.restockOrder
+  6469  window.restockSnooze
+  6489  _recentAdded
+  6490  _recentRank
+  6491  _recentFilesTop
+  6492  _recentSignature
+  6493  _recentTrackNewFiles
+  6510  _loadDashboardRecentFiles
+  6542  showToast
+  6560  showProgressToast
+  6588  postFormWithProgress
+  6610  showUndoToast
+  6656  showGenericUndoToast
+  6752  checkSpoolmanAutoDiscovery
+  6784  checkSlicerDefaultDiscovery
+  6794  showSlicerDefaultPopup
+  6870  checkAccountsStatusOnStartup
+  6905  startAutoFileMonitor
+  6944  escapeHtml
+  6950  escapeJs
+  6960  formatSize
+  6966  openLinksModal
+  7003  openModal
+  7009  loadSourceSuggestions
+  7056  closeModal
+  7064  pickPhoto
+  7101  loadFileMetadata
+  7112  addSource
+  7131  loadRemoteInstances
+  7148  discoverRemoteInstances
+  7180  addDiscoveredRemoteInstance
+  7188  _renderRemoteInstances
+  7212  copyLocalPeerKey
+  7221  openAddRemoteInstanceModal
+  7266  pingRemoteInstance
+  7283  deleteRemoteInstance
+  7295  sendFileToRemoteInstance
+  7313  _openSendToInstancePicker
+  7345  _doSendToRemoteInstance
+  7349  _sendToRemoteInstanceNow
+  7365  _openRemoteFolderPicker
+  7455  loadSources
+  7466  renderSources
+  7477  window.openSourceTypes
+  7491  window.toggleAllSourceTypes
+  7496  window.saveSourceTypes
+  7521  window.editSourceName
+  7532  showConfirmModal
+  7545  deleteSource
+  7576  _kickFileAnalysis
+  7587  loadFiles
+  7662  pollScanProgress
+  7735  updateScanBadge
+  7753  showScanBadge
+  7773  hideScanBadge
+  7785  updateFooterCounts
+  7810  _detailSortFn
+  7830  _folderFilesSort
+  7835  _headerSortValue
+  7839  refreshFilePrintColumns
+  7862  _detailDate
+  7867  _detailDuration
+  7884  buildDetailsHeader
+  7913  applySorting
+  7949  _applyThumbPausedUI
+  7963  toggleThumbPause
+  7974  startThumbProgressMonitor
+  8046  _applySourceMap
+  8056  _markNetworkSourcesDown
+  8062  loadSourceStatus
+  8084  _sourceStateHtml
+  8088  _refreshSourceBadges
+  8098  _loadDashboardSources
+  8106  _renderDashboardSources
+  8152  _fileInfoFetchMeta
+  8172  _fileInfoLoadCostSettings
+  8193  window.openFileInfoModal
+  8500  renderFileCard
+  8593  window.toggleSelectionMode
+  8608  window.toggleFileSelection
+  8630  window.selectAllFiles
+  8636  updateSelectionCount
+  8642  _stockConfirmMessage
+  8646  _batchSpoolStep
+  8716  _slicerBatchPost
+  8730  window.sendSelectedToSlicer
+  8757  window.deleteSelectedFiles
+  8800  _pollRegeneratedThumbs
+  8844  window.regenSelectedThumbnails
+  8877  buildLibraryEmptyStateHTML
+  8907  _libFolderCollapsed
+  8908  _libFolderSave
+  8928  renderFiles
+  8988  buildFolderBlock
+  9012  armMoreSentinel
+  9039  renderChunk
+  9083  startPendingThumbPolling
+  9129  startThumbnailGeneration
+  9135  processBatch
+  9176  updateFileThumbnail
+  9200  startThumbAutoRefresh
+  9236  startThumbFailureMonitor
+  9257  showThumbSummaryModal
+  9310  loadTags
+  9321  renderTagFilters
+  9332  updateSidebarCounts
+  9346  openTagModal
+  9349  openTagManagerModal
+  9408  createGlobalTag
+  9439  applyTagsToFile
+  9468  openBulkTagModal
+  9485  openBulkRenameModal
+  9504  _toggleBulkRenameFields
+  9510  _computeBulkRenameName
+  9538  window.updateBulkRenamePreview
+  9560  window.applyBulkRename
+  9606  applyTagsToSelection
+  9636  window.deleteTag
+  9664  window.editTag
+  9689  updateThingiverseFooterStatus
+  9696  _fillDownloadSources
+  9712  loadDownloadSources
+  9735  openDownloadModal
+  9748  chooseDownloadFiles
+  9790  handleDownload
+  9818  startDownload
+  9868  createDownloadToast
+  9881  updateDownloadToast
+  9898  removeDownloadToast
+  9908  reorganizeDownloadToasts
+  9919  cancelDownload
+  9932  window.openCreateFolderModal
+ 10073  window.browseDownloadLocation
+ 10087  _filterByAdvancedFilters
+ 10105  applyFilters
+ 10125  toggleAstuceSubmenu
+ 10138  openFiltersModal
+ 10158  applyFiltersFromModal
+ 10196  resetFilters
+ 10238  renderSmartCollections
+ 10254  window.toggleSmartCollection
+ 10261  _loadSavedFilters
+ 10269  _persistSavedFilters
+ 10273  renderSavedFiltersList
+ 10290  window.saveCurrentFilterSet
+ 10312  window.applySavedFilterSet
+ 10335  window.deleteSavedFilterSet
+ 10341  renderFilterTagsModal
+ 10362  openFileWith
+ 10388  _fillPrinterSlicerSelect
+ 10401  _slicerLabelFor
+ 10406  _refreshSlicerPrinterHint
+ 10428  sendToSlicer
+ 10447  _loadSlicerQuickEstimate
+ 10488  _runPrePrintCheck
+ 10512  _loadProcessProfileSelect
+ 10550  _spoolDotHex
+ 10554  _spoolDotGradient
+ 10561  _spoolDotStyle
+ 10568  _slicerSpoolRefresh
+ 10589  _slicerSpoolRenderOptions
+ 10598  window.filterSlicerSpools
+ 10601  _loadSlicerSpoolBox
+ 10634  window.onSlicerSpoolChange
+ 10661  recenterViewerCamera
+ 10670  disposeViewer3D
+ 10730  _sourceUnavailableReason
+ 10748  showSourceUnavailablePopup
+ 10771  open3DViewer
+ 10788  sendViewerFileToSlicer
+ 10796  updatePlateNavUI
+ 10813  goToPlate
+ 10821  close3DViewer
+ 10846  makeAxisLabelSprite
+ 10868  buildAxisGizmo
+ 10892  _getViewerOrientationMatrix
+ 10904  setViewerOrientation
+ 10934  computeOverhangVertexColors
+ 10977  _scoreMeshOrientation
+ 11027  computeOrientationSuggestions
+ 11059  suggestBestOrientation
+ 11096  _explainOrientationSuggestion
+ 11122  _applySuggestedOrientation
+ 11133  toggleOverhangView
+ 11145  _viewerLiftRGB
+ 11152  _viewerLiftColorArray
+ 11163  _syncViewerColorAttr
+ 11171  _createViewerRenderer
+ 11191  load3DModel
+ 11368  loadSlicerSettings
+ 11408  _profileTypeMeta
+ 11416  loadSlicerProfiles
+ 11431  showSlicerAutoImportPopup
+ 11477  filterSlicerProfiles
+ 11482  filterSlicerProfilesByType
+ 11487  _populatePrinterSelects
+ 11513  _populateMaterialSelects
+ 11548  renderSlicerProfiles
+ 11621  reassignSlicerProfilePrinter
+ 11635  confirmSlicerProfileMatch
+ 11639  reassignSlicerProfileType
+ 11654  importSlicerProfiles
+ 11679  _confirmSlicerImportWithoutPrinters
+ 11692  window.openSlicerProfileFilePicker
+ 11700  window.openSlicerImportAssignModal
+ 11724  confirmSlicerImportAssign
+ 11774  autoDetectSlicerProfiles
+ 11803  importSlicerProfileJson
+ 11831  saveSlicerProfilesWatchDir
+ 11865  refreshSlicerProfiles
+ 11889  deleteSlicerProfile
+ 11908  _t3
+ 11916  requestProfileRecommendation
+ 11954  _fmtDurationSec
+ 11962  renderProfileSuggestions
+ 12001  _useSuggestedProfile
+ 12020  _refineSuggestionTime
+ 12055  renderProfileRecommendation
+ 12085  openNestingModal
+ 12098  runNesting
+ 12131  renderNestingPreview
+ 12167  requestBatchProfileRecommendation
+ 12206  sendNestedPlateToSlicer
+ 12213  _hexToRgb
+ 12217  _shadeColor
+ 12224  applyCustomAccent
+ 12231  clearCustomAccent
+ 12237  _getPaletteId
+ 12242  _getCustomColors
+ 12250  _saveCustomColors
+ 12256  applyCustomColors
+ 12261  _syncThemeColorMeta
+ 12267  applyPalette
+ 12274  _rgb2hsl
+ 12285  _hsl2hex
+ 12291  _paletteFromPixels
+ 12316  _buildPalette
+ 12334  _getMatchedPalette
+ 12341  _isMatchedActive
+ 12346  _applyMatchedPalette
+ 12353  _syncMatchedCard
+ 12364  _matchColorsToBackground
+ 12387  _cssColorToHex
+ 12397  _currentBgUrl
+ 12403  _getBgOpts
+ 12411  _bgFocusX
+ 12421  applyBackgroundImage
+ 12444  _downscaleImageToDataUrl
+ 12460  setBackgroundImageFromFile
+ 12474  resetBackgroundImage
+ 12478  removeBackgroundImage
+ 12483  refreshBackgroundControls
+ 12495  _wireBackgroundControls
+ 12520  buildThemeEditor
+ 12644  refreshThemeEditor
+ 12662  applyTheme
+ 12672  applyFabricant
+ 12675  initSettings
+ 12759  _accordIsPopup
+ 12762  _accordPopupKey
+ 12763  _accordClosePopup
+ 12773  _accordOpenPopup
+ 12786  toggleAccord
+ 12813  normalizeSpoolmanUrl
+ 12828  saveSpoolmanUrl
+ 12854  loadSpoolmanSettings
+ 12878  deleteSpoolmanUrl
+ 12902  loadOllamaSettings
+ 12930  applyAiEnabledUI
+ 12960  applyOrientationSuggestAiState
+ 12969  applyProfileRecommendAiState
+ 12981  applySosprintAiState
+ 12994  toggleAiEnabled
+ 13013  applyAutoScanUI
+ 13021  toggleAutoScanEnabled
+ 13040  saveAutoScanInterval
+ 13063  loadAutoScanSettings
+ 13077  loadThumbColorSetting
+ 13088  loadThumbPerfSetting
+ 13098  window.applyThumbPerf
+ 13111  _syncSplashTheme
+ 13129  _thumbIsManual
+ 13130  _syncThumbColorControls
+ 13138  window.setThumbManual
+ 13150  _followThumbColor
+ 13162  resetThumbColor
+ 13169  applyThumbColor
+ 13202  loadManualInventorySettings
+ 13214  toggleManualInventoryEnabled
+ 13240  applyLaunchAtStartupUI
+ 13249  toggleLaunchAtStartup
+ 13275  toggleLaunchMinimized
+ 13297  loadStartupSettings
+ 13327  formatCost
+ 13333  applyCurrencySymbols
+ 13339  _sourceLabelFor
+ 13346  renderSpoolsList
+ 13377  loadCostSpoolsFromInventory
+ 13411  updateSpoolPrice
+ 13418  setDefaultSpool
+ 13425  applyCommercialFlag
+ 13438  window.onCommercialToggle
+ 13448  onSettingsPrinterPowerSelectChange
+ 13458  loadPrintCostSettings
+ 13494  savePrintCostSettings
+ 13560  _renderQuoteLogoPreview
+ 13583  _fillQuoteSettingsForm
+ 13599  onQuoteLogoSelected
+ 13628  removeQuoteLogo
+ 13634  window.fillQuoteTermsDefault
+ 13636  saveQuoteSettings
+ 13677  toggleOllamaGuide
+ 13684  copyOllamaCmd
+ 13695  copyOllamaGuideCmd
+ 13701  ollamaErrorMessage
+ 13715  _aiProviderInfo
+ 13719  loadAiProviderSettings
+ 13730  refreshAiProviderUI
+ 13762  onAiProviderChange
+ 13792  saveAiProviderKey
+ 13813  deleteAiProviderKey
+ 13827  saveAiProviderModel
+ 13840  _aiCloudStatus
+ 13850  listAiProviderModels
+ 13870  testAiProvider
+ 13894  testOllamaConnection
+ 13944  recommendOllamaModel
+ 14010  saveOllamaSettings
+ 14026  ollamaAutoTag
+ 14087  ollamaAddSuggestedTag
+ 14132  mergeSosprintHypotheses
+ 14142  getSosprintFormValues
+ 14153  _sosprintSettingsMode
+ 14158  _sosprintProfileState
+ 14162  updateSosprintSettingsVisibility
+ 14176  getSosprintPrintSettings
+ 14201  loadSosprintProfiles
+ 14225  onSosprintProfileChange
+ 14241  onSosprintProfileStateChange
+ 14245  setSosprintPrintSettings
+ 14277  setSosprintPhoto
+ 14303  clearSosprintPhoto
+ 14375  runSosprintDiagnosis
+ 14520  renderSosprintSuspects
+ 14549  renderSosprintQuestionStep
+ 14577  resetSosprintInvestigation
+ 14587  resetSosprintResolveBox
+ 14713  loadSosprintHistory
+ 14762  resumeSosprintConversation
+ 14826  deleteSosprintConversation
+ 15030  getSpoolmanUrl
+ 15041  loadSpoolmanPage
+ 15109  loadSpoolmanServer
+ 15145  loadManualSpoolInventory
+ 15179  _manualSpoolFilterValue
+ 15187  _manualSpoolFilterState
+ 15196  _populateManualSpoolFilterOptions
+ 15216  _applyManualSpoolFiltersAndSort
+ 15240  _bindManualSpoolFilterListeners
+ 15266  renderManualSpoolGrid
+ 15274  _renderManualSpoolCards
+ 15349  openSpoolInventoryModal
+ 15426  saveSpoolInventoryEntry
+ 15458  openSpoolImportModal
+ 15491  previewSpoolImport
+ 15527  confirmSpoolImport
+ 15549  toggleArchiveManualSpool
+ 15562  deleteManualSpoolFromInventory
+ 15577  _tf
+ 15583  applyRoleUI
+ 15603  _extrasGetPrinters
+ 15612  _extrasPrinterOptions
+ 15617  _extrasNumInput
+ 15621  _initSpoolDetailExtras
+ 15637  _extrasFmtDate
+ 15641  _loadSpoolDrying
+ 15652  _dryPost
+ 15666  _renderSpoolDrying
+ 15739  _calibSummary
+ 15751  _loadSpoolCalib
+ 15764  _renderSpoolCalib
+ 15824  _loadSlicerCalibBox
+ 15853  _partCatLabel
+ 15858  openPartsModal
+ 15888  loadParts
+ 15936  _partsShowForm
+ 15971  _maintenancePartOptions
+ 15980  _maintenancePartOptionsHtml
+ 15986  _refreshMaintenancePartSelect
+ 15992  _handleMaintenanceResetPart
+ 16002  checkPartsLowAlerts
+ 16016  checkDryingDueAlerts
+ 16031  checkStellioExtrasAlerts
+ 16038  loadGuests
+ 16076  createGuest
+ 16094  _prePrintWarningHtml
+ 16119  _pushShowProviderFields
+ 16124  loadPushSettings
+ 16139  _collectPushSettings
+ 16149  savePushSettings
+ 16157  testPush
+ 16167  _collectMqttSettings
+ 16183  loadMqttSettings
+ 16203  refreshMqttStatus
+ 16215  saveMqttSettings
+ 16223  testMqtt
+ 16241  _reportFmtGrams
+ 16242  _reportFmtHours
+ 16243  _reportDelta
+ 16255  _reportTitle
+ 16259  _reportLoadFreq
+ 16262  _reportSaveFreq
+ 16264  _reportIso
+ 16265  _reportParseIso
+ 16267  _reportModel
+ 16293  _reportPeriodLabel
+ 16309  openMonthlyReport
+ 16359  _reportShift
+ 16371  loadReport
+ 16408  exportReportCsv
+ 16421  exportReport
+ 16459  _loadSpoolReport
+ 16495  loadModelUpdates
+ 16515  _renderModelUpdates
+ 16567  autoCheckModelUpdates
+ 16583  _detailFromSpoolman
+ 16608  _detailFromManual
+ 16627  _detailFromTigerTag
+ 16649  _typicalTempsFor
+ 16654  showSpoolDetailPopup
+ 16764  renderSpoolmanGrid
+ 16817  updateAccountBadge
+ 16833  showAccountKeyConfigured
+ 16839  showAccountKeyInput
+ 16860  saveAccountKey
+ 16885  nexprintBrowserLogin
+ 16931  platformBrowserLogin
+ 16981  makerWorldStep1
+ 17011  makerWorldStep2
+ 17033  makerWorldReset
+ 17043  makerWorldShowLogin
+ 17051  makerWorldOnConnected
+ 17068  makerWorldDisconnect
+ 17084  tigerTagAutoDetectStudio
+ 17110  tigerTagPasswordLogin
+ 17139  loadTigerTagStudioDir
+ 17148  saveTigerTagStudioDir
+ 17179  tigerTagOnConnected
+ 17191  tigerTagShowLogin
+ 17199  tigerTagDisconnect
+ 17216  loadTigerTagSpools
+ 17235  startTigerTagAutoRefresh
+ 17248  renderTigerTagGrid
+ 17283  loadAccountBadges
+ 17330  setupNavDragAndDrop
+ 17367  getNavOrderFromList
+ 17370  applyNavOrderToSidebar
+ 17378  applyNavOrderToList
+ 17386  onNavOrderChanged
+ 17400  loadNavOrder
+ 17423  setupEventListeners
+ 17483  loadSecurityQuestionFor
+ 17564  showRecoveryCodeModal
+ 17624  updateHeaderVisibilityForPage
+ 17661  resetGlobalSearch
+ 17726  openMobileSidebar
+ 17731  closeMobileSidebar
+ 17736  toggleMobileSidebar
+ 17767  applyLibraryView
+ 17827  _uploadDroppedFiles
+ 17864  window.__stellioHandleDroppedPaths
+ 18018  handleFilePicker
+ 18053  rebuildFilteredFiles
+ 18084  _photoErr
+ 18095  _photoResize
+ 18103  _photoRefreshIndex
+ 18125  window._photoIndexCtl
+ 18130  window.openPhotoSearch
+ 18191  cancelSemanticSearch
+ 18213  isSemanticQuery
+ 18221  setSearchMode
+ 18246  runSemanticSearch
+ 18323  handleSearchInput
+ 18372  clearSearchInput
+ 18384  getRecentSearches
+ 18392  saveRecentSearch
+ 18401  removeRecentSearch
+ 18406  clearRecentSearches
+ 18410  renderRecentSearchesDropdown
+ 18448  setupRecentSearches
+ 18477  openMobileSearch
+ 18482  closeMobileSearch
+ 18490  toggleNavItem
+ 18581  _openInPcSlicer
+ 18603  _confirmSendToSlicer
+ 18764  window.selectFolderFiles
+ 18781  updateFolderSelectionBar
+ 18802  window.sendFolderSelectionToSlicer
+ 18812  window.clearFolderSelection
+ 18823  window.testFolderFiles
+ 18824  window.testBatchSend
+ 18825  window.testBatchPreview
+ 18843  loadRepairFiles
+ 18864  _repairCountLabel
+ 18868  updateRepairHero
+ 18885  renderRepairFiles
+ 18903  scanUnanalyzedFiles
+ 18953  updateRepairBadge
+ 18961  showRepairDiff
+ 19006  window.repairFile
+ 19051  window.repairAndRegenThumb
+ 19100  loadConverterFiles
+ 19115  getConverterFilteredList
+ 19130  renderConverterFiles
+ 19162  window.toggleConverterFileSelection
+ 19170  updateConverterActionState
+ 19192  window.convertSingleFile
+ 19575  checkPrinterCompatibility
+ 19611  displayCompatibilityIndicator
+ 19661  window.addPrinter
+ 19755  window.loadBambuddyPrinters
+ 19776  window.editPrinter
+ 19843  window.loadStats
+ 19962  _getRatingReasonLabels
+ 19974  _renderHistoryCostBadge
+ 19988  toggleCostEditor
+ 20011  saveHistoryCost
+ 20047  _renderHistoryRatingBlock
+ 20070  _resetHistoryRating
+ 20085  toggleFailureReasonPicker
+ 20099  _onFailureReasonChange
+ 20112  confirmFailureRating
+ 20122  rateHistoryEntry
+ 20144  _populateHistoryPlatformFilter
+ 20157  window.applyHistoryFilters
+ 20161  window.resetHistoryFilters
+ 20173  _historyFilterParams
+ 20186  _historyWeekLabel
+ 20197  _renderHistoryPager
+ 20210  window.historyGoToWeek
+ 20216  window.loadHistory
+ 20331  _refreshHistoryDay
+ 20340  _historyTraceChip
+ 20348  _historyTraceButton
+ 20356  window.toggleHistoryDay
+ 20364  _checkHistoryFileExists
+ 20374  window.viewHistoryFile
+ 20382  window.reprintHistoryFile
+ 20391  loadDownloadHistory
+ 20437  window.goToFileInLibrary
+ 20497  window.clearDownloadHistory
+ 20509  window.deleteHistoryEntry
+ 20523  window.clearAllHistory
+ 20540  loadPrinters
+ 20551  formatDuration
+ 20561  renderPrinters
+ 20615  _setupPrinterCardCameras
+ 20633  _startPrinterCardCamera
+ 20650  _stopPrinterCardCamera
+ 20663  _isResin
+ 20664  _printerOfflineLogoHtml
+ 20670  _setPrinterCardOffline
+ 20691  stopAllPrinterCardCameras
+ 20697  _costElecLabel
+ 20699  getPrinterIcon
+ 20707  _renderSpoolChips
+ 20734  _miniWidgetSuppressed
+ 20738  _applyMiniWidgetVisibility
+ 20750  _updateMiniPrinterWidget
+ 20777  window.dismissMiniPrinterWidget
+ 20783  window._openMiniWidgetTarget
+ 20793  _normalizePrintJobName
+ 20803  _findLibraryFileForPrintJob
+ 20818  _printJobThumbError
+ 20824  _updatePrinterCardJob
+ 20855  initAccountCardsCollapsible
+ 20884  refreshAllPrinters
+ 20971  _checkMaintenanceBadge
+ 20994  openMaintenanceModal
+ 21143  renderMaintenanceBrandRecommendations
+ 21166  onMaintenanceBrandChange
+ 21182  quickAddRecommendedTask
+ 21199  loadMaintenanceTasks
+ 21227  renderMaintenanceTasks
+ 21270  toggleEditMaintenanceTask
+ 21294  saveMaintenanceTaskEdit
+ 21318  addMaintenanceTask
+ 21342  resetMaintenanceTask
+ 21356  deleteMaintenanceTask
+ 21370  addManualHours
+ 21392  startMaintenanceDueChecker
+ 21398  checkMaintenanceDueGlobal
+ 21415  showMaintenanceAlertPopup
+ 21439  checkLowStockOnStartup
+ 21451  showLowStockToast
+ 21487  showLowStockListPopup
+ 21521  _openShopUrl
+ 21525  showLowStockShopPopup
+ 21663  openPrinterMonitor
+ 21687  initMonitorUI
+ 21749  fetchAndUpdateMonitor
+ 21756  updateMonitorUI
+ 21831  _formatPrinterFinishedAt
+ 21844  loadPrinterCamera
+ 21878  closePrinterMonitor
+ 21892  renderTempRow
+ 21901  refreshPrinterStatus
+ 21906  deletePrinter
+ 21924  window.openAddPrinterModal
+ 21941  _printerTypeLabel
+ 21946  window.discoverPrinters
+ 21986  window.applyDiscoveredPrinter
+ 22012  window.togglePrinterFields
+ 22061  window.manualCheckUpdate
+ 22387  window.showQuitConfirmation
+ 22434  loadAppVersion
+ 22460  onDiagnosticAccordToggle
+ 22475  refreshDebugSessionStatus
+ 22489  enableDebugSessionAndRestart
+ 22517  startDiagnosticConsolePoll
+ 22527  stopDiagnosticConsolePoll
+ 22533  pollDiagnosticConsole
+ 22568  _journalFolder
+ 22574  openJournalModal
+ 22580  loadJournal
+ 22611  undoJournalEntry
+ 22623  _loadDashboardHealth
+ 22644  openHealthAlertsPopup
+ 22678  _trashKindLabel
+ 22682  _trashLeft
+ 22688  _trashSub
+ 22697  _fetchTrashItems
+ 22706  _updateTrashBadge
+ 22712  refreshTrashBadge
+ 22718  showTrashedToast
+ 22733  _loadDashboardTrash
+ 22753  _trashRefreshViews
+ 22762  restoreTrashItem
+ 22778  window.restoreTrashBatch
+ 22780  purgeTrashItem
+ 22793  emptyTrash
+ 22806  saveTrashRetention
+ 22814  openTrashModal
+ 22820  loadTrashModal
+ 22849  _loadDashboardChangelog
+ 22870  _healthDuration
+ 22875  _healthRows
+ 22897  refreshDiagnosticHealth
+ 22918  copyDiagnosticHealth
+ 22936  cancelIntegrityCheck
+ 22942  cancelThumbQueue
+ 22954  clearDiagnosticConsole
+ 22960  exportDiagnosticLogs
+ 24873  _applyCostSpoolSelection
+ 24885  _applyCostPrinterSelection
+ 25778  _isHiddenPlatePath
+ 25782  projectFileThumb
+ 25793  window.openProjectFile3D
+ 25808  window.openProjectFileInSlicer
+ 25814  refreshProjectsViews
+ 25823  _pickerShowError
+ 25829  _pickerClearError
+ 25841  renderProjectsGrid
+ 25877  window.setProjectsFilter
+ 25884  loadProjects
+ 25904  renderProjectCard
+ 25938  window.openProjectFormModal
+ 25982  window.saveProjectForm
+ 26020  window.deleteProjectConfirm
+ 26034  window.openProjectDetailModal
+ 26058  _gcodeItemHtml
+ 26088  window.openProjectGcodeInSlicer
+ 26101  window.downloadProjectGcode
+ 26127  _projectGcodeSectionHtml
+ 26140  window.uploadProjectGcodes
+ 26161  window.openFileGcodesModal
+ 26183  _renderFileGcodes
+ 26201  window.uploadFileGcodes
+ 26222  window.deleteFileGcode
+ 26232  window.saveProjectGcodeNotes
+ 26240  window.deleteProjectGcode
+ 26249  refreshProjectDetail
+ 26303  _scheduleProjectDetailRefresh
+ 26332  window.updateProjectFileQty
+ 26352  window.setProjectFileNeeded
+ 26367  window.removeProjectFile
+ 26381  window.openProjectFilePicker
+ 26388  window.openAddToProjectModal
+ 26467  window.openProjectFormForFile
+ 26474  window.confirmAddFileToProjects
+ 26494  window.confirmAddFilesToProject
+ 26515  window.openSelectionProjectModal
+ 26548  window.selectionOpenNewProject
+ 26555  window.selectionOpenExistingProjectList
+ 26584  window.confirmSendSelectionToProjects
+ 26606  _detectMobileBrowserContext
+ 26621  _renderPwaBrowserHint
+ 26653  window.openRemoteQRModal
+ 26659  window.openApkQRModal
+ 26681  window.copyApkDownloadUrl
+ 26692  window.setQrFormat
+ 26704  _loadQrCode
+ 26737  window.toggleRemoteAccessEnabled
+ 26764  window.loadRemoteAccess
+ 26843  window.saveFixedRemoteAccess
+ 26875  window.disableFixedRemoteAccess
+ 26896  window.saveCustomRemoteAccess
+ 26929  window.disableCustomRemoteAccess
+ 26950  window.copyRemoteUrl
+ 27093  suggestBedSize
+ 27103  applyBedSizeSuggestion
+ 27130  _reportRoundRect
+ 27134  _reportFit
+ 27140  _reportLoadImage
+ 27148  _renderPrintReportCanvas
+ 27240  window.openPrintReport
+ 27300  _workshopStatusInfo
+ 27307  _workshopTileHtml
+ 27334  _workshopRefresh
+ 27356  _workshopTick
+ 27360  _workshopKeepAwake
+ 27363  window.openWorkshopMode
+ 27420  window.onPrinterMeterKindChange
+ 27433  _collectMeterConfig
+ 27446  _fillMeterFields
+ 27459  window.testPrinterMeter
+ 27490  _refreshMeters
+ 27507  _startMeterPolling
+ 27512  window.openEnergyModal
+ 27532  _renderEnergy
+ 27565  window.deleteEnergySession
+ 27574  _fmtBytes
+ 27575  window.openTimelapseModal
+ 27595  _renderTimelapseList
+ 27630  window.saveTimelapseInterval
+ 27638  window.deleteTimelapse
+ 27646  loadTimelapsesPage
+ 27675  window.openStatusLinksModal
+ 27744  _acctCollapsedState
+ 27745  _acctSaveCollapsed
+ 27746  _acctResetOpen
+ 27748  refreshAcctModelsNav
+ 27775  _acctDate
+ 27781  _acctCard
+ 27809  loadAcctModels
+ 27855  _acctDestPopup
+ 27932  _acctDownloadUrls
+ 27992  runAcctDiagnostic
+ 28016  loadPrintablesAccount
+ 28028  savePrintablesAccount
+ 28041  disconnectPrintables
+ 28051  exportSpoolTag
+ 28064  _ofdLoadStatus
+ 28088  _ofdSearch
+ 28114  _ofdAdd
+ 28129  _ofdRefresh
+ 28141  _ofdImportFile
+ 28156  _optPick
+ 28175  _optImport
+ 28190  _ofdTab
+ 28201  openFilamentCatalogModal
+ 28377  _fetchPrintedFiles
+ 28383  _printedBaseName
+ 28384  _printedBadges
+ 28391  _printedWhen
+ 28396  removePrintedFile
+ 28412  loadPrintedPage
+ 28419  renderPrintedPage
+ 28463  _loadDashboardPrinted
+ 28554  runMerge3mf
+ 28630  _refreshLicenseBadge
+ 28644  _initLicenseBadge
+ 28720  _getUsageProfile
+ 28721  applyUsageProfile
+ 28905  window.StellioServerSlice
+ 29051  window.StellioExt
+```
 
-**Invités** (5311–5390) — `GET|POST /api/auth/guests` · `PUT|DELETE /api/auth/guests/<id>`
+### `interface/management.js` (20 fonctions de premier niveau)
 
-**Config / sources** — `GET /api/app-config` (5470) · `GET|POST /api/sources`, `GET /api/sources/suggestions`, `PUT|DELETE /api/sources/<id>`, `POST /api/sources/drop`, `POST /api/files/upload-drop` · `POST /api/browse-folder`, `/api/picker/folder|file`, `/api/test-connection`
+```
+     9  lang
+    19  api
+    28  toast
+    35  shell
+    46  renderTabs
+    50  render
+    59  on
+    61  vQuotes
+   117  vAcc
+   146  vStock
+   195  vShop
+   219  vDisp
+   238  vDigest
+   262  vFil
+   308  filReload
+   313  filRefresh
+   319  vProf
+   339  refreshSlotTitles
+   344  initSlots
+   362  load
+```
 
-**Fichiers / bibliothèque** — `GET /api/files` (7363) · `GET /api/files/changes` · `POST /api/files/invalidate-cache` · `GET /api/scan/delta` · `POST /api/files/{analyze, analyze-now, open-with, delete, delete-batch, restore-batch, rename, move, decompress, cleanup-archive, share, repair, convert, convert-batch}` · `GET /api/files/{exists, duplicates, duplicates/similar}` · `GET, POST /api/files/origin` · `GET /api/file/{mesh, plate-count, data}` · `POST /api/archive/extract-entry` · `GET /share/<token>`
+### `interface/suite.js` (33 fonctions de premier niveau)
 
-**Miniatures** — `GET /api/thumb` (6304) · `GET /api/thumb/{failures, progress, summary}` · `POST /api/thumb/{check, generate-now, regen-batch}`
+```
+     7  api
+    17  table
+    34  loadSrcs
+    39  pagerHtml
+    48  ensurePicker
+    60  closePicker
+    61  pickModel
+   115  wire
+   129  pct
+   135  waitJob
+   213  cloudView
+   379  bigprintGroups
+   418  refreshBigPrintNav
+   554  openSkipped
+   600  installFlow
+   878  plateEditor
+  1206  serverEdition
+  1208  build
+  1211  addReset
+  1226  show
+  1241  onShow
+  1250  onShowPlugins
+  1259  open
+  1275  pvTheme
+  1280  pvPost
+  1281  pvApi
+  1329  busyRunning
+  1359  openPluginView
+  1374  paintPluginNav
+  1380  refreshPluginNav
+  1389  wirePluginNav
+  1401  applyHostFeatures
+  1426  registerTab
+```
 
-**Tags / projets / favoris / file d'attente** — `/api/tags` (GET, POST, PUT/DELETE `<id>`, `POST /restore`) · `POST /api/files/tags`, `/api/files/tags/bulk-add` · `/api/projects` (CRUD + `/restore` + `/<id>/files` POST/PUT/DELETE) · `/api/favorites` (GET, POST) · `/api/print-queue` (GET, POST, DELETE, `POST /reorder`)
+### `interface/v113.js` (42 fonctions de premier niveau)
 
-**Instances distantes & pairs** — `/api/remote-instances` (GET, POST, DELETE `<id>`, `POST <id>/ping|send`, `GET <id>/folders`, `GET /status`, `GET /discover`) · `/api/peer/{folders, identify, handshake, receive-file}`
+```
+     5  lang
+    25  api
+    35  closeModal
+    36  onKey
+    37  openModal
+    50  errMsg
+    52  openVersions
+    98  sgn
+    99  cmpHtml
+   114  rerenderChips
+   115  loadColls
+   124  active
+   125  filterFiles
+   126  chipsHtml
+   131  toggleCollection
+   138  refreshActive
+   144  openCollections
+   196  openAddToCollection
+   223  bars
+   231  failBlock
+   237  leadText
+   242  onStatsFail
+   273  intelEvidence
+   279  intelCtx
+   282  intelReco
+   295  intelDiag
+   301  onIntel
+   326  onStats
+   328  accord
+   337  tariffSection
+   369  obicoSection
+   391  onSettings
+   405  pfCheck
+   410  pfRender
+   444  pfShow
+   449  openProduction
+   457  intelProduction
+   475  onResin
+   523  resinUsageBox
+   541  resinForm
+   562  resinShops
+   568  resinUse
+```
 
-**Historique / stats / photos** — `GET /api/stats` (8744) · `/api/print-history` (GET, DELETE `<id>`, `DELETE /clear`, `POST <id>/rate|cost`) · `/api/print-photos` (GET, POST, `GET <id>/image`, DELETE `<id>`) · `/api/download-history` (GET, `DELETE /clear`)
+### `interface/paged.js` (0 fonctions de premier niveau)
 
-**Slicers & profils** — `POST|GET /api/slicer/pre-slice-estimate` · `GET /api/slicer/process-profiles` (nouveau : choix du profil de réglages à l'envoi/devis) · `POST /api/slicer/{send, send-batch}` · `GET /api/slicers/discover` + `POST /decline` · `/api/slicer-profiles` (GET, `import`, `refresh`, `auto-detect`, PATCH `<id>/printer|type`, DELETE `<id>`) · `POST /api/nesting/arrange`
+```
+```
 
-**Téléchargement de modèles / comptes** — `POST /api/download/create-folder`, `POST /api/download` (11444), `GET /api/download/progress/<id>`, `POST /api/download/cancel/<id>` · `/api/accounts` (GET, POST, `/nexprint/browser-login[/status]`, `/<platform>` GET/DELETE, `/<platform>/key`, `/thingiverse/validate`, `/makerworld/{login,verify,disconnect}`, `/tigertag/auto-detect-studio`, `/status`). Plateformes de téléchargement : Printables, MakerWorld, Thingiverse, Nexprint.
+### `interface/planning.js` (15 fonctions de premier niveau)
 
-**Imprimantes** — `/api/printers` (GET, POST, `discover`, `<pid>` PUT/DELETE, `<pid>/{status, upload, brand, power, camera, camera/stream, hours/add}`, `<pid>/maintenance` GET/POST, `maintenance/{<task_id> PUT/DELETE, <task_id>/reset, due}`)
+```
+    20  load
+    35  kpi
+    39  renderKpis
+    54  statKpis
+    66  renderAlerts
+    91  jobClass
+    97  renderGantt
+   129  renderTable
+   144  renderStats
+   160  renderProfit
+   173  render
+   175  dayChecks
+   186  openSettings
+   227  wire
+   244  onShow
+```
 
-**Filament** — `/api/spoolman/{spools, discover, discover/decline}` · `/api/filament/{spools, tigertag, manual[/<id>], manual/import, manual/import/preview, buy-links, shop-availability, low-stock, compatibility, printable-files}` · `/api/files/{assign-filament, filament-assignment, unassign-filament, pre-print-check}` · `/api/ai/restock-check` · `/api/eco/estimate`
+### `interface/trace.js` (7 fonctions de premier niveau)
 
-**Sauvegarde / devis / logs / diagnostic** — `/api/backup/{export, export-native, import}` · `/api/backup/auto/{config GET|POST, missed GET|POST, list, run, restore, delete}` · `/api/quote/{export, export-native, logo GET|POST|DELETE}` (erreur `missing_module` si `reportlab` absent) · `/api/system/modules` (GET, état des modules requis) · `/api/logs/{export, export-native, tail}` · `/api/integrity/{check, progress}`
+```
+    18  getJson
+    25  bestLine
+    32  loadPage
+    56  onShow
+    64  decorate
+    96  ensureDialog
+   121  openAttach
+```
 
-**Suggestions & signalements (GitHub)** — `/api/feedback/{config, submit, requests, request/<n>, close, remove}`
+### `interface/filament_tags.js` (13 fonctions de premier niveau)
 
-**Séchage / calibrations / pièces / rapports / modèles** — `/api/filament/drying` (GET, POST, `DELETE <id>`, `GET /due`) · `/api/calibrations` (GET, POST, `DELETE <id>`, `GET /suggest`) · `/api/parts` (GET, POST, `PUT|DELETE <id>`, `POST <id>/adjust`, `GET /low`) · `/api/reports/{monthly, export, export-native}` · `GET /api/filament/spool-report` · `/api/model-updates` (GET, `POST /check`, `POST <id>/dismiss`)
+```
+     4  lang
+    13  api
+    22  postFile
+    29  toast
+    37  nfcCall
+    48  writeNfc
+    61  buildModal
+    73  closeModal
+    78  openModal
+    85  renderModal
+   151  addHeaderButton
+   162  decorateCards
+   186  start
+```
 
-**Push** — `POST /api/push/test` (réglages `push_*` dans `/api/settings`)
+## 7. Langues
 
-**Notifications / présence** — `/api/notifications` (GET, POST, `<id>` DELETE, `<id>/read`, `read-all`) · `/api/presence/{heartbeat, active}`
+| Langue | Clés |
+|---|---|
+| `de.json` | 4206 |
+| `en.json` | 4206 |
+| `es.json` | 4206 |
+| `fr.json` | 4206 |
+| `it.json` | 4206 |
+| `ja.json` | 4206 |
+| `pt.json` | 4206 |
+| `zh.json` | 4206 |
 
-**IA / SOS Print** — `/api/ollama/{models, recommend-model, auto-tag, explain-orientation, describe-file, semantic-search, recommend-profile, recommend-profile-batch, sos-print, sos-print/questions, sos-print/next-question}` · `POST /api/ai/predict-print-time` · `GET /api/file-description` · `/api/sos-print/conversations[/<id>, /<id>/photo, /<id>/resolve, /<id>/reopen, /photo/<filename>]`
+## 8. Autres dossiers
 
-**Système** — `/api/settings` (GET, POST, `POST /undo`) · `/api/suggestions` · `/api/onboarding/{status, dismiss}` · `/api/changelog/{latest, seen}` · `/api/update/{check, version, download, install}` · `/api/links` · `/api/debug/{session, enable}` · `/api/app/{quit, save-cache}` · `/manifest.json` · `/api/network-info` · `/api/ping` · `/api/qrcode` · `/api/remote-access[/toggle, /custom, /disable-custom, /configure, /disable-fixed]`
-
-**Boutiques (stock bas)** — `load_filament_shops` (l.22011) ne garde que les entrées de `useful_links.json` qui ont un `search_url` contenant `{q}` (23 aujourd'hui), dédoublonnées par `id` ; `languages/filament_shops.json` a été supprimé le 19/10/2026 (il était redondant : ses 4 boutiques figuraient déjà dans les liens utiles). Les adaptateurs de recherche sont Shopify, PrestaShop et WooCommerce (`_SHOP_ADAPTERS`, l.21975).
-
----
-
-## 4. index.html
-
-- `<head>` (l.1–60) : script d'init thème (l.4), manifest PWA (l.36), `style.css?v=20260513` (l.42), Inter, Font Awesome et MDI **locaux** (`assets/vendor/inter|fontawesome|mdi`, l.43–45), Three.js r128 + OrbitControls, TrackballControls, STL/OBJ/3MF loaders **locaux** (`assets/vendor/threejs/`, l.46–51). `<script src="script.js">` à la fin (l.4158).
-- Sidebar : boutons `.nav-btn[data-page]` (l.221–322) : dashboard, library, stats, projects, print-queue, history, gallery, repair, converter, sosprint, printers, spoolman, settings ; bouton Ko-fi `#nav-kofi-btn` en bas (l.335). Une barre de navigation mobile répète les entrées (l.2449–2506).
-- Pages (`id="page-*"`) : dashboard 511 · library 738 · stats 747 · projects 848 · print-queue 868 · gallery 888 · history 910 · filters 967 · settings 999 · repair 2072 · converter 2109 · sosprint 2173 · printers 2330 · spoolman 2339 (Inventaire filament : Spoolman / manuel / TigerTag).
-- Modales (`id="modal-*"`, 35) : select-type 2513 · backup-options 2535 · local-manual 2586 · smb 2612 · nfs 2657 · slicer-import-assign 2694 · slicer 2713 · nesting 2764 · confirm 2823 · 3d-viewer 2841 · partners 2904 · **feedback 2916** · about 2974 · shortcuts 3003 · rename-source 3040 · filters 3064 · tag-manager 3185 · bulk-tag 3235 · download 3265 · add-remote-instance 3408 · add-printer 3443 · file-actions 3595 · file-metadata 3667 · print-photos 3677 · photo-source 3709 · share-file 3732 · move-file 3769 · delete-file 3798 · rename-file 3816 · duplicates 3838 · qrcode-remote 3873 · qrcode-apk 3926 · whats-new 3972 · bulk-rename 4003 · repair-diff 4074
-- Éléments restaurés (0.6.9) : bouton « Rapport mensuel » `openMonthlyReport` (l.751), carte `#model-updates-card` (l.956), accordéons Paramètres « Notifications push » (l.1717–1769) et « Comptes invités » (l.1770–1786), tous deux `.viewer-hide`, carte de compte Nexprint (l.1822–1841, bouton `#nexprint-login-btn` → `nexprintBrowserLogin()`, clé manuelle `#nexprint-api-key`), bouton « Pièces d'usure » `openPartsModal` (l.2335) et `.viewer-hide` sur « Ajouter une imprimante » (l.2332), bloc `#slicer-calib-box` dans la modale slicer (l.2723). Les fenêtres des pièces et du rapport mensuel sont construites dynamiquement par `script.js`.
-- Widget « Comptes externes » (`#dashboard-widget-accounts`, l.683–693, id de widget `accounts`) : liste Thingiverse, MakerWorld, Nexprint et TigerTag avec leur état de connexion ; rempli par `_loadDashboardAccounts` (script.js l.2993) à partir de `/api/accounts/status`. Fonctionne comme les autres widgets (déplaçable, masquable, ordre mémorisé).
-
----
-
-## 5. script.js — zones fonctionnelles
-
-| Lignes | Zone | Fonctions principales |
+| Dossier | Contenu | Fichiers |
 |---|---|---|
-| 1–200 | `I18N` | objet `I18N` (l.1–104 : `init` 31, `t` 79, `apply` 96), `_supportedLangs` zh/en/es/fr/de/it/ja/pt, dossier `/languages`, repli `fr` ; `API` ; enregistrement du service worker (l.192–196) |
-| 203–350 | Init & PWA | `installStellioApp`, `_getCsrfCookie` (215), `let IS_VIEWER` (219), `window.fetch` surchargé (222, ajoute le jeton CSRF et affiche un toast « lecture seule » sur un 403 d'invité), `DOMContentLoaded` (l.331) |
-| 352–607 | Config, sauvegarde manuelle | `loadAppConfig`, `applyAllowedSourceTypes`, `exportBackup`, `runBackupExport`, `importBackup`, `showConfirmDialog` (529), `showBackupRestartPopup`, `initKofiButton` (594) |
-| 608–892 | Suggestions & signalements | `_fb*`, `openFeedbackModal` (678), `submitFeedback` (713), `loadFeedbackList`, `openFeedbackDetail`, `closeFeedbackRequest`, `checkFeedbackUpdatesOnStartup` (878) |
-| 893–1013 | Widgets tableau de bord « Sauvegardes » / « Demandes GitHub » | `openBackupSettings`, `_loadDashboardBackups` (905), `dashboardBackupNow`, `_loadDashboardIssues` (968) |
-| 1014–1306 | Sauvegarde automatique | `loadAutoBackupSettings` (1069), `saveAutoBackupSettings`, `runBackupNow`, `checkMissedBackupOnStartup` (1176), `loadBackupList`, `restoreBackupFromList`, `deleteBackupFromList` |
-| 1307–1471 | Intégrité | `startIntegrityCheck`, `pollIntegrityProgress`, `renderIntegrityResults`, `deleteFileFromIntegrity`, `repairFileFromIntegrity` |
-| 1472–1671 | Clavier & survol | `setupKeyboardShortcuts` (l.1505), navigation fléchée, `setupHoverDelegation` |
-| 1672–2283 | Langues, miniatures, favoris, file d'attente | `populateLanguageSelectors`, `generateVisibleThumbnails`, `toggleHighContrast`/`toggleReduceMotion` (1779/1784), `undoLastSettingsChange`, `refreshFileThumbnail`, `checkFavoritesRestock`, `loadFavorites`, `loadPrintQueue`, `renderPrintQueue`, `setupPrintQueueDragDrop` |
-| 2284–2524 | Archives, auth, nouveautés | `decompressFile`, `extractArchiveEntry`, `checkAuth` (2413), `showPanel` (2432, panneaux d'auth), `showApp` (2439), `checkWhatsNew` (2491) |
-| 2525–3114 | Tableau de bord | `loadDashboard` (2525), checklist d'onboarding, config/ordre des widgets (`applyDashboardConfig`, `_setupDashboardDragAndDrop` 2706), `_loadDashboard*` (sos, favoris, projets, stats, maintenance, file, téléchargements, instances, comptes externes, mise à jour, suggestions) ; les widgets imprimantes/historique/stock/fichiers récents sont plus bas (l.3748–3888) |
-| 3115–3388 | Notifications & présence | `goToFileInLibrary`, `loadNotifications`, `createNotification`, `startPresence`, `maybeFireBrowserNotifications` |
-| 3389–3538 | Visite guidée | `getTourSteps`, `_showTourStepAt`, `endTour` |
-| 3539–3747 | Palette de commandes Ctrl+K | `_staticCommands`, `_navCommands`, `_fileCommands`, `_tagCommands`, `_filamentCommands`, `_slicerProfileCommands`, `_executeCommand` (3708) |
-| 3748–3888 | Widgets tableau de bord (suite) | `_loadDashboardPrinters`, `_loadDashboardHistory`, `_loadDashboardStock`, `_loadDashboardRecentFiles` |
-| 3889–4062 | Toasts | `showToast`, `showUndoToast`, `showGenericUndoToast` |
-| 4063–4236 | Découverte & démarrage | `checkSpoolmanAutoDiscovery`, `checkSlicerDefaultDiscovery`, `checkAccountsStatusOnStartup`, `startAutoFileMonitor` |
-| 4237–4446 | Utilitaires UI, sources | `escapeHtml`, `formatSize`, `openLinksModal` (4259), `openModal`/`closeModal`, `loadSourceSuggestions`, `pickPhoto` (4361), `addSource` |
-| 4447–4770 | Instances distantes | `loadRemoteInstances`, `discoverRemoteInstances`, `sendFileToRemoteInstance`, `_openRemoteFolderPicker` |
-| 4771–5772 | Bibliothèque | `loadSources`, `loadFiles` (4845), `pollScanProgress`, `renderFileCard` (5111), sélection multiple (`window.toggleSelectionMode` 5179…), `renderFiles` (5400), `buildFolderBlock`, `renderChunk`, génération/suivi de miniatures |
-| 5773–6153 | Tags & renommage en masse | `loadTags`, `openTagManagerModal`, `applyTagsToFile`, `openBulkRenameModal`, `_computeBulkRenameName`, `applyTagsToSelection` |
-| 6154–6472 | Téléchargement de modèles | `loadDownloadSources`, `openDownloadModal` (6187), `handleDownload`, `startDownload`, toasts de progression, `cancelDownload` |
-| 6473–6700 | Filtres | `applyFilters` (6473), `openFiltersModal`, filtres sauvegardés (`_loadSavedFilters`, `renderSavedFiltersList`) |
-| 6701–6870 | Slicer (envoi) | `openFileWith`, `sendToSlicer` (6727), `_loadSlicerQuickEstimate`, `_runPrePrintCheck`, `_loadProcessProfileSelect` (6811, choix « Réglages du slicer »), `_loadSlicerSpoolBox` |
-| 6871–7479 | Visionneuse 3D | `open3DViewer` (6940), `load3DModel` (7324), orientation (`computeOverhangVertexColors`, `computeOrientationSuggestions`, `suggestBestOrientation`), multi-plaques (`goToPlate`) |
-| 7480–8128 | Profils slicer & recommandation | `loadSlicerProfiles`, `renderSlicerProfiles`, `importSlicerProfiles`, `autoDetectSlicerProfiles`, `requestProfileRecommendation` (7958), `renderProfileSuggestions` (8005), `_refineSuggestionTime` (8064) |
-| 8129–8256 | Nesting | `openNestingModal`, `runNesting`, `renderNestingPreview`, `sendNestedPlateToSlicer` |
-| 8257–9079 | Paramètres | thème/accent (`applyTheme`, `applyFabricant`), `initSettings` (8292), Spoolman (8383), Ollama/IA (8467–8571), scan auto (8572), inventaire manuel (8638), démarrage auto (8675), tarifs d'impression (8761–8964), devis et logo (8965–9079) |
-| 9080–9342 | Ollama | `testOllamaConnection`, `recommendOllamaModel`, `ollamaAutoTag` |
-| 9343–10078 | SOS Print | `runSosprintDiagnosis` (9448), `renderSosprintQuestionStep`, `loadSosprintHistory`, `resumeSosprintConversation` |
-| 10079–11630 | Inventaire filament | `loadSpoolmanPage` (10090), `loadManualSpoolInventory`, `renderManualSpoolGrid`, `openSpoolInventoryModal`, `showSpoolDetailPopup` (11466), `renderSpoolmanGrid` (11578) |
-| 10523–11393 | **Fonctions restaurées (0.6.9)** | `applyRoleUI` (10523, classe `body.role-viewer` + masquage des `.viewer-hide`) ; extras de la fiche bobine : `_initSpoolDetailExtras` (10562), séchage `_loadSpoolDrying` (10582), calibrations `_loadSpoolCalib` (10695), `_loadSlicerCalibBox` (10769) ; pièces d'usure `openPartsModal` (10806), `loadParts`, choix de pièce dans la maintenance (`_maintenancePartOptions` 10920, `_handleMaintenanceResetPart` 10941) ; alertes `checkPartsLowAlerts` / `checkDryingDueAlerts` / `checkStellioExtrasAlerts` (10954–10983, appelée l.2469) ; invités `loadGuests` (10993), `createGuest` ; push `loadPushSettings` (11083), `savePushSettings`, `testPush` ; rapport mensuel `openMonthlyReport` (11169), `loadMonthlyReport`, `exportMonthlyReport` ; bilan de bobine `_loadSpoolReport` (11267) ; modèles `loadModelUpdates` (11306), `autoCheckModelUpdates` (11378) ; `_prePrintWarningHtml` (11052) |
-| 11394–11580 | Détail d'une bobine | `_detailFromSpoolman`, `showSpoolDetailPopup` (11466) |
-| 11699–11740 | Nexprint | `nexprintBrowserLogin` (11699) : ouvre la fenêtre de connexion et interroge `/api/accounts/nexprint/browser-login/status` |
-| 11631–12024 | Comptes externes & TigerTag | `saveAccountKey`, `makerWorldStep1/2`, `tigerTagAutoDetectStudio`, `loadTigerTagSpools`, `renderTigerTagGrid`, `loadAccountBadges` |
-| 12025–12174 | Navigation latérale | `setupNavDragAndDrop`, `applyNavOrderToSidebar`, `setupEventListeners` (12118) |
-| 12175–12307 | Auth UI | `loadSecurityQuestionFor`, `showRecoveryCodeModal` |
-| 12308–12482 | En-tête, recherche, navigation, mobile | `updateHeaderVisibilityForPage`, `resetGlobalSearch`, **gestionnaire de clic des `.nav-btn` (l.12354–~12393)**, `toggleMobileSidebar` |
-| 12483–12714 | Glisser-déposer / upload | `_uploadDroppedFiles`, `__stellioHandleDroppedPaths` (12513), `handleFilePicker` |
-| 12715–12979 | Recherche | `isSemanticQuery`, `runSemanticSearch`, `handleSearchInput`, recherches récentes |
-| 12980–13259 | Nav mobile, envoi slicer, sélection de dossier | `toggleNavItem` (12980), `DOMContentLoaded` (12997), `_confirmSendToSlicer` (13060), `updateFolderSelectionBar` |
-| 13260–13936 | Réparation & convertisseur | `loadRepairFiles`, `showRepairDiff` (13343), `loadConverterFiles`, `renderConverterFiles`, ajout/édition d'imprimante (`window.addPrinter` défini **une seule fois** (l.14067 dans le `script.js` fourni le 19/10/2026 ; l'ancien doublon n'existe plus)) |
-| 13937–14256 | Compatibilité imprimante, statistiques | `checkPrinterCompatibility`, `displayCompatibilityIndicator`, `DOMContentLoaded` (14007), `window.loadStats` (14141) |
-| 14257–14740 | Historique | notation, coût, raison d'échec, `window.loadHistory` (14464), `_checkHistoryFileExists`, `loadDownloadHistory` (14592) |
-| 14741–15019 | Imprimantes | `loadPrinters`, `renderPrinters`, caméras de cartes, `refreshAllPrinters` (14935) |
-| 15020–15473 | Maintenance | `openMaintenanceModal` (15043), tâches, `checkMaintenanceDueGlobal`, popups d'alerte |
-| 15474–15678 | Stock bas | `checkLowStockOnStartup`, `showLowStockToast`, `showLowStockListPopup`, `showLowStockShopPopup` (15560, recherche de la bobine exacte en boutique) |
-| 15679–16252 | Moniteur imprimante, ajout/découverte | `openPrinterMonitor`, `fetchAndUpdateMonitor`, `updateMonitorUI`, `loadPrinterCamera`, `deletePrinter`, `_printerTypeLabel` (15941), `window.discoverPrinters` (15946) |
-| 16253–16450 | Mise à jour, quitter, diagnostic | `manualCheckUpdate` (16035), `showQuitConfirmation` (16264), `loadAppVersion` (16311), `enableDebugSessionAndRestart`, `pollDiagnosticConsole`, `exportDiagnosticLogs` (16445) |
-| 17943–17955 | Coût | `_applyCostSpoolSelection`, `_applyCostPrinterSelection` |
-| 18343–18533 | Projets | `loadProjects`, `renderProjectCard`, `refreshProjectDetail`, `openProjectFormModal` (18408) |
-| 18812–19244 | PWA / QR | `_detectMobileBrowserContext`, `_renderPwaBrowserHint`, `_loadQrCode` (18910) |
+| `tests/` | tests Pytest (API, navigateur avec Playwright) et vérifications du relais en Node (`*.mjs`) | 105 |
+| `tools/` | outils de maintenance (génération de cartes, signature de plugins, notes de version, démarrage à blanc) | 19 |
+| `sdk/` | SDK Python et JavaScript de l'API publique | 15 |
+| `browser-extension/` | extension « Envoyer vers Stellio » (Chrome, Edge, Firefox) | 9 |
+| `relay/` | relais Cloudflare Worker des signalements (issues GitHub) et nettoyage des pièces jointes | 5 |
+| `apk-src/` | application Android compagnon (Java) | 22 |
+| `packaging/` | lanceur et fichiers de construction des installateurs | 3 |
+| `docs/` | documentation (architecture, sécurité, API, plugins, confidentialité, traductions du README) | 262 |
+| `.github/` | workflows de construction, de signature et de publication | 11 |
 
-> Les lignes 16450–17943, 17955–18343 et 18533–18812 ne contiennent pas de fonctions de premier niveau nommées : le code y est organisé en blocs d'écouteurs d'événements (`DOMContentLoaded` aux l.16253 et 16538) et en fonctions imbriquées (coût d'impression/devis, historique, etc.). Utiliser `grep` sur les ids du DOM (`getElementById('…')`) pour les retrouver.
-
----
-
-## 6. style.css — repères
-
-- 1–60 : historique de téléchargement (`.download-history-section`)
-- 62–131 : variables (`:root` 62, `[data-theme="light"]` 94, `[data-fabricant="bambu|prusa|voron|creality"]` 109/115/121/127)
-- 134–227 : reset, `.auth-*` (154), `.btn*` (165)
-- 229–450 : écran d'authentification, champs `.input-group` (338)
-- 452–600 : layout `.app-screen` (452), `.sidebar` (457), `.nav-btn` (519)
-- 604–920 : en-tête, recherche (`.search-box` 650), sélecteurs de vue, progression de miniatures
-- 921–2000 : `.main-content` (923), grilles de fichiers (gallery/details), `.file-card` (991), badges, boutons d'action, infobulles de métadonnées
-- 2678 modales · 2713 visionneuse 3D · 2845 toasts · 3743 historique · 4293 bobines · 4450 cartes d'imprimante · 4545 moniteur · 5354 `.tigertag-banner-logo` · 5543 SOS Print · 6732 tableau de bord · 7235 visite guidée · 7468 palette de commandes
-- 7833 accessibilité (contraste élevé 7846, réduction des animations 7886) · 7932 présence légère · 7965 sauvegarde automatique et liste des sauvegardes · 8063 suggestions & signalements · 8114 bouton Ko-fi `.kofi-btn`
-- Le reste (2000–7800) n'est pas cartographié ligne par ligne ; chercher par nom de classe.
-
----
-
-## 7. i18n
-
-- Fichiers `languages/<code>.json` : dictionnaire plat, clés `section.cle` (ex. `spoolman.sort_name`), plus `__dir`, `__name`, `__native`. **2008 clés** (2011 entrées avec les métadonnées) dans chacune des 8 langues (fr, en, de, es, it, ja, pt, zh) ; les jeux de clés sont strictement identiques (aucune clé manquante ni en trop).
-- HTML : attributs `data-i18n*` ; JS : `I18N.t('clé')` ; backend : lit `languages/<lang>.json` directement pour le splash (`load_splash_translations`, main.py l.23527–23556) ; le frontend les récupère via `/languages/<lang>.json` (servi par le dossier statique Flask).
-- `changelog.json` : `[{version, items:{<lang>:[…]}}]`, lu par `load_changelog` (main.py, tri par version décroissante). Entrées (nombre d'éléments en français) : 0.7.6 (6), 0.7.5 (11), 0.7.3 (15), 0.7.2 (21), 0.7.1 (8), 0.7.0 (3), 0.6.9 (5), 0.6.8 (53). La version courante `CURRENT_VERSION` (0.7.6) a son entrée ; il n'y a pas d'entrée 0.7.4.
-
-## 8. Recettes rapides
-
-- **Ajouter une route API** : décorateur `@app.route` + `@login_required` dans la section du domaine (§3). Les méthodes d'écriture exigent le jeton CSRF (`X-CSRF-Token`, ajouté automatiquement par le `window.fetch` surchargé de `script.js` l.222).
-- **Ajouter une table** : `init_db` (l.1111) + éventuelle fonction `migrate_*` pour les bases existantes ; penser à l'export/import de sauvegarde (`build_backup_zip_bytes` l.13540, `_restore_backup_zip` l.13941, catégories de la sauvegarde automatique `_merge_backup_categories` l.13920).
-- **Ajouter une page** : `<div class="page" id="page-xxx">` dans `index.html`, bouton `data-page="xxx"` dans la sidebar ; le clic est géré par le gestionnaire de `.nav-btn` (`script.js` l.12354) qui affiche `#page-xxx` et appelle les `load*` de la page ; ajouter l'entrée dans `_navCommands` (l.3552, palette) et, si besoin, dans la barre mobile (index.html l.2449+).
-- **Nouvelle chaîne UI** : ajouter la clé aux 8 fichiers `languages/*.json`.
-- **Nouvelle marque d'imprimante** : classe `*Connection` + `_build_*_result` + `_ensure_*/_stop_*_connection` + découverte, puis dispatch dans `PrinterManager` (l.2985) et dans les routes `/api/printers*` (l.15812–16178).
-- **Nouvelle dépendance Python 100 % Python (roue `py3-none-any`)** : l'ajouter aussi à `_FROZEN_REPAIR_WHEELS` (`main.py` l.178, version + SHA-256 : `pip download --no-deps --only-binary=:all: <paquet>` puis `sha256sum`) pour que la version empaquetée la récupère seule après un patch `.zip`.
-- **Nouvelle dépendance Python** : `requirements.txt`, `check_deps.REQUIRED_MODULES`, la liste de repli de `main.py` (l.25–63) **et** les `--collect-all` des 3 jobs du workflow (PyInstaller n'analyse pas `main.py`, copié à côté de l'exécutable) ; `launcher._PRELOAD_MODULES` (diagnostic) est une 4ᵉ liste facultative. `pyaes` (optionnel, utilisé l.14742) n'est volontairement que dans `requirements.txt` et dans les `--collect-all`.
-- **Nouvelle version** : `CURRENT_VERSION` (l.15101) + entrée en tête de `changelog.json` (⚠️ ne pas dupliquer la version) ; le workflow ne publie une release que si cette version change.
-- **Nouveau site de téléchargement de modèles** : s'inspirer de MakerWorld (le plus complet) — `makerworld_get_model_files` (main.py l.11197), connexion en 2 étapes `makerworld_login_step1/2` (11372/11405) + routes `/api/accounts/makerworld/*` (11370–11432), branche dans `api_download_file` (11446), `makerWorldStep1/2` (`script.js` l.11741/11771), carte de compte dans `index.html` (chercher `makerworld`), lien dans `languages/useful_links.json` **et** `_DEFAULT_USEFUL_LINKS` (Nexprint est un deuxième exemple : `nexprint_get_model_files` l.11054, connexion par fenêtre `api_nexprint_browser_login` l.6097, clé manuelle via `/api/accounts`) (main.py l.20372), étiquette/couleur dans l'historique de téléchargements.
-
----
-
-## 9. Fichiers annexes (build, tests, PWA, installeur)
-
-### check_deps.py
-- `REQUIRED_MODULES` (l.28) : 31 tuples `(nom d'import, paquet pip, attribut attendu, paquets conflictuels)`, dont `openpyxl` et `xlrd` (ajoutés le 18/10/2026) ; `TELEGRAM_MODULES` (l.62, `telethon`) optionnel.
-- Fonctions : `find_owning_packages` (65), `deep_check_module` (74, vérifie l'import réel **et** un attribut pour détecter un mauvais paquet installé sous le même nom), `auto_install_missing_modules` (84, désinstalle le mauvais paquet puis `pip install --force-reinstall/--upgrade`, retente avec `--break-system-packages`), `check_required_modules` (157), `_cli_main` (185).
-- CLI : `python check_deps.py [--fix] [--telegram]` ; code de sortie 1 si une dépendance manque.
-- `main.py` l'importe en tête (l.11–19, bloc `try`) et possède une copie de repli de `_REQUIRED_MODULES` si l'import échoue (l.25–63, 31 entrées) : les deux listes sont **identiques depuis le 18/10/2026** (vérifié) ; toute nouvelle dépendance doit être ajoutée aux deux endroits (plus `requirements.txt` et le workflow). `TELEGRAM_MODULES` (`telethon`) n'a pas d'usage dans `main.py` 0.7.2 (aucune référence à Telegram) : `telethon` est **conservé volontairement** (variante Telegram prévue, décision du 18/10/2026) dans `requirements.txt`, `check_deps.py` (`--telegram`) et `launcher.py` (`STELLIO_TELEGRAM_VARIANT`).
-
-### requirements.txt
-- Contient en plus de `check_deps` : `pyinstaller`, `PyOpenGL-accelerate`, `telethon`, et depuis la 0.6.9 `pyaes` (optionnel : force de chiffrement AES-256 du PDF de devis, `main.py` l.14742 ; absent de `check_deps`, mais collecté par PyInstaller via `--collect-all pyaes`).
-- Linux : `pywebview[gtk]` + paquets système `libgtk-3-0 libwebkit2gtk-4.1-0` (non installables par pip). macOS : pyobjc installé automatiquement.
-- `plyer` (utilisé par `_send_native_notification`, main.py l.12424, et listé dans `check_deps.REQUIRED_MODULES`) a été ajouté à `requirements.txt` ; il figure désormais aussi dans la liste de repli de `main.py` (l.25–61).
-
-### interface/sw.js (service worker, enregistré dans script.js l.192–194 ; route `/sw.js` depuis la 1.0.5)
-- Caches `stellio-v5-shell` et `stellio-v5-assets` ; les anciens caches `stellio-*` sont supprimés à l'activation ; changer `CACHE_VERSION` pour forcer un renouvellement.
-- Stratégie : `/api/*` et `/share/*` jamais interceptés ; `/assets/*` cache-first ; le reste réseau d'abord avec repli sur le cache puis `/index.html`. Seulement les requêtes GET de même origine.
-- Pré-cache : `/`, `/index.html`, `/script.js`, `/style.css`. Servi à `/sw.js` par la route `ui_service_worker` de main.py.
-
-### worker.py
-- Contient uniquement `process_3mf_task(file_path, plate_index=0)` qui renvoie des valeurs **codées en dur** (15000 sommets, 30000 faces) : c'est un squelette. Aucune référence dans `main.py` (le seul « worker » est `thumb_worker` dans `process_generation_queue`, l.3777). Le README le décrit pourtant comme « background worker (thumbnails, scans) ». Gardé volontairement (décision du 19/10/2026) ; le README (l.284) le décrit désormais comme un squelette non utilisé.
-
-### conftest.py (tests pytest)
-- `_try_real_or_stub` remplace par des stubs `trimesh`, `pyrender`, `pymeshfix`, `smbclient`, `rarfile` s'ils ne sont pas installés.
-- Définit `STELLIO_DATA_DIR` sur un dossier temporaire et `STELLIO_PORT=0` avant l'import de `main.py` pour ne pas toucher aux vraies données. Les fichiers de tests eux-mêmes n'ont pas été fournis.
-
-### stellio-setup.iss (Inno Setup, Windows)
-- Version injectée à la compilation via `/DMyAppVersion=…` (défaut `0.0.0-dev`) ; sortie `output/Stellio-Setup-<version>.exe`.
-- Installe `dist\Stellio\*` (sortie PyInstaller) dans `{commonappdata}\Stellio-app`, exécutable `Stellio.exe`, droits `users-full` sur le dossier pour permettre les patchs `.zip` (mises à jour automatiques sans admin).
-- Prérequis téléchargés au besoin (PowerShell) : VC++ Redistributable x64 ≥ 14.40 et WebView2 (sans WebView2, Stellio retombe en mode navigateur).
-- Si une installation existe (AppId `{A1B2C3D4-E5F6-7890-ABCD-EF1234567890}`) : choix réparer/mettre à jour, désinstaller puis réinstaller, ou annuler. Langues : français, anglais. Option de bureau décochée par défaut ; `/LAUNCH=1` pour lancer l'app après une installation silencieuse.
-
-### entitlements.plist (macOS)
-- `allow-jit`, `allow-unsigned-executable-memory`, `disable-library-validation`, `allow-dyld-environment-variables` (nécessaires à l'app PyInstaller signée/notarisée).
-
-### README.md — informations utiles
-- Licence AGPL v3 (`LICENSE` aligné le 18/10/2026, voir §13) ; Python 3.8+, Flask 3.0+ ; plateformes annoncées : Windows et Raspberry Pi/Linux (64 bits) ; modèles supportés : STL, 3MF, OBJ.
-- Imprimantes : OctoPrint, PrusaLink, Klipper/Moonraker (HTTP), Bambu Lab (MQTT, AMS), Creality (WebSocket, CFS), FlashForge, Elegoo (SDCP).
-- Raccourcis : `Ctrl+K` palette, `Ctrl+F` recherche, `Ctrl+N` téléchargement, `Ctrl+,` réglages, `Ctrl+Z` annuler suppression, `Alt+1-8` navigation, `F` favoris, `T` gestionnaire de tags, `?` aide, `Esc`.
-- Fichiers cités dans le README et **absents du dépôt** : `bin/` (binaires ffmpeg/unrar par OS, optionnel — ignoré par `.gitignore`), fichiers de tests. Tout le reste (`assets/`, captures `library/monitoring/slicer/nesting.png`, `LICENSE`, `CODE_SIGNING_POLICY.md`) est dans le dépôt (voir §13–14).
-
----
-
-## 10. Lancement, CI/CD et installation
-
-### launcher.py (point d'entrée des builds figés)
-- C'est le script que PyInstaller compile (`launcher.py` → `Stellio.exe` / `Stellio.app` / binaire Linux) ; **`main.py` n'est pas compilé** : il est copié à côté dans un dossier `app/` pour pouvoir être remplacé par les patchs `.zip` d'auto-mise à jour.
-- `_app_dir()` (l.10) : localise `app/` — à côté de l'exécutable (Windows/Linux `--onedir`), `Stellio.app/Contents/Resources/app` (macOS), ou à côté du script en mode source.
-- `_setup_early_env()` (l.33) ajoute `app/` à `sys.path` ; `_setup_bootstrap_logger` (l.43) écrit `launcher.log` (rotation 2 Mo ×2) dans `<app_dir>/../logs/` ; `_show_fatal_error` (l.56) : MessageBox Windows, sinon Tk, sinon stderr.
-- `_preload_dependencies` (l.99) : import parallèle de `_PRELOAD_MODULES` pour diagnostic, **désactivé par défaut** (activer avec `STELLIO_DIAG_PRELOAD=1`) ; `STELLIO_TELEGRAM_VARIANT=1` ajoute `telethon`.
-- `main()` (l.116) : positionne `STELLIO_LAUNCHER_EXE` (chemin de l'exécutable, lu par `install_update` main.py l.15455 et par la gestion du démarrage auto l.778/789), fait `chdir(app_dir)` puis `runpy.run_path(main.py, run_name="stellio_main")` — d'où la condition `__name__ in ('__main__', 'stellio_main')` de `main.py` (l.23296).
-- La liste `_PRELOAD_MODULES` (l.74) est une 4ᵉ liste de dépendances (en plus de `check_deps`, de la copie de repli de `main.py` et de `requirements.txt`) ; elle contient depuis le 18/10/2026 `plyer`, `openpyxl` et `xlrd` (pas `pyaes`, optionnel).
-
-### .github/workflows/build-and-sign.yml (GitHub Actions, « Build, sign and release Stellio »)
-- Déclencheurs : push sur `main` touchant `main.py`, `modules/**`, `interface/**`, `launcher.py`, `check_deps.py`, `requirements.txt`, `stellio-setup.iss`, `assets/**`, `languages/**`, `bin/**` ; ou lancement manuel avec `dry_run` (build sans release).
-- Jobs : `check-version` (lit `CURRENT_VERSION` dans `main.py`, publie seulement si le tag `v<version>` n'existe pas encore → **il faut incrémenter `CURRENT_VERSION` pour déclencher une release**) → `build` (Windows : PyInstaller `--onedir --windowed`, copie des fichiers patchables dans `dist\Stellio\app`, télécharge ffmpeg (version épinglée, SHA-256 vérifié) + UnRAR (SHA-256 vérifié si renseigné), crée `Stellio-v<version>-patch.zip` + `.sha256`, compile l'installeur Inno Setup) ‖ `build-macos` (matrice `arm64` sur `macos-latest`, `x86_64` sur `macos-15-intel` ; `.app` signée Developer ID si les secrets `MACOS_CERTIFICATE`, `MACOS_CERTIFICATE_PWD`, `MACOS_SIGNING_IDENTITY` existent, sinon signature ad-hoc, sans notarisation ; ffmpeg `b6.0` + SHA-256 vérifié ; `.dmg` + sha256) ‖ `build-linux` (AppImage x86_64 avec GTK/WebKit, ffmpeg épinglé + SHA-256 vérifié, unrar via apt) → `release` (brouillon GitHub `v<version>` avec `.exe`, `.dmg`, `.AppImage`, `.zip`, `.sha256`).
-- Chaque job exécute `check_deps.py --fix` puis `check_deps.py` ; Python 3.11 partout.
-- **Modules embarqués par PyInstaller** : chaque job a des `--collect-all` (+ `--hidden-import` `sqlite3`, `ssl`, `hashlib`, `tkinter`, `nest_asyncio`, et des `--copy-metadata` pour `imageio`, `pyrender`, `trimesh`, `Pillow`, `PyOpenGL`, `numpy`). Depuis le 18/10/2026 ils incluent aussi `reportlab`, `psutil`, `plyer`, `openpyxl`, `xlrd` et `pyaes`, **absents auparavant** (alors que `main.py` les importe : devis PDF, widget ressources, notifications natives, import de bobines, chiffrement du PDF) : `main.py` n'étant pas analysé par PyInstaller, ils n'étaient pas garantis dans les builds. ⚠️ `packaging` (import l.15317, mise à jour) n'est pas collecté explicitement : il est probablement tiré par matplotlib, **non vérifié** ; seul un vrai build confirmera le contenu final.
-- Les fichiers « patchables » copiés dans `app/` : `main.py`, `check_deps.py`, `modules/`, `interface/` (index.html, script.js, style.css), `assets/`, `languages/`, `bin/` (+ `launcher.py` n'y est **pas**). `worker.py` n'est copié nulle part → confirme qu'il est inutilisé.
-- ⚠️ Le patch `.zip` commun est créé dans le job **Windows** : il contient donc aussi `app\bin\` (ffmpeg.exe, DLL, UnRAR.exe). Le README annonce un patch « code source pur » identique pour Raspberry Pi/Linux — à vérifier côté logique d'installation du patch (`install_update`, main.py l.14599).
-- L'artefact Windows s'appelle `stellio-installer-unsigned` et le workflow ne contient **aucune** étape de signature Windows (ni `signtool`, ni SignPath, ni scan antivirus) : décision du 18/10/2026 de ne pas signer pour l'instant ; `CODE_SIGNING_POLICY.md` et le README ont été alignés sur cet état. macOS : signature Developer ID si les secrets existent, sinon ad-hoc, sans étape de notarisation.
-- Binaires tierces épinglés (18/10/2026) : ffmpeg Windows/Linux = BtbN `autobuild-2026-10-18-13-01` (`ffmpeg-N-127650-geceaa54a38-win64-gpl-shared.zip`, `ffmpeg-N-127651-gb60ab6c9a4-linux64-gpl.tar.xz`), ffmpeg macOS = eugeneware `b6.0` ; SHA-256 calculés sur les fichiers téléchargés, le build échoue en cas d'écart. UnRAR Windows (`unrarw64.exe`, variable `$unrarSha`) et macOS (`rarmacos-<arch>-723.tar.gz`, variable `RAR_SHA`) : valeurs **vides** → avertissement `::warning::` avec le hash obtenu, **à renseigner** ; UnRAR Linux via apt (signature du dépôt). ⚠️ BtbN purge ses anciens tags `autobuild-*` : l'URL ffmpeg Windows/Linux devra être mise à jour (procédure en commentaire dans le workflow).
-- `entitlements.plist` est aussi réécrit par le workflow (même contenu que le fichier du dépôt).
-
-### install-pi.sh (Raspberry Pi / Linux headless)
-- Script bash de 180 lignes (`bash -n` passe ; le conflit de fusion git de la version précédente est résolu). L'en-tête donne le conseil « swap » pour les Raspberry Pi à faible RAM (`CONF_SWAPSIZE=2048` dans `/etc/dphys-swapfile`).
-- Contenu : refuse root, vérifie `sudo` et la RAM (<1,5 Go → avertissement), `apt-get install` (git, python3-venv, build-essential, ffmpeg, libs JPEG/PNG, OpenBLAS/ATLAS, OSMesa/EGL), puis `apt-get install unrar` à part (voir la note ci-dessous), `git clone`/`reset --hard origin/main` dans `~/stellio` (variable `STELLIO_DIR`), venv `~/stellio/venv`, `pip install -r requirements.txt` (échec toléré, `check_deps.py` répare au démarrage), crée `~/.stellio`, écrit `/etc/systemd/system/stellio.service` (`STELLIO_HEADLESS=1`, `STELLIO_DATA_DIR`, `STELLIO_PORT`, `Restart=always`, `ExecStart=venv/bin/python3 main.py`), l'active et attend jusqu'à 30 s, puis affiche `http://<ip>:5000`.
-- Relancer le script met à jour le code (`git reset --hard` + `git clean -fd` : toute modification locale dans `~/stellio` est perdue ; les données restent dans `~/.stellio`).
-- `unrar` (corrigé le 19/10/2026) : le script installe le **vrai** `unrar` (section `non-free` de Debian / Raspberry Pi OS, `multiverse` d'Ubuntu), comme le build AppImage ; si le paquet est introuvable il se replie sur `unrar-free` avec un avertissement (RAR5 non pris en charge, options en ligne de commande différentes de celles qu'attend `rarfile`). `main.py` (`_setup_rar_tool`, l.680) ne cherche qu'un binaire nommé `unrar` (`bin/` ou PATH). Le README (8 langues, l.200) parle désormais de `unrar`.
-
----
-
-## 11. App Android compagnon (apk/stellio.apk)
-
-- Paquet `com.stellioapp.companion`, version `1.0.0` (code 1), minSdk 24, targetSdk 34, libellé « Stellio ». Écrit en Kotlin (coroutines, AndroidX, Material), 912 entrées, `classes.dex` ≈ 9 Mo. **Seul l'APK est fourni, pas le projet Android Studio.**
-- Activités : `MainActivity` (lanceur) et `com.journeyapps.barcodescanner.CaptureActivity` (ZXing, scan de QR code). Providers : `androidx.core.content.FileProvider` (partage de la photo prise) et `InitializationProvider`.
-- Permissions : `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`, `CAMERA`, `WRITE_EXTERNAL_STORAGE`.
-- Classes de l'app (par noms dans le dex) : `MainActivity` (WebView : `setupWebView`, `connectToStellio`, `findReachableUrl`, `registerNetworkMonitor`, `scheduleOfflineCheck`, `startReconnectLoop`, `setupLanguageSpinner`) et `ConnectionPrefs` (adresse du serveur mémorisée). Principe : l'app mémorise l'URL du serveur Stellio (saisie ou scannée par QR code, cf. `/api/qrcode`), teste son accessibilité, charge l'interface web dans une WebView et se reconnecte automatiquement en cas de coupure.
-- Distribution : `STELLIO_COMPANION_APK_URL` (main.py l.3480) pointe vers `https://www.github.com/stellio-app/stellio/raw/main/apk/stellio.apk` ; `GET /api/qrcode?source=apk` (l.23083) génère le QR code de téléchargement ; côté web, la prise de photo passe par `pickPhoto` (script.js l.4361) et la modale `modal-photo-source`.
-- Pour modifier le comportement natif (appareil photo, flèches de la barre mobile…), il faut le projet Android (`MainActivity.kt`, `AndroidManifest.xml`) — non inclus ici ; la barre de navigation mobile défilable côté web est dans `script.js` (`toggleNavItem` l.12980, non revérifié) et `style.css`.
-
----
-
-## 12. Documentation traduite
-
-- `docs/readme/README.<lang>.md` (fr, de, es, it, pt, ja, zh) : traductions complètes du `README.md` (mêmes sections, même structure de projet) ; liens relatifs : `../../README.md`, `../../LICENSE`, `../privacy/PRIVACY.md`, `../../library.png`… Toute nouvelle fonctionnalité documentée dans `README.md` doit être reportée dans les 7 traductions (et dans `languages/changelog.json`).
-- `docs/privacy/` : `PRIVACY.md` (EN) + `PRIVACY.{fr,de,es,it,pt,ja,zh}.md`, « dernière mise à jour » **19 octobre 2026** (62 lignes chacun, mêmes 8 sections). Contenu : principe « local-first », données stockées localement (bibliothèque, miniatures, configs, clés API chiffrées AES-CFB, historique, logs), services tiers (mises à jour GitHub, Printables/MakerWorld/Thingiverse/**Nexprint**, imprimantes, Cloudflare Tunnel, Ollama distant, Spoolman) et, ajoutés le 19/10/2026 dans la section 4 : **notifications push** (ntfy/Telegram/Discord/webhook, désactivées par défaut), **TigerTag** (Firebase/Google + `api.tigertag.io`), **signalements** (relais Cloudflare Workers → issue GitHub **publique**, consentement explicite, interrogation de l'API GitHub pour le suivi), **suivi des mises à jour de modèles** (activé par défaut, réglage `model_updates_auto`), **recherche de bobines en boutique**, **autres instances Stellio** (dont scan du réseau local) et **ressources web chargées par l'interface** (Three.js via cdnjs/jsdelivr, Inter via Google Fonts — annoncées comme à intégrer à l'application dans une version future) ; puis sécurité, droits, contact `contact@stellio-app.com`.
-- Politique de confidentialité alignée sur le code le 19/10/2026 (voir ci-dessus). Le README (8 langues) a aussi été corrigé le 19/10/2026 : `Stellio-Setup-<version>.exe` (l.184) et `worker.py` décrit comme squelette non utilisé (l.284). La mention des CDN Three.js/Google Fonts doit être retirée des 8 PRIVACY (servis en local depuis le 20/10/2026) et `pypi.org` / `files.pythonhosted.org` ajoutés (réparation des modules).
-
----
-
-## 13. Licence, signature de code et assets
-
-### LICENSE
-- Texte officiel de la **GNU Affero General Public License v3** (19 novembre 2007, 661 lignes), remplaçant la GPL v3 le 18/10/2026 ; corps du texte vérifié identique à la version SPDX `AGPL-3.0-only` (la section 13 « Remote Network Interaction » est présente). Aucune ligne de copyright propre au projet n'y figure (usage : l'ajouter dans l'en-tête des sources, p. ex. `main.py`).
-- Licence désormais cohérente : `README.md` et ses 7 traductions (badge « License: AGPL v3 » + section « 📜 License ») annonçaient déjà l'**AGPL v3** et renvoient vers ce fichier. La modale « À propos » (`index.html` l.3002, clé `about.legal`) affiche depuis le 18/10/2026 « © 2026 Stellio Project. Distribué sous licence GNU AGPL v3 » (texte de repli en français dans `index.html`, traductions dans les 8 `languages/*.json` ; l'ancienne phrase « Développé avec passion pour la communauté Maker » a été retirée à ta demande).
-
-### CODE_SIGNING_POLICY.md
-- Réécrite le 18/10/2026 (126 lignes, EN) pour décrire l'état réel : la signature Windows n'est **pas** en place (choix de ne pas signer pour l'instant). Liée depuis la section « 🔏 Code Signing Policy » du README, dont le texte (8 langues) dit désormais : installeur Windows et AppImage non signés, SmartScreen possible, builds macOS non notarisés, checksums `.sha256` vérifiables.
-- Contenu (8 sections) : §1 périmètre ; §2 statut par plateforme (Windows non signé ; macOS Developer ID si secrets sinon ad-hoc, sans notarisation ; Linux non signé) ; §3 mesures d'intégrité en place (`.sha256` de chaque fichier de release, vérification SHA-256 par la mise à jour intégrée — HTTPS seul si aucun checksum publié —, ffmpeg épinglé, release en brouillon publiée à la main) ; §4 limites connues (pas d'Authenticode, checksum issu de la même release, pas de scan antivirus, `requirements.txt` sans versions, purge des tags BtbN) ; §5 vérifier un téléchargement (`Get-FileHash`, `sha256sum`, `shasum`) ; §6 politique cible si la signature est introduite (certificat EV/OV, clé sur HSM/token/service, horodatage RFC 3161, `signtool verify`, vérification Authenticode par le système de mise à jour, rôles Author/Reviewer/Approver tenus par un seul mainteneur) ; §7 réponse à compromission ; §8 relecture.
-- ⚠️ Reste à faire : renseigner les SHA-256 d'UnRAR (Windows, macOS arm64/x86_64) dans le workflow — la policy §3 le mentionne comme « en attente » ; ajouter un scan antivirus ou une signature relèverait d'une décision future (la policy §6 décrit la cible).
-
-### assets/logo-nom-stellio.ico
-- Fichier ICO multi-tailles (16, 24, 32, 48, 64, 128, 256 px), ~145 Ko.
-- Utilisations : `stellio-setup.iss` (`SetupIconFile`) ; `.github/workflows/build-and-sign.yml` l.148 (`--icon` PyInstaller Windows), l.284–294 (conversion via Pillow + `iconutil` en `assets/logo-nom-stellio.icns` pour macOS, l.351 `--icon`), l.679 (AppImage : `Image.open(...).resize((256, 256))` → `stellio.png`).
-- ⚠️ À vérifier : `Image.open()` sur un ICO multi-tailles ne charge par défaut que l'image la plus grande ; si ce n'est pas du 256×256, `resize((256, 256))` l'étire.
-- Le logo `assets/logo-nom-stellio.png` (256×233, vrai PNG ; affiché dans `index.html` l.57, le rapport PDF `main.py` et le repli de `script.js`) n'est pas carré.
-
-### assets/tigertag-logo.svg
-- SVG « potrace » (pochoir vectoriel généré depuis un bitmap) : 92×92 pt, `viewBox 0 0 92 92`, groupe `translate(0,92) scale(0.1,-0.1)`, 11 `<path>` remplis en noir `#000000`, sans `<style>` ni `currentColor`.
-- Utilisation : `index.html` l.2392, `<img src="assets/tigertag-logo.svg" class="tigertag-banner-logo" onerror="…masque l'image…">` dans la bannière TigerTag de l'inventaire ; `style.css` l.5354 (`height: 26px; width: auto; flex-shrink: 0; filter: invert(1)`), avec `filter: none` en thème clair (`[data-theme="light"]`).
-- Le SVG étant noir uni, `filter: invert(1)` le rend blanc sur la bannière du thème sombre ; il reste noir en thème clair (corrigé).
-- Le service worker met `/assets/*` en cache-first : après remplacement du logo ou de l'icône, incrémenter `stellio-v5` dans `sw.js` pour forcer le rafraîchissement.
-
----
-
-## 14. Dépôt GitHub : fichiers annexes
-
-Le dépôt public (`stellio-app/stellio`, branche `main`, 84 fichiers, dernier commit connu « V 0.6.9 » — non revérifié pour la 0.7.2) contient en plus de ce qui précède :
-
-### stellio_manager.bat (284 lignes, Windows)
-- Relance sa propre console (`cmd /k`), passe en UTF-8, lit `CURRENT_VERSION` dans `main.py` via `findstr`, puis affiche un menu : [1] lancer en mode test, [2] mode test DEBUG (logs détaillés), [3] lancer le dossier `test/` (nouvelles fonctionnalités, dossier ignoré par git), [4] vérifier/installer les dépendances, [5] quitter.
-- `:CHECK_VENV` crée `venv\` avec `python\python.exe` embarqué si présent ; `:INSTALL_AND_CHECK_DEPS` fait `pip install --upgrade pip`, `pip install --upgrade -r requirements.txt` puis `venv\Scripts\python.exe check_deps.py --fix`. Lancement : `venv\Scripts\python.exe main.py`.
-
-### .gitignore
-- Ignore `python/`, `Lib/`, `Scripts/`, `redist/`, `venv/`, `env/`, **`bin/`**, `build/`, `dist/`, `output/`, `release/`, `test/`, `stellio-data*/`, `*.log`, `*.sqlite`, `*.db`, `StellioCompanion/` (projet Android local), installeurs WebView2/VC++, `token*.txt`, `.env`, `*.p12|*.pfx|*.pem`.
-- `bin/` est ignoré alors que le workflow déclenche sur ce chemin : ffmpeg et UnRAR ne viennent pas du dépôt, le workflow les télécharge à chaque build (étapes « Download ffmpeg (not committed to the repo, fetched fresh each build) » et « Download UnRAR »).
-
-### assets/
-- Logos : `logo-stellio.png` (234×256, favicon + apple-touch-icon `index.html` l.34–35, sidebar l.217, À propos l.2982), `nom-stellio.png` (256×48, logotype sidebar l.218), `logo-nom-stellio.png` (256×233, l.57, rapports PDF), `logo-nom-stellio.ico`, `tigertag-logo.svg` (`tigertag-logo.png` supprimé).
-- Ces fichiers `.png` sont de vrais PNG ; le doublon `logo-stellio - Copie.png` et `tigertag-logo.png` ont été supprimés (20/10/2026).
-- `vendor/` : `fontawesome/` (css + webfonts), `inter/` (5 graisses latin), `mdi/` (Material Design Icons), `threejs/` (`three.min.js`, `controls/OrbitControls.js`, `controls/TrackballControls.js`, `loaders/{STL,OBJ,3MF}Loader.js`) avec une `LICENSE.txt` chacun.
-- `index.html` l.43–51 charge Inter, Three.js r128 et ses loaders depuis `assets/vendor/` (corrigé le 20/10/2026, plus aucun CDN) : la visionneuse 3D fonctionne hors ligne. La CSP de `_set_security_headers` n'a pas été modifiée (elle autorise toujours les anciens CDN, désormais inutiles).
-
-### Écarts constatés dans le dépôt (v0.7.2)
-- Voir le §15 pour la liste complète (restauration des fonctions de la 0.6.9, changelog, licence, signature, Three.js).
-- **README / PRIVACY** : le README fourni (381 lignes) ne mentionne pas Nexprint ; `worker.py` (l.284, désormais « squelette non utilisé ») et `Stellio-Setup-<version>.exe` (l.184) sont corrigés depuis le 19/10/2026. Les 8 politiques de confidentialité ont été mises à jour le 19/10/2026 (voir §13).
-- **Licence** : `LICENSE` est maintenant l'AGPL v3 (18/10/2026), cohérent avec le README et avec la modale « À propos » (`about.legal`, voir §13).
-- **Signature Windows** : volontairement absente pour l'instant ; `CODE_SIGNING_POLICY.md` et README alignés le 18/10/2026 (voir §10 et §13).
-- **Import de bobines depuis un tableur** : `POST /api/filament/manual/import/preview` (fichier `.xls`/`.xlsx`/`.csv` → aperçu, colonnes reconnues par synonymes, couleurs converties en hex) puis `POST /api/filament/manual/import` (insertion dans `manual_filament_spools`), code `_spool_import_*` dans `main.py` (constantes l.22648, `_spool_import_read_table` l.22716, `_spool_import_parse` l.22777, routes `api_manual_spools_import_preview` l.22844 et `api_manual_spools_import` l.22866, juste avant `_consume_filament_slot` l.22909) ; bouton `#import-manual-spool-btn` (`index.html` l.2365) et modale `openSpoolImportModal` (`script.js` l.10497, puis `previewSpoolImport` l.10530 et `confirmSpoolImport` l.10566, après `saveSpoolInventoryEntry`) ; clés i18n `spoolimport.*` (8). Limites : 5 Mo, 2000 lignes ; lignes sans matière ni couleur ignorées ; une bobine créée par ligne (pas de fusion des doublons). Dépendances `xlrd` (.xls) et `openpyxl` (.xlsx) : présentes dans `requirements.txt` et dans la liste de repli de `main.py` ; **à vérifier dans `check_deps.REQUIRED_MODULES`** (`check_deps.py` n'a pas été fourni).
-- **Qidi Studio** : ajouté comme slicer détecté (`_SLICER_CANDIDATES`, id `qidistudio`, exécutable `qidi-studio.exe`), famille « fork Bambu Studio » (`--load-settings`, préslice, `SLICER_VERSIONED_USER_DIRS` → `QIDIStudio\\user`), listes déroulantes d'`index.html` et libellé de `script.js`. Chemins d'installation et dossier utilisateur déduits de la convention des forks Bambu Studio : à vérifier sur une machine avec Qidi Studio installé.
-- **Bulle de survol des cartes** : n'affiche plus dimensions/poids/temps mais « Envoyé au slicer » (une ligne dans `print_history`) et « Imprimé » (résultat `success`), d'après `print_status` (main.py ~l.7494) ; clés `card.tooltip_sent_slicer`, `card.tooltip_printed`, `card.yes`, `card.no`.
-- **`plyer`** : présent dans `requirements.txt`, dans la liste de repli de `main.py`, dans `check_deps.REQUIRED_MODULES`, dans `launcher._PRELOAD_MODULES` et dans les `--collect-all` du workflow (corrigé).
-
----
-
-## 15. Statut du portage 0.6.9 → 0.7.2 et écarts restants
-
-**Restauré dans la 0.7.2** (code repris de la 0.6.9, testé côté serveur avec le client de test Flask : création/lecture des données, PDF du rapport, liaison pièce ↔ maintenance, avertissement de buse abrasive, rôle invité en lecture seule) : séchage des bobines, calibrations, pièces d'usure, rapports mensuels et bilan de bobine, mises à jour de modèles, notifications push, rôle invité, téléchargement Nexprint. Repères au §2 (tableau « Fonctions restaurées »), §3, §4 et §5. Non testé en conditions réelles : l'envoi vers ntfy/Telegram/Discord/webhook, la vérification des mises à jour de modèles auprès des plateformes, la connexion Nexprint (fenêtre pywebview) et l'interface dans un navigateur.
-
-**Volontairement non repris de la 0.6.9** (hors périmètre demandé, ou remplacé par du code 0.7.x) : statut « envoyé/réussi » des cartes (`/api/print-history/file-status` ; seule une version simplifiée existe, la bulle de survol « Envoyé au slicer / Imprimé » basée sur `print_status`), fiabilité croisée par matière/bobine, « réimprimer comme la dernière fois », sous-dossiers de téléchargement (`/api/download/targets`), dédoublonnage des sources imbriquées. Les clés i18n correspondantes n'ont pas été réintégrées ; seules celles des fonctions restaurées l'ont été (préfixes `parts.`, `push.`, `report.`, `drying.`, `calib.`, `modelupdate.`, `guests.`, `spoolreport.`, `preprint.`, `viewer.`).
-
-- **Correctif (file « à imprimer bientôt »)** : le bouton « Ajouter à imprimer bientôt » du menu Actions (`#ctx-queue-btn`, script.js l.2191) appelait `togglePrintQueue(_ctxPath)` alors que `_ctxPath` n'existe que dans la fonction anonyme de `openFileCtxMenu` (l.16469) : ReferenceError au clic, rien n'était ajouté et la file restait vide. Le gestionnaire lit désormais `window._ctxFilePath`, renseigné par `openFileCtxMenu` (l.16475). Même cause possible dans la 0.6.9 (code identique).
-- **Correctif (notifications en double)** : les clés de dédoublonnage des alertes de stock bas, pièce à recommander, bobine à sécher et maintenance se terminaient par la date du jour (`..._${today}`) et le serveur ne dédoublonnait que sur 24 h : la même alerte réapparaissait chaque jour. Les clés n'ont plus de date (script.js l.3841, 10963, 10978, 15037) et `api_create_notification` ignore toute nouvelle notification dont le sujet existe déjà, lue ou non, quelle que soit sa date ; seul le message est mis à jour (ex. grammes restants). Au démarrage, `_dedupe_notifications_once` ne garde que la plus récente des anciennes notifications au même sujet. Les notifications d'événement (`print_finished_*`, `print_failed_*`, clé avec `Date.now()`) restent individuelles. Si l'utilisateur supprime une notification alors que la condition persiste, elle peut réapparaître au contrôle suivant.
-- **Nexprint** : l'interface (carte de compte, libellés) est en français codé en dur, comme dans la 0.6.9 ; aucune clé i18n dédiée. Le lien Nexprint a été ajouté à `languages/useful_links.json` (groupe « Modèles 3D ») et existe aussi dans la liste de repli `_DEFAULT_USEFUL_LINKS` (main.py l.20372).
-- **Changelog** : corrigé — la seconde entrée `0.7.1` (16 éléments) est devenue l'entrée `0.7.2` et ne garde que ses 8 éléments propres (les 8 autres, identiques, restent dans `0.7.1`). Un 9ᵉ élément, ajouté dans les 8 langues, annonce le retour des fonctions restaurées de la 0.6.9.
-- **Three.js** : servi en local depuis `assets/vendor/threejs/` (`index.html` l.46–51), comme dans la 0.6.9.
-- **Boutiques du stock bas** : corrigé le 19/10/2026 — `filament_shops.json` supprimé (et sa lecture dans `load_filament_shops`), `_DEFAULT_USEFUL_LINKS` = copie complète des 41 liens de `useful_links.json` (à garder synchronisée avec ce fichier ; commentaire ajouté au-dessus de la liste), « Bambu Lab Wiki » ajouté au JSON.
-- **`/api/files/origin`** : route restaurée le 18/10/2026 (GET/POST). Table `file_origins` ; la lecture fusionne la fiche saisie avec `download_history` (lien source, date et plateforme du téléchargement → `from_download`) ; l'écriture valide l'URL (`http(s)://`, `url_invalid`) et les longueurs (URL 500, auteur 120, licence 120, notes 1000 → `url_too_long`, `author_too_long`, `license_too_long`, `notes_too_long`) et refuse les chemins hors sources (403) ; une fiche entièrement vide est supprimée (sauf lien de téléchargement). `_follow_file_origin` fait suivre la fiche (et recopie le lien de téléchargement) lors d'un renommage ou d'un déplacement ; la corbeille n'efface pas la fiche (annulation possible).
-- **Doublons** dans `script.js` : corrigé — dans le fichier fourni le 19/10/2026, `window.addPrinter` (l.14067), `window.openAddPrinterModal` (l.15970) et `window.togglePrinterFields` (l.16058) ne sont définis qu'une fois (aucune modification n'a été nécessaire).
-- **Dépendances** : `telethon` conservé volontairement (variante Telegram prévue) alors que le push Telegram passe par des requêtes HTTP (`_push_deliver`, main.py l.12468) ; `pyaes` seulement dans `requirements.txt` et les `--collect-all` ; `requirements.txt` sans versions (choix du 18/10/2026 de les laisser libres).
-- **Licence** : `LICENSE` = AGPL v3 (18/10/2026), README = AGPL v3, À propos = « Distribué sous licence GNU AGPL v3 » (voir §13). **Signature Windows** : non signé par choix, policy et README alignés ; SHA-256 d'UnRAR à renseigner dans le workflow (voir §10 et §13). **README** : `worker.py` (squelette non utilisé) et le nom de l'installeur corrigés dans les 8 langues.
-
-## 16. Mises à jour 0.7.3 → 0.7.7 (numéros de ligne **absolus dans les fichiers actuels**)
-
-Fichiers de référence : `main.py` 26 047 lignes avant la correction du 23/10 (26 213 depuis ; décalage en tête de fichier), `script.js` 20 209, `index.html` 4 370 (+1), `style.css` 8 464 (+8) ; `CURRENT_VERSION = "0.7.6"` (`main.py` l.17242). Contrairement aux §2–6, les numéros de cette section sont exacts pour ces fichiers ; ils dérivent dès qu'on édite (préférer `grep -n`).
-
-### 0.7.5
-- **Tri de la bibliothèque mémorisé** : `script.js` `LIBRARY_SORT_STORAGE_KEY` (l.261, clé `localStorage` `stellio-library-sort`), `initLibrarySortSelect` (l.13729).
-- **Widgets du tableau de bord « Projets terminés » et « Galerie »** : `_loadDashboardDoneProjects` (l.3006), `_loadDashboardGallery` (l.3081, diaporama automatique, 12 photos max, pause au survol) ; HTML `#dashboard-widget-projects-done` (l.611) et `#dashboard-widget-gallery` (l.623) ; ids de widget `projects_done`, `gallery` ; photos via `GET /api/print-photos`.
-- **Page Projets : filtre Tous / En cours / Terminés** (mémorisé, `localStorage` `stellio-projects-filter`) : `_isProjectDone` (l.3002), `renderProjectsGrid` (l.19249), `setProjectsFilter` (l.19285) ; HTML `#projects-filter-bar` (l.892) ; CSS (l.8383).
-- **Découpe des fichiers multi-plateaux** (menu ⋯ d'un fichier `.3mf` multi-plateaux → un fichier STL ou 3MF par plateau, créé à côté de l'original, tout-ou-rien) : `POST /api/files/split-plates` (`main.py` l.7334), helpers `_split_3mf_plate_to_3mf` / `_split_3mf_plate_to_stl` et réécriture de `model_settings.config`, de `<build>`, des `.rels` et de `[Content_Types].xml` (à partir de l.7185), `_unique_file_path` (l.7188) ; client `openSplitPlatesModal` (l.17393), `confirmSplitPlates` (l.17414) ; HTML `#ctx-split-btn` (l.3867), `#modal-split-plates` (l.4047).
-- **Comptes Creality Cloud et Snapmaker Space** (connexion par fenêtre officielle, comme Nexprint, connexion Google non prise en charge) : `BROWSER_LOGIN_PLATFORMS` (`main.py` l.6747), `POST /api/accounts/<platform>/browser-login` (l.6913) et `GET …/status` (l.7022) ; remplissage automatique du formulaire sur `id.creality.com` / `id.snapmaker.com` uniquement ; session = cookies (`model_token`, `model_user_id` pour Creality) ; pour Snapmaker, jeton **JWT Bearer** lu dans le stockage local (`_BL_JWT_SCAN_JS` l.6870) et conservé dans la valeur enregistrée sous forme de paires `__stellio_jwt<i>=…` ; plateformes ids `crealitycloud` et `snapmaker` dans `account_credentials` ; client `platformBrowserLogin` (`script.js` l.12365) ; HTML cartes `#crealitycloud-status-badge` (l.1882), `#snapmaker-status-badge` (l.1914).
-- **Téléchargement Creality Cloud / Snapmaker Space** : `_download_model_page_platform` (l.13025) ; Creality = `POST https://www.crealitycloud.com/api/cxy/v3/model/3mfDownload` avec `{"id": profileId}` (`crealitycloud_get_model_files` l.12878, `profileId` lu dans l'URL) ; Snapmaker = `GET https://api-models.snapmaker.com/api/model/download/<id>` avec `Authorization: Bearer` (`snapmaker_get_model_files` l.12954, `#profileId-N` du lien) ; repli générique par lecture de la page (`model_page_get_files` l.12802, page enregistrée dans `<données>/debug/` si rien n'est trouvé). Un lien menant à une page HTML n'est plus enregistré comme fichier (garde dans la branche générique de `api_download_file`). Astuces du popup : `#nexprint-astuces` (l.3491), `#crealitycloud-astuces` (l.3512), `#snapmaker-astuces` (l.3532).
-- **Filtres de statut d'impression** « Envoyé au slicer » (`sent`) et « Déjà imprimé (réussi ou raté) » (`printed`) : `script.js` l.6925 (`applyFilters`), `index.html` l.3264.
-- **Miniature du fichier en cours sur les cartes imprimante** (rien n'est affiché si aucune miniature) : `_findLibraryFileForPrintJob` (l.15630, rapprochement par nom sans extension avec la bibliothèque), `_updatePrinterCardJob` (l.15652) ; pour Klipper/Moonraker hors bibliothèque, `GET /api/printers/<pid>/job-thumb` (`main.py` l.17880, `_klipper_fetch_job_thumbnail` l.17861) ; CSS l.8409.
-- **Cartes de compte dépliables** (comptes externes, Spoolman, TigerTag ; repliées par défaut) : `initAccountCardsCollapsible` (l.15685) ; badge `#spoolman-status-badge` (`index.html` l.1529).
-
-### 0.7.7
-- **Génération de miniatures en pause pendant l'utilisation** (correction du 23/10/2026, numéros **actuels**) : l'interface signale son activité (`pointerdown`, `pointermove`, `keydown`, `wheel`, `touchstart`, `scroll`, au plus toutes les 2 s, uniquement connectée et onglet visible) par `POST /api/ui/activity` (`api_ui_activity`, `main.py` l.7580 ; `setupActivityPing` et le drapeau `_activityPingOn`, `script.js` l.223, activé par `showApp` l.2538). `_user_is_active` (l.702) vaut vrai moins de `USER_IDLE_SECONDS` (3 s) après le dernier signal ; les workers de miniatures (`thumb_worker`, l.4453) n'ouvrent pas de nouvelle tâche tant que l'utilisateur est actif, sauf demande prioritaire en attente (`_thumb_high_pending`) ; un rendu déjà commencé va à son terme. La file `thumb_generation_queue` (l.692) est devenue une `PriorityQueue` d'éléments `(0 haute | 1 basse, n° d'ordre, tâche)` remplie par `_queue_thumb_task` (l.714) : les demandes `priority='high'` (fichier que l'utilisateur ouvre, plateaux sans aperçu) passent désormais réellement avant le fond. Sans signal (aucun client, onglet fermé) aucune pause. Changelog 0.7.7 : ligne ajoutée dans les 8 langues.
-- **Séparateur sous « Tableau de bord »** (23/10/2026) : `<div class="sidebar-nav-separator">` entre le bouton du tableau de bord et `.sidebar-nav-scroll` (`index.html` l.225), style `.sidebar-nav-separator` (`style.css` l.512, trait de 1 px `var(--border)`) ; la barre du bas du téléphone n'est pas concernée. Changelog 0.7.7 : ligne ajoutée dans les 8 langues.
-- **Plateaux séparés hors bibliothèque** : le dossier `.stellio_plateaux` est ignoré par `scan_local_folder` (`main.py` l.8213) et par les deux parcours de miniatures de fond (l.4575 et l.7677) ; comme la liste des sources/dossiers vient du cache des fichiers, ils n'y apparaissent pas non plus. Ils restent atteignables : `_is_path_within_sources` les accepte (sous une source), donc `POST /api/slicer/send` fonctionne. `api_get_project` (l.14713) enrichit chaque plateau masqué (`hidden`, `name`, `exists`, `has_thumb`) puisqu'il n'est pas dans `allFiles`, et relance sa miniature si elle manque. Côté client : `_isHiddenPlatePath` (`script.js` l.19305), `projectFileThumb(filePath, info)` (l.19309, URL `/api/thumb` directe pour un plateau masqué), bouton d'envoi au slicer sur chaque ligne de `refreshProjectDetail` (l.19579) via `openProjectFileInSlicer` (l.19320 : replace `#modal-slicer` en fin de `<body>` pour qu'elle s'affiche au-dessus de la fenêtre du projet). Les plateaux ne sont **pas** supprimés quand on les retire d'un projet (l'annulation de suppression d'un projet en dépend). Changelog 0.7.7 : ligne ajoutée dans les 8 langues.
-- **Miniatures des plateaux séparés instantanées** (correction du 23/10/2026, numéros **actuels**) : `_write_thumb_from_3mf_preview` (`main.py` l.7439) reprend l'aperçu déjà embarqué par le slicer (`Metadata/plate_1.png`, repli `top_1.png`, `plate_no_light_1.png`, `thumbnail.png`), le convertit en WebP 768 px max dans `THUMBNAILS_DIR` (clé `_thumb_base_path`, l.7429, identique à `/api/thumb`) : plus de rendu 3D ni de redémarrage nécessaire (le worker de fond rendait chaque fichier en 3D, avec une pause entre deux). Appelée à la découpe (`_expand_multiplate_3mf_for_project`) et par `api_get_project` (auto-réparation d'une miniature manquante) ; sans aperçu embarqué, rendu 3D en file à priorité haute (`_queue_thumb_task`). Changelog 0.7.7 : ligne ajoutée dans les 8 langues.
-- **Recherche conservée à l'actualisation et recherche IA annulable** (correction du 23/10/2026, numéros **actuels**) : l'actualisation automatique (`startAutoFileMonitor`, `script.js` l.4655), `loadFiles` (l.5295), le sondage de scan `pollScanProgress` (l.5331) et le rafraîchissement du détail de projet remettaient `filteredFiles = [...allFiles]`, ce qui effaçait la recherche (et les filtres) à l'écran alors que le champ gardait son texte. Ils appellent maintenant `rebuildFilteredFiles` (l.13410) : recherche texte (nom, chemin, étiquettes) ou résultats de la recherche IA mémorisés (`lastSemanticResultPaths`, filtrés par étiquettes/favoris), sinon filtres avancés (`hasActiveFilters`, l.298) via `_filterByAdvancedFilters` (l.6948, extrait de `applyFilters` l.6964), sinon favoris/tout. Recherche IA : `cancelSemanticSearch` (l.13443) est appelée à chaque saisie (`handleSearchInput`, l.13575), par `clearSearchAndFilters` (l.304) et par la réinitialisation complète des filtres ; elle annule le délai de 900 ms et la requête en cours (`AbortController`, jeton `semanticSearchToken`), retire le témoin `semantic-loading` et oublie les résultats. `runSemanticSearch` (l.13498) ignore toute réponse devenue périmée (jeton ou texte changé) : plus de « l'IA cherche » avec un champ vide ni de résultats tardifs qui remplacent la bibliothèque. Changelog 0.7.7 : deux lignes ajoutées dans les 8 langues.
-### 0.7.6
-- **Paramètres : Spoolman « Non configuré », slicer et IA à resélectionner après mise à jour** (corrections du 23/10/2026, numéros **actuels**) : `initSettings()` (appelé au chargement du script, `script.js` l.380) lance `loadSlicerSettings`, `loadSpoolmanSettings`, `loadOllamaSettings`, `loadAutoScanSettings`, `loadManualInventorySettings`, `loadStartupSettings`, `loadPrintCostSettings`… **avant** la connexion ; `GET /api/settings` (`@login_required`) répond alors 401, ignoré, et la carte Spoolman (badge `#spoolman-status-badge` sur `settings.account_not_configured`), les listes `#default-slicer-select` / `#preferred-slicer-select` et l'interrupteur `#ai-enabled-toggle` restaient à leur valeur par défaut alors que `app_settings.json` était intact (le serveur fusionne les réglages, `api_save_settings` ; la clé de session `flask_secret.key` est persistante). L'inventaire n'était pas touché car `getSpoolmanUrl` relit l'URL à l'affichage. `showApp` (l.2537) relit maintenant ces réglages une fois connecté (bloc l.2547–2559, hors invités) : `loadSlicerSettings(true)` (nouveau paramètre `skipProfiles`, l.7962 : `loadSlicerProfiles` est déjà appelé par `showApp`, ce qui évite un double popup d'import), `loadSpoolmanSettings`, `loadOllamaSettings` (→ `applyAiEnabledUI`), `loadAutoScanSettings`, `loadManualInventorySettings`, `loadStartupSettings`, `loadPrintCostSettings`. Couvre connexion, inscription et reprise de session (`checkAuth`). Non relus (inchangés) : `loadNavOrder` (repli `localStorage`) et `_checkSettingsUndoAvailable`. Changelog 0.7.6 : deux lignes ajoutées (une par correction) dans les 8 langues.
-- **Projets : un 3MF multi-plateaux ajouté à un projet est découpé en un fichier par plateau** (corrections du 23/10/2026, numéros **actuels**) : `_expand_multiplate_3mf_for_project` (`main.py` l.7499) réutilise `_parse_3mf_plate_object_ids` et `_split_3mf_plate_to_3mf` (même découpe que `POST /api/files/split-plates`, ZIP en `compresslevel=1` : ~0,3 s pour 6 plateaux) et écrit `<nom>_plateau_N.3mf` dans le sous-dossier **`.stellio_plateaux`** (`PLATE_SPLIT_DIRNAME` l.7422, attribut « masqué » posé sous Windows par `_hide_dir_on_windows` l.7469) à côté de l'original — tout-ou-rien ; plateaux déjà créés réutilisés, y compris ceux d'une version précédente rangés à côté de l'original (héritage) ; même style de séparateurs `/` ou `\\` que le chemin reçu ; ignoré pour les fichiers d'archive, hors sources ou à un seul plateau → ajouté tel quel. `_expand_project_file_items` (l.7559) remplace chaque 3MF multi-plateaux par ses plateaux (quantité conservée, doublons écartés) ; appelé par `POST /api/projects` (`api_create_project` l.14680) et `POST /api/projects/<id>/files` (`api_add_project_files` l.14851), donc par les 4 chemins du client. Le fichier d'origine n'est pas ajouté au projet. Rangement : depuis la 0.7.7 les plateaux sont dans le sous-dossier masqué `.stellio_plateaux` (voir 0.7.7) ; en 0.7.6 ils étaient créés à côté de l'original, dans la bibliothèque. Changelog 0.7.6 : ligne ajoutée dans les 8 langues.
-- **Ajout d'un 3MF multi-plateaux sans blocage** (correction du 23/10/2026, numéros **actuels**) : l'ancien `invalidate_cache()` supprimait le cache de la bibliothèque, si bien que le premier `GET /api/files` suivant (rafraîchissement des projets/du tableau de bord) lançait un scan complet **bloquant** (`_do_background_scan(..., blocking=True)`). `_rescan_sources_in_background` (`main.py` l.7478, thread à priorité basse, cache conservé) le remplace ; depuis la 0.7.7 l'ajout à un projet n'en a plus besoin (plateaux masqués, hors scan) et il ne sert plus qu'à `POST /api/files/split-plates` (découpe manuelle, fichiers dans la bibliothèque). Côté client, `_scheduleProjectDetailRefresh` (`script.js` l.19634) relit discrètement la liste tant qu'un fichier du projet n'est pas encore dans `allFiles` ou qu'un plateau masqué n'a pas sa miniature (3 s, 12 essais max). Ne jamais appeler `invalidate_cache()` dans une requête interactive. Changelog 0.7.6 : ligne ajoutée dans les 8 langues.
-- **Téléphone — barre du bas** : `_syncAppHeight` (`script.js` l.2615) met la hauteur réelle de l'écran dans `--app-height` ; `style.css` l.8423 (`body`, `.app-screen`, `.auth-screen` en `100dvh`/`--app-height`, marge basse de `.main-content`, classe `body.has-mini-printer` posée par `_updateMiniPrinterWidget`).
-- **Téléphone — reprise de session** : `checkAuth` (`script.js` l.2485) interroge d'abord `GET /api/auth/me` et ouvre l'application si la session serveur est valide (avant, l'écran de connexion s'affichait à chaque rechargement) ; la session reste permanente (30 jours) si « Se souvenir de moi » est coché.
-- **Tableau de bord plus rapide** : `loadDashboard(force)` (l.2633, widgets rechargés au plus toutes les 10 s), `applyDashboardConfig` (l.2742, config locale appliquée tout de suite, synchronisation serveur en arrière-plan, cache mémoire), `_saveDashboardConfig` (l.2792, envoi différé de 600 ms) ; `style.css` l.8436 : `content-visibility: auto` sur les widgets.
-- **Widgets de même taille** : variable CSS `--dashboard-widget-height` (320 px, `style.css` l.8436) ; `grid-auto-rows` ; le contenu défile dans le widget.
-- **Devis : historique et widget** : table SQLite `quotes` (`init_db`, `main.py` l.1752), copies des PDF dans `<données>/quotes/`, `_record_quote` (l.16691, appelé par `/api/quote/export` et `/api/quote/export-native` l.16820 après génération réussie), routes `GET /api/quotes` (l.16724), `GET /api/quotes/<id>/pdf` (l.16760), `POST /api/quotes/<id>/save-native` (l.16771), `DELETE /api/quotes/<id>` (l.16799) ; client `_loadDashboardQuotes` (l.3130), `openQuoteHistoryModal` (l.3188), `downloadStoredQuote` (l.3208), `deleteStoredQuote` (l.3234), génération `_downloadQuote` (l.18885) ; HTML `#dashboard-widget-quotes` (`index.html` l.635) ; CSS `.quote-history-*` (l.8450).
-- **Projets : vue 3D au clic sur une miniature (24/10/2026)** — dans la carte d'un projet (grille « Projets »), cliquer sur une miniature ouvre la visionneuse 3D du fichier (`modal-3d-viewer`) sans ouvrir la fiche du projet. `renderProjectCard` (`script.js` l.19964 ; constante `open3d` l.19967, miniatures l.19968–19970) ajoute la classe `.project-thumb-3d`, un `onclick` avec `event.stopPropagation()` et l'info-bulle `viewer.3d_title` (clé existante, aucune nouvelle clé i18n) ; `window.openProjectFile3D(filePath)` (l.19854) retrouve le nom et `plate_count` dans `allFiles`, interroge `GET /api/file/plate-count` pour un `.3mf` absent de `allFiles` (sauf plateau séparé `.stellio_plateaux`, un seul plateau) puis appelle `open3DViewer` (l.7476 + décalage). CSS : `.project-card-thumbs .project-thumb-3d` (curseur `zoom-in`) et `:hover` (contour d'accent), `style.css` l.7575–7583. Aucun changement dans `main.py`, `index.html` ni `languages/*.json`. Les miniatures de la fiche détail du projet ne sont pas concernées.
-- **Projets : bouton « Coût du projet » avec devis (24/10/2026)** — sur la carte d'un projet, à gauche du crayon (`renderProjectCard`, `script.js` l.19964 ; bouton l.19982, icône `fa-coins`), `window.openProjectCostModal(projectId)` (l.19391) ouvre la modale `modal-project-cost` (créée à la volée). Le code vit **dans la même IIFE que `openPrintCostModal`** (juste avant lui, l.19167–19600) pour réutiliser `_computeQuote`, `_t2`, `_costSaveSettings` et `_exportQuote`. Fonctionnement : `GET /api/projects/<id>` (tous les fichiers, `quantity_needed`/`quantity_printed`) + `GET /api/settings` + `GET /api/filament/spools` (mêmes règles de prix que `openPrintCostModal`) ; `_pcAnalyzeAll` (l.19198, 3 analyses en parallèle via `POST /api/files/analyze`, un fichier non analysable est ignoré et signalé) ; **estimation précise du slicer fichier par fichier** : `_pcRestartEstimates` (l.19294) → `_pcStartEstimate` (l.19275, `POST /api/slicer/pre-slice-estimate`) → `_pcHandleEstimate` (l.19247, scrutation `GET` toutes les 3 s, 120 essais max, abandon si la modale est fermée), puis `_pcFetchEco` (`GET /api/eco/estimate`, CO₂ cumulé) ; `_pcEstimateParams` (profil / imprimante / matière, comme `_costEstimateParams`). Un fichier sans estimation précise retombe sur les poids/temps de l'analyse. `_pcRecompute` (l.19306) cumule poids et temps × quantité (sélecteur « toutes les pièces prévues » / « seulement les pièces restantes »), fait **un seul** appel à `_computeQuote` (frais fixes et marge appliqués une fois par exemplaire du projet, champ « Exemplaires du projet » = quantité du devis) et affiche badge d'estimation (n/N fichiers précis), détail par fichier, empreinte carbone. Champs `pcost-*` (imprimante, `pcost-process` = réglages du slicer via `_loadProcessProfileSelect`, matière, bobine, prix, électricité, puissance, usure, frais fixes, marge) préremplis depuis `print_cost_*` **et enregistrés au même endroit** que ceux du coût d'une pièce (`_costSaveSettings(_PC_IDS)`). **Devis PDF** : bloc client / désignation (nom du projet par défaut) / notes et bouton `pcost-quote-btn` → `_exportQuote` ; `_downloadQuote` (coût d'une pièce) est devenu un simple appel de `_exportQuote` (l.19071, options `quote`, `fileName`, `stripExt`, `ids`, `extraDetails`), qui garde l'enregistrement natif puis le repli navigateur et alimente l'historique des devis ; le devis du projet est une ligne (désignation `cost.quote_item_desc`, détail « Matière · poids · N pièce(s) », quantité = exemplaires, prix = prix de vente avec marge). i18n : `projects.cost`, `cost_quantities_label`, `cost_qty_needed`, `cost_qty_remaining`, `cost_files_title`, `cost_fixed_hint`, `cost_sale_price`, `cost_copies_label`, `cost_total_copies`, `cost_no_files`, `cost_progress`, `cost_ignored` ajoutées aux 8 `languages/*.json` (après `projects.filter_empty`) ; le reste réutilise les clés `cost.*`. Pas de temps corrigé par l'IA (`cost.ai_corrected_time_*`) ni de compatibilité filament pour un projet. Aucun changement dans `main.py` ni `index.html`.
-- **Achat de bobines : boutique du fabricant toujours proposée (24/10/2026)** — avant, une boutique constructeur ne sortait que si son moteur de stock fonctionnait : Arianeplast (recherche `#…` de type Doofinder, non lisible automatiquement) n'était ni « en stock » ni toujours listée, et les constructeurs sans `search_url` (Creality, Elegoo, Geeetech, TigerTag) n'apparaissaient jamais. Désormais, `main.py` : `_brand_key`, `_shop_brand_aliases`, `_shop_matches_brand(shop, vendor, query)`, `_brand_shop_query` (l.22826–22880) reconnaissent la boutique du fabricant (aliases explicites `brands` / `vendors` de `useful_links.json`, sinon nom/id des boutiques du groupe « Boutiques constructeurs », comparés sans accents ni espaces ; `Ariane Plast` = `Arianeplast`, `Prusament` → Prusa, `PolyLite` → Polymaker) ; `_spool_buy_info` (l.22881) place cette boutique en premier (`brand: true`), avec une recherche **sans le nom de la marque** (inutile sur son propre site) ou, faute de `search_url`, sa page d'accueil ; `_search_spool_in_shops` (l.24524) renvoie en plus `brand_shops` (`status` : `in_stock` / `not_found` / `manual`, `in_stock`, `url`) et retire ces boutiques de `manual_shops` ; le filtre `vendors` ne bloque plus la boutique de sa propre marque. `script.js` : `showLowStockShopPopup` (l.16493) affiche en tête `brandSection` (« Boutique du fabricant » + état du stock) et un badge dans la liste de repli (`manualRows`). `languages/useful_links.json` : nouveau champ facultatif `brands` (alias de marques qui n'ont **pas** d'effet de filtre, contrairement à `vendors`), ajouté à Prusa et Polymaker ; la liste de secours `_DEFAULT_USEFUL_LINKS` (`main.py` l.22721) est resynchronisée avec le fichier (URL de recherche Arianeplast comprise). i18n : `spoolman.low_stock_brand_title`, `_in_stock`, `_none`, `_manual` (8 langues, après `spoolman.low_stock_manual_title`). Limite : Creality, Elegoo, Geeetech et TigerTag n'ont pas de `search_url` : seul un lien vers leur site est proposé tant qu'une URL de recherche n'est pas ajoutée dans `useful_links.json`.
-- **Paramètres : plus de décalage à l'ouverture d'une section (24/10/2026, version 0.7.8 — première entrée de `changelog.json`)** — `.main-content` (le conteneur qui défile, `style.css` l.952) passait de « sans barre » à « avec barre » dès qu'une section dépliée dépassait la hauteur de l'écran, ce qui réduisait la largeur utile et décalait tout le contenu vers la gauche. Ajout de `scrollbar-gutter: stable;` (l.956) : la place de la barre est toujours réservée, le contenu ne bouge plus. Effet global (toutes les pages), sans effet sur les barres « overlay » (mobile). Aucun changement dans `script.js`, `main.py` ni `index.html`.
-- **Profils de slicer : aide à l'import et dossier surveillé pour serveurs sans slicer (24/10/2026, version 0.7.8)** — contexte : sur un Raspberry Pi / LXC / Docker, `_autodetect_new_slicer_profiles` (l.21192) ne trouvait rien (elle lisait uniquement `%APPDATA%`, donc Windows) et `POST /api/slicer-profiles/auto-detect` (l.21291) répondait « AppData introuvable ». Stellio **ne se connecte pas** aux comptes cloud des slicers (Orca Cloud, Bambu Cloud : aucune API publique documentée trouvée) ; la voie prévue est l'export depuis le slicer puis l'import de fichiers. Changements : (1) `main.py` — réglage `slicer_profiles_watch_dir` (validé par `api_save_settings` : chemin absolu, doit être un dossier existant, sinon `400` + `code: watch_dir_not_found`) ; `_get_profiles_watch_dir()` (l.20902) ; `_scan_watch_dir_for_profiles(root, …)` (l.20911) parcourt le dossier avec `os.walk(followlinks=False)`, profondeur ≤ 4 (`SLICER_WATCH_DIR_MAX_DEPTH`), ≤ 400 dossiers (`SLICER_WATCH_DIR_MAX_DIRS`), dossiers cachés ignorés, le nom du sous-dossier (`process` / `filament` / `machine`…) sert de `type_hint` via `SLICER_SUBDIR_TYPE_HINTS` (structure du dossier utilisateur d'OrcaSlicer, UUID Orca Cloud compris) ; `_scan_dir_for_profiles` ignore les fichiers > 25 Mo (`SLICER_PROFILE_MAX_BYTES`) ; `_autodetect_new_slicer_profiles` ne s'arrête plus sans `APPDATA` : les boucles Windows sont conditionnées à `appdata`, le dossier surveillé est analysé en dernier ; les profils déjà importés ne sont pas ré-importés (déduplication par nom de fichier) et ceux dont le fichier change sont mis à jour par `_refresh_stale_slicer_profiles` (via `source_path`/`source_mtime`) ; l'API répond `400` + `code: no_source` uniquement s'il n'y a ni `APPDATA` ni dossier surveillé. (2) `index.html` l.1503–1529 — `<details>` « Comment importer mes profils ? » (OrcaSlicer/Orca Cloud, Bambu Studio, PrusaSlicer/SuperSlicer, Cura : menus d'export et extensions, import depuis le navigateur du PC/téléphone, cas serveur sans slicer) puis champ `slicer-profiles-watch-dir` et bouton `slicer-profiles-watch-save-btn`. (3) `script.js` — `saveSlicerProfilesWatchDir()` (l.8449, `POST /api/settings` puis `autoDetectSlicerProfiles()`), `loadSlicerSettings` (l.8016) remplit le champ, `autoDetectSlicerProfiles` (l.8419) affiche un message d'information `settings.slicer_profiles_no_source` pour `code === 'no_source'`. (4) 16 clés i18n `settings.slicer_profiles_howto_title/_intro/_orca/_bambu/_prusa/_cura/_import/_server`, `_watch_label/_placeholder/_save/_hint/_saved/_cleared/_not_found`, `_no_source` dans les 8 langues (après `settings.slicer_profiles_title`). Limite : un `.json` du dossier surveillé sans indice de slicer est rangé comme `orcaslicer` ; la sécurité repose sur le fait que seul un utilisateur connecté peut définir le dossier, qu'il est lu en lecture seule et que seules les extensions de profils sont analysées.
-- **Édition serveur (Linux / Raspberry Pi / VM / LXC / Docker) et IA en ligne (24/10/2026, version 0.7.8)** — *règle de conception : la version Windows (et macOS bureau) ne change pas.* `main.py` : `_detect_server_edition()` / `IS_SERVER_EDITION` (l.1099–1113) = `True` si Linux ou `STELLIO_HEADLESS=1` ; `STELLIO_SERVER_EDITION=1/0` force le choix (tests) ; `/api/app-config` renvoie `server_edition` (l.6187). Tout ce qui est ajouté pour le Pi est inactif quand ce drapeau est faux : `get_ai_provider()` renvoie `'ollama'` (donc `_call_ai` suit exactement l'ancien chemin), les nouveaux endpoints répondent `404 server_edition_only` (`_server_edition_only()`), `api_save_settings` supprime `ai_provider`, `ai_model_*` et `slicer_profiles_watch_dir` des données reçues, `_get_profiles_watch_dir()` renvoie `''`, la taille maximale de 25 Mo n'est appliquée que par le scan du dossier surveillé (`_scan_dir_for_profiles(..., max_bytes=)`). IA en ligne (bloc l.19146–19479) : `AI_PROVIDER_IDS`, `AI_CLOUD_PROVIDERS` (libellé, modèle par défaut — `claude-haiku-5-5`, `gpt-4o-mini`, `gemini-2.5-flash` —, page de création de clé), réglages `ai_provider` et `ai_model_<fournisseur>` (validés par `AI_MODEL_NAME_RE`) ; **clés API dans `ai_secrets.json`** (DATA_DIR, chmod 600, chiffrées par `encrypt_password`, jamais dans `app_settings.json`, jamais renvoyées : l'API ne donne que `configured` et les 4 derniers caractères) ; `_cloud_generate` (l.19264) appelle Anthropic `/v1/messages`, OpenAI `/v1/chat/completions` (`max_completion_tokens`, nouvelle tentative sans `temperature` si refusée) et Gemini `:generateContent` (clé dans l'en-tête `x-goog-api-key`, jamais dans l'URL) avec images en base64 (`_image_mime`) ; `_ai_http_error` ne répercute jamais le message d'erreur d'un 401/403 (il peut citer la clé) ; `_call_cloud_ai` (l.19331) retente sans image sur un 400 et renvoie la source `<fournisseur>_no_vision` (les tests `source == 'ollama_no_vision'` du S.O.S Print sont devenus `str(source).endswith('_no_vision')`) ; endpoints : `GET /api/ai/providers` (l.19356), `POST /api/ai/provider-key` (l.19374) et `/delete` (l.19399), `GET /api/ai/cloud-models` (l.19416, liste les modèles via l'API du fournisseur), `POST /api/ai/test` (l.19460) ; `/api/ai/providers` et `/api/ai/cloud-models` sont interdits aux comptes invités (`_VIEWER_BLOCKED_GET_PREFIXES`). Interface : `index.html` `ai-provider-server-block` (l.1355, masqué par défaut) avec `ai-provider-select`, `ai-cloud-block` (clé en champ mot de passe, modèle + `datalist`, boutons Lister / Tester) ; `script.js` `applyServerEditionUI()` (l.410, appelée par `loadAppConfig`) affiche `ai-provider-server-block` et `slicer-profiles-server-block` seulement si `server_edition` ; `loadAiProviderSettings` (l.9717), `refreshAiProviderUI` (l.9728), `onAiProviderChange` (l.9760, demande une confirmation explicite avant de quitter Ollama), `saveAiProviderKey` (l.9790), `listAiProviderModels` (l.9848), `testAiProvider` (l.9868). Choisir un fournisseur en ligne masque le bloc Ollama et le texte « 100 % local » (`ai-local-hint`). Limite connue : Gemini 2.5 « réfléchit » avant de répondre, `maxOutputTokens` est donc multiplié par 4 (min. 1024).
-- **TigerTag en édition serveur : session lue depuis une copie du dossier de TigerTag Studio (24/10/2026, version 0.7.8)** — contexte : Stellio ne se connecte pas à TigerTag avec un identifiant : il échange un **jeton de rafraîchissement Firebase** (`_tigertag_refresh_id_token`, clé publique de TigerTag) obtenu en lisant les fichiers locaux de TigerTag Studio où l'utilisateur s'est connecté avec Google (`_tigertag_studio_scan_tokens`, l.23003). Une connexion Google directe depuis Stellio n'est pas possible (il faudrait un client OAuth accepté par le projet Firebase de TigerTag). Sur un serveur Linux, TigerTag Studio n'est pas installé, d'où : (1) `_tigertag_server_extra_roots()` (l.22954, **inactif hors édition serveur**) ajoute aux dossiers analysés le réglage `tigertag_studio_dir` (copie du dossier de données de TigerTag Studio : sous Windows le dossier « TigerTag… » de `%APPDATA%`, au minimum `Local Storage` et `IndexedDB`) et les dossiers `~/.config` / `~/.local/share` dont le nom contient « tiger » ; ces racines supplémentaires sont plafonnées à 20 000 fichiers (`TIGERTAG_STUDIO_EXTRA_ROOT_MAX_FILES`) ; (2) `api_save_settings` valide `tigertag_studio_dir` (dossier existant, sinon `400` + `code: dir_not_found`) et l'ignore hors édition serveur ; (3) `tigertag_auto_detect_studio` (l.23074) renvoie, en édition serveur, un message d'aide `code: no_session` ; (4) `index.html` : bloc `tigertag-server-block` (masqué par défaut, affiché par `applyServerEditionUI`) dans `tigertag-login-row` avec explications, champ `tigertag-studio-dir` et bouton « Enregistrer et détecter » ; `script.js` : `loadTigerTagStudioDir` (l.12870), `saveTigerTagStudioDir` (l.12879, enregistre le réglage puis appelle `tigerTagAutoDetectStudio`). Le jeton ne quitte jamais le serveur (il n'est utilisé que pour interroger les services Google d'authentification et TigerTag) et reste chiffré en base (`account_credentials.api_key`). Limite : la session doit être copiée depuis un PC où l'utilisateur est connecté ; si TigerTag révoque le jeton ou si le compte est déconnecté, il faut recopier le dossier.
-- **S.O.S Print : réglages de l'impression ratée (24/10/2026, version 0.7.8)** — *toutes plateformes (Windows compris) : nouvelle fonction du S.O.S Print, indépendante de l'édition serveur.* But : cibler les solutions sur les bons réglages à modifier. `index.html` l.2457 : `<details id="sosprint-settings-details">` (entre la description et la photo) avec 9 champs numériques `sosprint-set-<clé>` (`nozzle_temp`, `bed_temp`, `layer_height`, `print_speed`, `first_layer_speed`, `retraction_distance`, `retraction_speed`, `fan_speed`, `infill`) et un champ libre `sosprint-set-notes`. `script.js` : `getSosprintPrintSettings()` (l.10131) lit les champs non vides, `setSosprintPrintSettings()` (l.10142) les remplit (et ouvre le bloc s'il y a des valeurs), le formulaire d'envoi (`/questions`) ajoute `print_settings` à la requête et `resumeSosprintConversation` restaure les valeurs de la conversation reprise. `main.py` : colonne `sos_print_conversations.print_settings` (TEXT JSON, ajoutée par migration au démarrage, l.2062) ; `SOSPRINT_SETTING_FIELDS` (l.20167 : libellé anglais, unité, bornes) ; `_sosprint_clean_settings()` (l.20180) ne garde que les champs connus, convertit les virgules décimales, écarte valeurs hors bornes / NaN / texte et limite les remarques à 500 caractères ; `_sosprint_settings_block()` (l.20206) produit le bloc de prompt (« valeurs saisies par l'utilisateur, à traiter comme des faits ; nommer le réglage exact à changer et la valeur à essayer par rapport à la valeur actuelle ; ne pas proposer de changer un réglage déjà adapté ; ne pas poser de question sur un réglage fourni ») ; `/api/ollama/sos-print/questions` (l.20235) lit et enregistre `print_settings` à la création de la conversation et les renvoie ; `next-question` (l.20331) et le diagnostic final `/api/ollama/sos-print` (l.20492) relisent les réglages par `conversation_id` via `_sosprint_conversation_settings_block()` (aucun renvoi par le navigateur nécessaire), le format de réponse demande « le réglage exact à changer, de sa valeur actuelle à la valeur à essayer » et `num_predict` passe de 400 à 500 quand des réglages sont fournis ; `_sosprint_serialize_conversation` renvoie `print_settings`. i18n : `sosprint.settings_title`, `settings_hint`, `set_nozzle_temp`, `set_bed_temp`, `set_layer_height`, `set_print_speed`, `set_first_layer_speed`, `set_retraction_distance`, `set_retraction_speed`, `set_fan_speed`, `set_infill`, `set_notes`, `set_notes_placeholder` (8 langues, après `sosprint.describe_placeholder`). Limites connues : les réglages se saisissent avant de lancer l'enquête (pas de modification en cours de conversation) ; le bouton « Diagnostiquer avec Ollama » et le badge « local » gardent leur libellé même avec un fournisseur d'IA en ligne.
-- **TigerTag par e-mail + mot de passe, import d'un profil Orca Cloud collé, profil dans le S.O.S Print (24/10/2026, version 0.7.8)** — sources : le guide officiel `TigerTag_Firebase_Integration` (authentification Firebase `signInWithPassword` pour les intégrations tierces ; un compte créé avec Google doit d'abord définir un mot de passe via « Mot de passe oublié ») et le wiki d'Orca Cloud (aucune API publique pour récupérer des profils ; seul « Copy raw JSON » sur le site web). **1. TigerTag** *(édition serveur uniquement : `_server_edition_only()`)* : `POST /api/accounts/tigertag/login` (`tigertag_password_login`, `main.py` l.23137) envoie e-mail + mot de passe à `TIGERTAG_FIREBASE_SIGNIN_URL` avec la clé publique de `_tigertag_ensure_firebase_config()`, enregistre **uniquement le jeton de rafraîchissement chiffré** dans `account_credentials` (comme la détection TigerTag Studio) et remplit `_tigertag_token_cache` ; le mot de passe n'est ni stocké ni journalisé (effacé de la mémoire dans `finally`) ; au plus 5 tentatives par 10 minutes et par utilisateur (`_tigertag_login_throttled`, l.23123) ; erreurs Firebase traduites par `_TIGERTAG_LOGIN_ERRORS` (`INVALID_LOGIN_CREDENTIALS` rappelle la marche à suivre pour un compte Google). `index.html` : champs `tigertag-login-email` / `tigertag-login-password` et bouton `tigertag-login-btn` dans `tigertag-server-block` ; la copie du dossier de TigerTag Studio devient une méthode secondaire dans un `<details>` ; `script.js` `tigerTagPasswordLogin` (l.13011, vide le champ mot de passe dans tous les cas, appelle `tigerTagOnConnected`). Comme `_tigertag_refresh_id_token` est inchangé, la rotation éventuelle du jeton reste gérée par `_tigertag_persist_refresh_token`. **2. Orca Cloud** *(édition serveur uniquement)* : `POST /api/slicer-profiles/import-json` (`api_slicer_profiles_import_json`, l.21558) reçoit `{json}` (≤ 2 Mo), vérifie que c'est un objet ressemblant à un profil (`type` process / filament / machine / print ou une clé de profil connue), passe par `_parse_slicer_profile_file` sous le nom `orca-cloud-<nom>.json` et remplace un profil précédemment collé de même nom ; `index.html` : zone `slicer-profiles-paste-json` et bouton dans `slicer-profiles-server-block` + ligne d'aide `settings.slicer_profiles_howto_orca_cloud` ; `script.js` `importSlicerProfileJson` (l.8463) recharge la liste. **3. S.O.S Print** *(toutes plateformes)* : `index.html` `sosprint-profile-select` (profils `process` et `filament` déjà importés, chargés au premier dépliage du bloc par `loadSosprintProfiles`, `script.js` l.10184), `onSosprintProfileChange` (l.10208) pré-remplit température buse / plateau, hauteur de couche, vitesse, remplissage à partir du profil et affiche la question « Avez-vous modifié des réglages par rapport à ce profil ? » (`sosprint-profile-state` : `unchanged` / `modified`, avec zone `sosprint-profile-changes`) ; `getSosprintPrintSettings` ajoute `profile_name`, `profile_slicer`, `profile_state`, `profile_changes` ; `_applySosprintProfileSelection` (l.10228) restaure le choix à la reprise d'une conversation (option « profil supprimé » si le profil n'existe plus) ; `main.py` `_sosprint_clean_settings` accepte ces champs (texte assaini, `profile_state` limité à `unchanged` / `modified`) et `_sosprint_settings_block` formule au modèle trois cas : profil inchangé, profil modifié (valeurs saisies = valeurs réelles + modifications citées) ou inconnu (le modèle peut demander une fois si des réglages ont été modifiés). i18n : 9 clés `sosprint.profile_*`, `settings.slicer_profiles_howto_orca_cloud` + `_paste_*` (4), `settings.tigertag_login_*` (5), dans les 8 langues.
-- **S.O.S Print : bloc « Réglages utilisés » refondu + version 0.7.8 (24/10/2026)** — *remplace la description de l'ancien bloc `<details id="sosprint-settings-details">` (supprimé).* **Version** : `CURRENT_VERSION = "0.7.8"` (`main.py` l.17475, lue aussi par regex aux l.55 et l.706) ; les 3 lignes de changelog ajoutées par erreur à la 0.7.7 (vue 3D d'un projet, coût du projet avec devis, boutique du fabricant) ont été déplacées en tête de l'entrée 0.7.8 ; la 0.7.7 retrouve ses 7 lignes d'origine (`release_notes_0.7.7.txt` / `release_notes_0.7.8.txt` régénérés). **Interface** (`index.html` l.2473, bloc `#sosprint-settings`, **toujours visible**, sans `<details>`) : une liste `sosprint-profile-select` dont la valeur par défaut est **« Non renseignés »** (valeur vide), puis « Réglages manuels » (`manual`), puis les profils de slicer déjà importés (groupes « Profils d'impression » / « Profils de filament », valeur = id du profil, `data-name` / `data-slicer`). Affichage (`updateSosprintSettingsVisibility`, `script.js` l.10171, via l'attribut `hidden`) : *Non renseignés* → rien d'autre que la liste ; *Réglages manuels* → grille de 9 champs `sosprint-set-<clé>` + remarques (`sosprint-settings-fields`) ; *profil* → carte `sosprint-profile-modified` avec la question « Avez-vous modifié des réglages par rapport à ce profil ? » (deux choix `sosprint-choice`, classe `is-selected` posée par le JS) ; la grille de champs (corrigeables, pré-remplis par le profil) et la zone `sosprint-profile-changes` n'apparaissent que si l'utilisateur répond « Oui, j'ai modifié des réglages ». `getSosprintPrintSettings` (l.10185) renvoie `{}` en mode *Non renseignés* (même si des champs ont été remplis puis abandonnés) ; `loadSosprintProfiles(force)` (l.10211, appelée à chaque ouverture de la page S.O.S par la navigation, l.13623) ; `onSosprintProfileChange` (l.10235) pré-remplit température de buse / plateau, hauteur de couche, vitesse, remplissage ; `setSosprintPrintSettings` (l.10252, asynchrone) restaure l'état d'une conversation reprise (profil supprimé → option « (profil supprimé) », valeurs sans profil → « Réglages manuels »). **CSS** (`style.css` l.5866+) : `.sosprint-settings-grid` en `repeat(auto-fill, minmax(170px, 1fr))`, étiquettes sur 2 lignes réservées (`min-height: 2.6em`, alignées en bas) et champs `height: 40px` pour que tous les champs d'une rangée aient la même hauteur ; `.sosprint-choice` (tuiles radio) à la place des radios nus qui héritaient de `.input-group input { width: 100% }`. i18n : `sosprint.profile_unspecified` et `sosprint.profile_manual` ajoutées, `sosprint.profile_none` supprimée (8 langues).
-- **Édition serveur : rechargement automatique après une mise à jour (24/10/2026, version 0.7.8)** — cause : après l'installation d'une mise à jour sous Linux, `main.py` redémarre seul (`os.execv` / sortie), mais l'onglet du navigateur garde l'ancien `script.js` ; en plus, sans en-tête de cache, le navigateur pouvait conserver l'interface plusieurs heures (cache heuristique basé sur `Last-Modified`). Corrections : `STELLIO_BOOT_ID` (`main.py` l.18141, `uuid4` régénéré à chaque démarrage) renvoyé par `GET /api/update/version` (l.18145, route publique) sous `boot_id` ; en **édition serveur uniquement**, `after_request` (l.4301) ajoute `Cache-Control: no-cache` aux pages et fichiers `.js` / `.css` / `.html` / `.json` hors `/api/` (revalidation à chaque chargement, réponse 304 si inchangé). `script.js` (l.409–453) : `_fetchServerBootId`, `_checkServerRestarted` (l.424 : si `boot_id` change → message `update.reloading` puis `location.reload()` au bout de 1,5 s, une seule fois), `startServerRestartWatcher` (l.435, appelée par `applyServerEditionUI`, interroge toutes les 15 s quand l'onglet est visible et dès qu'il redevient visible) et `watchServerRestartFast` (l.444, toutes les 2 s pendant 3 minutes, déclenchée après un lancement d'installation réussi, l.17658) ; couvre aussi les autres onglets / téléphones ouverts. **Windows et macOS : inchangés** (la fenêtre de l'application se ferme et se relance toute seule).
-- **Version portable Windows (24/10/2026, version 0.7.8)** — `main.py` : `_portable_data_dir()` (l.15) renvoie le dossier `data` à côté de `Stellio.exe` (ou de `main.py` hors PyInstaller) **uniquement si** un fichier `portable.flag` s'y trouve et que le système est Windows ; utilisée par `_early_extra_libs_dir` et `get_data_path` (priorité : `STELLIO_DATA_DIR` > mode portable > `%APPDATA%\Stellio`) et par `webview.start(..., storage_path=<data>\webview)` (l.27172) pour que le profil du navigateur intégré reste dans le dossier. Sans `portable.flag`, rien ne change (version installée). Le fichier temporaire de découpe (`%LOCALAPPDATA%\Stellio\SliceTemp`) reste hors du dossier. Workflow : job `build`, étapes « Create portable ZIP (Windows, sans installation) » (l.245) et « Upload portable ZIP artifact » (l.277) — copie de `dist\Stellio` dans `portable-stage\Stellio`, ajout de `portable.flag` et d'un `LISEZMOI-portable.txt`, archive `Stellio-v<version>-portable-win64.zip` + `.sha256` ; job `release` : téléchargement de l'artefact `stellio-portable-zip` (l.783), publié par le motif `release-files/*.zip` / `*.sha256` ; l'auto-updater ne le confond pas avec le patch car il ne retient que les ZIP dont le nom contient `-patch`. L'exécutable du ZIP n'est pas signé (comme l'installateur avant signature).
-- **Workflow : UnRAR sans hash figé (24/10/2026)** — l'étape Windows « Add UnRAR » (`.github/workflows/build-and-sign.yml`) utilise `bin\unrar.exe` du dépôt s'il existe, sinon télécharge `unrarw64.exe` ; dans les deux cas elle vérifie la signature Authenticode (`Valid`, signataire `win.rar GmbH`) au lieu d'un SHA-256 fixe qui échouait à chaque nouvelle version de RARLAB, et affiche le SHA-256 dans le journal. Les étapes macOS (version figée) et Linux (`apt`) ne changent pas.
-- **Devis 0.8.7 : remise, modification, facture** — colonnes `quotes.doc_type|source_quote_id|discount_value|payload_file` (`_ensure_quote_columns`), JSON du payload à côté du PDF (`_write_quote_files`), routes `GET /api/quotes/<id>/payload`, `POST /api/quotes/<id>/update` (409 `invoice_exists`), `POST /api/quotes/<id>/invoice` (numéro `FAC-AAAA-NNNN`, `_next_invoice_number`) ; client `_quoteApplyTotals`, `openQuoteEditModal`, `openQuoteInvoiceModal`, champs `*-quote-discount[-type]` des deux modales de coût ; clés `quotes.*` (facture, remise) dans les 8 langues.
-- **Gestion commerciale 0.8.8** — `quotes.status|due_date|paid_at|sent_at|client_id`, table `clients`, `doc_type` `quote|invoice|deposit|credit` ; routes `/api/quotes/<id>/status|deposit|credit|email`, `/api/quotes/summary`, `/api/quotes/export.csv`, `/api/clients*`, `/api/smtp/test` ; client : `openQuoteDepositModal`, `openQuoteCreditModal`, `openQuoteEmailModal`, `openClientsModal`, `openAccountingExportModal`, `loadSmtpSettings` ; notification `payment_overdue` créée par `_loadDashboardQuotes`.
-- **Atelier 0.8.8** — table `print_jobs`, routes `/api/orders*` (création auto via `_create_jobs_from_quote` quand un devis passe `accepted`), surveillance `_workshop_watch_loop` (bobine basse, dérive, avancement auto, maintenance prédictive `_maintenance_eta`/`_printer_hours_per_day`) ; client : `openOrdersModal`, `loadWorkshopSettings` ; notifications `spool_low`, `print_drift`.
-- **Pré-lancement bobine / marge réelle 0.8.8** — `/api/slicer/send` et `send-batch` renvoient 409 `stock_insufficient` (contourné par `ignore_stock`) ; client `_slicerBatchPost`, `_stockConfirmMessage` ; marge : `print_jobs.cost_model|scrap|actual_hours|actual_weight_g`, `_job_margin`, payload devis `cost_model`.
-- **MQTT appareil Stellio 0.8.9** — `_MQTT_APP_ENTITIES`, `_mqtt_app_metrics` (cache 60 s), `_mqtt_app_discovery`, `_mqtt_app_publish` ; topic `{base}/app/state`, découverte `homeassistant/<comp>/stellio_app/<clé>/config` ; entités commerce filtrées par `commercial_enabled`. Ajouts : capteurs par imprimante (chambre, couches, heures, `maintenance_days`, `spool_low`, `drift` lus dans `_ws_state`), bobines Spoolman/TigerTag/manuelles (`_mqtt_spool_slots`, cache 5 min, valeurs dans `spools_detail`), sauvegarde (`_mqtt_last_backup_iso`), mise à jour (`_mqtt_update_probe`, fil dédié, 6 h). Entités retirées : config retenue vidée.
-
-> **Version 1.1.7 — plugins intégrés.** Dossier `bundled_plugins/<id>/` (plugin.json + modules Python + éventuel JS) pour : `bigprint`, `resin`, `usb-printers`, `timelapse`, `file-tools` (file_convert, merge_3mf), `plate-studio`, `push-notify`, `webhooks`, `digest`, `mqtt`, `obico`. `modules/plugin_host.py` les découvre, applique la **migration invisible** (état dans `<données>/plugins/.host.json`) puis appelle `init(globals())` de chaque module d'un plugin activé ; `modules/__init__.py` ajoute ces dossiers au `__path__` (les modules restent importables comme `modules.<nom>`). Le cœur ne les appelle jamais directement : `_hosted('<module>')` (main.py) renvoie le module s'il est chargé, sinon `None`. Ce qui reste dans le cœur : `modules/print_events.py` (surveillance des imprimantes, source de `print.finished` / `print.failed`), les passerelles `_push_notify_async`, `_push_wanted`, `_webhook_emit`, `_webhook_active`, `_timelapse_grab_frame`, `_load_mesh_for_conversion`, `_APP_STARTED`. Interface : tout élément `data-host-plugin="<id>"` est masqué si le plugin est désactivé (`applyHostFeatures` dans suite.js, route `GET /api/plugins/features`). Tests : `STELLIO_ENABLE_PLUGINS=all` (posé par tests/conftest.py).
+Tests : 96 fichiers `tests/test_*.py`. Instantané des routes : `routes.json` (`python tests/route_contract.py --update` après un ajout de route).

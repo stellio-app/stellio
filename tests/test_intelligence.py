@@ -74,7 +74,6 @@ def test_contexte_profil_qui_echoue_plus_que_la_moyenne_et_pas_de_cause_inventee
     d = m.diagnose(rows, PROFILES, material='PLA', printer_id=1)
     assert any(c['dimension'] == 'profile' and c['key'] == 'Rapide' for c in d['contexts'])
     assert d['causes'] == [] or all(c['cause'] in m.REASONS for c in d['causes'])
-    # motifs non précisés et aucun réglage connu : aucune cause inventée
     rows2 = [dict(R(i, 'success'), slicer_profile_id='') for i in range(4)] + [dict(R(10 + i, 'failed'), slicer_profile_id='') for i in range(3)]
     d2 = m.diagnose(rows2, {}, material='PLA', printer_id=1)
     assert d2['causes'] == [] and d2['reason'] == 'no_clear_cause'
@@ -94,7 +93,7 @@ def _app(tmp_path, monkeypatch):
     c.execute("CREATE TABLE printers (id INTEGER PRIMARY KEY, name TEXT)"); c.execute("INSERT INTO printers VALUES (1,'Voron')")
     rows = [(i, 1, '/m/a.stl', 'a.stl', 'success', '', 'PLA', 1, 'good', 'Standard 215', '2026-11-01 10:00:00') for i in range(1, 7)]
     rows += [(10 + i, 1, '/m/a.stl', 'a.stl', 'failed', 'adhesion', 'PLA', 1, 'cold', 'Froid 195', '2026-11-02 10:00:00') for i in range(3)]
-    rows += [(50, 2, '/m/z.stl', 'z.stl', 'failed', 'warping', 'ABS', 1, 'cold', 'Froid 195', '2026-11-02 10:00:00')]       # autre utilisateur : jamais mélangé
+    rows += [(50, 2, '/m/z.stl', 'z.stl', 'failed', 'warping', 'ABS', 1, 'cold', 'Froid 195', '2026-11-02 10:00:00')]
     c.executemany("INSERT INTO print_history VALUES (?,?,?,?,?,?,?,?,?,?,?)", rows); c.commit(); c.close()
     def get_db():
         k = sqlite3.connect(db); k.row_factory = sqlite3.Row; return k
@@ -108,10 +107,10 @@ def test_routes(tmp_path, monkeypatch):
     app = _app(tmp_path, monkeypatch); cl = app.test_client()
     with cl.session_transaction() as s: s['user_id'] = 1
     o = cl.get('/api/intelligence/overview').get_json()
-    assert o['readiness']['rated'] == 9 and o['materials'] == ['PLA'] and o['printers'] == [{'id': 1, 'name': 'Voron'}]      # l'autre utilisateur n'apparaît pas
+    assert o['readiness']['rated'] == 9 and o['materials'] == ['PLA'] and o['printers'] == [{'id': 1, 'name': 'Voron'}]
     r = cl.get('/api/intelligence/recommend?material=pla&printer_id=1').get_json()
     assert r['best']['profile'] == 'Standard 215' and r['readiness']['ready']
     d = cl.get('/api/intelligence/diagnose?history_id=10').get_json()
     assert d['causes'][0]['cause'] == 'adhesion' and d['this_print']['failure_reason'] == 'adhesion'
-    assert cl.get('/api/intelligence/diagnose?history_id=50').status_code == 404                                              # ligne d'un autre utilisateur
+    assert cl.get('/api/intelligence/diagnose?history_id=50').status_code == 404
     assert cl.get('/api/intelligence/recommend?printer_id=abc&material=%00').status_code == 200

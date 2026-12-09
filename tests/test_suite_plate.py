@@ -18,7 +18,7 @@ def test_tout_tient_sans_chevauchement():
     r = m.arrange(items, {'w': 256, 'd': 256, 'z': 200}, margin=4)
     assert not r['unplaced'] and m.check_layout(r) == [] and sum(len(p['placements']) for p in r['plates']) == 12
     for p in r['plates']:
-        for a in p['placements']:                                                        # marge respectée entre toutes les paires
+        for a in p['placements']:
             for b in p['placements']:
                 if a is not b:
                     gx = max(b['x'] - (a['x'] + a['w']), a['x'] - (b['x'] + b['w'])); gy = max(b['y'] - (a['y'] + a['d']), a['y'] - (b['y'] + b['d']))
@@ -58,12 +58,12 @@ def test_export_3mf_valide_et_positions(tmp_path):
     objs = root.findall('.//c:object', ns); assert len(objs) == 2
     def bbox(o):
         v = np.array([[float(x.get(k)) for k in 'xyz'] for x in o.findall('.//c:vertex', ns)]); return v.min(0), v.max(0)
-    lo, hi = bbox(objs[0]); assert np.allclose(lo, [30, 40, 0]) and np.allclose(hi, [50, 50, 5])        # posé sur Z=0 à la position demandée
-    lo, hi = bbox(objs[1]); assert np.allclose(lo, [100, 100, 0]) and np.allclose(hi, [110, 120, 5])    # tourné de 90° : 10×20
+    lo, hi = bbox(objs[0]); assert np.allclose(lo, [30, 40, 0]) and np.allclose(hi, [50, 50, 5])
+    lo, hi = bbox(objs[1]); assert np.allclose(lo, [100, 100, 0]) and np.allclose(hi, [110, 120, 5])
     tri = lambda o: np.array([[int(t.get(k)) for k in ('v1', 'v2', 'v3')] for t in o.findall('.//c:triangle', ns)])
     mesh2 = trimesh.Trimesh(vertices=np.array([[float(x.get(k)) for k in 'xyz'] for x in objs[1].findall('.//c:vertex', ns)]), faces=tri(objs[1]))
-    assert mesh2.is_watertight and mesh2.volume > 0 and abs(mesh2.volume - 1000) < 1e-3                  # orientation conservée, volume intact
-    assert 'b&lt;&amp;&quot;' in z.read('3D/3dmodel.model').decode()                                       # nom échappé
+    assert mesh2.is_watertight and mesh2.volume > 0 and abs(mesh2.volume - 1000) < 1e-3
+    assert 'b&lt;&amp;&quot;' in z.read('3D/3dmodel.model').decode()
 
 
 def _app(tmp_path):
@@ -105,13 +105,12 @@ def test_editeur_controle_et_export_depuis_disposition_manuelle(tmp_path):
     for junk in ({}, {'plates': []}, {'plates': [{'placements': [{'id': 'a', 'x': 'abc', 'y': 0, 'w': 1, 'd': 1}]}]},
                  {'plates': [{'placements': [{'id': 'a', 'x': 0, 'y': 0, 'w': 1, 'd': 1, 'rot': 'abc'}]}]}, {'plates': [{'placements': [{'id': 'a', 'x': float('nan'), 'y': 0, 'w': 1, 'd': 1}]}]}):
         assert cl.post('/api/plate/check', json=junk).status_code == 400
-    # export : tailles relues sur les maillages (le navigateur ne peut pas tricher), rotation prise en compte
     e = cl.post('/api/plate/export', json={'layout': ok, 'plate_index': 1}); assert e.status_code == 200
     xml = zipfile.ZipFile(io.BytesIO(e.data)).read('3D/3dmodel.model').decode()
     xs = [float(v) for v in __import__('re').findall(r' x="([-0-9.]+)"', xml)]; ys = [float(v) for v in __import__('re').findall(r' y="([-0-9.]+)"', xml)]
     assert xml.count('<object ') == 2 and abs(min(xs) - 5) < 1e-3 and abs(max(xs) - 140) < 1e-3 and abs(max(ys) - 65) < 1e-3
     liar = {'plate': plate, 'plates': [{'index': 1, 'placements': [{'id': a, 'x': 0, 'y': 0, 'w': 1, 'd': 1, 'h': 1, 'rot': 0}, {'id': a + '#2', 'x': 10, 'y': 10, 'w': 1, 'd': 1, 'h': 1, 'rot': 0}]}]}
-    r = cl.post('/api/plate/export', json={'layout': liar}); assert r.status_code == 400 and r.get_json()['issues'][0]['issue'] == 'overlap'   # tailles déclarées fausses : détecté
+    r = cl.post('/api/plate/export', json={'layout': liar}); assert r.status_code == 400 and r.get_json()['issues'][0]['issue'] == 'overlap'
     tall = {'plate': plate, 'plates': [{'index': 1, 'placements': [{'id': h, 'x': 0, 'y': 0, 'w': 1, 'd': 1, 'h': 1, 'rot': 0}]}]}
     assert cl.post('/api/plate/export', json={'layout': tall}).get_json()['issues'][0]['issue'] == 'too_tall'
     outside = tmp_path.parent / 'hors.stl'; trimesh.creation.box().export(str(outside))
@@ -131,7 +130,7 @@ def test_page_timelapses_menu_impression_et_confirmation_au_premier_plan():
     assert 'data-page="timelapses"' in html and 'data-cat="print"' in html.split('data-page="timelapses"')[1].split('</button>')[0]
     assert 'id="page-timelapses"' in html and 'id="tlp-body"' in html and 'data-nav-id="timelapses"' in html
     assert "if (page === 'timelapses') loadTimelapsesPage();" in js and 'async function loadTimelapsesPage' in js
-    assert '#modal-confirm { z-index: 100500; }' in css                    # devant le cadre des timelapses (z-index 100000)
+    assert '#modal-confirm { z-index: 100500; }' in css
 
 
 def test_volet_lateral_transitions_limitees_a_l_animation():

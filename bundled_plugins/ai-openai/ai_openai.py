@@ -7,7 +7,7 @@ import re
 import requests
 
 _REQUIRED = ('app_logger',)
-_ROUTES = ()          # pas de route propre : les clés et la liste des modèles passent par le hub ai_providers
+_ROUTES = ()
 PID = 'openai'
 META = {'label': 'ChatGPT (OpenAI)', 'default_model': 'gpt-4o-mini', 'key_url': 'https://platform.openai.com/api-keys'}
 _hub = None
@@ -32,7 +32,7 @@ def generate(model, key, prompt, system="", temperature=0.2, num_predict=200, im
         headers = {'Authorization': f'Bearer {key}', 'Content-Type': 'application/json'}
         r = requests.post('https://api.openai.com/v1/chat/completions', json=body, headers=headers, timeout=timeout)
         if r.status_code == 400 and 'temperature' in (r.text or '').lower():
-            body.pop('temperature', None)   # certains modèles n'acceptent que la température par défaut
+            body.pop('temperature', None)
             r = requests.post('https://api.openai.com/v1/chat/completions', json=body, headers=headers, timeout=timeout)
         if not r.ok:
             raise _ai_http_error(label, r)

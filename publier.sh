@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Publie la version courante sur GitHub sans erreur « fetch first ».
-# Usage : ./publier.sh "V 1.3.1"
+# Usage : ./publier.sh "V 1.3.2"
 # Pourquoi : après chaque release, le workflow « Build APK » commit apk/stellio.apk et
 # apk/version.json sur main ([skip ci]). Votre dépôt local est alors en retard, et un
 # simple « git push » est refusé. Ce script reprend l'APK distant (pour ne jamais

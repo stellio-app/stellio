@@ -19,7 +19,6 @@ def _app_dir() -> Path:
     if getattr(sys, "frozen", False):
         exe_path = Path(sys.executable).resolve()
         if sys.platform == "darwin" and "MacOS" in exe_path.parent.name:
-            # exe_path = .../Stellio.app/Contents/MacOS/Stellio -> Contents/Resources/app
             contents_dir = exe_path.parent.parent
             resources_app = contents_dir / "Resources" / "app"
             if resources_app.exists():
@@ -37,7 +36,6 @@ def _setup_early_env() -> Path:
     return app_dir
 
 app_dir = _setup_early_env()
-# ---------------------------------------------------------
 
 
 def _log_dir_candidates(app_dir: Path):
@@ -70,7 +68,6 @@ def _setup_bootstrap_logger(app_dir: Path) -> logging.Logger:
         handler.setFormatter(logging.Formatter("[%(asctime)s] %(levelname)-8s %(message)s"))
         logger.addHandler(handler)
         return logger
-    # Aucun dossier inscriptible : on demarre quand meme, sans fichier de log.
     logger.addHandler(logging.NullHandler())
     return logger
 
@@ -81,8 +78,6 @@ def _show_fatal_error(message: str) -> None:
             import ctypes
             ctypes.windll.user32.MessageBoxW(0, message, "Stellio — Erreur au demarrage", 0x10)
             return
-        # macOS / Linux : pas de MessageBoxW, on tente une boite de dialogue Tk,
-        # sinon on retombe sur stderr.
         import tkinter as tk
         from tkinter import messagebox
         root = tk.Tk()
@@ -139,7 +134,6 @@ def _preload_dependencies(log) -> None:
 def main() -> int:
     app_dir = _app_dir()
     logger = _setup_bootstrap_logger(app_dir)
-    # Processus de rendu de miniature lancé par l'application : on n'écrit rien (sinon launcher.log se remplit de faux « Demarrage »)
     log = (lambda *_a, **_k: None) if "--stellio-thumb-worker" in sys.argv else logger.info
 
     main_py = app_dir / "main.py"

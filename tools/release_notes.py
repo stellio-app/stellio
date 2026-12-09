@@ -42,8 +42,8 @@ def build(version, repo="stellio-app/stellio"):
         lines = sections.get(code)
         if not lines:
             continue
-        body = "\n".join(line + "  " for line in lines)   # deux espaces : un saut de ligne par « ✓ »
-        out += ["<details>", f"<summary><b>{title}</b></summary>", "", body, "</details>", ""]   # toutes les langues repliées
+        body = "\n".join(line + "  " for line in lines)
+        out += ["<details>", f"<summary><b>{title}</b></summary>", "", body, "</details>", ""]
     out.append(f"Full changelog / Historique complet : https://github.com/{repo}/blob/main/changelog.json")
     out.append("")
     return "\n".join(out)

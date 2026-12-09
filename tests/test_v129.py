@@ -21,7 +21,6 @@ def _read(p):
     return open(os.path.join(ROOT, p), encoding='utf-8').read()
 
 
-# ── contrôle des propositions ──
 BODY = '\n'.join(['### Plugin', '- Name: Mon plugin', '- Id: `mon-plugin`', '- Repository: https://github.com/auteur/mon-plugin', '- Author: @auteur',
                   '- License: MIT', '- Tested with Stellio: 1.2.9', '- Permissions: ui, api:read', '- Screenshot: -', '', '### Description',
                   'Un plugin de démonstration qui affiche des statistiques.', '', '### Commitments', '- [x] Public source code, not obfuscated',
@@ -73,12 +72,10 @@ def test_proposal_repo_errors_and_injection_safe():
         files = {k: x for k, x in files.items() if x is not None}
         ok, md = v.validate(BODY, fetch=_fetch(files))
         assert not ok and needle in md, (needle, md)
-    # un corps hostile ne provoque ni exception ni appel réseau
     evil = '- Id: `../../x`\n- Repository: https://github.com/a/b/../../../etc\n' + '<script>alert(1)</script>' * 2000
     calls = []
     ok, md = v.validate(evil, fetch=lambda u: calls.append(u))
     assert not ok and not calls
-    # l'hôte de récupération est fixe
     with pytest.raises(ValueError):
         v._default_fetch('https://example.com/plugin.json')
 
@@ -101,7 +98,7 @@ def test_workflows_are_valid_and_safe():
     vp = _read('.github/plugin-repo-templates/validate-proposal.yml')
     assert 'ISSUE_BODY: ${{ github.event.issue.body }}' in vp
     run_blocks = [l for l in vp.splitlines() if 'run:' in l or l.strip().startswith(('python3', 'printf', 'gh '))]
-    assert not any('github.event.issue' in l for l in run_blocks)       # jamais interpolé dans un script
+    assert not any('github.event.issue' in l for l in run_blocks)
     assert 'secrets.STELLIO_PLUGIN_KEY' in _read('.github/plugin-repo-templates/sign-plugins.yml')
     main_wf = yaml.safe_load(_read('.github/workflows/build-and-sign.yml'))
     assert main_wf['jobs']['release']
@@ -109,7 +106,6 @@ def test_workflows_are_valid_and_safe():
     assert 'tools/sign_windows.ps1' in txt and 'SHA256SUMS.txt' in txt and 'secrets.WINDOWS_CERTIFICATE' in txt
 
 
-# ── signature ──
 def test_plugin_sign_batch_and_env_key(tmp_path):
     pytest.importorskip('cryptography')
     key = tmp_path / 'k.key'
@@ -129,7 +125,6 @@ def test_plugin_sign_batch_and_env_key(tmp_path):
     assert sig['sha256'] == hashlib.sha256(buf.getvalue()).hexdigest() and sig['id'] == 'mon-plugin'
     r = subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'plugin_sign.py'), 'verify', pub, str(d / 'mon-plugin-1.0.0.zip'), sig['signature']], capture_output=True, text=True)
     assert r.returncode == 0 and 'VALIDE' in r.stdout
-    # sans variable : refus net, rien d'écrit
     env2 = {k: x for k, x in os.environ.items() if k != 'STELLIO_PLUGIN_KEY'}
     (d / 'mon-plugin-1.0.0.zip.sig.json').unlink()
     r = subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'plugin_sign.py'), 'batch', 'env', str(d)], capture_output=True, text=True, env=env2)
@@ -142,7 +137,6 @@ def test_signing_docs_and_script_noop_without_secret():
     assert 'exit 0' in ps and 'Remove-Item $pfx' in ps
 
 
-# ── liste de fichiers ──
 def _boot():
     os.environ.update(STELLIO_NO_AUTO_INSTALL='1')
     from conftest import boot_main
@@ -181,23 +175,19 @@ def test_listing_memo_is_invalidated_and_never_leaks(tmp_path):
     assert a.status_code == 200
     first = a.get_json()
     assert len(first) >= 30 or len(first.get('files', [])) >= 30
-    # 2e lecture identique (mémo) ; la pagination est cohérente avec la liste complète
     assert c.get('/api/files').get_json() == first
     full = first if isinstance(first, list) else first['files']
     page = c.get('/api/files?limit=10&offset=5').get_json()
     assert page['total'] == len(full) and page['files'] == full[5:15]
-    # un tag posé n'est pas conservé dans l'index mémorisé : la requête suivante repart de l'index
     assert getattr(ns['_read_cache_for_listing'], '__name__', '') == '_read_cache_for_listing'
     snap = ns['_read_cache_for_listing']()
     snap['files'][0]['zzz'] = 1
     assert 'zzz' not in ns['_read_cache_for_listing']()['files'][0]
-    # le fichier d'index change (même nombre d'entrées, taille différente) : la liste suit
     write([_entry(i, base, 5000 + i) for i in range(30)])
     new = c.get('/api/files').get_json()
     new = new if isinstance(new, list) else new['files']
     assert {f['size'] for f in new if f.get('source') == 'library'} >= {5000}
     assert not any(f.get('size') == 1000 for f in new)
-    # index supprimé ou illisible : pas d'erreur 500
     open(cf, 'w').write('{pas du json')
     assert c.get('/api/files').status_code in (200, 204)
 
@@ -211,11 +201,11 @@ def test_bench_tool_runs_small():
 
 
 def test_version_129():
-    assert 'CURRENT_VERSION = "1.3.1"' in _read('main.py')
+    assert 'CURRENT_VERSION = "1.3.2"' in _read('main.py')
     for p in ('changelog.json', 'languages/changelog.json'):
         d = json.load(open(os.path.join(ROOT, p), encoding='utf-8'))
-        assert d[2]['version'] == '1.2.9' and set(d[2]['items']) == set(LANGS) and len({len(v) for v in d[2]['items'].values()}) == 1
-    assert "versionName '1.3.1'" in _read('apk-src/app/build.gradle')
+        assert d[3]['version'] == '1.2.9' and set(d[3]['items']) == set(LANGS) and len({len(v) for v in d[3]['items'].values()}) == 1
+    assert "versionName '1.3.2'" in _read('apk-src/app/build.gradle')
     assert os.path.exists(os.path.join(ROOT, 'RELEASE.md'))
     for l in ['README.md'] + [f'docs/readme/README_{x}.md' for x in LANGS if x != 'en']:
         assert '1.2.9' in _read(l)

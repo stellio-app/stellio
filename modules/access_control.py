@@ -38,14 +38,13 @@ login_required = None
 request = None
 session = None
 
-ROLES = ('user', 'operator', 'manager', 'admin')      # user = utilisateur simple (annote, note et photographie ses impressions) ; '' = invité (lecture seule)
+ROLES = ('user', 'operator', 'manager', 'admin')
 RANK = {'': 0, 'user': 0.5, 'operator': 1, 'manager': 2, 'admin': 3}
 LEVELS = ('none', 'view', 'use', 'manage')
-LEVEL_RANK = {'none': -1, 'view': 0, 'use': 1, 'manage': 2}      # rang équivalent à un rôle (use ≈ operator, manage ≈ manager)
+LEVEL_RANK = {'none': -1, 'view': 0, 'use': 1, 'manage': 2}
 SUBJECT_TYPES = ('printer', 'folder', 'project')
 MAX_WORKSPACES = 20
 
-# (méthodes, expression, rôle minimum, sujets lus dans la route : {type: nom du groupe})
 RULES = (
     (('POST',), r'^/api/printers/(?P<printer>\d+)/upload$', 'operator'),
     (('PUT',), r'^/api/printers/(?P<printer>\d+)/power$', 'operator'),
@@ -111,11 +110,11 @@ def decide(role, need_role, subjects, grants):
     subjects : liste de (type, id) visés par la requête ; grants : permissions de ce compte (directes + espaces).
     Retourne (True, '') ou (False, raison)."""
     need = RANK[need_role]
-    if RANK.get(role, 0) < 0.5 and not grants:          # ni rôle global ni accès via un espace / une permission : lecture seule
+    if RANK.get(role, 0) < 0.5 and not grants:
         return False, 'Compte en lecture seule.'
     for stype, sid in subjects:
         typed = [g for g in grants if g['type'] == stype]
-        if not typed:                                    # pas de restriction pour ce type : le rôle global décide
+        if not typed:
             if RANK.get(role, 0) < need:
                 return False, f"Le rôle « {role or 'invité'} » ne permet pas cette action."
             continue
@@ -125,7 +124,6 @@ def decide(role, need_role, subjects, grants):
         if not hits:
             return False, f"Cet élément ({stype}) ne fait pas partie de vos accès."
         best = max(g['rank'] for g in hits)
-        # un accès « use » (1) suffit pour une action d'opérateur, « manage » (2) pour manager et admin
         if best < min(need, 2):
             return False, f"Niveau d'accès insuffisant sur cet élément ({stype})."
         if RANK.get(role, 0) < need and best < need:
@@ -134,8 +132,6 @@ def decide(role, need_role, subjects, grants):
         return False, f"Le rôle « {role} » ne permet pas cette action."
     return True, ''
 
-
-# ── base ──
 
 def ensure(conn):
     conn.executescript("""
@@ -202,8 +198,6 @@ def team_decision():
     ok, why = decide(role, need_role, request_subjects(captured, body), grants)
     return True if ok else why
 
-
-# ── routes (propriétaire) ──
 
 def _owner_only():
     if session.get('role') == 'viewer' and not _demo_ok():

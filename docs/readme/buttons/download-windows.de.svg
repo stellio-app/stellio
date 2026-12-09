@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="540" height="88" viewBox="0 0 540 88" role="img" aria-label="HERUNTERLADEN FÜR Windows">
+<title>HERUNTERLADEN FÜR Windows</title>
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b6fd1"/><stop offset="1" stop-color="#0a5cb0"/></linearGradient></defs>
+<rect x="1" y="1" width="538" height="86" rx="20" fill="url(#g)" stroke="#ffffff22" stroke-width="1.5"/>
+<g transform="translate(32.5,27.8) scale(1.35)"><g fill="#ffffff"><path d="M0 3.6 L10.4 2.2 V11.4 H0 Z"/><path d="M11.8 2 L26 0 V11.4 H11.8 Z"/><path d="M0 12.6 H10.4 V21.8 L0 20.4 Z"/><path d="M11.8 12.6 H26 V24 L11.8 22 Z"/></g></g>
+<rect x="100" y="18" width="1.5" height="52" fill="#ffffff" opacity="0.14"/>
+<text x="257.0" y="35" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, 'Noto Sans CJK SC', 'Noto Sans CJK JP', sans-serif" font-size="13" letter-spacing="2.2" fill="#ffffff" opacity="0.62">HERUNTERLADEN FÜR</text>
+<text x="257.0" y="66" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, 'Noto Sans CJK SC', 'Noto Sans CJK JP', sans-serif" font-size="30" font-weight="600" fill="#ffffff">Windows</text>
+<rect x="402" y="29" width="60" height="30" rx="8" fill="#ffffff" opacity="0.16"/>
+<text x="432.0" y="49" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', Consolas, 'Liberation Mono', monospace" font-size="15" fill="#ffffff" opacity="0.85">.exe</text>
+<g transform="translate(484,28)" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M16 2 V24"/><path d="M7 16 L16 25 L25 16"/><path d="M3 31 H29"/></g>
+</svg>

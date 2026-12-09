@@ -41,7 +41,6 @@ NS_MATERIAL = _uuid.UUID('616fc86d-7d99-4953-96c7-46d2836b9be9')
 NS_PACKAGE = _uuid.UUID('6f7d485e-db8d-4979-904e-a231cd6602b2')
 NS_INSTANCE = _uuid.UUID('31062f81-b5bd-4f86-a5f8-46367e841508')
 
-# ── Tables de la spécification (data/*.yaml du dépôt OpenPrintTag) ──────────────────────────────────────────────────
 MAIN_KEYS = {
     'instance_uuid': (0, 'uuid'), 'package_uuid': (1, 'uuid'), 'material_uuid': (2, 'uuid'), 'brand_uuid': (3, 'uuid'),
     'gtin': (4, 'int'), 'brand_specific_instance_id': (5, 'str'), 'brand_specific_package_id': (6, 'str'),
@@ -99,7 +98,6 @@ class OptError(ValueError):
     """Données OpenPrintTag invalides ou qui ne tiennent pas dans le tag."""
 
 
-# ── CBOR minimal (RFC 8949) ─────────────────────────────────────────────────────────────────────────────────────────
 class _Float:
     """Nombre à virgule encodé au plus court (demi-flottant, flottant ou double) — évite les 8 octets inutiles."""
     def __init__(self, v):
@@ -250,7 +248,7 @@ def _dec(buf, i, depth=0):
                 out[repr(k)] = v
             count += 1
         return out, i
-    if major == 6:                      # étiquette sémantique : on ignore l'étiquette
+    if major == 6:
         return _dec(buf, i, depth + 1)
     if info == 20:
         return False, i
@@ -267,7 +265,6 @@ def cbor_decode(buf, offset=0):
     return v, end - offset
 
 
-# ── NDEF / TLV / image de tag NFC-V ─────────────────────────────────────────────────────────────────────────────────
 def ndef_record(payload, mime=MIME_TYPE):
     """Enregistrement NDEF unique (MB+ME), type MIME ; format court si la charge utile tient sur un octet."""
     if len(payload) <= 255:
@@ -302,7 +299,7 @@ def parse_ndef(message):
             raise OptError('NDEF tronqué')
         out.append((tnf, typ, bytes(message[i:i + plen])))
         i += plen
-        if hdr & 0x40:                  # ME : dernier enregistrement
+        if hdr & 0x40:
             break
     return out
 
@@ -362,7 +359,6 @@ def extract_payload(raw):
     return raw
 
 
-# ── Charge utile : méta + région principale + région auxiliaire ─────────────────────────────────────────────────────
 def _typed(spec, value):
     kind = spec
     if kind == 'num':
@@ -433,7 +429,7 @@ def encode_payload(main, aux=None, payload_size=None, aux_size=32):
     if payload_size is None:
         asz = max(aux_size, len(aux_b)) if aux_size else 0
         msize = 0
-        for _ in range(5):              # la taille de la méta dépend de l'encodage de l'offset : on itère jusqu'à stabilité
+        for _ in range(5):
             meta_b = cbor_encode({2: msize + len(main_b), 3: asz}) if asz else cbor_encode({})
             if len(meta_b) == msize:
                 break
@@ -516,10 +512,9 @@ def build_tag_file(main, aux=None, tag_size=320, aux_size=32):
     return img + bytes(tag_size - len(img))
 
 
-# ── UUID dérivés (spécification §3.2) ───────────────────────────────────────────────────────────────────────────────
 def _uuid5(namespace, name):
     """UUID v5 avec un nom en octets. uuid.uuid5 n'accepte que du texte avant Python 3.12 (TypeError sur 3.11) : on calcule donc le SHA-1 nous-mêmes."""
-    from modules._hashing import sha1 as _hl_sha1  # UUID v5 : SHA1 imposé par la RFC 4122, usage non sécuritaire
+    from modules._hashing import sha1 as _hl_sha1
     h = bytearray(_hl_sha1(namespace.bytes + bytes(name)).digest()[:16])
     h[6] = (h[6] & 0x0F) | 0x50
     h[8] = (h[8] & 0x3F) | 0x80
@@ -538,7 +533,6 @@ def instance_uuid_from_tag(tag_uid):
     return _uuid5(NS_INSTANCE, bytes(tag_uid))
 
 
-# ── Correspondance bobine Stellio ↔ champs OpenPrintTag ─────────────────────────────────────────────────────────────
 def _hex(c, default='#888888'):
     c = (c or '').strip()
     return c if len(c) == 7 and c.startswith('#') else default
@@ -618,7 +612,6 @@ def describe(main, aux=None):
     return {'main': out, 'aux': aux or {}}
 
 
-# ── Base de données ─────────────────────────────────────────────────────────────────────────────────────────────────
 _COLS = ('opt_instance_uuid TEXT DEFAULT \'\'', 'opt_json TEXT DEFAULT \'\'', 'ofd_id TEXT DEFAULT \'\'')
 
 
@@ -672,7 +665,6 @@ def _extra(row):
         return {}
 
 
-# ── Routes ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 def api_opt_decode():
     try:
         payload = extract_payload(_read_input())

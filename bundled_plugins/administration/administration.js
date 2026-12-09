@@ -1,5 +1,3 @@
-/* Stellio — v1.1.7 : plugin Administration — page unique (Comptes, Équipes, Sessions, Audit, Instances) et supervision d'instances.
-   Données : /api/admin/* (admin_console.py) + les routes existantes d'équipes, de sessions, d'audit et d'invités. Dépend de suite.js (StellioSuite.registerTab). */
 (function () {
 'use strict';
 const S = window.StellioSuite;
@@ -28,7 +26,7 @@ const roleSelect = (roles, cur, attrs, off) => `<select class="settings-select" 
 const msg = (box, text, bad) => { let p = box.querySelector('.adm-msg'); if (!p) { p = Object.assign(document.createElement('p'), { className: 'adm-msg settings-hint' }); box.insertAdjacentElement('afterbegin', p); } p.textContent = text; p.style.color = bad ? 'var(--danger, #e5484d)' : ''; };
 const badge = (t, c) => `<span class="adm-badge" style="padding:2px 8px;border-radius:10px;font-size:.8em;background:var(--bg-hover);color:${c || 'inherit'}">${esc(t)}</span>`;
 let sub = 'accounts', ov = null, managed = 0;
-const refreshNav = () => { try { S._applyHostFeatures(); } catch (e) { /* facultatif */ } };
+const refreshNav = () => { try { S._applyHostFeatures(); } catch (e) { } };
 
 function banner(o) {
     if (o.request) {
@@ -70,7 +68,6 @@ const confirmDlg = (m) => (typeof showConfirmDialog === 'function') ? showConfir
 
 async function instances(box) {
     ov = await api('/api/admin/overview');
-    // met à jour l'état des liens en attente / actifs (acceptation, départ) avant l'affichage
     const live = ov.instances.filter(i => i.supervision !== 'none');
     if (live.length) {
         const rs = await Promise.allSettled(live.map(i => api(`/api/admin/instances/${i.id}/status`)));
@@ -99,7 +96,6 @@ async function instances(box) {
     watchPending(box);
 }
 
-/* Demandes en attente : on interroge l'état tant que la liste est affichée (toutes les 4 s et au retour sur la fenêtre), et on rafraîchit dès qu'une instance accepte ou refuse. */
 let pendTimer = null, pendBox = null, pendIds = [];
 async function pollPending() {
     const box = pendBox;
@@ -112,7 +108,7 @@ async function pollPending() {
         const rs = await Promise.allSettled(pend.map(i => api(`/api/admin/instances/${i.id}/status`)));
         rs.forEach(r => { if (r.status === 'fulfilled' && (r.value.state === 'supervised' || r.value.state === 'none' || r.value.released)) changed = true; });
         if (!changed) { const o = await api('/api/admin/overview'); changed = o.instances.some(i => pend.some(p => p.id === i.id && i.supervision !== 'pending')); }
-    } catch (e) { /* réessai au prochain tour */ }
+    } catch (e) { }
     if (pendBox !== box || !box.isConnected) return;
     if (changed) { refreshNav(); await instances(box); } else pendTimer = setTimeout(pollPending, 4000);
 }
@@ -145,7 +141,6 @@ async function manage(box) {
     };
 }
 
-/* Équipes (espaces de travail) : création, suppression, ajout et retrait de comptes invités avec leur rôle dans l'équipe. */
 async function teams(box) {
     const d = await api('/api/team');
     const off = ov && ov.role === 'supervised';
@@ -185,7 +180,7 @@ async function render(box) {
     ov = await api('/api/admin/overview');
     box.innerHTML = '<div id="adm-banner"></div><div class="su-line adm-subs" id="adm-subs" role="tablist"></div><div id="adm-sub"></div>';
     const paint = async () => {
-        try { ov = await api('/api/admin/overview'); } catch (e) { /* on garde l'état précédent */ }
+        try { ov = await api('/api/admin/overview'); } catch (e) { }
         $('adm-banner').innerHTML = banner(ov);
         $('adm-subs').innerHTML = SUBS.map(k => `<button type="button" role="tab" class="btn ${k === sub ? 'btn-primary' : 'btn-ghost'} btn-sm" data-sub="${k}">${esc(tr('sub_' + k, SUB_FB[k]))}</button>`).join(' ');
         const inner = $('adm-sub'); inner.innerHTML = '<p class="settings-hint">…</p>';
@@ -210,7 +205,6 @@ async function render(box) {
 }
 S.registerTab('admin', { fb: 'Administration', icon: 'user-shield', render });
 
-/* Demande de supervision reçue : fenêtre Accepter / Refuser affichée dès l'arrivée de la demande, sans passer par l'onglet. */
 let popupOpen = false;
 function requestPopup(rq) {
     if (popupOpen || $('adm-req-popup')) return;
@@ -246,7 +240,7 @@ async function checkRequest() {
     try {
         const o = await api('/api/admin/overview');
         if (o && o.request) requestPopup(o.request);
-    } catch (e) { /* pas connecté, pas propriétaire ou plugin inactif : rien à afficher */ }
+    } catch (e) { }
 }
 setTimeout(checkRequest, 1500);
 setInterval(checkRequest, 20000);

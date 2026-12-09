@@ -43,12 +43,11 @@ _REQUIRED = (
     'request',
     'version',
 )
-_OPTIONAL = ('mqtt', )   # fournis seulement s'ils existent dans main.py (import facultatif)
+_OPTIONAL = ('mqtt', )
 _OVERRIDABLE = ('datetime', 'json', 'os', 're', 'requests', 'ssl', 'threading', 'time', 'uuid', )
 
-_MAIN = {}   # globals de main.py (vue vivante) : pour les noms définis plus tard, ex. _MAIN.get('SERVER_PORT')
+_MAIN = {}
 mqtt = None
-# Valeurs réelles posées par init() (None tant que le module n'est pas branché).
 AUTO_BACKUP_NAME_RE = None
 CURRENT_VERSION = None
 DB_PATH = None
@@ -78,9 +77,6 @@ request = None
 version = None
 
 
-# ══════════════════════════════════════════════════════════════════════════════════════════════
-# Intégration MQTT / Home Assistant (publication d'état + découverte automatique)
-# ══════════════════════════════════════════════════════════════════════════════════════════════
 _MQTT_PUB = {'client': None, 'sig': None, 'connected': False, 'error': '', 'discovered': set(),
              'prev': {}, 'last_publish': 0.0, 'count': 0}
 
@@ -183,7 +179,7 @@ def _mqtt_publish_all(client, cfg):
         conn.close()
     seen = set()
     states = []
-    client.publish(f"{cfg['base']}/status", 'online', qos=1, retain=True)       # rappel à chaque cycle : corrige un « offline » retenu resté sur le broker
+    client.publish(f"{cfg['base']}/status", 'online', qos=1, retain=True)
     for row in rows:
         p = parse_printer_config(row)
         pid = p['id']
@@ -209,20 +205,17 @@ def _mqtt_publish_all(client, cfg):
         _mqtt_app_publish(client, cfg, states)
     except Exception as e:
         app_logger.info(f"[MQTT] Appareil Stellio: {e}")
-    # imprimantes supprimées : on retire leurs entités de Home Assistant
     for pid in list(_MQTT_PUB['discovered'] - seen):
         for topic, _conf in _mqtt_discovery_configs(cfg, {'id': pid, 'name': '', 'type': ''}):
             client.publish(topic, '', qos=1, retain=True)
         _MQTT_PUB['discovered'].discard(pid)
 
-# ── Appareil « Stellio » : l'application elle-même (bibliothèque, impressions, atelier, commerce…) ──
 _APP_STARTED = time.time()
 
 _MQTT_APP_CACHE = {'t': 0.0, 'data': {}}
 
 _MQTT_APP_STATE_TOPIC = '{base}/app/state'
 
-# (composant, clé, nom, extras, réservé au commerce)
 _MQTT_APP_ENTITIES = [
     ('sensor', 'files_total', 'Files', {'icon': 'mdi:file-multiple', 'state_class': 'measurement'}, False),
     ('sensor', 'files_stl', 'STL files', {'icon': 'mdi:cube-outline', 'state_class': 'measurement'}, False),
@@ -421,7 +414,6 @@ def _mqtt_app_metrics(force=False):
         m['spent_total'] = round(q1(conn, "SELECT COALESCE(SUM(total_cost),0) FROM print_history WHERE total_cost IS NOT NULL"), 2)
         m['spent_month'] = round(q1(conn, "SELECT COALESCE(SUM(total_cost),0) FROM print_history WHERE total_cost IS NOT NULL AND sent_at>=?",
                                     (fmt(now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)),)), 2)
-        # commerce
         todayd = datetime.date.today().isoformat()
         try:
             qrows = conn.execute("SELECT doc_type, status, due_date, total_value FROM quotes").fetchall()
@@ -443,7 +435,6 @@ def _mqtt_app_metrics(force=False):
         m['clients'] = q1(conn, "SELECT COUNT(*) FROM clients")
         m['orders_open'] = q1(conn, "SELECT COUNT(*) FROM print_jobs WHERE status IN ('queued','printing')")
         m['orders_late'] = q1(conn, "SELECT COUNT(*) FROM print_jobs WHERE status IN ('queued','printing') AND due_date!='' AND due_date<?", (todayd,))
-        # maintenance
         due = 0
         try:
             tasks = conn.execute("SELECT t.*, p.total_print_hours AS total FROM printer_maintenance_tasks t JOIN printers p ON p.id=t.printer_id").fetchall()
@@ -465,14 +456,13 @@ def _mqtt_app_metrics(force=False):
         except Exception:
             pass
         m['maint_by_printer'] = {k: round(v, 1) for k, v in eta_by.items()}
-        # commandes
         m['orders_next_due'] = q1(conn, "SELECT MIN(due_date) FROM print_jobs WHERE status IN ('queued','printing') AND due_date!=''", default=None)
         m['orders_pieces_left'] = q1(conn, "SELECT COALESCE(SUM(MAX(quantity-qty_done,0)),0) FROM print_jobs WHERE status IN ('queued','printing')")
         try:
             totals = {r['id']: r['total_value'] or 0 for r in conn.execute("SELECT id, total_value FROM quotes").fetchall()}
             est = real = 0.0
             for r in conn.execute("SELECT * FROM print_jobs WHERE status!='cancelled'").fetchall():
-                _jm = _MAIN.get('_job_margin')      # fourni par le plugin Stellio Pro (marge des commandes) s'il est actif
+                _jm = _MAIN.get('_job_margin')
                 mg = _jm(r, totals.get(r['quote_id'], 0)) if _jm else None
                 if mg:
                     est += mg['est_margin']
@@ -537,7 +527,6 @@ def _mqtt_app_publish(client, cfg, printers_state, qos=0, wait=None):
             r = client.publish(topic, json.dumps(conf, ensure_ascii=False), qos=1, retain=True)
             if wait is not None:
                 wait.append(r)
-        # entités disparues (commerce désactivé, bobine retirée) : on vide leur configuration retenue
         gone = {k: c for k, c in (prev or {}).items() if k not in wanted}
         if prev is None:
             gone.update({e[1]: e[0] for e in _MQTT_APP_ENTITIES if e[1] not in wanted})
@@ -559,7 +548,7 @@ def _mqtt_pub_disconnect():
     if c:
         try:
             info = c.publish(f"{(_MQTT_PUB.get('sig') or ('',))[0]}/status", 'offline', qos=1, retain=True)
-            info.wait_for_publish(2)          # attendre l'envoi : sinon ce « offline » peut arriver après le « online » du nouveau client
+            info.wait_for_publish(2)
         except Exception:
             pass
         try:
@@ -593,7 +582,7 @@ def _mqtt_pub_tick():
                     _MQTT_PUB['discovered'] = set()
                     _MQTT_PUB['app_keys'] = None
                     c.publish(f"{cfg['base']}/status", 'online', qos=1, retain=True)
-                    c.subscribe(f"{cfg['prefix']}/status", qos=1)                # message de démarrage de Home Assistant
+                    c.subscribe(f"{cfg['prefix']}/status", qos=1)
                 else:
                     _MQTT_PUB['connected'] = False
                     _MQTT_PUB['error'] = {4: 'identifiants refusés', 5: 'non autorisé'}.get(rc, f'code {rc}')
@@ -602,7 +591,6 @@ def _mqtt_pub_tick():
                 _MQTT_PUB['connected'] = False
 
             def _on_message(c, userdata, msg):
-                # Home Assistant vient de (re)démarrer : on republie la découverte et la disponibilité sans attendre le cycle suivant
                 try:
                     if msg.topic == f"{cfg['prefix']}/status" and msg.payload.decode('utf-8', 'ignore').strip().lower() == 'online':
                         _MQTT_PUB['discovered'] = set()
@@ -726,8 +714,6 @@ def api_mqtt_test():
         client.loop_start()
         ok = done.wait(7)
         if ok and result['rc'] == 0:
-            # Le test publie réellement les entités (comme le ferait la publication normale),
-            # pour qu'elles apparaissent tout de suite dans Home Assistant.
             infos = []
             test_states = []
             conn = get_db()
@@ -775,7 +761,7 @@ def api_mqtt_test():
     return jsonify({"success": True, "printers": published, "discovery": cfg['discovery'], "prefix": cfg['prefix'], "enabled": cfg['enabled']}), 200
 
 
-autostart = _start_mqtt_publisher      # appelé par plugin_host
+autostart = _start_mqtt_publisher
 
 
 _ROUTES = (

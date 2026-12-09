@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Michael Christopher Stone
 """Per-piece fill strategy and filament estimates.
 
 Three modes:
@@ -26,7 +24,7 @@ from manifold3d import Manifold
 class Preset:
     label: str
     walls: int
-    infill: float  # 0..1
+    infill: float
     pattern: str
     top_layers: int
     bottom_layers: int
@@ -43,9 +41,6 @@ class Preset:
         )
 
 
-# Tuned for large FDM parts with a 0.4 mm nozzle and 0.2 mm layers. Gyroid
-# throughout: pieces are printed in many orientations and gyroid is about
-# equally strong in every direction.
 PRESETS: dict[str, Preset] = {
     "display": Preset(
         "Display piece", 3, 0.08, "gyroid", 6, 4,
@@ -61,16 +56,16 @@ PRESETS: dict[str, Preset] = {
         "Carries load: strength comes mostly from walls, so walls go up more than infill.",
     ),
 }
-PURPOSES = PRESETS  # name kept for callers that only need the keys
+PURPOSES = PRESETS
 
 MATERIAL_DENSITY = {"pla": 1.24, "petg": 1.27, "abs": 1.04, "asa": 1.07, "tpu": 1.21}
 
 
 @dataclass
 class FillPlan:
-    mode: str  # "hollow", "sparse" or "solid"
+    mode: str
     walls: int
-    infill: float  # 0..1
+    infill: float
     pattern: str
     top_layers: int
     bottom_layers: int
@@ -106,8 +101,8 @@ def plan_fill(
     p = PRESETS[purpose]
     line_w = nozzle * 1.125
 
-    volume = solid.volume()  # mm^3
-    area = solid.surface_area()  # mm^2
+    volume = solid.volume()
+    area = solid.surface_area()
     grams_solid = (solid_volume or volume) / 1000 * density
 
     if hollow_wall is not None:
@@ -120,13 +115,10 @@ def plan_fill(
         )
 
     shell_t = p.walls * line_w
-    # Shell volume ~ area * thickness, averaging wall and top/bottom skin
-    # thickness. Capped at the part's volume.
     skin_t = max(shell_t, (p.top_layers + p.bottom_layers) / 2 * layer_height)
     shell_vol = min(volume, area * (shell_t + skin_t) / 2)
     grams_sparse = (shell_vol + (volume - shell_vol) * p.infill) / 1000 * density
 
-    # Characteristic thickness: a slab of thickness t has 2V/A ~= t.
     thickness = 2 * volume / area if area > 0 else 0.0
     if thickness < 3 * shell_t or grams_sparse > 0.85 * grams_solid:
         return FillPlan(

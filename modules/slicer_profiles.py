@@ -33,11 +33,10 @@ _REQUIRED = (
     'session',
     'version',
 )
-_OPTIONAL = ()   # fournis seulement s'ils existent dans main.py (import facultatif)
+_OPTIONAL = ()
 _OVERRIDABLE = ('json', 'np', 'os', 're', 'threading', 'time', )
 
-_MAIN = {}   # globals de main.py (vue vivante) : pour les noms définis plus tard, ex. _MAIN.get('SERVER_PORT')
-# Valeurs réelles posées par init() (None tant que le module n'est pas branché).
+_MAIN = {}
 SLICER_SUBDIR_TYPE_HINTS = None
 _apply_printer_autoguess = None
 _get_primary_user_id = None

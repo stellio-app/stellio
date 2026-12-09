@@ -30,6 +30,6 @@ def test_calcul_reel_en_francais(tmp_path):
     for lg in ('fr', 'ja', 'de'):
         h = c.get('/api/bigprint/preview.html?lang=' + lg).data.decode()
         raw = re.search(r'const DATA = (\{.*?\});\n', h, re.S).group(1)
-        data = json.loads(raw)   # le JSON embarqué doit rester valide après traduction
+        data = json.loads(raw)
         assert data['pieces'] and data['basis']
     c.post('/api/bigprint/close')

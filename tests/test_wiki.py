@@ -16,7 +16,7 @@ def test_structure_8_langues():
 def test_build_sans_lien_casse(tmp_path):
     broken, n_pages, n_imgs = bw.build(str(tmp_path / 'w'))
     assert broken == []
-    assert n_pages == 8 * (len(bw.PAGES) + 1) + 2  # 14 pages + Changelog par langue, Home, _Sidebar
+    assert n_pages == 8 * (len(bw.PAGES) + 1) + 2
     assert n_imgs > 0
     out = tmp_path / 'w'
     for lang, _, _ in bw.LANGS:
@@ -40,8 +40,8 @@ def test_captures_par_langue(tmp_path, monkeypatch):
     (img / 'commune.png').write_bytes(b'x')
     monkeypatch.setattr(bw, 'IMG', str(img))
     assert bw.find_image('fr', 'library') == str(img / 'fr' / 'library.png')
-    assert bw.find_image('ja', 'library') is None                       # pas de capture japonaise : rien
-    assert bw.find_image('ja', 'commune') == str(img / 'commune.png')   # capture commune en repli
+    assert bw.find_image('ja', 'library') is None
+    assert bw.find_image('ja', 'commune') == str(img / 'commune.png')
     assert bw.find_image('fr', 'inconnue') is None
 
 
@@ -59,5 +59,5 @@ def test_doc_110_nouveautes_dans_les_8_langues():
     ref = bw.parse('fr')['Getting-Started'][1].count('\n## ')
     for lang, _, _ in bw.LANGS:
         p = bw.parse(lang)
-        assert p['Getting-Started'][1].count('\n## ') == ref, lang     # même structure, section « Navigation » comprise
-        assert '1.1.0' in p['Remote-Access'][1], lang                    # note sur la signature de l'APK
+        assert p['Getting-Started'][1].count('\n## ') == ref, lang
+        assert '1.1.0' in p['Remote-Access'][1], lang

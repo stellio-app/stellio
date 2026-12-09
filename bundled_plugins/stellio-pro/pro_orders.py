@@ -24,13 +24,12 @@ _REQUIRED = (
     'session',
     'trash_record',
 )
-_OPTIONAL = ()   # fournis seulement s'ils existent dans main.py (import facultatif)
+_OPTIONAL = ()
 _OVERRIDABLE = ('datetime', 'json', )
 
-_EXPORTS = ('_create_jobs_from_quote', '_job_margin', '_job_dict', '_job_fields')   # rendus au cœur et aux autres modules du plugin
+_EXPORTS = ('_create_jobs_from_quote', '_job_margin', '_job_dict', '_job_fields')
 
-_MAIN = {}   # globals de main.py (vue vivante) : pour les noms définis plus tard, ex. _MAIN.get('SERVER_PORT')
-# Valeurs réelles posées par init() (None tant que le module n'est pas branché).
+_MAIN = {}
 _JOB_STATUSES = None
 _int_or0 = None
 _iso_date = None
@@ -69,7 +68,7 @@ def _job_margin(r, revenue, labor_rate=0.0):
     time_pieces = (h_act / m['hours']) if (h_act > 0 and m['hours'] > 0) else done
     real_cost = (mat_pieces + scrap) * m['m'] + (time_pieces + scrap) * time_cost + m['f'] * done
     labor_est = labor_real = 0.0
-    if labor_rate and labor_rate > 0:                         # temps de travail humain (préparation + par pièce) × taux horaire
+    if labor_rate and labor_rate > 0:
         labor_est = production_planning.labor_cost(r, labor_rate, 'est')
         labor_real = production_planning.labor_cost(r, labor_rate, 'real')
         est_cost += labor_est
@@ -181,9 +180,9 @@ def _job_fields(data, partial=False):
         out['actual_hours'] = max(0.0, min(100000.0, _num(data.get('actual_hours'))))
     for _k, _lim in (('labor_setup_min', 100000.0), ('labor_min_piece', 100000.0), ('labor_hours_actual', 100000.0)):
         if _k in data:
-            out[_k] = max(0.0, min(_lim, _num(data.get(_k))))     # temps de travail humain
+            out[_k] = max(0.0, min(_lim, _num(data.get(_k))))
     if 'est_hours' in data:
-        out['est_hours'] = max(0.0, min(100000.0, _num(data.get('est_hours'))))   # durée par pièce (planning)
+        out['est_hours'] = max(0.0, min(100000.0, _num(data.get('est_hours'))))
     if 'actual_weight_g' in data:
         out['actual_weight_g'] = None if data.get('actual_weight_g') in (None, '') else max(0.0, min(1e7, _num(data.get('actual_weight_g'))))
     if 'due_date' in data:

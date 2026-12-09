@@ -1,24 +1,16 @@
-/* Stellio 1.3.0 — grille de la bibliothèque PAGINÉE pour les très grosses bibliothèques.
- * Au-delà d'un seuil (30 000 fichiers par défaut ; réglage local : localStorage['stellio-paged-threshold'], 0 = jamais), l'interface ne charge
- * plus toute la liste : elle demande au serveur la première page, puis les suivantes quand on approche du bas de la grille.
- * Le tri (nom, taille, date) et la recherche (nom ou chemin) sont faits par le serveur. Tout ce qui demande la bibliothèque entière
- * (filtres de type, taille, poids, statut, étiquettes, favoris, collections intelligentes, tri par dossier ou étiquette, recherche IA…)
- * déclenche UN chargement complet — le comportement d'avant — puis l'interface fonctionne normalement.
- * Sous le seuil, ce fichier ne change rien. Il partage la portée globale de script.js (allFiles, filteredFiles, currentSort…). */
 (function () {
     'use strict';
     const DEFAULT_THRESHOLD = 30000, PAGE = 500, FIRST = 300, REFRESH_MAX = 5000;
-    let P = null;                       // null : mode classique
-    let extra = [];                     // entrées demandées à la volée (page « déjà imprimé »…), jamais mêlées à allFiles
-    // variables de script.js (déclarées avec let : visibles ici par leur nom, mais pas via window)
+    let P = null;
+    let extra = [];
     const cq = () => (typeof currentSearchQuery !== 'undefined' && currentSearchQuery) || '';
     const csort = () => (typeof currentSort !== 'undefined' && currentSort) || 'name-asc';
     const favOnly = () => typeof showFavoritesOnly !== 'undefined' && !!showFavoritesOnly;
     const tr = (k, fb, p) => { try { const v = I18N.t(k, p); return v && v !== k ? v : fb; } catch (e) { return fb; } };
-    const threshold = () => { try { const v = parseInt(localStorage.getItem('stellio-paged-threshold'), 10); if (v >= 0) return v; } catch (e) { /* stockage indisponible */ } return DEFAULT_THRESHOLD; };
+    const threshold = () => { try { const v = parseInt(localStorage.getItem('stellio-paged-threshold'), 10); if (v >= 0) return v; } catch (e) { } return DEFAULT_THRESHOLD; };
     const serverSort = (s) => /^(name|size|date)-(asc|desc)$/.test(s || '') ? s : null;
     const active = () => !!(P && !P.full);
-    const toast = (m, t) => { try { showToast(m, t || 'info'); } catch (e) { /* sans incidence */ } };
+    const toast = (m, t) => { try { showToast(m, t || 'info'); } catch (e) { } };
 
     function semanticActive() {
         const q = cq().trim();
@@ -34,7 +26,7 @@
         try {
             window.__bigprintCount = Number(res.headers.get('X-Bigprint-Count') || 0);
             window.StellioSuite?.refreshBigPrintNav?.(window.__bigprintCount);
-        } catch (e) { /* menu BigPrint : sans incidence */ }
+        } catch (e) { }
     }
     function setList(files, d) {
         allFiles = _dedupeFilesByPath(files);
@@ -47,10 +39,9 @@
         renderFiles();
         updateSidebarCounts(filteredFiles);
         updateFooterCounts();
-        setTimeout(() => { try { generateVisibleThumbnails(); } catch (e) { /* sans incidence */ } }, 200);
+        setTimeout(() => { try { generateVisibleThumbnails(); } catch (e) { } }, 200);
     }
 
-    // Première page reçue par loadFiles() : on entre en mode paginé si la bibliothèque dépasse le seuil.
     function enter(pd) {
         const thr = threshold();
         if (!thr || !pd || !(pd.total > thr)) return false;
@@ -96,7 +87,6 @@
         } catch (e) { return []; } finally { if (P && tok === P.token) P.loading = false; }
     }
 
-    // Appelé par renderChunk() quand toutes les cartes chargées sont dessinées : une sentinelle déclenche la page suivante.
     function armMore(grid, append, isCurrent) {
         const old = document.getElementById('files-page-sentinel');
         if (old) old.remove();
@@ -123,7 +113,6 @@
         } else { s.style.cursor = 'pointer'; s.onclick = more; }
     }
 
-    // Une fonction a besoin de la bibliothèque entière : un seul chargement complet, puis l'interface redevient classique.
     async function toFull(why) {
         if (!P || P.full || P.fullLoading) return;
         P.fullLoading = true;
@@ -147,7 +136,6 @@
         }
     }
 
-    // Aligne le serveur sur l'état de l'interface (tri, recherche) ou bascule en chargement complet si besoin.
     function sync() {
         if (!active()) return false;
         if (needsFull()) { toFull('filtre'); return true; }
@@ -156,7 +144,6 @@
         return false;
     }
 
-    // Aides pour les écrans qui lisaient allFiles en entier (tableau de bord, page « déjà imprimé »).
     async function recent() {
         const res = await fetch(url(0, 60, 'date-desc', ''));
         const d = res.ok ? await res.json() : null;
@@ -224,6 +211,6 @@
         state: () => P,
         threshold
     };
-    install();                                              // fonctions déclarées au chargement de script.js
-    window.addEventListener('load', install);               // fonctions affectées à window plus tard (idempotent)
+    install();
+    window.addEventListener('load', install);
 })();

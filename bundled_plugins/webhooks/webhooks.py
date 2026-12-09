@@ -52,17 +52,15 @@ EVENTS = ('print.finished', 'print.failed', 'order.late', 'printer.overload')
 TEST_EVENT = 'webhook.test'
 MAX_WEBHOOKS = 10
 MAX_ATTEMPTS = 6
-RETRY_DELAYS = (30, 120, 600, 3600, 21600)      # après l'essai n° 1, 2, 3, 4, 5
+RETRY_DELAYS = (30, 120, 600, 3600, 21600)
 EXPIRE_AFTER_S = 24 * 3600
 TIMEOUT_S = 10
 TOLERANCE_S = 300
-KEEP_DELIVERIES = 500                           # par compte
+KEEP_DELIVERIES = 500
 SECRET_PREFIX = 'whsec_'
 _wake = threading.Event()
-_post = None                                    # remplaçable dans les tests : _post(url, body_bytes, headers, timeout) -> code HTTP
+_post = None
 
-
-# ── fonctions pures ───────────────────────────────────────────────────────
 
 def make_secret():
     return SECRET_PREFIX + secrets.token_hex(24)
@@ -131,8 +129,6 @@ def build_envelope(event, data, delivery_id, now=None):
     return {'id': delivery_id, 'event': event, 'created': int(now if now is not None else time.time()),
             'source': 'stellio', 'version': CURRENT_VERSION or '', 'data': data or {}}
 
-
-# ── base ──────────────────────────────────────────────────────────────────
 
 def _ensure_tables(conn=None):
     own = conn is None
@@ -238,7 +234,7 @@ def deliver(conn, d, now=None):
     else:
         delay = retry_delay(attempts)
         if not ok_url:
-            delay = None                       # une URL invalide ne se corrige pas en réessayant
+            delay = None
         if delay is None:
             conn.execute("UPDATE webhook_deliveries SET status='failed', attempts=?, response_code=?, error=?, next_try_at=NULL WHERE id=?",
                          (attempts, code, err, d['id']))
@@ -284,15 +280,13 @@ def start_worker():
     threading.Thread(target=_loop, daemon=True, name='stellio-webhooks').start()
 
 
-autostart = start_worker      # appelé par plugin_host
+autostart = start_worker
 
 
 def ui_webhooks_script():
     """Script de la section Webhooks des réglages : fourni par le plugin."""
     return send_file(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'webhooks.js'), mimetype='application/javascript')
 
-
-# ── gestion (session de l'interface) ───────────────────────────────────────
 
 def _no_viewer():
     if session.get('role') == 'viewer' and not _demo_ok():
@@ -360,7 +354,7 @@ def api_webhooks_create():
                            (session['user_id'], out['name'], out['url'], sec, ','.join(out['events']), out.get('active', 1), time.time()))
         conn.commit()
         res = _public(_mine(conn, cur.lastrowid))
-        res['secret'] = sec                    # seule fois où il est visible (avec la rotation)
+        res['secret'] = sec
         return jsonify(res)
     finally:
         conn.close()
@@ -442,7 +436,7 @@ def api_webhooks_test(wid):
         conn.execute("UPDATE webhook_deliveries SET payload = ? WHERE id = ?", (json.dumps(env, ensure_ascii=False, separators=(',', ':')), cur.lastrowid))
         conn.commit()
         d = deliver(conn, conn.execute("SELECT * FROM webhook_deliveries WHERE id = ?", (cur.lastrowid,)).fetchone(), now)
-        if d['status'] == 'pending':           # un test n'est pas relancé en fond : le résultat s'affiche, point
+        if d['status'] == 'pending':
             conn.execute("UPDATE webhook_deliveries SET status='failed', next_try_at=NULL WHERE id=?", (d['id'],))
             conn.commit()
             d = conn.execute("SELECT * FROM webhook_deliveries WHERE id = ?", (d['id'],)).fetchone()

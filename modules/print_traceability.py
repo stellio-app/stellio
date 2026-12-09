@@ -44,13 +44,11 @@ request = None
 session = None
 
 MESH_EXT = ('.stl', '.obj', '.3mf', '.ply', '.off')
-HASH_MAX_BYTES = 300 * 1024 * 1024      # au-delà, pas d'empreinte (donc pas de version)
-MIN_FOR_BEST = 2                        # impressions notées minimum pour proposer une « meilleure combinaison »
-CONFIDENT = 3                           # à partir de là le taux est présenté comme fiable
+HASH_MAX_BYTES = 300 * 1024 * 1024
+MIN_FOR_BEST = 2
+CONFIDENT = 3
 RATED = ('success', 'failed', 'partial')
 
-
-# ── calculs purs ──────────────────────────────────────────────────────────
 
 def wilson_low(success, total, z=1.96):
     """Borne basse de l'intervalle de Wilson du taux de réussite (0 si aucune donnée)."""
@@ -63,7 +61,6 @@ def wilson_low(success, total, z=1.96):
     return max(0.0, (centre - spread) / d)
 
 
-# Réglages qui définissent un profil de slicer : leur empreinte distingue deux profils portant le même nom (v1.1.7).
 FP_KEYS = ('slicer', 'profile_type', 'layer_height', 'nozzle_diameter', 'material_type', 'infill_density', 'infill_pattern',
            'wall_count', 'top_layers', 'bottom_layers', 'supports_enabled', 'print_speed', 'first_layer_speed', 'outer_wall_speed',
            'inner_wall_speed', 'infill_speed', 'travel_speed', 'retraction_distance', 'retraction_speed', 'fan_speed',
@@ -77,7 +74,7 @@ def profile_fingerprint(profile):
     if not isinstance(profile, dict):
         return ''
     keep = {k: profile.get(k) for k in FP_KEYS if profile.get(k) is not None}
-    if len(keep) <= 1:      # seulement le logiciel de découpe : rien de comparable
+    if len(keep) <= 1:
         return ''
     raw = json.dumps(keep, sort_keys=True, ensure_ascii=False, separators=(',', ':'))
     return hashlib.sha256(raw.encode('utf-8')).hexdigest()[:10]
@@ -141,8 +138,6 @@ def version_stats(rows):
         s['rate'] = round(s['success'] / s['total'], 3) if s['total'] else None
     return out
 
-
-# ── accès base ────────────────────────────────────────────────────────────
 
 def _ensure_tables(conn=None):
     own = conn is None
@@ -287,8 +282,6 @@ def _rows(conn, uid, model_path=None):
     sql += " ORDER BY h.sent_at DESC"
     return [dict(r) for r in conn.execute(sql, params).fetchall()]
 
-
-# ── routes ────────────────────────────────────────────────────────────────
 
 def api_trace_model():
     path = _norm(request.args.get('path'))

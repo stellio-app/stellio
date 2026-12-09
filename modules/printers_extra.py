@@ -45,7 +45,6 @@ def _round1(v):
     return round(_num(v), 1)
 
 
-# ───────────────────────────── Duet ─────────────────────────────
 def _heater(model, idx):
     heaters = ((model.get('heat') or {}).get('heaters')) or []
     try:
@@ -112,14 +111,13 @@ def _duet_open(base, password, timeout=5):
                 return s, 'rrf', ({'X-Session-Key': str(key)} if key is not None else {})
             if j.get('err') in (1, 2):
                 raise RuntimeError('unauthorized')
-        # 404 / pas de rr_connect : mode SBC
         r = s.get(f"{base}/machine/connect", params={'password': pw}, timeout=timeout)
         if r.status_code == 200:
             key = (r.json() or {}).get('sessionKey')
             return s, 'sbc', ({'X-Session-Key': str(key)} if key else {})
         if r.status_code in (401, 403):
             raise RuntimeError('unauthorized')
-        if r.status_code == 404:                       # DSF sans mot de passe : /machine/status direct
+        if r.status_code == 404:
             return s, 'sbc', {}
     except requests.RequestException:
         raise RuntimeError('unreachable')
@@ -169,7 +167,6 @@ def duet_upload(base, password, file_path, timeout=120):
         _duet_close(s, base, mode, hdr)
 
 
-# ───────────────────────── Repetier-Server ─────────────────────────
 def _rep_headers(api_key):
     return {'x-api-key': api_key} if api_key else {}
 
@@ -277,7 +274,6 @@ def repetier_upload(base, api_key, file_path, slug_wanted='', timeout=120):
     return r.status_code == 200
 
 
-# ───────────────────── points d'entrée pour main.py ─────────────────────
 def connect(ptype, base, api_key, config):
     try:
         if ptype == 'duet':

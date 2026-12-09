@@ -45,7 +45,7 @@ def test_retour_d_experience_retrograde_et_favorise():
     fb = [{'profile': 'A', 'followed': True, 'result': 'failed'}] * 3 + [{'profile': 'B', 'followed': True, 'result': 'success'}] * 3
     out = it.apply_feedback([_combo('A', 0.7), _combo('B', 0.6), _combo('C', 0.55)], fb)
     names = [c['profile'] for c in out]
-    assert names == ['B', 'C', 'A']                        # A rétrogradé : suivi 3 fois, 3 échecs
+    assert names == ['B', 'C', 'A']
     byname = {c['profile']: c for c in out}
     assert byname['A']['feedback']['effect'] == 'demoted' and byname['B']['feedback']['effect'] == 'promoted'
     assert 'feedback' not in byname['C']
@@ -64,14 +64,14 @@ def test_enregistrement_suivi_ou_non_et_resultat():
     it = _load('intelligence')
     c = sqlite3.connect(':memory:')
     c.row_factory = sqlite3.Row
-    assert it.record_feedback(c, 1, 5, 2, 'PLA', '/m.stl', '', '', 'X') is None            # pas de recommandation : rien à suivre
+    assert it.record_feedback(c, 1, 5, 2, 'PLA', '/m.stl', '', '', 'X') is None
     a = it.record_feedback(c, 1, 5, 2, 'PLA', '/m.stl', 'Std', '', 'Std')
     b = it.record_feedback(c, 1, 6, 2, 'PLA', '/m.stl', 'Std', '', 'Autre')
     assert a and b
     assert it.finish_feedback(c, 5, 'success') == 1 and it.finish_feedback(c, 6, 'failed') == 1
     fb = {f['followed']: f for f in it.load_feedback(c, 1)}
     assert fb[True]['result'] == 'success' and fb[False]['result'] == 'failed'
-    assert it.finish_feedback(c, 5, 'success') == 0                                         # déjà clos : rien ne change
+    assert it.finish_feedback(c, 5, 'success') == 0
 
 
 @pytest.fixture
@@ -105,7 +105,6 @@ def client(tmp_path):
     c = app.test_client()
     with c.session_transaction() as s:
         s['user_id'] = 1
-    # un run « proposé » écrit directement (la proposition complète dépend de tout main.py, testée à part)
     import json
     conn = get_db()
     pf._ensure(conn)
@@ -147,7 +146,7 @@ def test_echec_d_envoi_ne_marque_pas_envoye(client):
 
 def test_resultat_manuel_et_annulation(client):
     c, pf, sent, get_db = client
-    assert c.post('/api/production/1/result', json={'result': 'success'}).status_code == 409      # pas encore envoyé
+    assert c.post('/api/production/1/result', json={'result': 'success'}).status_code == 409
     c.post('/api/production/1/validate', json={'printer_id': 2})
     c.post('/api/production/1/send')
     assert c.post('/api/production/1/result', json={'result': 'oups'}).status_code == 400
@@ -165,5 +164,5 @@ def test_proposition_complete_classe_et_controle(client, tmp_path):
     stl = tmp_path / 'm.stl'
     stl.write_text('solid')
     b = c.post('/api/production/propose', json={'file_path': str(stl)}).get_json()
-    assert b['proposal']['blocked'] and b['proposal']['chosen'] is None           # un maillage brut ne peut pas partir : il faut le découper
+    assert b['proposal']['blocked'] and b['proposal']['chosen'] is None
     assert c.post('/api/production/propose', json={'file_path': str(tmp_path / 'absent.gcode')}).status_code == 404

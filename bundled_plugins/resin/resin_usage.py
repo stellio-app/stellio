@@ -226,7 +226,6 @@ def on_print_event(ev):
                 f"{name} — {os.path.basename(file_name)} : volume introuvable, rien n'a été déduit. Utilisez le bouton « Utiliser » du flacon.", f"resin_unknown:{key}")
 
 
-# ── routes ──
 def api_resin_printers():
     """Imprimantes résine du compte avec leur flacon actif."""
     conn = get_db()

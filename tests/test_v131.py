@@ -20,7 +20,7 @@ def test_pages_moved_into_tracking_rail():
     h = _read('interface/index.html')
     for m in ('data-nav-id="trace"', '<button class="nav-btn" data-page="history"', '<button class="nav-btn" data-page="printed"', 'data-suite-tab="gcode"'):
         assert 'data-cat="track"' in _nav(h, m), m
-    assert 'data-cat="print"' in _nav(h, 'data-page="print-queue"')          # « À imprimer bientôt » reste dans Impression
+    assert 'data-cat="print"' in _nav(h, 'data-page="print-queue"')
 
 
 def test_filters_button_in_header_not_sidebar():
@@ -35,7 +35,7 @@ def test_all_profile_button_not_ghost_and_star_without_frame():
     js = _read('interface/script.js')
     assert 'class="btn btn-sm" data-usage-profile="all"' in js and 'btn-ghost btn-sm" data-usage-profile="all"' not in js
     css = _read('interface/style.css')
-    tail = css[css.index('/* 1.3.1'):]
+    tail = css[css.index('.file-favorite-btn, .file-favorite-btn:hover, .file-favorite-btn.favorited { background: transparent'):]
     assert 'background: transparent' in tail and '.file-favorite-btn' in tail
 
 
@@ -50,34 +50,31 @@ def test_parts_stock_types_and_translations():
 
 
 def test_version_131():
-    assert 'CURRENT_VERSION = "1.3.1"' in _read('main.py')
+    assert 'CURRENT_VERSION = "1.3.2"' in _read('main.py')
     for p in ('changelog.json', 'languages/changelog.json'):
         d = json.load(open(os.path.join(ROOT, p), encoding='utf-8'))
-        assert d[0]['version'] == '1.3.1' and set(d[0]['items']) == set(LANGS) and {len(v) for v in d[0]['items'].values()} == {27}
-    assert "versionName '1.3.1'" in _read('apk-src/app/build.gradle') and 'versionCode 131' in _read('apk-src/app/build.gradle')
+        assert d[1]['version'] == '1.3.1' and set(d[1]['items']) == set(LANGS) and {len(v) for v in d[1]['items'].values()} == {27}
+    assert "versionName '1.3.2'" in _read('apk-src/app/build.gradle') and 'versionCode 132' in _read('apk-src/app/build.gradle')
     assert os.path.exists(os.path.join(ROOT, 'RELEASE.md'))
     for l in ['README.md'] + [f'docs/readme/README_{x}.md' for x in LANGS if x != 'en'] + [f'docs/wiki/src/{x}.md' for x in LANGS]:
         assert '1.3.1' in _read(l), l
 
 
-# ── interface (Chromium réel ; ignoré s'il est absent) ──
 def test_ui_header_filters_star_and_parts_stock_in_browser():
     import _ui_env as U
     env = U.start(60)
     try:
         U.open_library(env)
         pg = env.page
-        assert pg.is_visible('#header-filters-btn')                                    # bouton visible dans la Bibliothèque
+        assert pg.is_visible('#header-filters-btn')
         assert pg.evaluate("() => !document.querySelector('.sidebar-nav-scroll [onclick*=\"openFiltersModal\"]')")
         bg = pg.evaluate("() => getComputedStyle(document.querySelector('.file-favorite-btn')).backgroundColor")
-        assert bg in ('rgba(0, 0, 0, 0)', 'transparent'), bg                           # étoile seule, sans cadre
+        assert bg in ('rgba(0, 0, 0, 0)', 'transparent'), bg
         pg.evaluate("() => { document.getElementById('modal-whats-new')?.remove(); }")
         pg.click('#header-filters-btn')
         pg.wait_for_function("() => !document.getElementById('modal-filters').classList.contains('hidden')", timeout=5000)
-        # pages déplacées : le rail « Suivi » les contient
         cats = pg.evaluate("() => ['trace','history','printed'].map(p => document.querySelector('.nav-btn[data-page=\"'+p+'\"]').dataset.cat)")
         assert cats == ['track', 'track', 'track']
-        # Stock de pièces : liste d'abord, champs ensuite
         posted = []
 
         def fake(route):
@@ -89,10 +86,10 @@ def test_ui_header_filters_star_and_parts_stock_in_browser():
         pg.route('**/api/parts-stock*', fake)
         pg.evaluate("""() => { document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
             document.getElementById('page-management').classList.add('active'); StellioManagement.load(); }""")
-        pg.wait_for_timeout(2500)                                  # laisse finir l'onglet de départ avant de changer d'onglet
+        pg.wait_for_timeout(2500)
         pg.evaluate("() => document.querySelector('#page-management [data-tab=\"stock\"]').click()")
         pg.wait_for_selector('#sp-type', state='attached', timeout=8000)
-        assert not pg.is_visible('#sp-rest') and not pg.is_visible('#sp-name')          # rien avant le choix
+        assert not pg.is_visible('#sp-rest') and not pg.is_visible('#sp-name')
         pg.select_option('#sp-type', 'nozzle')
         assert pg.is_visible('#sp-rest')
         labels = pg.evaluate("() => [...document.querySelectorAll('#sp-dyn .mg-field span')].map(s => s.textContent)")

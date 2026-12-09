@@ -64,7 +64,6 @@ class JobContext:
                 return
             j.set_state('paused')
             time.sleep(0.05)
-        # (reprise : set_state('running') est refait par le worker)
 
     def progress(self, done, total=None, message=None):
         self._job.progress = {'done': done, 'total': total, 'message': message}
@@ -110,7 +109,6 @@ class JobManager:
         self._lock = threading.RLock()
         self._running = 0
 
-    # -- soumission et exécution --
     def submit(self, name, fn, owner=None, kind='generic', args=(), kwargs=None):
         job = Job(name, fn, owner, kind, args, kwargs)
         with self._lock:
@@ -150,14 +148,14 @@ class JobManager:
             job.set_state('done')
         except Cancelled:
             job.set_state('cancelled')
-        except Exception as e:     # une tâche en échec ne doit jamais faire tomber les autres
+        except Exception as e:
             job.error = f"{type(e).__name__}: {e}"[:300]
             job.set_state('failed')
         finally:
             job.finished = time.time()
             with self._lock:
                 self._running -= 1
-            if self.autostart:           # sans cela, un gestionnaire « manuel » (tests) lançait quand même des fils en cascade
+            if self.autostart:
                 self._pump()
 
     def run_pending_inline(self):
@@ -171,7 +169,6 @@ class JobManager:
                 self._running += 1
             self._run(nxt)
 
-    # -- contrôle --
     def get(self, job_id):
         return self._jobs.get(job_id)
 
@@ -238,8 +235,6 @@ def run_view_async(name, view, kind='plugin'):
     job = submit(name, work, owner=uid, kind=kind)
     return jsonify({'job_id': job.id, 'async': True}), 202
 
-
-# ── routes ──────────────────────────────────────────────────────────────
 
 def _owner():
     return session.get('user_id')

@@ -72,7 +72,6 @@ def descriptor(vertices, faces, seed=11):
     mean = float(d.mean()) or 1.0
     hist, _ = np.histogram(d / mean, bins=BINS, range=(0, 3.0))
     hist = hist / max(1, hist.sum())
-    # proportions de la boîte alignée sur les axes principaux (PCA) : indépendantes de l'orientation du modèle
     centered = pts - pts.mean(axis=0)
     _w, axes = np.linalg.eigh(np.cov(centered.T))
     proj = v @ axes
@@ -86,7 +85,7 @@ def descriptor(vertices, faces, seed=11):
 
 def distance(d1, d2):
     """Distance entre deux empreintes : L1 sur l'histogramme D2 (poids 0,6) + écart des proportions et de la compacité (poids 0,4)."""
-    h = sum(abs(x - y) for x, y in zip(d1[:BINS], d2[:BINS])) / 2          # 0..1
+    h = sum(abs(x - y) for x, y in zip(d1[:BINS], d2[:BINS])) / 2
     r = sum(abs(x - y) for x, y in zip(d1[BINS:BINS + 3], d2[BINS:BINS + 3])) / 3
     return round(0.6 * h + 0.4 * r, 5)
 
@@ -137,7 +136,7 @@ def build_index(ctx, uid):
     try:
         _ensure(conn)
         known = {r['path']: (r['mtime'], r['size']) for r in conn.execute("SELECT path, mtime, size FROM shape_index WHERE user_id = ?", (uid,)).fetchall()}
-        skip = {r['path']: (r['mtime'], r['size']) for r in conn.execute("SELECT path, mtime, size FROM shape_skip WHERE user_id = ?", (uid,)).fetchall()}   # illisibles ou trop gros : inutile de les réessayer à chaque indexation
+        skip = {r['path']: (r['mtime'], r['size']) for r in conn.execute("SELECT path, mtime, size FROM shape_skip WHERE user_id = ?", (uid,)).fetchall()}
         for i, f in enumerate(files):
             ctx.progress(i, len(files), os.path.basename(f['path']))
             key = _norm(f['path'])
@@ -174,12 +173,12 @@ def status(conn, uid, total):
     _ensure(conn)
     r = conn.execute("SELECT COUNT(*) AS n, COALESCE(AVG(ms),0) AS avg_ms, COALESCE(SUM(LENGTH(desc)),0) AS bytes FROM shape_index WHERE user_id = ?", (uid,)).fetchone()
     skipped = conn.execute("SELECT COUNT(*) FROM shape_skip WHERE user_id = ?", (uid,)).fetchone()[0]
-    left = max(0, total - r['n'] - skipped)          # les modèles illisibles ou trop gros (« ignorés ») ne sont plus « à indexer »
+    left = max(0, total - r['n'] - skipped)
     return {'indexed': r['n'], 'total': total, 'missing': left, 'skipped': skipped, 'avg_ms_per_model': round(r['avg_ms']), 'index_bytes': r['bytes'],
             'estimated_seconds_left': round(left * r['avg_ms'] / 1000) if r['avg_ms'] else None}
 
 
-_TOTAL = {}          # uid → (horodatage, nombre de modèles) : compter la bibliothèque relit tout le cache et teste chaque chemin, on ne le refait pas à chaque affichage
+_TOTAL = {}
 
 
 def _library_total(uid, ttl=30.0):

@@ -16,7 +16,6 @@ def _mod(name):
     return m
 
 
-# ── tarif ────────────────────────────────────────────────────────────────────
 def _cfg(**kw):
     et = _mod('energy_tariff')
     s = {'tariff_enabled': True, 'tariff_peak_price': 0.25, 'tariff_offpeak_price': 0.15, 'tariff_offpeak_ranges': ['22:00-06:00'], 'print_cost_elec_price': 0.2}
@@ -31,7 +30,7 @@ def test_tariff_ranges_cross_midnight_and_weekend():
     assert et.is_offpeak(d(2026, 11, 16, 23, 0), cfg) and et.is_offpeak(d(2026, 11, 17, 5, 59), cfg)
     assert not et.is_offpeak(d(2026, 11, 16, 12, 0), cfg)
     et, cfg = _cfg(tariff_weekend_offpeak=True)
-    assert et.is_offpeak(d(2026, 11, 14, 12, 0), cfg)          # samedi
+    assert et.is_offpeak(d(2026, 11, 14, 12, 0), cfg)
 
 
 def test_tariff_disabled_falls_back_to_flat_price():
@@ -43,7 +42,7 @@ def test_tariff_disabled_falls_back_to_flat_price():
 
 def test_tariff_cost_splits_between_peak_and_offpeak():
     et, cfg = _cfg()
-    start = datetime.datetime(2026, 11, 16, 21, 0).timestamp()      # 21h -> 23h : 1 h pleine + 1 h creuse
+    start = datetime.datetime(2026, 11, 16, 21, 0).timestamp()
     cost, share = et.cost_for_session(start, 7200, 2.0, cfg)
     assert share == pytest.approx(0.5, abs=0.02)
     assert cost == pytest.approx(1.0 * 0.25 + 1.0 * 0.15, abs=0.01)
@@ -57,7 +56,6 @@ def test_tariff_advice_proposes_next_offpeak_slot():
     assert et.next_offpeak_start(datetime.datetime(2026, 11, 16, 23, 0).timestamp(), cfg) == datetime.datetime(2026, 11, 16, 23, 0).timestamp()
 
 
-# ── causes d'échec ───────────────────────────────────────────────────────────
 def _rows():
     out = []
     for i in range(6):
@@ -84,10 +82,9 @@ def test_failure_stats_empty_and_small_groups():
     fs = _mod('failure_stats')
     assert fs.compute([])['total'] == 0
     d = fs.compute(_rows()[:2])
-    assert all(g['fail_rate'] is None for g in d['by_material'])    # sous le seuil MIN_GROUP
+    assert all(g['fail_rate'] is None for g in d['by_material'])
 
 
-# ── Obico ────────────────────────────────────────────────────────────────────
 def test_obico_clean_url_and_parsers():
     ob = _mod('obico')
     assert ob.clean_url('obico.local:3334/') == 'http://obico.local:3334'
@@ -101,11 +98,10 @@ def test_obico_clean_url_and_parsers():
     assert [p['name'] for p in ps] == ['Ender', 'Prusa', 'Idle']
     assert ps[0]['alert'] and not ps[1]['alert'] and not ps[2]['printing']
     seen = set()
-    assert len(ob.new_alerts(ps, seen)) == 1 and ob.new_alerts(ps, seen) == []     # une alerte n'est annoncée qu'une fois
+    assert len(ob.new_alerts(ps, seen)) == 1 and ob.new_alerts(ps, seen) == []
     assert ob.parse_printers([]) == [] and ob.parse_printers(None) == []
 
 
-# ── Duet / Repetier ──────────────────────────────────────────────────────────
 def test_duet_normalize_printing_and_garbage():
     pe = _mod('printers_extra')
     model = {'state': {'status': 'processing'}, 'job': {'file': {'fileName': '0:/gcodes/a.gcode', 'size': 1000}, 'filePosition': 250, 'duration': 300, 'timesLeft': {'file': 900}},
@@ -128,10 +124,9 @@ def test_repetier_helpers():
     assert pe.repetier_normalize({}, {})['status'] in ('idle', 'unknown', 'ready')
 
 
-# ── branchement ──────────────────────────────────────────────────────────────
 def test_v113_wiring_backend():
     main = (ROOT / 'main.py').read_text(encoding='utf-8')
-    assert 'CURRENT_VERSION = "1.3.1"' in main and "@app.route('/v113.js')" in main
+    assert 'CURRENT_VERSION = "1.3.2"' in main and "@app.route('/v113.js')" in main
     assert "('klipper','octoprint','prusalink','duet','repetier')" in main.replace(' ', '')
     for m in ('model_versions', 'printers_extra', 'failure_stats', 'collections_sets'):
         assert f'{m}.init(globals())' in main
@@ -159,7 +154,7 @@ def test_v113_texts_complete_in_8_languages():
     keys = set(txt['fr'])
     for l in LANGS:
         assert set(txt[l]) == keys and all(txt[l][k] for k in keys), l
-        for k in keys:       # mêmes variables {x} dans toutes les langues
+        for k in keys:
             assert sorted(re.findall(r'\{\w+\}', txt[l][k])) == sorted(re.findall(r'\{\w+\}', txt['fr'][k])), (l, k)
     used = set(re.findall(r"\bt\('(\w+)'", v)) | set(re.findall(r"\bt\(c\.\w+ \? '(\w+)'", v))
     assert used <= keys, used - keys
@@ -172,7 +167,6 @@ def test_v113_printer_i18n_keys_in_8_languages():
             assert d.get(k), (l, k)
 
 
-# ── routes de bout en bout (instance de test, vraie base, vraie source) ──────
 def _csrf(c):
     c.get('/api/auth/me')
     ck = c.get_cookie('stellio_csrf')
@@ -185,7 +179,7 @@ def v113_client(stellio_app, tmp_path_factory):
     user = {'username': 'v113user', 'password': 'abcd1234', 'security_question_key': 'custom',
             'security_question_custom': 'Quel est le nom de mon premier test ?', 'security_answer': 'reponse'}
     r = c.post('/api/auth/register', json=user)
-    if r.status_code != 200:                               # un compte existe déjà (autre module de test) : connexion avec ce compte
+    if r.status_code != 200:
         r = c.post('/api/auth/login', json={'username': 'testeur', 'password': 'abcd1234'})
     assert r.status_code == 200, r.get_data()
     folder = tmp_path_factory.mktemp('v113src')
@@ -203,7 +197,7 @@ def test_v113_versions_flow(v113_client):
     assert c.get('/api/versions?path=' + p).get_json()['versions'] == []
     r = c.post('/api/versions/save', json={'path': p, 'note': 'v1'}, headers=h)
     assert r.status_code == 200 and r.get_json()['version']['version'] == 1
-    assert c.post('/api/versions/save', json={'path': p}, headers=h).status_code == 409        # inchangé
+    assert c.post('/api/versions/save', json={'path': p}, headers=h).status_code == 409
     (folder / 'a.stl').write_bytes(b'solid a\n  facet normal 0 0 1\nendsolid a\n')
     vs = c.get('/api/versions?path=' + p).get_json()['versions']
     assert len(vs) == 1 and not vs[0]['is_current']
@@ -213,8 +207,8 @@ def test_v113_versions_flow(v113_client):
     r = c.post('/api/versions/restore', json={'id': vs[0]['id']}, headers=h)
     assert r.status_code == 200
     assert (folder / 'a.stl').read_bytes() == b'solid a\nendsolid a\n'
-    assert len(c.get('/api/versions?path=' + p).get_json()['versions']) == 2            # l'état d'avant la restauration est sauvegardé
-    assert c.get('/api/versions?path=/etc/passwd').status_code in (400, 403)            # hors des sources
+    assert len(c.get('/api/versions?path=' + p).get_json()['versions']) == 2
+    assert c.get('/api/versions?path=/etc/passwd').status_code in (400, 403)
 
 
 def test_v113_collections_flow(v113_client):
@@ -222,7 +216,7 @@ def test_v113_collections_flow(v113_client):
     h = _csrf(c)
     pa, pb = (str(folder / n).replace('\\', '/') for n in ('a.stl', 'b.stl'))
     cid = c.post('/api/collections/save', json={'name': 'Échecs', 'description': 'jeu'}, headers=h).get_json()['id']
-    assert c.post('/api/collections/save', json={'name': 'échecs'}, headers=h).status_code == 409   # nom déjà pris (sans tenir compte de la casse)
+    assert c.post('/api/collections/save', json={'name': 'échecs'}, headers=h).status_code == 409
     r = c.post('/api/collections/add-files', json={'id': cid, 'paths': [pa, pb, pa, '/etc/passwd']}, headers=h).get_json()
     assert r['added'] == 2 and r['skipped'] == 2
     assert c.post('/api/collections/quantity', json={'id': cid, 'path': pa, 'quantity': 4}, headers=h).get_json()['quantity'] == 4
@@ -232,7 +226,7 @@ def test_v113_collections_flow(v113_client):
     q = c.post('/api/collections/queue', json={'id': cid}, headers=h).get_json()
     assert q['added'] == 2 and q['already'] == 0
     q = c.post('/api/collections/queue', json={'id': cid}, headers=h).get_json()
-    assert q['added'] == 0 and q['already'] == 2                                         # pas de doublon dans la file
+    assert q['added'] == 0 and q['already'] == 2
     assert c.post('/api/collections/remove-file', json={'id': cid, 'path': pb}, headers=h).status_code == 200
     assert c.get('/api/collections').get_json()['collections'][0]['count'] == 1
     assert c.post('/api/collections/delete', json={'id': cid}, headers=h).status_code == 200
@@ -254,11 +248,10 @@ def test_v113_tariff_failure_obico_routes(v113_client):
     assert c.get('/api/failure-stats?days=30').get_json()['total'] == 0
     o = c.get('/api/obico').get_json()
     assert o['enabled'] is False and o['has_token'] is False and 'token' not in o
-    assert c.post('/api/obico', json={'enabled': True, 'url': 'http://obico.local'}, headers=h).status_code == 400   # jeton manquant
+    assert c.post('/api/obico', json={'enabled': True, 'url': 'http://obico.local'}, headers=h).status_code == 400
     assert c.post('/api/obico', json={'enabled': False, 'url': 'ftp://x'}, headers=h).status_code == 400
 
 
-# ── imprimantes résine ────────────────────────────────────────────────
 def test_resin_formlabs_normalize():
     rp = _mod('resin_printers')
     p = {'serial': 'Form4-abc', 'alias': 'Atelier', 'printer_status': {'status': 'PRINTING', 'current_temperature': 31.46,
@@ -272,7 +265,7 @@ def test_resin_formlabs_normalize():
     assert rp.formlabs_normalize({'printer_status': {'status': 'IDLE'}})['status'] == 'idle'
     assert rp.formlabs_normalize({'printer_status': {'status': 'OFFLINE'}})['status'] == 'offline'
     assert rp.formlabs_normalize({'printer_status': {'current_print_run': {'status': 'PAUSED'}}})['status'] == 'paused'
-    assert rp.formlabs_normalize(None)['status'] == 'idle'                                  # tolère l'absence de données
+    assert rp.formlabs_normalize(None)['status'] == 'idle'
     ps = [{'serial': 'A', 'alias': 'one'}, {'serial': 'B', 'alias': 'two'}]
     assert rp.formlabs_pick(ps)['serial'] == 'A' and rp.formlabs_pick(ps, 'TWO')['serial'] == 'B' and rp.formlabs_pick(ps, 'zz') is None
     assert rp.split_credentials('id:sec') == ('id', 'sec') and rp.split_credentials('nosecret') == ('', '')
@@ -281,7 +274,7 @@ def test_resin_formlabs_normalize():
 def test_resin_photon_parse_status():
     rp = _mod('resin_printers')
     r = rp.photon_parse_status('getstatus,print,Boule.pwmx,12,3,0,end')
-    assert r['status'] == 'printing' and r['file'] == 'Boule.pwmx' and r['progress'] == 0.0      # pas de progression inventée
+    assert r['status'] == 'printing' and r['file'] == 'Boule.pwmx' and r['progress'] == 0.0
     assert rp.photon_parse_status('getstatus,stop,end')['status'] == 'idle'
     assert rp.photon_parse_status('getstatus,pause,a.pwmb,end')['status'] == 'paused'
     assert rp.photon_parse_status('n importe quoi')['status'] == 'unknown'
@@ -294,15 +287,15 @@ def test_resin_wiring_everywhere():
     for t in ('chitu_sdcp', 'anycubic_photon', 'formlabs'):
         assert f'<option value="{t}"' in html and t in js
     assert "_hosted('resin_printers')" in main and "('elegoo_sdcp', 'chitu_sdcp')" in main
-    assert 'group-resin-beta' not in html and 'beta-badge' not in (ROOT / 'interface/style.css').read_text(encoding='utf-8') and '_betaBadgeHtml' not in js      # plus aucune mention « bêta » pour la résine
-    assert js.count('_isResin(') >= 2                                                         # sélecteur de caméra, définition (+ maintenance)
+    assert 'group-resin-beta' not in html and 'beta-badge' not in (ROOT / 'interface/style.css').read_text(encoding='utf-8') and '_betaBadgeHtml' not in js
+    assert js.count('_isResin(') >= 2
     for l in LANGS:
         d = json.loads((ROOT / 'languages' / f'{l}.json').read_text(encoding='utf-8'))
         for k in ('printers.chitu_sdcp_model', 'printers.anycubic_photon_model',
                   'printers.formlabs_model', 'printers.chitu_hint', 'printers.photon_hint', 'printers.formlabs_hint', 'printers.note_elegoo_resin'):
             assert d.get(k), (l, k)
         for k in ('printers.elegoo_sdcp_model', 'printers.chitu_sdcp_model', 'printers.anycubic_photon_model', 'printers.formlabs_model', 'printers.usb_serial_model', 'printers.usb_hint', 'printers.note_elegoo_resin'):
-            assert not re.search(r'b[êe]ta|beta|测试版|ベータ', d[k], re.I), (l, k)         # plus aucune mention « bêta » (résine, USB)
+            assert not re.search(r'b[êe]ta|beta|测试版|ベータ', d[k], re.I), (l, k)
         doc = (ROOT / 'docs/wiki/src' / f'{l}.md').read_text(encoding='utf-8')
         assert '🧪' not in doc and not re.search(r'Formlabs\*\* \*\((b[êe]ta|beta|测试版|ベータ)\)', doc, re.I), l
 
@@ -319,7 +312,7 @@ def test_resin_inventory_flow(v113_client):
     assert any(b['id'] == rid for b in d['bottles']) and d['total_remaining_ml'] >= 800
     assert c.post('/api/resin/save', json={'id': rid, 'name': 'Grise v2', 'volume_ml': 1000, 'remaining_ml': 700}, headers=h).status_code == 200
     assert c.post('/api/resin/use', json={'id': rid, 'ml': 250}, headers=h).get_json()['remaining_ml'] == 450
-    assert c.post('/api/resin/use', json={'id': rid, 'ml': 9999}, headers=h).get_json()['remaining_ml'] == 0     # jamais négatif
+    assert c.post('/api/resin/use', json={'id': rid, 'ml': 9999}, headers=h).get_json()['remaining_ml'] == 0
     assert c.post('/api/resin/save', json={'id': 999999, 'name': 'Z'}, headers=h).status_code == 404
     assert c.post('/api/resin/delete', json={'id': rid}, headers=h).status_code == 200
     assert not any(b['id'] == rid for b in c.get('/api/resin').get_json()['bottles'])
@@ -347,14 +340,14 @@ def test_resin_restock_flow(v113_client):
     a = c.post('/api/resin/save', json={'name': 'Rouge R', 'brand': 'Anycubic', 'volume_ml': 1000, 'remaining_ml': 250, 'color_hex': '#ff0000'}, headers=h).get_json()['id']
     b = c.post('/api/resin/save', json={'name': 'Bleue R', 'brand': 'Elegoo', 'volume_ml': 1000, 'remaining_ml': 900}, headers=h).get_json()['id']
     items = {i['name']: i for i in c.get('/api/resin/restock').get_json()['items']}
-    assert 'Rouge R' in items and 'Bleue R' not in items                       # seuil : 250 ml <= 300 ml
+    assert 'Rouge R' in items and 'Bleue R' not in items
     assert items['Rouge R']['total_ml'] == 250 and isinstance(items['Rouge R']['shops'], list)
     assert c.post('/api/resin/restock/flag', json={'id': b, 'flagged': True}, headers=h).status_code == 200
     d = c.get('/api/resin').get_json()
     assert [x['to_order'] for x in d['bottles'] if x['id'] == b] == [True]
     assert 'Bleue R' in {i['name'] for i in c.get('/api/resin/restock').get_json()['items']}
     key = items['Rouge R']['key']
-    assert c.post('/api/resin/restock/snooze', json={'key': key, 'days': 14}, headers=h).status_code == 200      # « déjà commandé »
+    assert c.post('/api/resin/restock/snooze', json={'key': key, 'days': 14}, headers=h).status_code == 200
     assert 'Rouge R' not in {i['name'] for i in c.get('/api/resin/restock').get_json()['items']}
     assert 'Rouge R' in {i['name'] for i in c.get('/api/resin/restock?all=1').get_json()['items']}
     assert c.post('/api/resin/restock/flag', json={'id': 999999, 'flagged': True}, headers=h).status_code == 404
@@ -406,7 +399,7 @@ def test_fenetre_integree_repli_explique():
     tree = ast.parse(src)
     names = {n.name for n in tree.body if isinstance(n, ast.FunctionDef)}
     assert {'_webview2_runtime_version', '_tell_window_fallback'} <= names
-    assert 'os._exit(0)\n                _tell_window_fallback()' in src          # le repli navigateur n'est plus silencieux
+    assert 'os._exit(0)\n                _tell_window_fallback()' in src
     d = next(n for n in tree.body if isinstance(n, ast.Assign) and getattr(n.targets[0], 'id', '') == '_WINDOW_FALLBACK_TEXT')
     assert {k.value for k in d.value.keys} == set(LANGS)
     p = next(n for n in tree.body if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "_WINDOW_FALLBACK_PRESENT")
@@ -450,11 +443,11 @@ def test_sosprint_bloc_reglages_vitesses():
     import importlib
     h = importlib.import_module('modules.sosprint_helpers')
     vide = h._sosprint_settings_block({})
-    assert 'ASK the user' in vide                       # aucune vitesse connue : l'IA doit les demander
+    assert 'ASK the user' in vide
     avec = h._sosprint_settings_block({'print_speed': 80, 'travel_speed': 200, 'outer_wall_speed': 40})
     assert 'Travel speed: 200 mm/s' in avec and 'Outer wall speed: 40 mm/s' in avec and 'Take the speeds into account' in avec
     sans = h._sosprint_settings_block({'nozzle_temp': 210})
-    assert 'ASK the user' in sans                       # réglages donnés mais sans vitesse : on les demande
+    assert 'ASK the user' in sans
 
 
 def test_sosprint_multicolore_tour_de_purge():
@@ -479,7 +472,7 @@ def test_sosprint_hypotheses_avec_probabilite():
     hyp = h._sosprint_parse_hypotheses(bloc)
     assert [x['cause'] for x in hyp] == ['Buse trop basse', 'Plateau sale', 'Humidité', 'Sans détail']
     assert [x['pct'] for x in hyp] == [55, 30, 15, None] and hyp[0]['why'] == 'Vérifier le Z-offset'
-    assert h._sosprint_parse_causes(bloc)[0] == 'Buse trop basse'        # le libellé reste seul dans la liste des suspects
+    assert h._sosprint_parse_causes(bloc)[0] == 'Buse trop basse'
     src = (root / 'main.py').read_text(encoding='utf-8')
     assert src.count('"hypotheses": hypotheses') == 3 and 'LIKELIHOOD:' in src
     js = (root / 'interface' / 'script.js').read_text(encoding='utf-8')
@@ -491,7 +484,7 @@ def test_sosprint_avertissement_ia_pas_fiable():
     import json as _json
     root = pathlib.Path(__file__).resolve().parent.parent
     html = (root / 'interface' / 'index.html').read_text(encoding='utf-8')
-    assert html.count('data-i18n="sosprint.ai_warning"') == 2          # encart du haut + résultat
+    assert html.count('data-i18n="sosprint.ai_warning"') == 2
     for l in ('fr', 'en', 'de', 'es', 'pt', 'it', 'zh', 'ja'):
         assert _json.loads((root / 'languages' / f'{l}.json').read_text(encoding='utf-8')).get('sosprint.ai_warning')
         assert '⚠️' in (root / 'docs' / 'wiki' / 'src' / f'{l}.md').read_text(encoding='utf-8')
@@ -501,13 +494,13 @@ def test_sosprint_avertissement_ia_pas_fiable():
 def test_avertissement_ia_pas_fiable():
     root = pathlib.Path(__file__).resolve().parent.parent
     html = (root / 'interface' / 'index.html').read_text(encoding='utf-8')
-    assert html.count('data-i18n="sosprint.ai_warning"') == 2          # formulaire, enquête, résultat
+    assert html.count('data-i18n="sosprint.ai_warning"') == 2
     for f in ['README.md'] + [f'docs/readme/README_{l}.md' for l in ('fr', 'de', 'es', 'pt', 'it', 'zh', 'ja')]:
         txt = (root / f).read_text(encoding='utf-8').split('### 🤖', 1)[1][:700]
         assert '⚠️' in txt, f
     for l in ('fr', 'en', 'de', 'es', 'pt', 'it', 'zh', 'ja'):
         wiki = (root / 'docs' / 'wiki' / 'src' / f'{l}.md').read_text(encoding='utf-8')
-        assert wiki.count('> ⚠️') >= 2, l                               # section IA + S.O.S Print
+        assert wiki.count('> ⚠️') >= 2, l
 
 
 def test_notes_de_mise_a_jour_dans_la_langue_de_stellio():
@@ -525,8 +518,8 @@ def test_notes_de_mise_a_jour_dans_la_langue_de_stellio():
         out = f(body, l)
         assert [x.strip() for x in out.splitlines() if x.strip()] == sections[l]
         assert '<details' not in out and 'Full changelog' not in out
-    assert f(body, 'xx') == f(body, 'en')                           # langue inconnue : anglais
-    assert f('<!--fr-->\nA\n<!--en-->\nB', 'en') == 'B'            # ancien format toujours géré
+    assert f(body, 'xx') == f(body, 'en')
+    assert f('<!--fr-->\nA\n<!--en-->\nB', 'en') == 'B'
 
 
 def test_sosprint_conclusion_possible_des_la_question_3():
@@ -550,7 +543,7 @@ def test_couleur_de_la_bobine_appliquee_au_profil_filament(tmp_path):
     out = ns['_filament_profiles_with_colour']([str(src)], 'orcaslicer', '#111111')
     prof = json.loads(open(out[0], encoding='utf-8').read())
     assert out[0] != str(src) and prof['filament_colour'] == ['#111111'] and '#111111' in prof['name']
-    assert json.loads(src.read_text(encoding='utf-8'))['filament_colour'] == ['#FFFFFF']   # l'original n'est pas modifié
+    assert json.loads(src.read_text(encoding='utf-8'))['filament_colour'] == ['#FFFFFF']
     ini = tmp_path / 'p.ini'; ini.write_text('filament_type = PLA\nfilament_colour = #FFFFFF\n', encoding='utf-8')
     out = ns['_filament_profiles_with_colour']([str(ini)], 'prusaslicer', '000000')
     assert 'filament_colour = #000000' in open(out[0], encoding='utf-8').read()
@@ -566,6 +559,6 @@ def test_fichiers_supprimes_ne_reviennent_pas_apres_un_scan_en_retard(tmp_path):
     gone, kept = tmp_path / 'a.stl', tmp_path / 'b.stl'
     kept.write_bytes(b'x')
     files = [{'path': str(gone)}, {'path': str(kept)}]
-    assert len(ns['drop_recently_deleted'](files)) == 2          # rien de supprimé : liste intacte
+    assert len(ns['drop_recently_deleted'](files)) == 2
     ns['note_deleted_paths']([str(gone), str(kept)])
-    assert [f['path'] for f in ns['drop_recently_deleted'](files)] == [str(kept)]   # a.stl absent du disque : retiré ; b.stl restauré/présent : gardé
+    assert [f['path'] for f in ns['drop_recently_deleted'](files)] == [str(kept)]

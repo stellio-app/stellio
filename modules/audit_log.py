@@ -36,7 +36,6 @@ KEEP_PER_OWNER = 5000
 MAX_LIMIT = 500
 DEFAULT_LIMIT = 100
 
-# (méthodes, expression de la route, action, nom de la cible dans la route ou None)
 RULES = (
     (('POST',), r'^/api/auth/guests$', 'guest.create', None),
     (('PUT',), r'^/api/auth/guests/(?P<t>\d+)$', 'guest.password', 't'),
@@ -212,13 +211,13 @@ def api_audit():
         total = count(conn, session['user_id'], a['action'], a['actor'], a['since'], a['remote_only'])
     finally:
         conn.close()
-    if session.get('role') == 'viewer':                       # démo : jamais les adresses ni les noms des autres visiteurs
+    if session.get('role') == 'viewer':
         rows = [dict(x, ip='', actor='—') for x in rows]
     return jsonify({'rows': rows, 'count': len(rows), 'total': total, 'offset': a['offset'], 'limit': a['limit'], 'remote': sum(1 for x in rows if x['remote'])})
 
 
 def api_audit_csv():
-    if session.get('role') == 'viewer':                       # l'export complet reste réservé au propriétaire (démo comprise)
+    if session.get('role') == 'viewer':
         return jsonify({'error': 'Réservé au compte propriétaire.', 'code': 'viewer_forbidden'}), 403
     r = _no_viewer()
     if r:

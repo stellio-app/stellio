@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Michael Christopher Stone
 """Smoothing of low-poly models after scaling.
 
 Scaling a low-resolution STL up to life size makes its flat triangles

@@ -15,7 +15,6 @@ _ROUTES = ()
 
 LANGS = ('fr', 'en', 'de', 'es', 'pt', 'it', 'zh', 'ja')
 
-# ── presets (libellé, explication) ────────────────────────────────────────
 PRESETS = {
     'display': {
         'fr': ("Pièce d'exposition", "Le plus léger qui s'imprime proprement : les parois portent la forme, et 6 couches supérieures couvrent le remplissage clairsemé sans affaissement ni effet « oreiller »."),
@@ -46,10 +45,9 @@ PRESETS = {
     },
 }
 
-# ── gabarits : clé -> {lang: gabarit} ({0}, {1}… = groupes capturés) ───────
 T = {
     'hollow_word': {'fr': "creux", 'de': "hohl", 'es': "hueco", 'pt': "oco", 'it': "cavo", 'zh': "空心", 'ja': "中空"},
-    'describe': {  # walls, pct, pattern, top, bottom
+    'describe': {
         'fr': "{0} parois, remplissage {2} {1}, {3} couches sup. / {4} inf.",
         'de': "{0} Wände, {2}-Füllung {1}, {3} Deck- / {4} Bodenschichten",
         'es': "{0} paredes, relleno {2} {1}, {3} capas sup. / {4} inf.",
@@ -62,7 +60,7 @@ T = {
     'solid_word': {'fr': "plein", 'de': "massiv", 'es': "macizo", 'pt': "maciço", 'it': "pieno", 'zh': "实心", 'ja': "中実"},
     'sparse_word': {'fr': "clairsemé", 'de': "dünn", 'es': "escaso", 'pt': "esparso", 'it': "rado", 'zh': "稀疏", 'ja': "疎"},
     'no_cuts': {'fr': "(aucune coupe nécessaire)", 'de': "(keine Schnitte nötig)", 'es': "(no hacen falta cortes)", 'pt': "(não são precisos cortes)", 'it': "(nessun taglio necessario)", 'zh': "（无需切割）", 'ja': "（切断不要）"},
-    'basis_preset': {  # label, describe
+    'basis_preset': {
         'fr': "Préréglage « {0} » : {1}.", 'de': "Voreinstellung „{0}“: {1}.", 'es': "Preajuste «{0}»: {1}.", 'pt': "Predefinição «{0}»: {1}.",
         'it': "Preimpostazione «{0}»: {1}.", 'zh': "预设“{0}”：{1}。", 'ja': "プリセット「{0}」：{1}。"},
     'basis_hollow_1': {
@@ -77,7 +75,6 @@ T = {
                       'it': "1 pezzo sottile si stampa pieno.", 'zh': "1 个薄件按实心打印。", 'ja': "薄いパーツ1個は中実で印刷します。"},
     'basis_solid_n': {'fr': "{0} pièces fines s'impriment pleines.", 'de': "{0} dünne Teile werden massiv gedruckt.", 'es': "{0} piezas finas se imprimen macizas.", 'pt': "{0} peças finas imprimem-se maciças.",
                       'it': "{0} pezzi sottili si stampano pieni.", 'zh': "{0} 个薄件按实心打印。", 'ja': "薄いパーツ{0}個は中実で印刷します。"},
-    # journal
     'log_loading': {'fr': "Chargement de {0}", 'de': "Lade {0}", 'es': "Cargando {0}", 'pt': "A carregar {0}", 'it': "Caricamento di {0}", 'zh': "正在加载 {0}", 'ja': "{0} を読み込み中"},
     'log_damaged': {'fr': "Modèle abîmé ({0}) ; réparation automatique, {1}", 'de': "Beschädigtes Modell ({0}); automatische Reparatur, {1}", 'es': "Modelo dañado ({0}); reparación automática, {1}",
                     'pt': "Modelo danificado ({0}); reparação automática, {1}", 'it': "Modello danneggiato ({0}); riparazione automatica, {1}", 'zh': "模型有损坏（{0}）；自动修复，{1}", 'ja': "モデルに損傷があります（{0}）。自動修復中、{1}"},
@@ -99,7 +96,6 @@ T = {
     'log_pieces': {'fr': "{0} pièces, {1} joints", 'de': "{0} Teile, {1} Verbindungen", 'es': "{0} piezas, {1} uniones", 'pt': "{0} peças, {1} juntas", 'it': "{0} pezzi, {1} giunzioni", 'zh': "{0} 个零件，{1} 处接缝", 'ja': "パーツ{0}個、接合{1}か所"},
     'log_dowels': {'fr': "{0} goujons placés", 'de': "{0} Dübel gesetzt", 'es': "{0} pasadores colocados", 'pt': "{0} cavilhas colocadas", 'it': "{0} spinotti posizionati", 'zh': "已放置 {0} 个定位销", 'ja': "ダボ{0}本を配置"},
     'log_done': {'fr': "Terminé", 'de': "Fertig", 'es': "Hecho", 'pt': "Concluído", 'it': "Fatto", 'zh': "完成", 'ja': "完了"},
-    # avertissements
     'w_contact': {'fr': "{0} : surface de contact ({1} mm²) trop petite pour un goujon — collage seul", 'de': "{0}: Kontaktfläche ({1} mm²) zu klein für einen Dübel – nur kleben",
                   'es': "{0}: contacto ({1} mm²) demasiado pequeño para un pasador — solo pegamento", 'pt': "{0}: contacto ({1} mm²) demasiado pequeno para uma cavilha — só cola",
                   'it': "{0}: contatto ({1} mm²) troppo piccolo per uno spinotto — solo colla", 'zh': "{0}：接触面积（{1} mm²）太小，放不下定位销——仅用胶粘", 'ja': "{0}：接触面（{1} mm²）が小さくダボを入れられません。接着のみ"},
@@ -117,7 +113,6 @@ T = {
                 'pt': "{0}: as superfícies tocam-se em algumas arestas. Os slicers reparam isto ao importar, mas verifique estas peças.",
                 'it': "{0}: le superfici si toccano lungo alcuni spigoli. Gli slicer lo riparano all'importazione, ma controlla questi pezzi.",
                 'zh': "{0}：表面在少数边缘处相接。切片软件导入时会自动修复，但请检查这些零件。", 'ja': "{0}：数か所の稜線で面が接触しています。スライサーが読み込み時に修復しますが、これらのパーツを確認してください。"},
-    # aperçu 3D
     'v_explode': {'fr': "Éclaté", 'de': "Explosion", 'es': "Explosionar", 'pt': "Explodir", 'it': "Esplodi", 'zh': "分解", 'ja': "分解"},
     'v_show_ids': {'fr': "Afficher les numéros", 'de': "Nummern anzeigen", 'es': "Mostrar números", 'pt': "Mostrar números", 'it': "Mostra numeri", 'zh': "显示编号", 'ja': "番号を表示"},
     'v_show_all': {'fr': "Tout afficher", 'de': "Alle anzeigen", 'es': "Mostrar todo", 'pt': "Mostrar tudo", 'it': "Mostra tutto", 'zh': "全部显示", 'ja': "すべて表示"},
@@ -234,7 +229,6 @@ def basis(text, lang):
     if not lang or not text:
         return text
     out = []
-    # le libellé d'usage peut contenir « . » : on découpe sur « . » suivi d'un chiffre ou fin
     for part in re.split(r'(?<=\.)\s+(?=\d)', text.strip()):
         mm = None
         for rx, kind in _BASIS:
@@ -309,7 +303,6 @@ def preview_html(html, lang):
     ]
     for a, b in reps:
         h = h.replace(a, b, 1)
-    # données JSON embarquées : base d'estimation et libellé de remplissage de chaque pièce
     def _json_str_sub(src, fn):
         def repl(m):
             try:

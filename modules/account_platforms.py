@@ -60,11 +60,10 @@ _REQUIRED = (
     'save_settings',
     'session',
 )
-_OPTIONAL = ()   # fournis seulement s'ils existent dans main.py (import facultatif)
+_OPTIONAL = ()
 _OVERRIDABLE = ('json', 'os', 'platform', 're', 'requests', 'threading', 'time', 'uuid', )
 
-_MAIN = {}   # globals de main.py (vue vivante) : pour les noms définis plus tard, ex. _MAIN.get('SERVER_PORT')
-# Valeurs réelles posées par init() (None tant que le module n'est pas branché).
+_MAIN = {}
 ACCT_MODELS_AUTO_SYNC_SECONDS = None
 ACCT_MODELS_EXPERIMENTAL_RETRY_SECONDS = None
 ACCT_MODELS_KINDS = None
@@ -112,7 +111,6 @@ save_settings = None
 session = None
 
 
-# ── Thingiverse (API officielle) ──────────────────────────────────────────
 def _acct_fetch_thingiverse(token, kind):
     hdr = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
     r, js = _acct_probe("Thingiverse profil", 'GET', "https://api.thingiverse.com/users/me", headers=hdr)
@@ -139,14 +137,13 @@ def _acct_fetch_thingiverse(token, kind):
         page += 1
     return [n for n in (_acct_norm_thingiverse(x) for x in out) if n]
 
-# ── MakerWorld (likes : endpoints connus ; créations : variantes) ──────────
 _MW_HDR = {"User-Agent": "BambuStudio/01.09.00.00", "Accept": "application/json"}
 
 def _mw_get(path, token, params=None, label='MakerWorld'):
     return _acct_probe(label, 'GET', MAKERWORLD_API + path, headers={**_MW_HDR, "Authorization": f"Bearer {token}"}, params=params)
 
 def _mw_paged(path, token, limit=None):
-    limit = limit or ACCT_MODELS_PAGE_SIZE      # lu à l'appel : la valeur est injectée par main.py après l'import du module
+    limit = limit or ACCT_MODELS_PAGE_SIZE
     out, offset = [], 0
     while len(out) < ACCT_MODELS_MAX_ITEMS:
         r, js = _mw_get(path, token, {"offset": offset, "limit": limit}, label=f"MakerWorld o{offset}")
@@ -200,7 +197,6 @@ def _acct_fetch_makerworld(token, kind):
         raise RuntimeError("aucun endpoint MakerWorld n'a répondu")
     return merged
 
-# ── Creality Cloud (endpoints devinés, session par cookies) ────────────────
 def _crealitycloud_headers(cookie_header, ck, referer="https://www.crealitycloud.com/"):
     import uuid
     offset = -(time.altzone if (time.daylight and time.localtime().tm_isdst > 0) else time.timezone)
@@ -246,7 +242,6 @@ def _acct_fetch_crealitycloud(cookie, kind):
     except RuntimeError:
         if kind != 'creations':
             raise
-    # Repli : la page publique du profil (rendu serveur) contient parfois la liste des modèles
     r, _js = _acct_probe("Creality profil HTML", 'GET', f"https://www.crealitycloud.com/user/{uid}",
                          headers={"User-Agent": _MODEL_PAGE_UA, "Cookie": ck_header, "Accept": "text/html"})
     if r is not None and r.ok:
@@ -262,7 +257,6 @@ def _acct_fetch_crealitycloud(cookie, kind):
                 return items
     raise RuntimeError("aucun endpoint Creality Cloud n'a répondu : voir le rapport de diagnostic")
 
-# ── Snapmaker Space (endpoints devinés, JWT) ───────────────────────────────
 _SNAPMAKER_PATHS = {
     'likes': ['/api/model/like/list', '/api/model/collect/list', '/api/model/favorite/list', '/api/user/like/list',
               '/api/model/likes', '/api/model/liked'],
@@ -294,7 +288,6 @@ def _acct_fetch_snapmaker(stored, kind):
             last = e
     raise last or RuntimeError("Snapmaker Space : aucun endpoint n'a répondu")
 
-# ── Nexprint (endpoints devinés, cookie auth_token) ────────────────────────
 _NEXPRINT_PATHS = {
     'likes': ['/model-base-info/like/list', '/model-base-info/collect/list', '/model-base-info/user-like/list',
               '/user/like/list', '/collection/model/list'],
@@ -326,9 +319,6 @@ def _acct_fetch_nexprint(stored, kind):
         return _acct_probe(f"Nexprint {kind}", 'POST', NEXPRINT_API + c['path'], json_body=q, session_obj=sess)
     return _acct_run_candidates('nexprint', kind, cands, call, lambda x: _acct_norm_generic(x, _nexprint_model_url))
 
-# ── Printables (API GraphQL publique non officielle) ───────────────────────
-# Créations : requêtes publiques à partir du profil (@pseudo_123456 : les chiffres finaux sont l'identifiant).
-# Likes : nécessitent une session (jeton / cookie collé dans Paramètres) ; noms de requêtes inconnus → variantes + introspection.
 _PRINTABLES_MEDIA = "https://media.printables.com/"
 
 _PRINTABLES_FIELDS = "id name slug likesCount datePublished image { filePath } user { id handle publicUsername }"
@@ -622,7 +612,7 @@ def api_account_models_overview():
     finally:
         conn.close()
     blank = []
-    try:   # fiches enregistrées sans titre ni image (ancienne lecture incomplète) : une seule resynchronisation automatique par plateforme et par lancement
+    try:
         conn = get_db()
         try:
             blank = [p for p in connected if (uid, p) not in _acct_blank_resynced and conn.execute(
@@ -641,7 +631,7 @@ def api_account_models_overview():
             'likes': counts.get((p, 'likes'), 0), 'creations': counts.get((p, 'creations'), 0),
             'synced_at': max([(sync.get((p, k)) or {'synced_at': 0})['synced_at'] or 0 for k in ACCT_MODELS_KINDS] or [0]),
             'error': ('' if (counts.get((p, 'likes'), 0) + counts.get((p, 'creations'), 0)) > 0 else
-                      next((sync[(p, k)]['error'] for k in ACCT_MODELS_KINDS if sync.get((p, k)) and sync[(p, k)]['error']), '')),   # erreur partielle (ex. « créations » introuvables) : pas affichée si des modèles existent
+                      next((sync[(p, k)]['error'] for k in ACCT_MODELS_KINDS if sync.get((p, k)) and sync[(p, k)]['error']), '')),
             'syncing': (uid, p) in _acct_models_running or p in started,
         })
     return jsonify({'platforms': platforms, 'auto_checked_at': (load_settings() or {}).get('acct_models_auto_last') or 0,

@@ -24,8 +24,7 @@ _REQUIRED = (
 )
 _OVERRIDABLE = ('os', 'secrets', 'time', )
 
-_MAIN = {}   # globals de main.py (vue vivante) : pour les noms définis plus tard, ex. _MAIN.get('SERVER_PORT')
-# Valeurs réelles posées par init() (None tant que le module n'est pas branché).
+_MAIN = {}
 Response = None
 _ensure_v086_tables = None
 _printer_status_cached = None
@@ -40,7 +39,6 @@ request = None
 session = None
 
 
-# ── Lien d'état partageable (lecture seule, sans compte) ────────────────────────────────────
 STATUS_MAX_LINKS = 10
 
 def api_list_status_links():

@@ -22,15 +22,14 @@ _REQUIRED = (
     'login_required',
     'request',
 )
-_OPTIONAL = ('IS_SERVER_EDITION', )   # fournis seulement s'ils existent dans main.py (import facultatif)
+_OPTIONAL = ('IS_SERVER_EDITION', )
 _OVERRIDABLE = ('datetime', 're', 'requests', 'threading', 'time', )
 
-_MAIN = {}   # globals de main.py (vue vivante) : pour les noms définis plus tard, ex. _MAIN.get('SERVER_PORT')
-# Valeurs réelles posées par init() (None tant que le module n'est pas branché).
+_MAIN = {}
 _PUSH_DEFAULT_TYPES = None
 _PUSH_TAGS = None
 _server_t = None
-IS_SERVER_EDITION = None   # fourni par main.py
+IS_SERVER_EDITION = None
 
 
 def _server_ok():

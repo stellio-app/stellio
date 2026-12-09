@@ -13,19 +13,12 @@ import android.webkit.WebView;
 
 import org.json.JSONObject;
 
-/**
- * Pont NFC pour les étiquettes OpenPrintTag (NFC-V / ICODE SLIX2, type MIME application/vnd.openprinttag).
- * Le serveur Stellio fait tout le codage : l'application ne lit et n'écrit que le message NDEF brut.
- *
- * Côté page web : window.StellioAndroid.nfcRead() / nfcWrite(ndefBase64) ; le résultat revient par
- * window.__stellioNfcResult(json) avec {ok, payload_b64, uid, capacity, error}.
- */
 public class NfcBridge implements NfcAdapter.ReaderCallback {
     private final Activity act;
     private final WebView web;
     private final Handler ui;
     private final NfcAdapter adapter;
-    private volatile String mode = "";          // "read" | "write" | ""
+    private volatile String mode = "";
     private volatile byte[] pending;
 
     public NfcBridge(Activity act, WebView web, Handler ui) {
@@ -58,7 +51,6 @@ public class NfcBridge implements NfcAdapter.ReaderCallback {
         });
     }
 
-    /** Arrête l'écoute (appelé quand l'application passe en arrière-plan). */
     public void stop() {
         mode = "";
         pending = null;
@@ -96,7 +88,7 @@ public class NfcBridge implements NfcAdapter.ReaderCallback {
                     } finally { ndef.close(); }
                     out.put("capacity", ndef.getMaxSize());
                 } else {
-                    NdefFormatable f = NdefFormatable.get(tag);     // étiquette vierge : on la formate avec le message
+                    NdefFormatable f = NdefFormatable.get(tag);
                     if (f == null) { fail("no_ndef"); return; }
                     f.connect();
                     try { f.format(msg); } finally { f.close(); }

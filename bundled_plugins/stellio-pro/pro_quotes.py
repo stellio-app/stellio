@@ -36,14 +36,13 @@ _REQUIRED = (
     'session',
     'trash_record',
 )
-_OPTIONAL = ('webview', )   # fournis seulement s'ils existent dans main.py (import facultatif)
+_OPTIONAL = ('webview', )
 _OVERRIDABLE = ('Path', 'base64', 'datetime', 'io', 'json', 'os', 're', 'secrets', 'shutil', 'sqlite3', 'ssl', )
 
-_EXPORTS = ('_client_clean', '_ensure_quote_columns', '_quote_eff_status', '_quote_payload_path', '_stored_quote', '_stored_quote_path', '_build_quote_pdf_with_repair', '_csv_args', '_iso_date', '_int_or0', '_quotes_csv_bytes', 'QUOTES_DIR', 'QUOTE_LOGO_FILE')   # services rendus au cœur et aux autres modules du plugin (via le dict renvoyé par init)
+_EXPORTS = ('_client_clean', '_ensure_quote_columns', '_quote_eff_status', '_quote_payload_path', '_stored_quote', '_stored_quote_path', '_build_quote_pdf_with_repair', '_csv_args', '_iso_date', '_int_or0', '_quotes_csv_bytes', 'QUOTES_DIR', 'QUOTE_LOGO_FILE')
 
-_MAIN = {}   # globals de main.py (vue vivante) : pour les noms définis plus tard, ex. _MAIN.get('SERVER_PORT')
+_MAIN = {}
 webview = None
-# Valeurs réelles posées par init() (None tant que le module n'est pas branché).
 DATA_DIR = None
 Image = None
 Response = None
@@ -326,7 +325,6 @@ def build_quote_pdf_bytes(data, encrypt=True):
 
     desc_cell = [Paragraph(p_text(s('item_desc', 200)), st_body), Paragraph(p_text(s('item_details', 200)), st_sub)]
 
-    # Miniatures des objets (optionnelles) : images JPEG/PNG envoyées par l'interface en data-URL
     thumbs = []
     raw_thumbs = data.get('thumbnails')
     if isinstance(raw_thumbs, list):
@@ -429,7 +427,7 @@ def build_quote_pdf_bytes(data, encrypt=True):
             def draw(self):
                 self.canv.setLineWidth(0.8); self.canv.setStrokeColor(colors.HexColor('#333333'))
                 self.canv.rect(0, 0, self.size, self.size, stroke=1, fill=0)
-                try:  # case réellement cochable à l'écran
+                try:
                     ax, ay = self.canv.absolutePosition(0, 0)
                     self.canv.acroForm.checkbox(name='approved', x=ax, y=ay, size=self.size, borderWidth=0, borderColor=None,
                                                 fillColor=None, textColor=colors.HexColor('#222222'), forceBorder=False, checked=False)
@@ -455,7 +453,6 @@ def build_quote_pdf_bytes(data, encrypt=True):
                         c.setFont('Helvetica', 9); c.drawString(x_cur, 2, '/'); x_cur += 5
                     try:
                         ax, ay = c.absolutePosition(x_cur, -1.8)
-                        # Au clic les points disparaissent (script de focus), et reviennent si le champ reste vide.
                         _orig_add = c._addAnnotation
                         def _add_with_js(ann, _o=_orig_add, _v=val):
                             try:
@@ -543,7 +540,7 @@ def _ensure_quote_columns():
             if name not in cols:
                 try:
                     conn.execute(f"ALTER TABLE quotes ADD COLUMN {name} {ddl}")
-                except sqlite3.OperationalError as e:      # deux requêtes simultanées au premier lancement (course) — la colonne existe alors déjà
+                except sqlite3.OperationalError as e:
                     if 'duplicate column' not in str(e).lower():
                         raise
         conn.execute("""CREATE TABLE IF NOT EXISTS clients (
@@ -800,7 +797,6 @@ def api_quote_history_invoice(qid):
     app_logger.info(f"[QUOTE] 🧾 Facture {number} créée d'après le devis {row['number']}")
     return jsonify({"success": True, "id": new_id, "number": number})
 
-# --- suivi des paiements, avoirs / acomptes, carnet de clients, e-mail, export comptable ---
 _QUOTE_STATUSES = {'quote': ('draft', 'sent', 'accepted', 'refused'), 'invoice': ('draft', 'sent', 'paid'),
                    'deposit': ('draft', 'sent', 'paid'), 'credit': ('draft', 'sent')}
 
@@ -890,7 +886,7 @@ def _derive_document(qid, doc_type, number_types, default_prefix):
             done = conn.execute("SELECT COALESCE(SUM(total_value),0) FROM quotes WHERE source_quote_id = ? AND doc_type = 'deposit'", (qid,)).fetchone()[0]
             if amount <= 0 or done + amount > float(row['total_value'] or 0) + 0.005:
                 return jsonify({"success": False, "error": "amount_too_high", "remaining": round(float(row['total_value'] or 0) - done, 2)}), 400
-        else:  # avoir
+        else:
             if src_type not in ('invoice', 'deposit'):
                 return jsonify({"success": False, "error": "not_an_invoice"}), 400
             amount = -abs(amount)
@@ -927,7 +923,6 @@ def api_quote_deposit(qid):
 def api_quote_credit(qid):
     return _derive_document(qid, 'credit', ('credit',), 'AV')
 
-# ---- Carnet de clients ----
 _CLIENT_FIELDS = (('name', 120), ('email', 120), ('phone', 40), ('address', 300), ('tax_id', 60), ('notes', 500))
 
 def _client_clean(data):
@@ -936,7 +931,6 @@ def _client_clean(data):
         out[k] = str(data.get(k) or '').strip()[:lim]
     return out
 
-# ── clients (carnet de clients, import) : module séparé `modules/clients.py` (services fournis par `clients.init(globals())`) ──
 from modules import clients
 
 from modules.clients import (
@@ -948,7 +942,6 @@ from modules.clients import (
     api_clients_list,
 )
 
-# ---- Export comptable (CSV) ----
 _CSV_HEAD = {
     'fr': ['Numéro', 'Type', 'Date', 'Client', 'N° SIRET / TVA client', 'Désignation', 'Quantité', 'Sous-total', 'Remise', 'Total', 'Statut',
            'Échéance', 'Date de paiement', 'Document d\'origine'],
@@ -1028,7 +1021,6 @@ def api_quotes_export_csv_native():
     except Exception as e:
         return jsonify({"success": False, "error": str(e)}), 500
 
-# ---- E-mail (SMTP) ----
 def _smtp_cfg(override=None):
     s = dict(load_settings() or {})
     for k, v in (override or {}).items():
@@ -1172,9 +1164,6 @@ def api_quote_history_pdf(qid):
     inline = request.args.get('inline') == '1'
     name = _safe_quote_pdf_filename(row['filename'] or row['number'])
     if inline:
-        # Les visionneuses intégrées (WebView, navigateurs mobiles) demandent un « code » pour tout PDF chiffré,
-        # même quand le mot de passe utilisateur est vide : l'aperçu est donc servi sans chiffrement.
-        # Le fichier téléchargé / enregistré reste verrouillé.
         try:
             pj = _quote_payload_path(row)
             if pj and os.path.isfile(pj):
