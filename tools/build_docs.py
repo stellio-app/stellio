@@ -20,6 +20,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_wiki as W  # noqa: E402
+import docs_plugins_site as P  # noqa: E402
 
 try:
     import markdown
@@ -37,6 +38,14 @@ GROUPS = [
     ('help', ['Troubleshooting']),
     ('dev', ['Plugins', 'Contributing', 'Changelog']),
 ]
+APP_GROUPS = GROUPS
+GROUPS = APP_GROUPS + P.group_slugs()
+
+
+def gtitle(ui, key):
+    return ui[key] if key in ui else P.group_title(ui['_lang'], key)
+
+
 UI = {
     'fr': dict(intro='Stellio', guides='Guides', usage='Utilisation', config='Configuration', help='Dépannage', dev='Développement',
                search='Rechercher', nosearch='Aucun résultat', toc='Sur cette page', edit='Modifier cette page', prev='Précédent', next='Suivant',
@@ -74,6 +83,26 @@ UI = {
 ICONS = {'Home': '🏠', 'Installation': '📦', 'Getting-Started': '🚀', 'How-To': '🧭', 'Library': '🗂️', 'Printers': '🖨️',
          'Filament': '🧵', 'Downloads': '⬇️', 'AI': '🤖', 'Costs-and-Management': '💶', 'Remote-Access': '📱',
          'Desktop-Edition': '💻', 'Server-Edition': '🖥️', 'Settings-and-Data': '⚙️', 'Troubleshooting': '🛟', 'Plugins': '🧩', 'Contributing': '🤝', 'Changelog': '📰'}
+
+
+def optimize_png(src, dst):
+    try:
+        from PIL import Image
+    except ImportError:
+        shutil.copyfile(src, dst)
+        return
+    im = Image.open(src)
+    im.load()
+    shutil.copyfile(src, dst)
+    if im.mode not in ('RGB', 'RGBA', 'P', 'L'):
+        return
+    rgba = im.mode in ('RGBA', 'P')
+    q = im.convert('RGBA' if rgba else 'RGB').quantize(256, method=Image.Quantize.FASTOCTREE if rgba else Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    q.save(dst + '.tmp', format='PNG', optimize=True)
+    if os.path.getsize(dst + '.tmp') < os.path.getsize(dst):
+        os.replace(dst + '.tmp', dst)
+    else:
+        os.remove(dst + '.tmp')
 
 
 def version():
@@ -139,7 +168,7 @@ def search_entries(lang, title, url, body):
     return out
 
 
-CSS = r"""
+CSS = P.CSS + r"""
 :root{--bg:#fff;--bg2:#f6f8fb;--fg:#1c1e21;--mut:#5b6472;--line:#e3e8ef;--acc:#2563eb;--acc2:#1d4ed8;--accbg:#eaf1ff;--code:#f3f5f9;--nav:#fff;--shadow:0 1px 2px rgba(15,23,42,.08)}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#15171c;--bg2:#1b1e25;--fg:#e6e8ec;--mut:#9aa3b2;--line:#2b303b;--acc:#60a5fa;--acc2:#93c5fd;--accbg:#1c2740;--code:#1f232c;--nav:#1b1e25;--shadow:0 1px 2px rgba(0,0,0,.5);color-scheme:dark}}
 :root[data-theme=dark]{--bg:#15171c;--bg2:#1b1e25;--fg:#e6e8ec;--mut:#9aa3b2;--line:#2b303b;--acc:#60a5fa;--acc2:#93c5fd;--accbg:#1c2740;--code:#1f232c;--nav:#1b1e25;--shadow:0 1px 2px rgba(0,0,0,.5);color-scheme:dark}
@@ -239,18 +268,25 @@ def build(out_dir, base):
         base += '/'
     ver = version()
     used = set()
+    pused = {'shots': set(), 'logos': set()}
     pages_all = {l: W.parse(l) for l, _, _ in LANGS}
     order = [s for _, g in GROUPS for s in g]
+    pl_order = set(P.all_slugs())
     changed = 0
     for lang, lname, flag in LANGS:
-        ui = UI[lang]
+        ui = dict(UI[lang], _lang=lang)
         pg = pages_all[lang]
         titles = {s: pg[s][0] for s in W.PAGES}
         titles['Changelog'] = W.CHANGELOG_TITLE[lang]
+        for sl in pl_order:
+            titles[sl] = P.title_of(sl, lang)
         rendered, search = {}, []
         for slug in order:
-            md = W.changelog_page(lang) if slug == 'Changelog' else pg[slug][1]
-            body, toc = render(lang, slug, md, base, used)
+            if slug in pl_order:
+                body, toc = P.body_for(slug, lang, base, pused)
+            else:
+                md = W.changelog_page(lang) if slug == 'Changelog' else pg[slug][1]
+                body, toc = render(lang, slug, md, base, used)
             rendered[slug] = (body, toc)
             search += search_entries(lang, titles[slug], f'{base}{lang}/{slug}/', body)
         os.makedirs(os.path.join(out_dir, lang), exist_ok=True)
@@ -258,31 +294,34 @@ def build(out_dir, base):
         for i, slug in enumerate(order):
             body, toc = rendered[slug]
             gkey = next(k for k, g in GROUPS if slug in g)
-            side = ''
+            side = f'<div class="part">{html.escape(P.PART[lang][0])}</div>'
             for k, g in GROUPS:
-                items = ''.join(f'<a class="it{" on" if s == slug else ""}" href="{base}{lang}/{s}/">{ICONS[s]} {html.escape(titles[s])}</a>' for s in g)
-                side += f'<details{" open" if k == gkey else ""}><summary>{html.escape(ui[k])}</summary>{items}</details>'
+                if k == 'pl_over':
+                    side += f'<div class="part">{html.escape(P.PART[lang][1])}</div>'
+                items = ''.join(f'<a class="it{" on" if s == slug else ""}" href="{base}{lang}/{s}/">{ICONS.get(s, "")} {html.escape(titles[s])}</a>' for s in g)
+                side += items if k == 'pl_over' else f'<details{" open" if k == gkey else ""}><summary>{html.escape(gtitle(ui, k))}</summary>{items}</details>'
             tocs = ''.join(f'<a class="l{lv}" href="#{id_}">{html.escape(tx.replace("¶", "").strip())}</a>' for lv, id_, tx in toc if lv in (2, 3))
             tochtml = f'<aside class="toc"><b>{html.escape(ui["toc"])}</b>{tocs}</aside>' if tocs else '<aside class="toc"></aside>'
             prev = order[i - 1] if i else None
             nxt = order[i + 1] if i + 1 < len(order) else None
             pn = '<div class="pn">' + (f'<a href="{base}{lang}/{prev}/"><small>« {html.escape(ui["prev"])}</small><b>{html.escape(titles[prev])}</b></a>' if prev else '<span></span>') \
                 + (f'<a class="n" href="{base}{lang}/{nxt}/"><small>{html.escape(ui["next"])} »</small><b>{html.escape(titles[nxt])}</b></a>' if nxt else '') + '</div>'
-            src = f'docs/wiki/src/{lang}.md' if slug != 'Changelog' else 'changelog.json'
+            src = 'tools/docs_plugins_content.py' if slug in pl_order else (f'docs/wiki/src/{lang}.md' if slug != 'Changelog' else 'changelog.json')
             edit = f'<p class="edit">✏️ <a href="https://github.com/{REPO}/edit/main/{src}" target="_blank" rel="noopener">{html.escape(ui["edit"])}</a></p>'
             langsel = ''.join(f'<option value="{base}{c}/{slug}/"{" selected" if c == lang else ""}>{fl} {nm}</option>' for c, nm, fl in LANGS)
             alts = ''.join(f'<link rel="alternate" hreflang="{c}" href="{base}{c}/{slug}/">' for c, _, _ in LANGS)
             title = titles[slug]
+            fa = '<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">' if slug in pl_order else ''
             B = json.dumps({'copy': ui['copy'], 'copied': ui['copied'], 'nosearch': ui['nosearch'], 'search': f'{base}{lang}/search.json'}, ensure_ascii=False)
             page = f'''<!doctype html>
 <html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>{html.escape(title)} | Stellio</title><meta name="description" content="{html.escape(title)} — Stellio, 3D printing file manager">
-<link rel="icon" href="https://stellio-app.com/assets/favicon.png">{alts}
+<title>{html.escape(title)} | Stellio</title><meta name="description" content="{html.escape(P.summary_for(slug, lang) if slug in pl_order else title + ' — Stellio, 3D printing file manager', quote=True)}">
+<link rel="icon" href="https://stellio-app.com/assets/favicon.png">{fa}{alts}
 <style>{CSS}</style></head><body>
 <header class="nav">
 <button class="btn burger" id="bg" aria-label="{html.escape(ui["menu"])}">☰</button>
 <a class="brand" href="{base}{lang}/Home/"><img src="https://stellio-app.com/assets/logo-nom-stellio.png" alt="Stellio" onerror="this.outerHTML='&lt;b&gt;Stellio&lt;/b&gt;'"><span class="ver">v{html.escape(ver)}</span></a>
-<nav class="links"><a href="{base}{lang}/Home/">{html.escape(ui["docs"])}</a><a href="https://stellio-app.com" target="_blank" rel="noopener">{html.escape(ui["site"])}</a><a href="https://demo.stellio-app.com" target="_blank" rel="noopener">{html.escape(ui["demo"])}</a></nav>
+<nav class="links"><a href="{base}{lang}/Home/">{html.escape(ui["docs"])}</a><a href="{base}{lang}/{P.INDEX}/">{html.escape(P.PART[lang][1])}</a><a href="https://stellio-app.com" target="_blank" rel="noopener">{html.escape(ui["site"])}</a><a href="https://demo.stellio-app.com" target="_blank" rel="noopener">{html.escape(ui["demo"])}</a></nav>
 <span class="sp"></span>
 <button class="btn sbtn" id="sb" type="button">🔍 <span>{html.escape(ui["search"])}</span><kbd>Ctrl K</kbd></button>
 <select class="btn" id="lg" aria-label="Language">{langsel}</select>
@@ -290,7 +329,7 @@ def build(out_dir, base):
 <a class="btn gh" href="https://github.com/{REPO}" target="_blank" rel="noopener" aria-label="GitHub">GitHub</a>
 </header>
 <div class="layout"><nav class="side">{side}</nav>
-<main><article><div class="crumb">{html.escape(ui[gkey])} › {html.escape(title)}</div><h1 class="title">{html.escape(title)}</h1>
+<main><article><div class="crumb">{html.escape(P.PART[lang][1] if slug in pl_order else P.PART[lang][0])} › {(html.escape(gtitle(ui, gkey)) + ' › ') if gkey != 'pl_over' else ''}{html.escape(title)}</div><h1 class="title">{html.escape(title)}</h1>
 {body}{edit}{pn}</article></main>{tochtml}</div>
 <footer><div class="in"><div><b>Stellio</b><br>{html.escape(ui["rights"])}<br>© 2026 Stellio</div>
 <div><b>{html.escape(ui["community"])}</b><br><a href="https://github.com/{REPO}" target="_blank" rel="noopener">GitHub</a> · <a href="https://discord.gg/ySxpHvS6bd" target="_blank" rel="noopener">Discord</a> · <a href="https://github.com/{REPO}/issues" target="_blank" rel="noopener">Issues</a></div>
@@ -303,7 +342,14 @@ def build(out_dir, base):
     for lang, name in sorted(used):
         dst = os.path.join(out_dir, 'assets', 'img', lang)
         os.makedirs(dst, exist_ok=True)
-        shutil.copyfile(W.find_image(lang, name), os.path.join(dst, f'{name}.png'))
+        optimize_png(W.find_image(lang, name), os.path.join(dst, f'{name}.png'))
+    for lang, pid, f in sorted(pused['shots']):
+        dst = os.path.join(out_dir, 'assets', 'img', lang, 'plugins', pid)
+        os.makedirs(dst, exist_ok=True)
+        optimize_png(os.path.join(P.SHOTS, lang, pid, f), os.path.join(dst, f))
+    for pid in sorted(pused['logos']):
+        os.makedirs(os.path.join(out_dir, 'assets', 'img', 'plugins'), exist_ok=True)
+        shutil.copyfile(P.logo_path(pid), os.path.join(out_dir, 'assets', 'img', 'plugins', pid + '.png'))
     langs_js = json.dumps([c for c, _, _ in LANGS])
     open(os.path.join(out_dir, 'index.html'), 'w', encoding='utf-8', newline='\n').write(
         f'<!doctype html><meta charset="utf-8"><title>Stellio docs</title><meta name="viewport" content="width=device-width,initial-scale=1">'

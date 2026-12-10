@@ -939,8 +939,8 @@
   "settings.hint": "Obtenir sur",
   "settings.language": "Langue",
   "settings.latbarre-hint": "Activez ou désactivez les éléments de la barre latérale, et faites-les glisser pour les réorganiser.",
-  "settings.launch_at_startup": "Lancer Stellio au démarrage de Windows",
-  "settings.launch_at_startup_hint": "Stellio se lance automatiquement (en arrière-plan) à l'ouverture de session Windows.",
+  "settings.launch_at_startup": "Lancer Stellio au démarrage de l'ordinateur",
+  "settings.launch_at_startup_hint": "Stellio se lance automatiquement (en arrière-plan) à l'ouverture de votre session.",
   "settings.launch_at_startup_unsupported": "Disponible uniquement sur la version Windows de Stellio.",
   "settings.launch_minimized": "Démarrer en mode réduit",
   "settings.launch_minimized_hint": "La fenêtre de Stellio démarre minimisée au lieu de s'ouvrir en plein écran.",
@@ -1051,7 +1051,7 @@
   "settings.slicer_profiles_watch_saved": "Dossier surveillé enregistré",
   "settings.slicer_profiles_watch_cleared": "Dossier surveillé désactivé",
   "settings.slicer_profiles_watch_not_found": "Dossier introuvable sur le serveur",
-  "settings.slicer_profiles_no_source": "Aucun dossier de slicer à analyser : la détection automatique lit les dossiers du slicer sous Windows. Importez vos fichiers de profils ou indiquez un dossier de profils surveillé.",
+  "settings.slicer_profiles_no_source": "Aucun dossier de slicer à analyser : la détection automatique lit les dossiers de configuration des slicers de cet ordinateur. Importez vos fichiers de profils ou indiquez un dossier de profils surveillé.",
   "settings.slicer_profiles_type_filter_label": "Filtrer par type de profil",
   "settings.slicer_profiles_type_hint": "Nature du profil",
   "settings.slicer_profiles_type_filter_all": "Tous les types",
@@ -4204,5 +4204,7 @@
   "details.col_printed_date": "Date d’impression",
   "details.col_weight": "Poids",
   "details.col_filament": "Filament",
-  "details.col_size": "Taille"
+  "details.col_size": "Taille",
+  "suite.docs": "Docs",
+  "plugins.updates_available": "Mises à jour de plugins disponibles : {{count}}"
 }

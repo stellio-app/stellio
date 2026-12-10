@@ -921,8 +921,8 @@
   "settings.hint": "Consíguelo en",
   "settings.language": "Idioma",
   "settings.latbarre-hint": "Activa o desactiva los elementos de la barra lateral y arrástralos para reordenarlos.",
-  "settings.launch_at_startup": "Iniciar Stellio al arrancar Windows",
-  "settings.launch_at_startup_hint": "Stellio se inicia automáticamente (en segundo plano) al abrir sesión en Windows.",
+  "settings.launch_at_startup": "Iniciar Stellio al arrancar el equipo",
+  "settings.launch_at_startup_hint": "Stellio se inicia automáticamente (en segundo plano) al abrir tu sesión.",
   "settings.launch_at_startup_unsupported": "Disponible únicamente en la versión Windows de Stellio.",
   "settings.launch_minimized": "Iniciar en modo minimizado",
   "settings.launch_minimized_hint": "La ventana de Stellio se inicia minimizada en lugar de abrirse en pantalla completa.",
@@ -1032,7 +1032,7 @@
   "settings.slicer_profiles_watch_saved": "Carpeta vigilada guardada",
   "settings.slicer_profiles_watch_cleared": "Carpeta vigilada desactivada",
   "settings.slicer_profiles_watch_not_found": "Carpeta no encontrada en el servidor",
-  "settings.slicer_profiles_no_source": "No hay ninguna carpeta de slicer que analizar: la detección automática lee las carpetas del slicer en Windows. Importa tus archivos de perfiles o indica una carpeta de perfiles vigilada.",
+  "settings.slicer_profiles_no_source": "No hay ninguna carpeta de slicer que analizar: la detección automática lee las carpetas de configuración de los slicers de este equipo. Importa tus archivos de perfiles o indica una carpeta de perfiles vigilada.",
   "settings.slicer_profiles_type_filter_label": "Filtrar por tipo de perfil",
   "settings.slicer_profiles_type_hint": "Naturaleza del perfil",
   "settings.slicer_profiles_type_filter_all": "Todos los tipos",
@@ -4204,5 +4204,7 @@
   "details.col_printed_date": "Fecha de impresión",
   "details.col_weight": "Peso",
   "details.col_filament": "Filamento",
-  "details.col_size": "Tamaño"
+  "details.col_size": "Tamaño",
+  "suite.docs": "Docs",
+  "plugins.updates_available": "Actualizaciones de plugins disponibles: {{count}}"
 }

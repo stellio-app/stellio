@@ -921,8 +921,8 @@
   "settings.hint": "入手先",
   "settings.language": "言語",
   "settings.latbarre-hint": "サイドバーの項目を有効/無効にしたり、ドラッグして並び替えたりできます。",
-  "settings.launch_at_startup": "Windows 起動時に Stellio を自動起動",
-  "settings.launch_at_startup_hint": "Windows へのサインイン時に Stellio がバックグラウンドで自動起動します。",
+  "settings.launch_at_startup": "パソコン起動時に Stellio を自動起動",
+  "settings.launch_at_startup_hint": "サインイン時に Stellio がバックグラウンドで自動起動します。",
   "settings.launch_at_startup_unsupported": "Stellio の Windows 版でのみ利用可能です。",
   "settings.launch_minimized": "最小化した状態で起動",
   "settings.launch_minimized_hint": "Stellio のウィンドウは全画面で開く代わりに最小化した状態で起動します。",
@@ -1032,7 +1032,7 @@
   "settings.slicer_profiles_watch_saved": "監視フォルダーを保存しました",
   "settings.slicer_profiles_watch_cleared": "監視フォルダーを無効にしました",
   "settings.slicer_profiles_watch_not_found": "サーバー上でフォルダーが見つかりません",
-  "settings.slicer_profiles_no_source": "解析するスライサーのフォルダーがありません。自動検出は Windows 上のスライサーのフォルダーを読み取ります。プロファイルファイルをインポートするか、監視するプロファイルフォルダーを指定してください。",
+  "settings.slicer_profiles_no_source": "解析するスライサーのフォルダーがありません。自動検出はこのコンピューターのスライサー設定フォルダーを読み取ります。プロファイルファイルをインポートするか、監視するプロファイルフォルダーを指定してください。",
   "settings.slicer_profiles_type_filter_label": "プロファイルの種類で絞り込み",
   "settings.slicer_profiles_type_hint": "プロファイルの種類",
   "settings.slicer_profiles_type_filter_all": "すべての種類",
@@ -4204,5 +4204,7 @@
   "details.col_printed_date": "印刷日",
   "details.col_weight": "重量",
   "details.col_filament": "フィラメント",
-  "details.col_size": "サイズ"
+  "details.col_size": "サイズ",
+  "suite.docs": "ドキュメント",
+  "plugins.updates_available": "利用可能なプラグインの更新：{{count}}"
 }

@@ -50,12 +50,12 @@ def test_parts_stock_types_and_translations():
 
 
 def test_version_131():
-    assert 'CURRENT_VERSION = "1.3.2"' in _read('main.py')
+    assert 'CURRENT_VERSION = "1.3.3"' in _read('main.py')
     for p in ('changelog.json', 'languages/changelog.json'):
         d = json.load(open(os.path.join(ROOT, p), encoding='utf-8'))
-        assert d[1]['version'] == '1.3.1' and set(d[1]['items']) == set(LANGS) and {len(v) for v in d[1]['items'].values()} == {27}
-    assert "versionName '1.3.2'" in _read('apk-src/app/build.gradle') and 'versionCode 132' in _read('apk-src/app/build.gradle')
-    assert os.path.exists(os.path.join(ROOT, 'RELEASE.md'))
+        assert d[2]['version'] == '1.3.1' and set(d[2]['items']) == set(LANGS) and {len(v) for v in d[2]['items'].values()} == {27}
+    assert "versionName '1.3.3'" in _read('apk-src/app/build.gradle') and 'versionCode 133' in _read('apk-src/app/build.gradle')
+    assert os.path.exists(os.path.join(ROOT, 'docs', 'RELEASE.md'))
     for l in ['README.md'] + [f'docs/readme/README_{x}.md' for x in LANGS if x != 'en'] + [f'docs/wiki/src/{x}.md' for x in LANGS]:
         assert '1.3.1' in _read(l), l
 

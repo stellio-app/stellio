@@ -4,7 +4,7 @@ Usage : python tools/smoke_boot.py [fichier_main.py] [sortie.json]   (ex. avant/
 Vérifie : tous les modules se branchent (init), aucune route en double, les routes protégées répondent 401 sans connexion."""
 import collections, json, os, runpy, sys, tempfile, types
 main = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'main.py')
-out = sys.argv[2] if len(sys.argv) > 2 else 'routes.json'
+out = sys.argv[2] if len(sys.argv) > 2 else 'docs/routes.json'
 root = os.path.dirname(main)
 s = open(main, encoding='utf-8').read()
 s = s.replace('        print("[MODULES] Stellio ne peut pas démarrer de façon fiable sans ces modules. Arrêt.")\n        sys.exit(1)', '        pass', 1)

@@ -921,8 +921,8 @@
   "settings.hint": "Obtenha em",
   "settings.language": "Idioma",
   "settings.latbarre-hint": "Ative ou desative os itens da barra lateral e arraste-os para reordená-los.",
-  "settings.launch_at_startup": "Iniciar o Stellio no arranque do Windows",
-  "settings.launch_at_startup_hint": "O Stellio inicia-se automaticamente (em segundo plano) ao iniciar sessão no Windows.",
+  "settings.launch_at_startup": "Iniciar o Stellio no arranque do computador",
+  "settings.launch_at_startup_hint": "O Stellio inicia-se automaticamente (em segundo plano) ao iniciar sessão.",
   "settings.launch_at_startup_unsupported": "Disponível apenas na versão Windows do Stellio.",
   "settings.launch_minimized": "Iniciar minimizado",
   "settings.launch_minimized_hint": "A janela do Stellio inicia minimizada em vez de abrir em ecrã completo.",
@@ -1032,7 +1032,7 @@
   "settings.slicer_profiles_watch_saved": "Pasta monitorada salva",
   "settings.slicer_profiles_watch_cleared": "Pasta monitorada desativada",
   "settings.slicer_profiles_watch_not_found": "Pasta não encontrada no servidor",
-  "settings.slicer_profiles_no_source": "Nenhuma pasta de slicer para analisar: a detecção automática lê as pastas do slicer no Windows. Importe seus arquivos de perfis ou indique uma pasta de perfis monitorada.",
+  "settings.slicer_profiles_no_source": "Nenhuma pasta de slicer para analisar: a detecção automática lê as pastas de configuração dos slicers deste computador. Importe seus arquivos de perfis ou indique uma pasta de perfis monitorada.",
   "settings.slicer_profiles_type_filter_label": "Filtrar por tipo de perfil",
   "settings.slicer_profiles_type_hint": "Natureza do perfil",
   "settings.slicer_profiles_type_filter_all": "Todos os tipos",
@@ -4204,5 +4204,7 @@
   "details.col_printed_date": "Data de impressão",
   "details.col_weight": "Peso",
   "details.col_filament": "Filamento",
-  "details.col_size": "Tamanho"
+  "details.col_size": "Tamanho",
+  "suite.docs": "Docs",
+  "plugins.updates_available": "Atualizações de plugins disponíveis: {{count}}"
 }

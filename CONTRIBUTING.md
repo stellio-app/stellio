@@ -12,8 +12,8 @@ python main.py          # http://localhost:5000
 python -m pytest -q     # suite de tests
 ```
 
-Le guide `CODEMAP.md` explique où se trouve chaque chose (`main.py`, `modules/`, `interface/`, `languages/`).
-`CODEMAP.md` explains where everything lives.
+Le guide `docs/CODEMAP.md` explique où se trouve chaque chose (`main.py`, `modules/`, `interface/`, `languages/`).
+`docs/CODEMAP.md` explains where everything lives.
 
 ## Règles simples / Ground rules
 

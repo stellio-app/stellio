@@ -1,7 +1,7 @@
 """Modules séparés de main.py (Stellio).
 
 Chaque module regroupe une fonction de l'application (routes + code associé) et expose `init(globals())`,
-appelé par main.py une fois ses services définis. Voir CODEMAP.md (section « Modules séparés ») et tools/split_module.py.
+appelé par main.py une fois ses services définis. Voir docs/CODEMAP.md (section « Modules séparés ») et tools/split_module.py.
 Ajouter un module : `python tools/split_module.py <nom> <ligne_début> <ligne_fin> "<description>"`.
 """
 import os as _os

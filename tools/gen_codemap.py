@@ -1,5 +1,5 @@
-"""Génère CODEMAP.md (carte du code avec numéros de ligne exacts) à partir des sources.
-À relancer avant chaque release : python tools/gen_codemap.py   (--check : échoue si CODEMAP.md n'est plus à jour)."""
+"""Génère docs/CODEMAP.md (carte du code avec numéros de ligne exacts) à partir des sources.
+À relancer avant chaque release : python tools/gen_codemap.py   (--check : échoue si docs/CODEMAP.md n'est plus à jour)."""
 import ast
 import glob
 import json
@@ -8,7 +8,7 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, 'CODEMAP.md')
+OUT = os.path.join(ROOT, 'docs', 'CODEMAP.md')
 
 
 def read(rel):
@@ -214,7 +214,7 @@ def build():
         w(f'| `{d}` | {desc} | {n} |')
     w('')
     tests = sorted(glob.glob(os.path.join(ROOT, 'tests', 'test_*.py')))
-    w(f'Tests : {len(tests)} fichiers `tests/test_*.py`. Instantané des routes : `routes.json` (`python tests/route_contract.py --update` après un ajout de route).')
+    w(f'Tests : {len(tests)} fichiers `tests/test_*.py`. Instantané des routes : `docs/routes.json` (`python tests/route_contract.py --update` après un ajout de route).')
     w('')
     return '\n'.join(L)
 
@@ -224,12 +224,12 @@ def main():
     if '--check' in sys.argv:
         old = open(OUT, encoding='utf-8').read() if os.path.exists(OUT) else ''
         if old != text:
-            print('CODEMAP.md n\'est plus à jour : python tools/gen_codemap.py')
+            print('docs/CODEMAP.md n\'est plus à jour : python tools/gen_codemap.py')
             return 1
         return 0
     with open(OUT, 'w', encoding='utf-8', newline='\n') as f:
         f.write(text)
-    print(f'CODEMAP.md écrit ({len(text.splitlines())} lignes)')
+    print(f'docs/CODEMAP.md écrit ({len(text.splitlines())} lignes)')
     return 0
 
 

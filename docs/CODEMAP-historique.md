@@ -1,6 +1,6 @@
 # CODEMAP historique (rédigé à la main jusqu'à la 1.0.7)
 
-> **Archive** : les numéros de ligne ci-dessous datent de la 1.0.x et ne correspondent plus au code. Pour la carte à jour, voir `CODEMAP.md` (générée par `tools/gen_codemap.py`). Les explications de fond (fonctions restaurées, choix de conception) restent utiles.
+> **Archive** : les numéros de ligne ci-dessous datent de la 1.0.x et ne correspondent plus au code. Pour la carte à jour, voir `docs/CODEMAP.md` (générée par `tools/gen_codemap.py`). Les explications de fond (fonctions restaurées, choix de conception) restent utiles.
 
 # Ancien en-tête : Stellio v1.0.4
 

@@ -921,8 +921,8 @@
   "settings.hint": "Holen auf",
   "settings.language": "Sprache",
   "settings.latbarre-hint": "Seitenleisten-Elemente aktivieren/deaktivieren und per Drag & Drop anordnen.",
-  "settings.launch_at_startup": "Stellio beim Windows-Start starten",
-  "settings.launch_at_startup_hint": "Stellio startet automatisch (im Hintergrund) bei der Windows-Anmeldung.",
+  "settings.launch_at_startup": "Stellio beim Systemstart starten",
+  "settings.launch_at_startup_hint": "Stellio startet automatisch (im Hintergrund) bei Ihrer Anmeldung.",
   "settings.launch_at_startup_unsupported": "Nur in der Windows-Version von Stellio verfügbar.",
   "settings.launch_minimized": "Minimiert starten",
   "settings.launch_minimized_hint": "Das Stellio-Fenster startet minimiert, anstatt im Vollbild zu öffnen.",
@@ -1032,7 +1032,7 @@
   "settings.slicer_profiles_watch_saved": "Überwachter Ordner gespeichert",
   "settings.slicer_profiles_watch_cleared": "Überwachter Ordner deaktiviert",
   "settings.slicer_profiles_watch_not_found": "Ordner auf dem Server nicht gefunden",
-  "settings.slicer_profiles_no_source": "Kein Slicer-Ordner zum Durchsuchen: Die automatische Erkennung liest Slicer-Ordner unter Windows. Importieren Sie Ihre Profildateien oder geben Sie einen überwachten Profilordner an.",
+  "settings.slicer_profiles_no_source": "Kein Slicer-Ordner zum Durchsuchen: Die automatische Erkennung liest die Slicer-Konfigurationsordner dieses Computers. Importieren Sie Ihre Profildateien oder geben Sie einen überwachten Profilordner an.",
   "settings.slicer_profiles_type_filter_label": "Nach Profiltyp filtern",
   "settings.slicer_profiles_type_hint": "Profilart",
   "settings.slicer_profiles_type_filter_all": "Alle Arten",
@@ -4204,5 +4204,7 @@
   "details.col_printed_date": "Gedruckt am",
   "details.col_weight": "Gewicht",
   "details.col_filament": "Filament",
-  "details.col_size": "Größe"
+  "details.col_size": "Größe",
+  "suite.docs": "Doku",
+  "plugins.updates_available": "Verfügbare Plugin-Updates: {{count}}"
 }

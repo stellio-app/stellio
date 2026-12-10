@@ -1,0 +1,6 @@
+Captures d'écran de la section Plugins du site de documentation.
+Structure : <langue>/<id du plugin>/shotN.png (langues : fr, en, de, es, it, pt, ja, zh ; ex. fr/mqtt/shot1.png) et logos/<id>.png pour les plugins du catalogue.
+shot1 est la carte du plugin ; les suivantes sont des écrans de l'application.
+Remplacez ou ajoutez des fichiers, puis régénérez le site : python tools/build_docs.py --out docs-out --base /docs/
+Les textes viennent de tools/docs_plugins_content.py (français) et tools/docs_plugins_tr/<langue>.py ; les noms et versions de tools/docs_plugins_meta.json.
+Les captures fournies viennent d'une instance de test avec des données simulées.

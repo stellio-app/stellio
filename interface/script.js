@@ -17762,6 +17762,34 @@ window.addEventListener('resize', () => {
     if (window.innerWidth > 860) closeMobileSidebar();
 });
 
+let _pluginUpdatesCount = 0;
+function setPluginUpdatesBadge(n) {
+    _pluginUpdatesCount = Math.max(0, parseInt(n, 10) || 0);
+    const b = document.getElementById('plugins-updates-badge');
+    if (!b) return;
+    b.textContent = String(_pluginUpdatesCount);
+    b.style.display = _pluginUpdatesCount ? '' : 'none';
+    const label = _pluginUpdatesCount ? I18N.t('plugins.updates_available', { count: _pluginUpdatesCount }) : '';
+    b.title = label;
+    const btn = document.getElementById('plugins-btn');
+    if (btn) btn.title = label;
+}
+window.setPluginUpdatesBadge = setPluginUpdatesBadge;
+async function refreshPluginUpdatesBadge() {
+    try {
+        const lang = (window.I18N && I18N.lang) || 'fr';
+        const r = await fetch(`${API}/api/plugins/catalog`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lang, cached: true }) });
+        if (!r.ok) return;
+        const d = await r.json();
+        if (d && Array.isArray(d.plugins) && d.plugins.length) setPluginUpdatesBadge(d.updates || 0);
+        else if (d && d.plugins && !d.plugins.length) setPluginUpdatesBadge(0);
+    } catch (e) { }
+}
+window.refreshPluginUpdatesBadge = refreshPluginUpdatesBadge;
+setTimeout(refreshPluginUpdatesBadge, 7000);
+setInterval(refreshPluginUpdatesBadge, 30 * 60 * 1000);
+document.addEventListener('i18n:changed', () => setPluginUpdatesBadge(_pluginUpdatesCount));
+
 const LIBRARY_VIEW_STORAGE_KEY = 'stellio-library-view';
 const LIBRARY_VIEWS = ['gallery', 'list', 'details'];
 function applyLibraryView(view) {

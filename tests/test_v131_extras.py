@@ -242,7 +242,7 @@ def test_ui_wiring_for_new_features():
     assert "'/api/imports'" in js and '#(spool|part)-' in js
     mg = _read('interface/management.js')
     assert "shop: vShop" in mg and '/api/labels/parts' in mg and '/api/shop/sync' in mg
-    routes = json.loads(_read('routes.json'))
+    routes = json.loads(_read('docs/routes.json'))
     for r in ('api_labels_spools', 'api_slicer_slice', 'api_shop_sync', 'v1_import_create', 'api_imports_list'):
         assert any(x[2] == r for x in routes), r
 
@@ -441,7 +441,7 @@ def test_mark_sent_ui_wiring():
     for l in ('fr', 'en', 'de', 'es', 'pt', 'it', 'zh', 'ja'):
         d = json.loads(_read(f'languages/{l}.json'))
         assert d.get('actions.already_sent_to_slicer') and d.get('toast.marked_sent'), l
-    routes = json.loads(_read('routes.json'))
+    routes = json.loads(_read('docs/routes.json'))
     assert ['/api/print-history/sent', ['POST'], 'api_print_history_mark_sent'] in routes
     assert routes == sorted(routes)
 

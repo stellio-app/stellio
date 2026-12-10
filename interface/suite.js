@@ -616,6 +616,10 @@ async function installFlow(send, opts) {
         }
     }
 }
+const PLUGIN_DOCS_BASE = 'https://stellio-app.com/docs/';
+const PLUGIN_DOCS_LANGS = ['fr', 'en', 'de', 'es', 'it', 'pt', 'ja', 'zh'];
+const pluginDocsLang = () => { let l = ''; try { l = String(localStorage.getItem('stellio-lang') || '').slice(0, 2).toLowerCase(); } catch (e) { l = ''; } return PLUGIN_DOCS_LANGS.includes(l) ? l : 'en'; };
+const pluginDocsBtn = (id) => `<a class="btn btn-ghost btn-sm su-docs-btn" href="${esc(PLUGIN_DOCS_BASE + pluginDocsLang() + '/Plugin-' + encodeURIComponent(id) + '/')}" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-book"></i> ${esc(tr('docs', 'Docs'))}</a>`;
 const plOpen = new Set();
 let plSource = null;
 TABS.plugins = { fb: 'Plugins', icon: 'puzzle-piece', async render(box) {
@@ -625,7 +629,7 @@ TABS.plugins = { fb: 'Plugins', icon: 'puzzle-piece', async render(box) {
     const perms = (l) => (l && l.length) ? l.map(x => `<span class="su-chip">${esc(x)}</span>`).join('') : `<span class="su-chip su-chip-muted">${esc(tr('no_perms', 'aucune permission'))}</span>`;
     const badge = (official) => official ? `<span class="su-badge su-badge-official" title="${esc(tr('badge_official_tip', 'Hébergé sur le dépôt officiel stellio-plugins'))}"><i class="fa-solid fa-circle-check"></i> ${esc(tr('badge_official', 'Officiel'))}</span>` : `<span class="su-badge su-badge-community" title="${esc(tr('badge_community_tip', 'Hébergé en dehors du dépôt officiel : vérifiez l\'auteur et le code'))}"><i class="fa-solid fa-users"></i> ${esc(tr('badge_community', 'Communautaire'))}</span>`;
     const item = (p, actions, extra) => `<div class="su-plugin" data-pid="${esc(p.id)}"><div class="su-plugin-head"><strong>${esc(p.name)}</strong><span class="su-chip">v${esc(p.version || '?')}</span></div><div class="su-plugin-tags">${badge(p.origin === 'official')}${extra || ''}</div>` +
-        (p.description ? `<p class="settings-hint">${esc(p.description)}</p>` : '') + `<div class="su-plugin-perms"><small>${esc(tr('perms', 'Permissions'))}</small>${perms(p.permissions)}</div><div class="su-actions">${actions}</div></div>`;
+        `<p class="settings-hint su-plugin-desc">${esc(p.description || '')}</p>` + `<div class="su-plugin-perms"><small>${esc(tr('perms', 'Permissions'))}</small>${perms(p.permissions)}</div><div class="su-actions">${actions}</div></div>`;
     let bust = 0;
     const srcQ = custom ? '&url=' + encodeURIComponent(custom) : '';
     const logo = (p) => p.has_logo ? `<img class="su-logo" src="${API}/api/plugins/logo?id=${encodeURIComponent(p.id)}${srcQ}${bust ? '&t=' + bust : ''}" loading="lazy" alt="">` : '<span class="su-logo su-logo-ph"><i class="fa-solid fa-puzzle-piece"></i></span>';
@@ -634,20 +638,20 @@ TABS.plugins = { fb: 'Plugins', icon: 'puzzle-piece', async render(box) {
         `<p class="su-store-desc">${esc(p.description || '')}</p>` +
         `<div class="su-plugin-perms">${perms(p.permissions)}</div>` +
         `<div class="su-actions su-store-actions"><div class="su-store-btns">${p.update_available || !p.installed_version ? `<button type="button" class="btn btn-primary btn-sm" data-cat="${esc(p.id)}">${esc(p.update_available ? tr('update', 'Mettre à jour') : tr('install', 'Installer'))}</button>` : `<button type="button" class="btn btn-secondary btn-sm" data-cat="${esc(p.id)}">${esc(tr('reinstall', 'Réinstaller'))}</button>`}` +
-        `${p.homepage ? `<a class="btn btn-ghost btn-sm" href="${esc(p.homepage)}" target="_blank" rel="noopener noreferrer"><i class="fa-brands fa-github"></i> ${esc(tr('plugin_page', 'Page du plugin'))}</a>` : ''}</div>` +
+        `${p.official ? pluginDocsBtn(p.id) : ''}${p.homepage ? `<a class="btn btn-ghost btn-sm" href="${esc(p.homepage)}" target="_blank" rel="noopener noreferrer"><i class="fa-brands fa-github"></i> ${esc(tr('plugin_page', 'Page du plugin'))}</a>` : ''}</div>` +
         `${p.author ? `<small class="su-store-author">${esc(tr('by', 'par'))} ${esc(p.author)}</small>` : ''}</div></div></article>`;
     const instHtml = (d) => `<summary><h4><i class="fa-solid fa-puzzle-piece"></i> ${esc(tr('installed_title', 'Plugins installés'))} <span class="su-chip">${d.plugins.length}</span></h4></summary>` +
-        (d.plugins.length ? `<div class="su-plugins">${d.plugins.map(p => item(p,
+        (d.plugins.length ? `<div class="su-plugins su-aligned" style="--su-rows:5">${d.plugins.map(p => item(p,
             `<button type="button" class="btn btn-ghost btn-sm" data-pl="${p.enabled ? 'off' : 'on'}" data-id="${esc(p.id)}" data-perms="${esc((p.permissions || []).join(','))}">${esc(p.enabled ? tr('disable', 'Désactiver') : tr('enable', 'Activer'))}</button>` +
-            `<button type="button" class="btn btn-ghost btn-sm" data-pl="test" data-id="${esc(p.id)}">${esc(tr('test', 'Essai'))}</button><button type="button" class="btn btn-ghost btn-sm su-danger" data-pl="del" data-id="${esc(p.id)}">${esc(tr('delete', 'Supprimer'))}</button>`,
+            `<button type="button" class="btn btn-ghost btn-sm" data-pl="test" data-id="${esc(p.id)}">${esc(tr('test', 'Essai'))}</button>${p.origin === 'official' ? pluginDocsBtn(p.id) : ''}<button type="button" class="btn btn-ghost btn-sm su-danger" data-pl="del" data-id="${esc(p.id)}">${esc(tr('delete', 'Supprimer'))}</button>`,
             `<span class="su-chip ${p.enabled ? 'su-chip-ok' : 'su-chip-muted'}">${esc(p.enabled ? tr('active', 'Actif') : tr('inactive', 'Inactif'))}</span>${p.restart_required ? `<span class="su-chip su-chip-warn">${esc(tr('restart_needed', 'Redémarrage requis'))}</span>` : ''}${p.security ? sigChip(p.security.signature) + auditChip(p.security.audit) : ''}`)).join('')}</div>` : `<p class="settings-hint">${esc(tr('no_plugin', 'Aucun plugin installé.'))}</p>`) +
         ((d.trusted_keys || []).length ? '' : `<p class="settings-hint"><i class="fa-solid fa-circle-info"></i> ${esc(tr('keys_none', "Aucune clé de confiance configurée : les téléchargements ne sont protégés que par l'empreinte SHA-256 du catalogue."))}</p>`);
     const builtHtml = (d) => { const b = d.builtin || []; return `<summary><h4><i class="fa-solid fa-cubes"></i> ${esc(tr('builtin_title', 'Plugins intégrés'))} <span class="su-chip">${b.filter(x => x.enabled).length}/${b.length}</span></h4></summary>` +
         `<p class="settings-hint">${esc(tr('builtin_hint', 'Livrés avec Stellio, ils ne se chargent que lorsqu\'ils sont activés. Vos réglages sont conservés quand vous désactivez un plugin. Le changement s\'applique au redémarrage de Stellio.'))}</p>` +
-        (b.length ? `<div class="su-plugins">${b.map(p => `<div class="su-plugin" data-pid="${esc(p.id)}"><div class="su-plugin-head"><i class="fa-solid ${esc(p.icon || 'fa-puzzle-piece')}"></i><strong>${esc(p.name)}</strong><span class="su-chip">v${esc(p.version)}</span></div><div class="su-plugin-tags">${badge(true)}` +
+        (b.length ? `<div class="su-plugins su-aligned" style="--su-rows:4">${b.map(p => `<div class="su-plugin" data-pid="${esc(p.id)}"><div class="su-plugin-head"><i class="fa-solid ${esc(p.icon || 'fa-puzzle-piece')}"></i><strong>${esc(p.name)}</strong><span class="su-chip">v${esc(p.version)}</span></div><div class="su-plugin-tags">${badge(true)}` +
             `<span class="su-chip ${p.enabled ? 'su-chip-ok' : 'su-chip-muted'}">${esc(p.enabled ? tr('active', 'Actif') : tr('inactive', 'Inactif'))}</span>${p.restart_required ? `<span class="su-chip su-chip-warn">${esc(tr('restart_needed', 'Redémarrage requis'))}</span>` : ''}</div>` +
-            (p.description ? `<p class="settings-hint">${esc(p.description)}</p>` : '') +
-            `<div class="su-actions"><button type="button" class="btn btn-${p.enabled ? 'ghost' : 'secondary'} btn-sm" data-hp="${p.enabled ? 'off' : 'on'}" data-id="${esc(p.id)}">${esc(p.enabled ? tr('disable', 'Désactiver') : tr('enable', 'Activer'))}</button></div></div>`).join('')}</div>` : '') +
+            `<p class="settings-hint su-plugin-desc">${esc(p.description || '')}</p>` +
+            `<div class="su-actions"><button type="button" class="btn btn-${p.enabled ? 'ghost' : 'secondary'} btn-sm" data-hp="${p.enabled ? 'off' : 'on'}" data-id="${esc(p.id)}">${esc(p.enabled ? tr('disable', 'Désactiver') : tr('enable', 'Activer'))}</button>${pluginDocsBtn(p.id)}</div></div>`).join('')}</div>` : '') +
         `<div class="su-actions"><button type="button" class="btn btn-${b.some(x => x.restart_required) ? 'primary' : 'ghost'} btn-sm" id="su-restart"><i class="fa-solid fa-rotate"></i> ${esc(tr('restart_btn', 'Redémarrer Stellio'))}</button></div>`; };
     const op = (id) => (plOpen.has(id) ? ' open' : '');
     const PROP_REPO = 'https://github.com/stellio-app/stellio-plugins';
@@ -713,7 +717,7 @@ TABS.plugins = { fb: 'Plugins', icon: 'puzzle-piece', async render(box) {
             if (!$('su-plstore')) return;
             loadStore._soft = 0; clearTimeout(loadStore._t);
             if ($('su-plcn')) { $('su-plcn').hidden = false; $('su-plcn').textContent = c.count; }
-            if ($('su-plupd')) { const nu = c.plugins.filter(x => x.update_available).length; $('su-plupd').hidden = !nu; $('su-plupd').style.display = nu ? '' : 'none'; $('su-plupd').title = nu ? String(nu) : ''; }
+            if ($('su-plupd')) { const nu = c.plugins.filter(x => x.update_available).length; $('su-plupd').hidden = !nu; $('su-plupd').style.display = nu ? '' : 'none'; $('su-plupd').title = nu ? String(nu) : ''; if (typeof window.setPluginUpdatesBadge === 'function') window.setPluginUpdatesBadge(nu); }
             const gridHtml = c.plugins.length ? `<div class="su-store-grid">${c.plugins.map(card).join('')}</div>` : `<p class="settings-hint">${esc(tr('store_empty', 'Aucun plugin dans ce catalogue pour le moment.'))}</p>`;
             const gridSig = gridHtml.replace(/&t=\d+/g, '');
             if (host.dataset.sig !== gridSig || (!c.stale && host.querySelector('.su-soft')) || refresh) { host.innerHTML = gridHtml; host.dataset.sig = gridSig; }

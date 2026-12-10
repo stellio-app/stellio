@@ -35,3 +35,6 @@ Le workflow `.github/workflows/docs.yml` le régénère à chaque modification d
 
 ### Captures
 Toutes les captures sont dans `docs/wiki/images/` (dashboard, library, library-halo, already-printed, viewer, projects, printers, printer-slicer, filament, stats, management, settings, android-update).
+
+### Partie « Plugins »
+Le même site contient une seconde partie « Plugins » (une page par plugin, 8 langues, captures) : textes dans `tools/docs_plugins_content.py` (français) et `tools/docs_plugins_tr/<langue>.py`, captures dans `tools/docs_plugins_shots/<langue>/<plugin>/shotN.png`, noms et versions dans `tools/docs_plugins_meta.json`. Pages publiées sous `/docs/<langue>/Plugin-<id>/` ; le bouton « Docs » de l'application y mène.

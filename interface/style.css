@@ -11127,3 +11127,15 @@ details.su-fold > summary h4 { flex: 1; min-width: 0; }
     .dv-header { display: none; }
     .dv-time, .dv-printed, .dv-sent, .dv-weight { display: none; }
 }
+
+.su-plugins.su-aligned { align-items: stretch; row-gap: 0; }
+.su-plugins.su-aligned > .su-plugin { margin-bottom: 10px; }
+.su-plugin-desc:empty { display: block; min-height: 0; }
+.su-plugin .su-actions { margin-top: auto; }
+.su-docs-btn i { margin-right: 4px; }
+@supports (grid-template-rows: subgrid) {
+    .su-plugins.su-aligned > .su-plugin { display: grid; grid-row: span var(--su-rows, 5); grid-template-rows: subgrid; row-gap: 6px; align-content: start; }
+    .su-plugins.su-aligned > .su-plugin > .su-plugin-tags { margin: 0; align-content: flex-start; }
+    .su-plugins.su-aligned > .su-plugin > .su-actions { margin-top: 0; align-self: end; }
+}
+

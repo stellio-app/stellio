@@ -12,7 +12,7 @@ body:
     id: where
     attributes:
       label: Où dans le code / Where in the code
-      description: Fichier(s) concerné(s), voir CODEMAP.md
+      description: Fichier(s) concerné(s), voir docs/CODEMAP.md
   - type: textarea
     id: done
     attributes:

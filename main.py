@@ -25,6 +25,13 @@ if '--stellio-thumb-worker' in sys.argv and __name__ in ('__main__', 'stellio_ma
             os._exit(3)
     _thumb_worker_entry()
 
+if sys.platform == 'darwin':
+    _path_parts = [d for d in os.environ.get('PATH', '').split(os.pathsep) if d]
+    for _d in ('/opt/homebrew/bin', '/opt/homebrew/sbin', '/usr/local/bin'):
+        if _d not in _path_parts and os.path.isdir(_d):
+            _path_parts.append(_d)
+    os.environ['PATH'] = os.pathsep.join(_path_parts)
+
 if sys.platform.startswith('linux'):
     os.environ['PYOPENGL_PLATFORM'] = 'osmesa'
     os.environ['PYRENDER_OFFSCREEN'] = '1'
@@ -2265,6 +2272,9 @@ def _get_startup_launch_args():
         return [sys.executable]
     return None
 
+from xml.sax.saxutils import escape as _xml_escape
+
+
 def _macos_launch_agent_path():
     return Path.home() / 'Library' / 'LaunchAgents' / 'com.stellio.app.plist'
 
@@ -2334,7 +2344,7 @@ def set_startup_enabled(enabled, minimized=False):
                     raise RuntimeError("Impossible de déterminer le chemin de l'exécutable Stellio (build non figé ?)")
                 if minimized:
                     args = args + [_STARTUP_MINIMIZED_FLAG]
-                args_xml = "\n".join(f"        <string>{a}</string>" for a in args)
+                args_xml = "\n".join(f"        <string>{_xml_escape(str(a))}</string>" for a in args)
                 plist_content = (
                     '<?xml version="1.0" encoding="UTF-8"?>\n'
                     '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" '
@@ -9332,6 +9342,18 @@ _SUPPORTED_UI_LANGS = ('fr', 'en', 'de', 'es', 'pt', 'it', 'zh', 'ja')
 _WIN_PRIMARY_LANGID = {0x0C: 'fr', 0x09: 'en', 0x07: 'de', 0x0A: 'es', 0x16: 'pt', 0x10: 'it', 0x04: 'zh', 0x11: 'ja'}
 
 
+def _macos_ui_lang():
+    try:
+        out = subprocess.run(['defaults', 'read', '-g', 'AppleLanguages'], capture_output=True, text=True, timeout=3).stdout
+        for m in re.finditer(r'"?([A-Za-z]{2})(?:[-_][A-Za-z0-9]+)*"?\s*[,)]', out):
+            code = m.group(1).lower()
+            if code in _SUPPORTED_UI_LANGS:
+                return code
+    except Exception:
+        pass
+    return ''
+
+
 def _system_ui_lang():
     """Langue du système (ou choisie dans l'installateur) parmi celles de Stellio ; 'en' si non prise en charge.
     Utilisée par l'édition bureau (Windows/macOS). L'édition serveur laisse chaque navigateur décider."""
@@ -9359,6 +9381,10 @@ def _system_ui_lang():
             code = loc.replace('-', '_').split('_')[0][:2]
             if code in _SUPPORTED_UI_LANGS:
                 return code
+            if sys.platform == 'darwin':
+                code = _macos_ui_lang()
+                if code:
+                    return code
     except Exception:
         pass
     return 'en'
@@ -21356,7 +21382,7 @@ from packaging import version
 
 GITHUB_REPO = "stellio-app/stellio"
 GITHUB_API_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
-CURRENT_VERSION = "1.3.2"
+CURRENT_VERSION = "1.3.3"
 
 CHANGELOG_FILE = os.path.join(BASE_DIR, 'languages', 'changelog.json')
 
@@ -25668,6 +25694,16 @@ def _tigertag_server_extra_roots():
     return roots
 
 
+def _tigertag_studio_platform_bases():
+    home = os.path.expanduser('~')
+    if sys.platform == 'darwin':
+        lib = os.path.join(home, 'Library')
+        return [os.path.join(lib, 'Application Support'), os.path.join(lib, 'Containers'), os.path.join(lib, 'Preferences')]
+    if sys.platform.startswith('linux'):
+        return [os.path.join(home, '.config'), os.path.join(home, '.local', 'share')]
+    return []
+
+
 def _tigertag_studio_candidate_roots():
     localappdata = os.environ.get("LOCALAPPDATA")
 
@@ -25680,6 +25716,9 @@ def _tigertag_studio_candidate_roots():
         programs = os.path.join(localappdata, "Programs")
         if os.path.isdir(programs):
             bases.append(programs)
+    for base in _tigertag_studio_platform_bases():
+        if os.path.isdir(base):
+            bases.append(base)
 
     roots = []
     for base in bases:
@@ -25690,7 +25729,7 @@ def _tigertag_studio_candidate_roots():
         except OSError:
             pass
     roots.extend(_tigertag_server_extra_roots())
-    return roots
+    return list(dict.fromkeys(roots))
 
 
 def _tigertag_studio_scan_tokens():
@@ -25698,7 +25737,7 @@ def _tigertag_studio_scan_tokens():
     if not roots:
         app_logger.info(
             "[TigerTag] Détection auto : aucun dossier candidat trouvé sous "
-            "%%APPDATA%%, %%LOCALAPPDATA%% ni %%LOCALAPPDATA%%\\Programs "
+            "%%APPDATA%%, %%LOCALAPPDATA%%, ~/Library/Application Support (macOS) ni ~/.config (Linux) "
             "(aucun nom contenant 'tiger')."
         )
         return []
@@ -25712,6 +25751,8 @@ def _tigertag_studio_scan_tokens():
     strict_hits = 0
     loose_hits = 0
     extra_roots = set(_tigertag_server_extra_roots())
+    if not sys.platform.startswith('win'):
+        extra_roots.update(roots)
     for root in roots:
         root_files = 0
         root_limit = TIGERTAG_STUDIO_EXTRA_ROOT_MAX_FILES if root in extra_roots else None
@@ -25779,7 +25820,7 @@ def tigertag_auto_detect_studio():
                 "code": "no_session"
             }), 404
         return jsonify({
-            "error": "Aucune session TigerTag Studio trouvée sur ce PC. "
+            "error": "Aucune session TigerTag Studio trouvée sur cet ordinateur. "
                      "Vérifie que TigerTag Studio est installé et que tu t'y es déjà connecté avec Google."
         }), 404
 
@@ -29124,6 +29165,10 @@ if __name__ in ('__main__', 'stellio_main'):
             os.path.join(os.environ.get('PROGRAMFILES', r'C:\Program Files'), 'Ollama', 'ollama.exe'),
             os.path.join(os.environ.get('LOCALAPPDATA', ''), 'Programs', 'Ollama', 'ollama.exe'),
             shutil.which('ollama') or '',
+            '/Applications/Ollama.app/Contents/Resources/ollama',
+            os.path.expanduser('~/Applications/Ollama.app/Contents/Resources/ollama'),
+            '/opt/homebrew/bin/ollama',
+            '/usr/local/bin/ollama',
         ]
         ollama_exe = next((p for p in ollama_candidates if p and os.path.isfile(p)), None)
 

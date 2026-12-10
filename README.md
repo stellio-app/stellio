@@ -18,10 +18,9 @@
 </p>
 
 <p align="center">
-  <a href="https://stellio-app.com/download.html?os=windows"><img src="docs/readme/buttons/download-windows.en.svg" width="480" alt="Download for Windows"></a><br>
-  <a href="https://stellio-app.com/download.html?os=mac"><img src="docs/readme/buttons/download-macos.en.svg" width="480" alt="Download for macOS"></a><br>
-  <a href="https://stellio-app.com/download.html?os=linux"><img src="docs/readme/buttons/download-linux.en.svg" width="480" alt="Download for Linux"></a><br>
-  <a href="https://github.com/stellio-app/stellio/releases/latest"><img src="https://img.shields.io/github/v/release/stellio-app/stellio?label=Latest&color=ff7a1a&style=flat-square" alt="Latest release"></a>
+  <a href="https://stellio-app.com/download.html?os=windows"><img src="docs/readme/buttons/download-windows.en.svg" width="260" alt="Download for Windows"></a>
+  <a href="https://stellio-app.com/download.html?os=mac"><img src="docs/readme/buttons/download-macos.en.svg" width="260" alt="Download for macOS"></a>
+  <a href="https://stellio-app.com/download.html?os=linux"><img src="docs/readme/buttons/download-linux.en.svg" width="260" alt="Download for Linux"></a>
 </p>
 <p align="center"><sub>Windows: installer or portable · macOS: Apple Silicon and Intel (.dmg) · Linux: AppImage · <a href="https://github.com/stellio-app/stellio/releases/latest">all assets of the latest release</a></sub></p>
 

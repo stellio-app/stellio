@@ -921,8 +921,8 @@
   "settings.hint": "Get on",
   "settings.language": "Language",
   "settings.latbarre-hint": "Enable or disable sidebar items, and drag to reorder them.",
-  "settings.launch_at_startup": "Launch Stellio at Windows startup",
-  "settings.launch_at_startup_hint": "Stellio launches automatically (in the background) when you sign in to Windows.",
+  "settings.launch_at_startup": "Launch Stellio at computer startup",
+  "settings.launch_at_startup_hint": "Stellio launches automatically (in the background) when you sign in.",
   "settings.launch_at_startup_unsupported": "Available only on the Windows version of Stellio.",
   "settings.launch_minimized": "Start minimized",
   "settings.launch_minimized_hint": "The Stellio window starts minimized instead of opening full screen.",
@@ -1032,7 +1032,7 @@
   "settings.slicer_profiles_watch_saved": "Watched folder saved",
   "settings.slicer_profiles_watch_cleared": "Watched folder disabled",
   "settings.slicer_profiles_watch_not_found": "Folder not found on the server",
-  "settings.slicer_profiles_no_source": "No slicer folder to scan: automatic detection reads slicer folders on Windows. Import your profile files or set a watched profiles folder.",
+  "settings.slicer_profiles_no_source": "No slicer folder to scan: automatic detection reads the slicer configuration folders of this computer. Import your profile files or set a watched profiles folder.",
   "settings.slicer_profiles_type_filter_label": "Filter by profile type",
   "settings.slicer_profiles_type_hint": "Profile type",
   "settings.slicer_profiles_type_filter_all": "All types",
@@ -4204,5 +4204,7 @@
   "details.col_printed_date": "Printed on",
   "details.col_weight": "Weight",
   "details.col_filament": "Filament",
-  "details.col_size": "Size"
+  "details.col_size": "Size",
+  "suite.docs": "Docs",
+  "plugins.updates_available": "Plugin updates available: {{count}}"
 }

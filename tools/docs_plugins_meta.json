@@ -1,0 +1,297 @@
+{
+ "administration": {
+  "names": {
+   "de": "Administration",
+   "en": "Administration",
+   "es": "Administración",
+   "fr": "Administration",
+   "it": "Amministrazione",
+   "ja": "管理",
+   "pt": "Administração",
+   "zh": "管理"
+  },
+  "version": "1.0.0"
+ },
+ "ai-anthropic": {
+  "names": {
+   "de": "Claude (Anthropic)",
+   "en": "Claude (Anthropic)",
+   "es": "Claude (Anthropic)",
+   "fr": "Claude (Anthropic)",
+   "it": "Claude (Anthropic)",
+   "ja": "Claude (Anthropic)",
+   "pt": "Claude (Anthropic)",
+   "zh": "Claude (Anthropic)"
+  },
+  "version": "1.0.0"
+ },
+ "ai-assistant": {
+  "names": {
+   "de": "KI-Assistent",
+   "en": "AI assistant",
+   "es": "Asistente de IA",
+   "fr": "Assistant IA",
+   "it": "Assistente IA",
+   "ja": "AI アシスタント",
+   "pt": "Assistente de IA",
+   "zh": "AI 助手"
+  },
+  "version": "1.0.0"
+ },
+ "ai-gemini": {
+  "names": {
+   "de": "Gemini (Google)",
+   "en": "Gemini (Google)",
+   "es": "Gemini (Google)",
+   "fr": "Gemini (Google)",
+   "it": "Gemini (Google)",
+   "ja": "Gemini (Google)",
+   "pt": "Gemini (Google)",
+   "zh": "Gemini (Google)"
+  },
+  "version": "1.0.0"
+ },
+ "ai-ollama": {
+  "names": {
+   "de": "Ollama (lokale KI)",
+   "en": "Ollama (local AI)",
+   "es": "Ollama (IA local)",
+   "fr": "Ollama (IA locale)",
+   "it": "Ollama (IA locale)",
+   "ja": "Ollama（ローカル AI）",
+   "pt": "Ollama (IA local)",
+   "zh": "Ollama（本地 AI）"
+  },
+  "version": "1.0.0"
+ },
+ "ai-openai": {
+  "names": {
+   "de": "ChatGPT (OpenAI)",
+   "en": "ChatGPT (OpenAI)",
+   "es": "ChatGPT (OpenAI)",
+   "fr": "ChatGPT (OpenAI)",
+   "it": "ChatGPT (OpenAI)",
+   "ja": "ChatGPT (OpenAI)",
+   "pt": "ChatGPT (OpenAI)",
+   "zh": "ChatGPT (OpenAI)"
+  },
+  "version": "1.0.0"
+ },
+ "bigprint": {
+  "names": {
+   "de": "BigPrint",
+   "en": "BigPrint",
+   "es": "BigPrint",
+   "fr": "BigPrint",
+   "it": "BigPrint",
+   "ja": "BigPrint",
+   "pt": "BigPrint",
+   "zh": "BigPrint"
+  },
+  "version": "1.0.0"
+ },
+ "digest": {
+  "names": {
+   "de": "Regelmäßige Zusammenfassung",
+   "en": "Periodic digest",
+   "es": "Resumen periódico",
+   "fr": "Résumé périodique",
+   "it": "Riepilogo periodico",
+   "ja": "定期ダイジェスト",
+   "pt": "Resumo periódico",
+   "zh": "定期摘要"
+  },
+  "version": "1.0.0"
+ },
+ "file-tools": {
+  "names": {
+   "de": "3D-Dateiwerkzeuge",
+   "en": "3D file tools",
+   "es": "Herramientas de archivos 3D",
+   "fr": "Outils de fichiers 3D",
+   "it": "Strumenti per file 3D",
+   "ja": "3D ファイルツール",
+   "pt": "Ferramentas de ficheiros 3D",
+   "zh": "3D 文件工具"
+  },
+  "version": "1.0.0"
+ },
+ "gcode-viewer": {
+  "names": {
+   "en": "G-code viewer",
+   "fr": "G-code viewer"
+  },
+  "version": "1.0.3"
+ },
+ "hollow-drain": {
+  "names": {
+   "en": "Hollow & drain",
+   "fr": "Hollow & drain"
+  },
+  "version": "1.0.2"
+ },
+ "mesh-cut": {
+  "names": {
+   "en": "3D cutter",
+   "fr": "3D cutter"
+  },
+  "version": "1.0.2"
+ },
+ "mqtt": {
+  "names": {
+   "de": "MQTT / Home Assistant",
+   "en": "MQTT / Home Assistant",
+   "es": "MQTT / Home Assistant",
+   "fr": "MQTT / Home Assistant",
+   "it": "MQTT / Home Assistant",
+   "ja": "MQTT / Home Assistant",
+   "pt": "MQTT / Home Assistant",
+   "zh": "MQTT / Home Assistant"
+  },
+  "version": "1.0.0"
+ },
+ "obico": {
+  "names": {
+   "de": "Obico",
+   "en": "Obico",
+   "es": "Obico",
+   "fr": "Obico",
+   "it": "Obico",
+   "ja": "Obico",
+   "pt": "Obico",
+   "zh": "Obico"
+  },
+  "version": "1.0.0"
+ },
+ "paint-stock": {
+  "names": {
+   "en": "Filament painter",
+   "fr": "Filament painter"
+  },
+  "version": "1.0.2"
+ },
+ "plate-studio": {
+  "names": {
+   "de": "Plattenstudio",
+   "en": "Plate studio",
+   "es": "Estudio de placa",
+   "fr": "Atelier plateau",
+   "it": "Studio del piatto",
+   "ja": "プレートスタジオ",
+   "pt": "Estúdio de mesa",
+   "zh": "打印板工作室"
+  },
+  "version": "1.0.0"
+ },
+ "push-notify": {
+  "names": {
+   "de": "Push-Benachrichtigungen",
+   "en": "Push notifications",
+   "es": "Notificaciones push",
+   "fr": "Notifications push",
+   "it": "Notifiche push",
+   "ja": "プッシュ通知",
+   "pt": "Notificações push",
+   "zh": "推送通知"
+  },
+  "version": "1.0.0"
+ },
+ "resin": {
+  "names": {
+   "de": "Resin",
+   "en": "Resin",
+   "es": "Resina",
+   "fr": "Résine",
+   "it": "Resina",
+   "ja": "レジン",
+   "pt": "Resina",
+   "zh": "树脂"
+  },
+  "version": "1.1.0"
+ },
+ "sharing": {
+  "names": {
+   "de": "Teilen & Synchronisierung",
+   "en": "Sharing & sync",
+   "es": "Compartir y sincronizar",
+   "fr": "Partage & synchro",
+   "it": "Condivisione e sincronizzazione",
+   "ja": "共有と同期",
+   "pt": "Partilha e sincronização",
+   "zh": "共享与同步"
+  },
+  "version": "1.0.0"
+ },
+ "split-color": {
+  "names": {
+   "en": "Split by color",
+   "fr": "Split by color"
+  },
+  "version": "1.1.2"
+ },
+ "spoolman": {
+  "names": {
+   "de": "Spoolman",
+   "en": "Spoolman",
+   "es": "Spoolman",
+   "fr": "Spoolman",
+   "it": "Spoolman",
+   "ja": "Spoolman",
+   "pt": "Spoolman",
+   "zh": "Spoolman"
+  },
+  "version": "1.0.0"
+ },
+ "stellio-pro": {
+  "names": {
+   "de": "Stellio Pro",
+   "en": "Stellio Pro",
+   "es": "Stellio Pro",
+   "fr": "Stellio Pro",
+   "it": "Stellio Pro",
+   "ja": "Stellio Pro",
+   "pt": "Stellio Pro",
+   "zh": "Stellio Pro"
+  },
+  "version": "1.0.0"
+ },
+ "timelapse": {
+  "names": {
+   "de": "Zeitraffer",
+   "en": "Timelapse",
+   "es": "Timelapse",
+   "fr": "Timelapse",
+   "it": "Timelapse",
+   "ja": "タイムラプス",
+   "pt": "Timelapse",
+   "zh": "延时摄影"
+  },
+  "version": "1.0.0"
+ },
+ "usb-printers": {
+  "names": {
+   "de": "USB-Drucker",
+   "en": "USB printers",
+   "es": "Impresoras USB",
+   "fr": "Imprimantes USB",
+   "it": "Stampanti USB",
+   "ja": "USB プリンター",
+   "pt": "Impressoras USB",
+   "zh": "USB 打印机"
+  },
+  "version": "1.0.0"
+ },
+ "webhooks": {
+  "names": {
+   "de": "Ausgehende Webhooks",
+   "en": "Outgoing webhooks",
+   "es": "Webhooks salientes",
+   "fr": "Webhooks sortants",
+   "it": "Webhook in uscita",
+   "ja": "送信 Webhook",
+   "pt": "Webhooks de saída",
+   "zh": "出站 Webhook"
+  },
+  "version": "1.0.0"
+ }
+}

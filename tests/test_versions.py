@@ -1978,7 +1978,7 @@ def test_docs_site_builds(tmp_path):
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     broken, pages, _ = mod.build(str(tmp_path / 'out'), '/docs/')
-    assert broken == [] and pages == 18 * 8
+    assert broken == [] and pages == (18 + 26) * 8
     html = (tmp_path / 'out/fr/Library/index.html').read_text(encoding='utf-8')
     assert 'class="toc"' in html and 'id="ov"' in html and 'Déjà imprimé' in html
     assert (tmp_path / 'out/ja/search.json').stat().st_size > 1000
@@ -2062,10 +2062,10 @@ def test_v110_no_update_done_popup():
     js = (root / 'interface/script.js').read_text(encoding='utf-8')
     body = js[js.index('async checkAndShowChangelog()'):js.index('async checkForUpdates(')]
     assert 'showChangelogModal(' not in body and 'stellio-last-seen-version' in body
-    assert 'CURRENT_VERSION = "1.3.2"' in (root / 'main.py').read_text(encoding='utf-8')
+    assert 'CURRENT_VERSION = "1.3.3"' in (root / 'main.py').read_text(encoding='utf-8')
     for p in ('changelog.json', 'languages/changelog.json'):
         d = json.loads((root / p).read_text(encoding='utf-8'))
-        assert d[0]["version"] == "1.3.2" and set(d[0]['items']) == {'fr', 'en', 'de', 'es', 'pt', 'it', 'zh', 'ja'}
+        assert d[0]["version"] == "1.3.3" and set(d[0]['items']) == {'fr', 'en', 'de', 'es', 'pt', 'it', 'zh', 'ja'}
 
 
 def test_v110_no_badge_on_likes_and_creations():
@@ -2211,7 +2211,7 @@ def test_v111_changelog_entry():
     root = _P(__file__).resolve().parent.parent
     for p in ('changelog.json', 'languages/changelog.json'):
         d = json.loads((root / p).read_text(encoding='utf-8'))
-        assert d[21]['version'] == '1.1.1' and len(d[20]['items']['fr']) >= 15 and all(len(v) >= 2 for v in d[16]['items'].values())
+        assert d[22]['version'] == '1.1.1' and len(d[21]['items']['fr']) >= 15 and all(len(v) >= 2 for v in d[17]['items'].values())
 
 
 def test_v111_security_options_and_modules():
@@ -2343,7 +2343,7 @@ def test_v114_workflow_uses_notes_and_community_files():
     assert (root / 'CONTRIBUTING.md').is_file()
     for n in ('bug.yml', 'feature.yml', 'good-first-issue.yml', 'config.yml'):
         assert (root / '.github' / 'ISSUE_TEMPLATE' / n).is_file()
-    assert 'versionName \'1.3.2\'' in (root / 'apk-src' / 'app' / 'build.gradle').read_text(encoding='utf-8')
+    assert 'versionName \'1.3.3\'' in (root / 'apk-src' / 'app' / 'build.gradle').read_text(encoding='utf-8')
 
 
 def test_v111_camera_popup_and_see_all():

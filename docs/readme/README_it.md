@@ -18,10 +18,9 @@
 </p>
 
 <p align="center">
-  <a href="https://stellio-app.com/download.html?os=windows"><img src="buttons/download-windows.it.svg" width="480" alt="Scarica per Windows"></a><br>
-  <a href="https://stellio-app.com/download.html?os=mac"><img src="buttons/download-macos.it.svg" width="480" alt="Scarica per macOS"></a><br>
-  <a href="https://stellio-app.com/download.html?os=linux"><img src="buttons/download-linux.it.svg" width="480" alt="Scarica per Linux"></a><br>
-  <a href="https://github.com/stellio-app/stellio/releases/latest"><img src="https://img.shields.io/github/v/release/stellio-app/stellio?label=Latest&color=ff7a1a&style=flat-square" alt="Latest release"></a>
+  <a href="https://stellio-app.com/download.html?os=windows"><img src="buttons/download-windows.it.svg" width="260" alt="Scarica per Windows"></a>
+  <a href="https://stellio-app.com/download.html?os=mac"><img src="buttons/download-macos.it.svg" width="260" alt="Scarica per macOS"></a>
+  <a href="https://stellio-app.com/download.html?os=linux"><img src="buttons/download-linux.it.svg" width="260" alt="Scarica per Linux"></a>
 </p>
 <p align="center"><sub>Windows: installer o versione portatile · macOS: Apple Silicon e Intel (.dmg) · Linux: AppImage · <a href="https://github.com/stellio-app/stellio/releases/latest">tutti i file dell'ultima versione</a></sub></p>
 

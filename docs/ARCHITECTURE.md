@@ -42,7 +42,7 @@ stellio/
 ├── apk/  relay/             application Android compagnon, relais
 ├── install-pi.sh            installation Raspberry Pi / Linux (adresse publiée, voir ci-dessous)
 ├── stellio-lxc.sh           installation Proxmox LXC (adresse publiée, voir ci-dessous)
-├── CODEMAP.md  llms.txt  README*.md  LICENSE  THIRD_PARTY_LICENSES.md  CODE_SIGNING_POLICY.md
+├── llms.txt  README*.md  LICENSE  CODE_SIGNING_POLICY.md  (CODEMAP.md, RELEASE.md, THIRD_PARTY_LICENSES.md, routes.json : dans docs/)
 └── .github/workflows/       build-and-sign.yml (compilation, signature, release)
 ```
 
@@ -53,7 +53,7 @@ utilisées par les conteneurs déjà installés : leur commande `update-stellio`
 Règle d'un module : il déclare les services qu'il utilise de main.py (`_REQUIRED`), ses routes (`_ROUTES`) et une fonction `init(globals())`
 appelée par main.py. Créer un module : `python tools/split_module.py <nom> <ligne_début> <ligne_fin> "<description>"`
 (les bornes se trouvent avec `python tools/range.py <première_fonction> <dernière_fonction>`).
-Contrôle complet avant publication : `python -m pytest tests -q` puis `python tools/smoke_boot.py main.py routes.json`.
+Contrôle complet avant publication : `python -m pytest tests -q` puis `python tools/smoke_boot.py main.py docs/routes.json`.
 
 ## Étapes suivantes proposées (non faites)
 

@@ -921,8 +921,8 @@
   "settings.hint": "Ottienilo su",
   "settings.language": "Lingua",
   "settings.latbarre-hint": "Attiva o disattiva gli elementi della barra laterale e trascinali per riordinarli.",
-  "settings.launch_at_startup": "Avvia Stellio all'avvio di Windows",
-  "settings.launch_at_startup_hint": "Stellio si avvia automaticamente (in background) all'apertura della sessione Windows.",
+  "settings.launch_at_startup": "Avvia Stellio all'avvio del computer",
+  "settings.launch_at_startup_hint": "Stellio si avvia automaticamente (in background) all'apertura della sessione.",
   "settings.launch_at_startup_unsupported": "Disponibile solo nella versione Windows di Stellio.",
   "settings.launch_minimized": "Avvia ridotto a icona",
   "settings.launch_minimized_hint": "La finestra di Stellio si avvia ridotta a icona invece di aprirsi a schermo intero.",
@@ -1032,7 +1032,7 @@
   "settings.slicer_profiles_watch_saved": "Cartella monitorata salvata",
   "settings.slicer_profiles_watch_cleared": "Cartella monitorata disattivata",
   "settings.slicer_profiles_watch_not_found": "Cartella non trovata sul server",
-  "settings.slicer_profiles_no_source": "Nessuna cartella dello slicer da analizzare: il rilevamento automatico legge le cartelle dello slicer su Windows. Importa i file dei profili o indica una cartella di profili monitorata.",
+  "settings.slicer_profiles_no_source": "Nessuna cartella dello slicer da analizzare: il rilevamento automatico legge le cartelle di configurazione degli slicer di questo computer. Importa i file dei profili o indica una cartella di profili monitorata.",
   "settings.slicer_profiles_type_filter_label": "Filtra per tipo di profilo",
   "settings.slicer_profiles_type_hint": "Natura del profilo",
   "settings.slicer_profiles_type_filter_all": "Tutti i tipi",
@@ -4204,5 +4204,7 @@
   "details.col_printed_date": "Data stampa",
   "details.col_weight": "Peso",
   "details.col_filament": "Filamento",
-  "details.col_size": "Dimensione"
+  "details.col_size": "Dimensione",
+  "suite.docs": "Guida",
+  "plugins.updates_available": "Aggiornamenti dei plugin disponibili: {{count}}"
 }

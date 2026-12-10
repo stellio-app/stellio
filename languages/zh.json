@@ -921,8 +921,8 @@
   "settings.hint": "获取地址",
   "settings.language": "语言",
   "settings.latbarre-hint": "启用或禁用侧边栏项目，并拖动以重新排序。",
-  "settings.launch_at_startup": "Windows 启动时自动运行 Stellio",
-  "settings.launch_at_startup_hint": "登录 Windows 时，Stellio 会自动在后台启动。",
+  "settings.launch_at_startup": "开机时自动运行 Stellio",
+  "settings.launch_at_startup_hint": "登录时，Stellio 会自动在后台启动。",
   "settings.launch_at_startup_unsupported": "仅 Windows 版 Stellio 支持。",
   "settings.launch_minimized": "以最小化方式启动",
   "settings.launch_minimized_hint": "Stellio 窗口将以最小化方式启动，而不是全屏打开。",
@@ -1032,7 +1032,7 @@
   "settings.slicer_profiles_watch_saved": "已保存监视文件夹",
   "settings.slicer_profiles_watch_cleared": "已停用监视文件夹",
   "settings.slicer_profiles_watch_not_found": "在服务器上找不到该文件夹",
-  "settings.slicer_profiles_no_source": "没有可分析的切片软件文件夹：自动检测读取的是 Windows 上的切片软件文件夹。请导入配置文件，或指定监视的配置文件夹。",
+  "settings.slicer_profiles_no_source": "没有可分析的切片软件文件夹：自动检测读取的是此电脑上切片软件的配置文件夹。请导入配置文件，或指定监视的配置文件夹。",
   "settings.slicer_profiles_type_filter_label": "按配置文件类型筛选",
   "settings.slicer_profiles_type_hint": "配置文件类型",
   "settings.slicer_profiles_type_filter_all": "所有类型",
@@ -4204,5 +4204,7 @@
   "details.col_printed_date": "打印日期",
   "details.col_weight": "重量",
   "details.col_filament": "耗材",
-  "details.col_size": "大小"
+  "details.col_size": "大小",
+  "suite.docs": "文档",
+  "plugins.updates_available": "可用的插件更新：{{count}}"
 }

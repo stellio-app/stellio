@@ -3,7 +3,7 @@
 Fournisseur d'IA local : appels à un serveur Ollama, liste des modèles installés, recommandation d'un modèle selon la machine.
 S'enregistre auprès du hub `ai_providers` (cœur) à l'activation ; sans lui, aucun appel IA locale n'est possible.
 """
-import datetime, json, os, re, requests, subprocess, sys, threading, time
+import datetime, json, os, platform, re, requests, subprocess, sys, threading, time
 
 _REQUIRED = ('app', 'app_logger', 'jsonify', 'load_settings', 'login_required', 'request')
 _MAIN = {}
@@ -200,6 +200,10 @@ def _detect_hardware():
                     app_logger.info(f"[HW] GPU détectée via system_profiler: {info['gpu_name']} (~{info['vram_gb']} Go)")
         except Exception as e:
             app_logger.info(f"[HW] Repli system_profiler GPU échoué: {e}")
+
+    if sys.platform == 'darwin' and not info['vram_gb'] and info.get('ram_gb') and platform.machine() == 'arm64':
+        info['vram_gb'] = round(info['ram_gb'] * 0.66, 1)
+        app_logger.info(f"[HW] Mac Apple Silicon : mémoire unifiée, ~{info['vram_gb']} Go utilisables par le GPU (estimation)")
 
     return info
 

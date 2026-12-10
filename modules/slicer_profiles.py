@@ -7,6 +7,7 @@ Généré avec tools/split_module.py ; les tests importent ce module directement
 import json
 import numpy as np
 import os
+import sys
 import re
 import threading
 import time
@@ -202,11 +203,25 @@ SLICER_AUTODETECT_DIRS = {
 }
 
 SLICER_VERSIONED_USER_DIRS = {
-    'orcaslicer':  ('OrcaSlicer\\user', ['process', 'filament', 'machine']),
-    'snapmakerorca': ('Snapmaker_Orca\\user', ['process', 'filament', 'machine']),
-    'bambustudio': ('BambuStudio\\user', ['process', 'filament', 'machine']),
-    'qidistudio': ('QIDIStudio\\user', ['process', 'filament', 'machine']),
+    'orcaslicer':  (os.path.join('OrcaSlicer', 'user'), ['process', 'filament', 'machine']),
+    'snapmakerorca': (os.path.join('Snapmaker_Orca', 'user'), ['process', 'filament', 'machine']),
+    'bambustudio': (os.path.join('BambuStudio', 'user'), ['process', 'filament', 'machine']),
+    'qidistudio': (os.path.join('QIDIStudio', 'user'), ['process', 'filament', 'machine']),
 }
+
+
+def _slicer_config_bases():
+    appdata = os.environ.get('APPDATA')
+    if appdata:
+        return [appdata]
+    home = os.path.expanduser('~')
+    if sys.platform == 'darwin':
+        bases = [os.path.join(home, 'Library', 'Application Support')]
+    elif sys.platform.startswith('linux'):
+        bases = [os.path.join(home, '.config'), os.path.join(home, '.local', 'share')]
+    else:
+        bases = []
+    return [b for b in bases if os.path.isdir(b)]
 
 SLICER_CURA_FAMILY_DIRS = {
     'cura': 'cura',
@@ -260,40 +275,40 @@ def api_slicer_profiles_refresh():
     return jsonify({"updated": updated_count, "total": len(profiles), "profiles": profiles, "errors": errors}), 200
 
 def _autodetect_new_slicer_profiles(profiles, user_id):
-    appdata = os.environ.get('APPDATA')
+    bases = _slicer_config_bases()
     watch_dir = _get_profiles_watch_dir()
-    if not appdata and not watch_dir:
+    if not bases and not watch_dir:
         return []  
 
     already_imported = {p.get('source_filename') for p in profiles}
     imported = []
 
-    for slicer, (base_rel, subdirs) in (SLICER_AUTODETECT_DIRS.items() if appdata else ()):
-        base_path = os.path.join(appdata, base_rel)
-        for sd in subdirs:
-            _scan_dir_for_profiles(os.path.join(base_path, sd), already_imported, imported, slicer_hint=slicer,
-                                    type_hint=SLICER_SUBDIR_TYPE_HINTS.get(sd))
+    for appdata in bases:
+        for slicer, (base_rel, subdirs) in (SLICER_AUTODETECT_DIRS.items()):
+            base_path = os.path.join(appdata, base_rel)
+            for sd in subdirs:
+                _scan_dir_for_profiles(os.path.join(base_path, sd), already_imported, imported, slicer_hint=slicer,
+                                        type_hint=SLICER_SUBDIR_TYPE_HINTS.get(sd))
 
-    for slicer, (base_rel, subdirs) in (SLICER_VERSIONED_USER_DIRS.items() if appdata else ()):
-        _scan_versioned_user_dir(os.path.join(appdata, base_rel), subdirs, already_imported, imported, slicer_hint=slicer)
+        for slicer, (base_rel, subdirs) in (SLICER_VERSIONED_USER_DIRS.items()):
+            _scan_versioned_user_dir(os.path.join(appdata, base_rel), subdirs, already_imported, imported, slicer_hint=slicer)
 
-    for slicer, folder_name in (SLICER_CURA_FAMILY_DIRS.items() if appdata else ()):
-        family_base = os.path.join(appdata, folder_name)
-        if not os.path.isdir(family_base):
-            continue
-        try:
-            versions = os.listdir(family_base)
-        except Exception as e:
-            versions = []
-            app_logger.debug(f"[SlicerProfiles] Dossier {folder_name} illisible: {e}")
-        for entry in versions:
-            versioned = os.path.join(family_base, entry)
-            if os.path.isdir(versioned):
-                _scan_dir_for_profiles(os.path.join(versioned, 'quality_changes'), already_imported, imported, slicer_hint=slicer,
-                                        type_hint='process')
-                _scan_dir_for_profiles(os.path.join(versioned, 'user'), already_imported, imported, slicer_hint=slicer)
+        for slicer, folder_name in (SLICER_CURA_FAMILY_DIRS.items()):
+            family_base = os.path.join(appdata, folder_name)
+            if not os.path.isdir(family_base):
+                continue
+            try:
+                versions = os.listdir(family_base)
+            except Exception as e:
+                versions = []
+                app_logger.debug(f"[SlicerProfiles] Dossier {folder_name} illisible: {e}")
+            for entry in versions:
+                versioned = os.path.join(family_base, entry)
+                if os.path.isdir(versioned):
+                    _scan_dir_for_profiles(os.path.join(versioned, 'quality_changes'), already_imported, imported, slicer_hint=slicer,
+                                            type_hint='process')
+                    _scan_dir_for_profiles(os.path.join(versioned, 'user'), already_imported, imported, slicer_hint=slicer)
 
-    if appdata:
         _scan_creality_print_dir(os.path.join(appdata, 'Creality', 'Creality Print'), already_imported, imported)
 
     if watch_dir:
@@ -357,8 +372,8 @@ def _startup_sync_slicer_profiles():
 def api_slicer_profiles_autodetect():
     try:
         profiles = load_slicer_profiles()
-        if not os.environ.get('APPDATA') and not _get_profiles_watch_dir():
-            return jsonify({"error": "Aucun dossier de slicer à analyser : la détection automatique lit les dossiers du slicer sous Windows. Importez vos fichiers de profils ou indiquez un dossier de profils surveillé.", "code": "no_source"}), 400
+        if not _slicer_config_bases() and not _get_profiles_watch_dir():
+            return jsonify({"error": "Aucun dossier de slicer à analyser : la détection automatique lit les dossiers de configuration des slicers de cet ordinateur. Importez vos fichiers de profils ou indiquez un dossier de profils surveillé.", "code": "no_source"}), 400
         imported = _autodetect_new_slicer_profiles(profiles, session['user_id'])
         return jsonify({"imported": imported, "count": len(imported), "profiles": profiles}), 200
     except Exception as e:
