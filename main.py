@@ -8,6 +8,7 @@ import importlib.util
 import warnings
 import math
 
+
 if '--stellio-thumb-worker' in sys.argv and __name__ in ('__main__', 'stellio_main'):
     def _thumb_worker_entry():
         import runpy
