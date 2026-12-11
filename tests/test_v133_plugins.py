@@ -125,8 +125,8 @@ def test_i18n_keys_in_all_languages():
 def test_changelog_133_in_all_languages():
     for f in ('changelog.json', os.path.join('languages', 'changelog.json')):
         d = json.load(open(os.path.join(ROOT, f), encoding='utf-8'))
-        assert d[0]['version'] == '1.3.3'
+        e = [x for x in d if x['version'] == '1.3.3'][0]
         for lang in LANGS:
-            assert len(d[0]['items'][lang]) == 6, (f, lang)
-    assert _read('docs', 'RELEASE.md').startswith('## Stellio v1.3.3')
+            assert len(e['items'][lang]) == 6, (f, lang)
+    assert '## Stellio v1.3.3' in _read('docs', 'RELEASE.md')
     assert _read('release-notes', 'notes.txt').startswith('<!--fr-->')

@@ -1388,7 +1388,7 @@ async function _loadDashboardIssues() {
                     <div class="dashboard-row-sub">${escapeHtml(_fbStatusLabel(r.status))} · ${escapeHtml(_fbTypeLabel(r.type))} · ${escapeHtml(_fbFmtDate(r.created_at))}${r.comments ? ` · <i class="fa-solid fa-comment"></i> ${r.comments}` : ''}</div>
                 </div>
                 ${_fbNewReplyBadge(r)}
-                <button type="button" class="fb-gh-btn" title="${escapeHtml(_fbT('feedback.open_on_github', 'Ouvrir sur GitHub'))}" aria-label="${escapeHtml(_fbT('feedback.open_on_github', 'Ouvrir sur GitHub'))}" onclick="openFeedbackOnGithub('${escapeHtml(r.url || '')}', event)"><i class="fa-brands fa-github"></i></button>
+                <button type="button" class="fb-gh-btn" title="${escapeHtml(_fbT('feedback.open_on_github', 'Ouvrir sur GitHub'))}" aria-label="${escapeHtml(_fbT('feedback.open_on_github', 'Ouvrir sur GitHub'))}" onclick="openFeedbackOnGithub('${escapeJs(r.url || '')}', event)"><i class="fa-brands fa-github"></i></button>
             </div>`;
         }).join('');
     } catch (err) {
@@ -8903,7 +8903,7 @@ function buildLibraryEmptyStateHTML() {
 }
 
 let _renderFilesSeq = 0;
-const LIBRARY_FOLDERS_KEY = 'stellio-library-folders-collapsed';
+const LIBRARY_FOLDERS_KEY = 'stellio-library-folders-open';
 function _libFolderCollapsed() { try { return JSON.parse(localStorage.getItem(LIBRARY_FOLDERS_KEY) || '{}') || {}; } catch (_) { return {}; } }
 function _libFolderSave(o) { try { localStorage.setItem(LIBRARY_FOLDERS_KEY, JSON.stringify(o)); } catch (_) {} }
 document.addEventListener('click', (e) => {
@@ -8921,7 +8921,7 @@ document.addEventListener('click', (e) => {
         btn.setAttribute('aria-label', label);
     }
     const st = _libFolderCollapsed();
-    if (col) st[sec.dataset.folderKey] = true; else delete st[sec.dataset.folderKey];
+    if (col) delete st[sec.dataset.folderKey]; else st[sec.dataset.folderKey] = true;
     _libFolderSave(st);
 });
 
@@ -8987,7 +8987,7 @@ if (currentView === 'details') grid.insertAdjacentHTML('beforeend', buildDetails
 
 function buildFolderBlock(folder, files, children, depth) {
     const folderLabel = folder.split('/').filter(Boolean).pop() || folder;
-    const isCol = !!_libFolderCollapsed()[folder];
+    const isCol = !_libFolderCollapsed()[folder];
     const subHtml = (children && children.length > 0)
         ? children.map(c => buildFolderBlock(c.folder, c.files, [], depth + 1)).join('')
         : '';
@@ -10580,9 +10580,14 @@ function _slicerSpoolRefresh() {
     const badge = FILAMENT_SOURCE_BADGES[s.source_type] || '';
     label.textContent = `${badge} ` + _t2('spoolman.consume_on_send', `Décomptera ${s.name || ('#' + s.source_id)}${s.material ? ' (' + s.material + ')' : ''} au lancement de l'impression`, { name: s.name || `#${s.source_id}`, material: s.material ? ` (${s.material})` : '' });
     const req = _slicerSpoolState.required;
-    if (s.compatible === false && typeof s.remaining_g === 'number' && req != null) {
+    const avail = (s.group_count > 1 && typeof s.group_total_g === 'number') ? Math.max(s.remaining_g || 0, s.group_total_g) : s.remaining_g;
+    if (s.compatible === false && typeof avail === 'number' && req != null) {
         hint.textContent = _tf('slicer.spool_short', 'Quantité insuffisante : il manque {{missing}} g (besoin {{required}} g, reste {{remaining}} g)',
-            { missing: Math.ceil(req - s.remaining_g), required: Math.round(req), remaining: Math.round(s.remaining_g) });
+            { missing: Math.ceil(req - avail), required: Math.round(req), remaining: Math.round(avail) });
+        hint.style.display = 'block';
+    } else if (s.needs_spool_change && req != null) {
+        hint.textContent = _tf('slicer.spool_change', 'Cette bobine ne suffit pas ({{remaining}} g pour {{required}} g) : les {{count}} bobines identiques totalisent {{total}} g. Changez de bobine en cours d\'impression ou avant de lancer.',
+            { remaining: Math.round(s.remaining_g), required: Math.round(req), count: s.group_count, total: Math.round(s.group_total_g) });
         hint.style.display = 'block';
     }
 }
@@ -11355,7 +11360,7 @@ container.appendChild(viewerRenderer.domElement);
         container.innerHTML = `<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:10px;color:var(--danger);text-align:center;padding:0 24px;">
             <i class="fa-solid fa-display-slash fa-2x"></i>
             <span>${escapeHtml(hint)}</span>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="load3DModel('${escapeHtml(filePath)}', ${plateIndex || 1})"><i class="fa-solid fa-rotate-right"></i> ${I18N.t('actions.retry') || 'Réessayer'}</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="load3DModel('${escapeJs(filePath)}', ${plateIndex || 1})"><i class="fa-solid fa-rotate-right"></i> ${I18N.t('actions.retry') || 'Réessayer'}</button>
         </div>`;
         return;
     }
@@ -15332,6 +15337,9 @@ function _renderManualSpoolCards(spools) {
                     <button class="btn btn-ghost btn-sm" style="flex:1;" onclick="openSpoolInventoryModal(${s.id})">
                         <i class="fa-solid fa-pen"></i> ${_t2('actions.edit', 'Modifier')}
                     </button>
+                    <button class="btn btn-ghost btn-sm" onclick="openSpoolInventoryModal(null, ${s.id})" title="${_t2('spoolman.duplicate', 'Dupliquer')}" aria-label="${_t2('spoolman.duplicate', 'Dupliquer')}">
+                        <i class="fa-solid fa-copy"></i>
+                    </button>
                     <button class="btn btn-ghost btn-sm" onclick="exportSpoolTag(${s.id})" title="${_t3('filament.tag_export', 'Étiquette OpenPrintTag (.bin)')}">
                         <i class="fa-solid fa-tag"></i>
                     </button>
@@ -15346,71 +15354,77 @@ function _renderManualSpoolCards(spools) {
     }).join('');
 }
 
-function openSpoolInventoryModal(spoolId) {
+function openSpoolInventoryModal(spoolId, duplicateOfId) {
     const existing = spoolId ? _manualSpoolCache.find(s => s.id === spoolId) : null;
+    const source = duplicateOfId ? _manualSpoolCache.find(s => s.id === duplicateOfId) : null;
+    const base = existing || source;
     let modal = document.getElementById('modal-spool-inventory');
     if (modal) modal.remove();
     modal = document.createElement('div');
     modal.id = 'modal-spool-inventory';
     modal.className = 'modal';
     modal.innerHTML = `
-        <div class="modal-content small">
+        <div class="modal-content" style="width:min(680px, 94vw); max-width:none;">
             <div class="modal-header">
-                <h2>${existing ? _t2('spoolman.edit_spool', 'Modifier la bobine') : _t2('spoolman.add_spool_btn', 'Ajouter bobine')}</h2>
+                <h2>${existing ? _t2('spoolman.edit_spool', 'Modifier la bobine') : source ? _t2('spoolman.duplicate_spool', 'Dupliquer la bobine') : _t2('spoolman.add_spool_btn', 'Ajouter bobine')}</h2>
                 <button class="modal-close" onclick="closeModal('modal-spool-inventory')">×</button>
             </div>
-            <div class="modal-body" style="display:flex; flex-direction:column; gap:10px;">
-                <div class="input-group">
+            <div class="modal-body" style="display:grid; grid-template-columns:repeat(6, 1fr); gap:8px 12px;">
+                <div class="input-group" style="grid-column:span 3;">
                     <label>${_t2('spoolman.name', 'Nom')}</label>
-                    <input type="text" id="spool-inv-name" class="form-input" placeholder="${_t2('spoolman.name', 'Nom')} (ex: PLA Noir Geeetech)" value="${escapeHtml(existing?.name || '')}">
+                    <input type="text" id="spool-inv-name" class="form-input" placeholder="${_t2('spoolman.name', 'Nom')} (ex: PLA Noir Geeetech)" value="${escapeHtml(base?.name || '')}">
                 </div>
-                <div style="display:flex; gap:8px;">
+                <div class="input-group" style="grid-column:span 3;">
+                    <label>${_t2('spoolman.vendor', 'Marque')}</label>
+                    <input type="text" id="spool-inv-vendor" class="form-input" placeholder="${_t2('spoolman.vendor', 'Marque')} (ex: Geeetech, eSun...)" value="${escapeHtml(base?.vendor || '')}">
+                </div>
+                <div style="display:flex; gap:8px; grid-column:span 3;">
                     <div class="input-group" style="flex:1;">
                         <label>${_t2('spoolman.material', 'Matière')}</label>
-                        <input type="text" id="spool-inv-material" class="form-input" placeholder="PLA, PETG, ABS..." value="${escapeHtml(existing?.material || '')}">
+                        <input type="text" id="spool-inv-material" class="form-input" placeholder="PLA, PETG, ABS..." value="${escapeHtml(base?.material || '')}">
                     </div>
                     <div class="input-group" style="width:70px;">
                         <label>${_t2('spoolman.color', 'Couleur')}</label>
-                        <input type="color" id="spool-inv-color" value="${existing?.color_hex || '#888888'}" style="width:100%; height:38px; padding:2px; border-radius:var(--radius); border:1px solid var(--border); cursor:pointer;">
+                        <input type="color" id="spool-inv-color" value="${base?.color_hex || '#888888'}" style="width:100%; height:38px; padding:2px; border-radius:var(--radius); border:1px solid var(--border); cursor:pointer;">
                     </div>
                 </div>
-                <div class="input-group">
-                    <label>${_t2('spoolman.vendor', 'Marque')}</label>
-                    <input type="text" id="spool-inv-vendor" class="form-input" placeholder="${_t2('spoolman.vendor', 'Marque')} (ex: Geeetech, eSun...)" value="${escapeHtml(existing?.vendor || '')}">
-                </div>
-                <div style="display:flex; gap:8px;">
-                    <div class="input-group" style="flex:1;">
-                        <label>${_t2('spoolman.remaining_g', 'Poids restant (g)')}</label>
-                        <input type="number" id="spool-inv-remaining" class="form-input" placeholder="1000" value="${existing?.remaining_g ?? ''}">
-                    </div>
-                    <div class="input-group" style="flex:1;">
-                        <label>${_t2('spoolman.capacity_g', 'Poids total (g)')}</label>
-                        <input type="number" id="spool-inv-capacity" class="form-input" placeholder="1000" value="${existing?.capacity_g ?? 1000}">
-                    </div>
-                </div>
-                <div style="display:flex; gap:8px;">
-                    <div class="input-group" style="flex:1;">
-                        <label>${_t2('spoolman.price', 'Prix (€)')}</label>
-                        <input type="number" step="0.01" id="spool-inv-price" class="form-input" placeholder="19.99" value="${existing?.price ?? ''}">
-                    </div>
-                    <div class="input-group" style="flex:1;">
-                        <label>${_t2('spoolman.diameter', 'Diamètre (mm)')}</label>
-                        <input type="number" step="0.01" id="spool-inv-diameter" class="form-input" placeholder="1.75" value="${existing?.diameter_mm ?? 1.75}">
-                    </div>
-                </div>
-                <div class="input-group">
-                    <label>${_t2('spoolman.notes', 'Notes')}</label>
-                    <textarea id="spool-inv-notes" class="form-input" rows="2" placeholder="${_t2('spoolman.notes_placeholder', 'Remarques...')}">${escapeHtml(existing?.notes || '')}</textarea>
-                </div>
-                <div class="input-group">
+                <div class="input-group" style="grid-column:span 3;">
                     <label>${_t2('spoolman.storage_location', 'Rangement')}</label>
-                    <input type="text" id="spool-inv-storage" class="form-input" list="spool-storage-suggestions" placeholder="${_t2('spoolman.storage_placeholder', 'ex: Étagère A3, Tiroir 2...')}" value="${escapeHtml(existing?.storage_location || '')}">
+                    <input type="text" id="spool-inv-storage" class="form-input" list="spool-storage-suggestions" placeholder="${_t2('spoolman.storage_placeholder', 'ex: Étagère A3, Tiroir 2...')}" value="${escapeHtml(base?.storage_location || '')}">
                     <datalist id="spool-storage-suggestions">
                         ${[...new Set(_manualSpoolCache.map(s => (s.storage_location || '').trim()).filter(Boolean))].map(l => `<option value="${escapeHtml(l)}">`).join('')}
                     </datalist>
                 </div>
+                <div style="display:contents;">
+                    <div class="input-group" style="grid-column:span 2;">
+                        <label>${_t2('spoolman.remaining_g', 'Poids restant (g)')}</label>
+                        <input type="number" id="spool-inv-remaining" class="form-input" placeholder="1000" value="${(source ? source.capacity_g : base?.remaining_g) ?? ''}">
+                    </div>
+                    <div class="input-group" style="grid-column:span 2;">
+                        <label>${_t2('spoolman.capacity_g', 'Poids total (g)')}</label>
+                        <input type="number" id="spool-inv-capacity" class="form-input" placeholder="1000" value="${base?.capacity_g ?? 1000}">
+                    </div>
+                </div>
+                <div style="display:contents;">
+                    <div class="input-group" style="grid-column:span 2;">
+                        <label>${_t2('spoolman.price', 'Prix (€)')}</label>
+                        <input type="number" step="0.01" id="spool-inv-price" class="form-input" placeholder="19.99" value="${base?.price ?? ''}">
+                    </div>
+                    <div class="input-group" style="grid-column:span 2;">
+                        <label>${_t2('spoolman.diameter', 'Diamètre (mm)')}</label>
+                        <input type="number" step="0.01" id="spool-inv-diameter" class="form-input" placeholder="1.75" value="${base?.diameter_mm ?? 1.75}">
+                    </div>
+                </div>
+                ${existing ? '' : `<div class="input-group" style="grid-column:span 2;">
+                    <label for="spool-inv-copies">${_t2('spoolman.copies', 'Nombre d\'exemplaires')}</label>
+                    <input type="number" id="spool-inv-copies" class="form-input" min="1" max="20" step="1" value="1">
+                </div>`}
+                <div class="input-group" style="grid-column:1 / -1;">
+                    <label>${_t2('spoolman.notes', 'Notes')}</label>
+                    <textarea id="spool-inv-notes" class="form-input" rows="2" style="min-height:0;" placeholder="${_t2('spoolman.notes_placeholder', 'Remarques...')}">${escapeHtml(base?.notes || '')}</textarea>
+                </div>
             </div>
-            <div class="modal-footer">
+            <div class="modal-footer" style="padding-bottom:14px;">
                 <button class="btn btn-ghost" onclick="closeModal('modal-spool-inventory')">${_t2('actions.cancel', 'Annuler')}</button>
                 <button class="btn btn-primary" onclick="saveSpoolInventoryEntry(${existing ? existing.id : 'null'})">
                     <i class="fa-solid fa-check"></i> ${_t2('actions.save', 'Enregistrer')}
@@ -15441,11 +15455,14 @@ async function saveSpoolInventoryEntry(spoolId) {
     try {
         const url = spoolId ? `${API}/api/filament/manual/${spoolId}` : `${API}/api/filament/manual`;
         const method = spoolId ? 'PUT' : 'POST';
-        const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-        const data = await res.json();
-        if (!res.ok) { showToast(data.error || _t2('toast.error', 'Erreur'), 'error'); return; }
+        const copies = spoolId ? 1 : Math.min(20, Math.max(1, parseInt(document.getElementById('spool-inv-copies')?.value, 10) || 1));
+        for (let n = 0; n < copies; n++) {
+            const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+            const data = await res.json();
+            if (!res.ok) { showToast(data.error || _t2('toast.error', 'Erreur'), 'error'); if (n > 0) await loadManualSpoolInventory(); return; }
+        }
         closeModal('modal-spool-inventory');
-        showToast(_t2('spoolman.spool_saved', 'Bobine enregistrée'), 'success');
+        showToast(copies > 1 ? _t2('spoolman.spools_created', '{{count}} bobines créées', { count: copies }) : _t2('spoolman.spool_saved', 'Bobine enregistrée'), 'success');
         await loadManualSpoolInventory();
     } catch (err) {
         showToast(_t2('toast.connection_error', 'Erreur de connexion'), 'error');
@@ -16058,7 +16075,7 @@ async function loadGuests() {
         list.querySelectorAll('[data-guest-key]').forEach(b => b.addEventListener('click', async () => {
             const input = list.querySelector(`[data-guest-pw="${b.dataset.guestKey}"]`);
             if (input.classList.contains('hidden')) { input.classList.remove('hidden'); input.focus(); return; }
-            if (input.value.length < 4) { showToast(_t3('guests.password_short', 'Mot de passe trop court (4 caractères minimum)'), 'error'); return; }
+            if (input.value.length < 8) { showToast(_t3('guests.password_short', 'Mot de passe trop court (4 caractères minimum)'), 'error'); return; }
             const r = await fetch(`${API}/api/auth/guests/${b.dataset.guestKey}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: input.value }) });
             const data = await r.json().catch(() => ({}));
             if (r.ok) { showToast(_t3('guests.password_changed', 'Mot de passe modifié'), 'success'); input.value = ''; input.classList.add('hidden'); }
@@ -17248,7 +17265,18 @@ function startTigerTagAutoRefresh() {
 function renderTigerTagGrid(spools) {
     const grid = document.getElementById('tigertag-grid');
     if (!grid) return;
-    grid.innerHTML = spools.map((s, idx) => {
+    const groups = new Map();
+    spools.forEach((s, idx) => {
+        const k = [s.name, s.material, s.vendor, s.color_name, String(s.color_hex || '').toLowerCase()].map(v => String(v || '').trim().toLowerCase()).join('|');
+        if (!groups.has(k)) groups.set(k, []);
+        groups.get(k).push({ s, idx });
+    });
+    grid.innerHTML = Array.from(groups.values()).map((members) => {
+        const usable = members.filter(m => typeof m.s.remaining_g === 'number' && m.s.remaining_g > 0);
+        const { s, idx } = usable.length ? usable.reduce((a, b) => (b.s.remaining_g < a.s.remaining_g ? b : a)) : members[0];
+        const extra = members.length - 1;
+        const weights = members.map(m => typeof m.s.remaining_g === 'number' ? `${Math.round(m.s.remaining_g)} g` : '?').join(', ');
+        const badgeTip = extra ? `${_t2('spoolman.identical_spools', '{{count}} bobines identiques', { count: members.length }).replace('{{count}}', members.length)} (${weights})` : '';
         const detail = _detailFromTigerTag(s, idx);
         _spoolDetailRegistry[detail.key] = detail;
         const color = s.color_hex || '#888888';
@@ -17262,6 +17290,7 @@ function renderTigerTagGrid(spools) {
                     <div class="spool-title">
                         <span class="spool-name">${escapeHtml(s.name || 'TigerTag')}</span>
                     </div>
+                    ${extra ? `<span class="spool-dup-badge" title="${escapeHtml(badgeTip)}">+${extra}</span>` : ''}
                 </div>
                 <div class="spool-card-body">
                     ${s.material ? `<span class="spool-material-tag">${escapeHtml(s.material)}</span>` : ''}
@@ -17438,7 +17467,7 @@ const security_question_key = document.getElementById('reg-security-question').v
 const security_question_custom = document.getElementById('reg-security-question-custom').value.trim();
 const security_answer = document.getElementById('reg-security-answer').value;
 if (password !== confirm) { showToast(I18N.t('toast.password_mismatch'), 'error'); return; }
-if (password.length < 3) { showToast(I18N.t('toast.password_short'), 'error'); return; }
+if (password.length < 8) { showToast(I18N.t('toast.password_short'), 'error'); return; }
 if (security_question_key === 'custom' && !security_question_custom) { showToast(I18N.t('toast.security_question_required'), 'error'); return; }
 if (!security_answer.trim()) { showToast(I18N.t('toast.security_answer_required'), 'error'); return; }
 try {
@@ -17515,7 +17544,7 @@ document.getElementById('forgot-form')?.addEventListener('submit', async (e) => 
     const password = document.getElementById('forgot-new-password').value;
     const confirm = document.getElementById('forgot-new-password-confirm').value;
     if (password !== confirm) { showToast(I18N.t('toast.password_mismatch'), 'error'); return; }
-    if (password.length < 3) { showToast(I18N.t('toast.password_short'), 'error'); return; }
+    if (password.length < 8) { showToast(I18N.t('toast.password_short'), 'error'); return; }
     const btn = e.target.querySelector('button[type="submit"]');
     const originalText = btn.innerHTML;
     btn.disabled = true;
@@ -20621,7 +20650,7 @@ function renderPrinters() {
             </div>
             <div class="printer-actions" onclick="event.stopPropagation()">
                 <button class="btn btn-ghost btn-sm printer-action-live" onclick="openPrinterMonitor(${p.id})" title="${I18N.t('printers.monitoring')}"><i class="fa-solid fa-chart-line"></i></button>
-                <button class="btn btn-ghost btn-sm" style="position:relative;" onclick="openMaintenanceModal(${p.id}, '${escapeHtml(p.name).replace(/'/g, "\\'")}', '${(p.brand || (_isResin(p) ? 'resin' : '')).replace(/'/g, "\\'")}')" title="${_t3('printers.maintenance', 'Maintenance')}">
+                <button class="btn btn-ghost btn-sm" style="position:relative;" onclick="openMaintenanceModal(${p.id}, '${escapeJs(p.name)}', '${escapeJs(p.brand || (_isResin(p) ? 'resin' : ''))}')" title="${_t3('printers.maintenance', 'Maintenance')}">
                     <i class="fa-solid fa-wrench"></i>
                     <span id="maintenance-badge-${p.id}" style="display:none; position:absolute; top:2px; right:2px; width:7px; height:7px; border-radius:50%; background:var(--danger);"></span>
                 </button>
@@ -21181,7 +21210,7 @@ function renderMaintenanceBrandRecommendations(brand) {
             ${items.map(it => { const taskName = I18N.t(it.nameKey); const interval = it.intervalKey ? I18N.t(it.intervalKey, it.intervalParams || {}) : it.interval; return `
                 <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:calc(12px * var(--fs, 1)); padding:5px 8px; background:var(--bg-secondary); border-radius:6px;">
                     <span>${escapeHtml(taskName)} <span style="color:var(--text-muted); font-size:calc(11px * var(--fs, 1));">— ${escapeHtml(interval)}</span></span>
-                    <button class="btn btn-ghost btn-sm" style="padding:2px 8px;" onclick="quickAddRecommendedTask('${escapeHtml(taskName).replace(/'/g, "\\'")}', ${it.hours || 'null'}, ${it.days || 'null'})" title="${_t3('printers.maintenance_brand_add_task', 'Ajouter à mon suivi')}">
+                    <button class="btn btn-ghost btn-sm" style="padding:2px 8px;" onclick="quickAddRecommendedTask('${escapeJs(taskName)}', ${it.hours || 'null'}, ${it.days || 'null'})" title="${_t3('printers.maintenance_brand_add_task', 'Ajouter à mon suivi')}">
                         <i class="fa-solid fa-plus"></i>
                     </button>
                 </div>
@@ -24277,8 +24306,11 @@ startThumbAutoRefresh();
         const compatible = s.compatible;
         const slotKey = `${s.source_type}:${s.source_id}`;
         const isAssigned = assignedKey === slotKey;
-        const compatIcon = compatible === true ? '🟢' : compatible === false ? '🔴' : '⚪';
-        const compatTitle = compatible === true
+        const needsChange = compatible === true && !!s.needs_spool_change;
+        const compatIcon = needsChange ? '🟠' : compatible === true ? '🟢' : compatible === false ? '🔴' : '⚪';
+        const compatTitle = needsChange
+            ? _tf('spoolman.compat_change_title', 'Cette bobine ne suffit pas seule : {{count}} bobines identiques ({{total}} g au total). Changement de bobine nécessaire.', { count: s.group_count, total: Math.round(s.group_total_g) })
+            : compatible === true
             ? (_t2('spoolman.compat_ok_title', 'Quantité suffisante pour cette impression'))
             : compatible === false
                 ? (_t2('spoolman.compat_ko_title', 'Quantité restante insuffisante pour cette impression'))
@@ -24484,7 +24516,7 @@ startThumbAutoRefresh();
         const isFailed = p.result === 'failed';
         return `
             <div style="position:relative; border-radius:var(--radius); overflow:hidden; background:var(--bg-card); border:1px solid var(--border);">
-                <img src="${API}${p.url}" loading="lazy" style="width:100%; aspect-ratio:1; object-fit:cover; display:block; cursor:pointer;" onclick="openPhotoLightbox('${API}${p.url}', '${escapeHtml(p.file_name)}')">
+                <img src="${API}${p.url}" loading="lazy" style="width:100%; aspect-ratio:1; object-fit:cover; display:block; cursor:pointer;" onclick="openPhotoLightbox('${API}${p.url}', '${escapeJs(p.file_name)}')">
                 ${photoResultBadge(p)}
                 <button onclick="deletePrintPhoto(${p.id})" title="${I18N.t('actions.delete') || 'Supprimer'}" style="position:absolute; top:4px; right:4px; width:24px; height:24px; border-radius:50%; background:rgba(0,0,0,0.6); color:#fff; border:none; cursor:pointer; display:flex; align-items:center; justify-content:center;">
                     <i class="fa-solid fa-xmark" style="font-size:calc(11px * var(--fs, 1));"></i>
@@ -24555,7 +24587,7 @@ startThumbAutoRefresh();
                 const isFailed = p.result === 'failed';
                 return `
                 <div style="position:relative; border-radius:var(--radius); overflow:hidden; background:var(--bg-card); border:1px solid var(--border);">
-                    <img src="${API}${p.url}" loading="lazy" style="width:100%; aspect-ratio:1; object-fit:cover; display:block; cursor:pointer;" onclick="openPhotoLightbox('${API}${p.url}', '${escapeHtml(p.file_name)}')">
+                    <img src="${API}${p.url}" loading="lazy" style="width:100%; aspect-ratio:1; object-fit:cover; display:block; cursor:pointer;" onclick="openPhotoLightbox('${API}${p.url}', '${escapeJs(p.file_name)}')">
                     ${photoResultBadge(p)}
                     <button onclick="deletePrintPhoto(${p.id})" title="${I18N.t('actions.delete') || 'Supprimer'}" style="position:absolute; top:4px; right:4px; width:24px; height:24px; border-radius:50%; background:rgba(0,0,0,0.6); color:#fff; border:none; cursor:pointer; display:flex; align-items:center; justify-content:center;">
                         <i class="fa-solid fa-xmark" style="font-size:calc(11px * var(--fs, 1));"></i>

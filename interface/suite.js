@@ -618,7 +618,7 @@ async function installFlow(send, opts) {
 }
 const PLUGIN_DOCS_BASE = 'https://stellio-app.com/docs/';
 const PLUGIN_DOCS_LANGS = ['fr', 'en', 'de', 'es', 'it', 'pt', 'ja', 'zh'];
-const pluginDocsLang = () => { let l = ''; try { l = String(localStorage.getItem('stellio-lang') || '').slice(0, 2).toLowerCase(); } catch (e) { l = ''; } return PLUGIN_DOCS_LANGS.includes(l) ? l : 'en'; };
+const pluginDocsLang = () => { let l = String((window.I18N && I18N.lang) || '').slice(0, 2).toLowerCase(); if (!PLUGIN_DOCS_LANGS.includes(l)) { try { l = String(localStorage.getItem('stellio-lang') || '').slice(0, 2).toLowerCase(); } catch (e) { l = ''; } } return PLUGIN_DOCS_LANGS.includes(l) ? l : 'en'; };
 const pluginDocsBtn = (id) => `<a class="btn btn-ghost btn-sm su-docs-btn" href="${esc(PLUGIN_DOCS_BASE + pluginDocsLang() + '/Plugin-' + encodeURIComponent(id) + '/')}" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-book"></i> ${esc(tr('docs', 'Docs'))}</a>`;
 const plOpen = new Set();
 let plSource = null;

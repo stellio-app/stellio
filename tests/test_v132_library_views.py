@@ -55,14 +55,16 @@ def test_views_and_folder_sections_in_browser():
         pg.evaluate("() => { const s = document.getElementById('sort-select'); s.value = 'folder-asc'; s.dispatchEvent(new Event('change', {bubbles: true})); }")
         pg.wait_for_function("() => document.querySelectorAll('#files-grid .folder-section').length > 1", timeout=15000)
         info = pg.evaluate("() => { const s = document.querySelector('#files-grid .folder-section'); return {name: s.querySelector('.folder-section-name').textContent.trim(), banner: s.querySelector('.folder-section-banner').innerText.trim(), collapsed: s.classList.contains('inv-collapsed'), key: s.dataset.folderKey, cards: s.querySelectorAll('.file-card').length}; }")
-        assert info['name'] == info['banner'] == info['key'].split('/')[-1] and not info['collapsed'] and info['cards'] > 0, info
+        assert info['name'] == info['banner'] == info['key'].split('/')[-1] and info['collapsed'] and info['cards'] > 0, info
+        assert pg.evaluate("() => document.querySelectorAll('#files-grid .folder-section:not(.inv-collapsed)').length") == 0
+        assert not pg.evaluate("() => document.querySelector('#files-grid .folder-section .file-card').offsetParent !== null")
         pg.evaluate("() => document.querySelector('#files-grid .folder-section .folder-section-banner').click()")
-        visible = pg.evaluate("() => { const c = document.querySelector('#files-grid .folder-section .file-card'); return c.offsetParent !== null; }")
-        assert not visible
-        saved = pg.evaluate("() => JSON.parse(localStorage.getItem('stellio-library-folders-collapsed') || '{}')")
+        assert pg.evaluate("() => document.querySelector('#files-grid .folder-section .file-card').offsetParent !== null")
+        saved = pg.evaluate("() => JSON.parse(localStorage.getItem('stellio-library-folders-open') || '{}')")
         assert saved.get(info['key']) is True
         pg.evaluate("() => document.querySelector('#files-grid .folder-section .inv-toggle').click()")
-        assert pg.evaluate("() => document.querySelector('#files-grid .folder-section .file-card').offsetParent !== null")
+        assert not pg.evaluate("() => document.querySelector('#files-grid .folder-section .file-card').offsetParent !== null")
+        assert not pg.evaluate("() => JSON.parse(localStorage.getItem('stellio-library-folders-open') || '{}')[document.querySelector('#files-grid .folder-section').dataset.folderKey]")
         assert not [l for l in env.logs if l.startswith('PAGEERROR')], env.logs
     finally:
         env.close()

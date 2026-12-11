@@ -13,8 +13,16 @@ _MAIN = {}
 app = app_logger = get_db = get_local_ip = jsonify = load_settings = login_required = request = save_settings = None
 
 
+def normalize_url(url):
+    """Ajoute « http:// » si l'adresse saisie n'a pas de schéma (192.168.1.5:7912) et retire les espaces et le « / » final."""
+    url = str(url or '').strip().rstrip('/')
+    if url and '://' not in url:
+        url = 'http://' + url
+    return url
+
+
 def api_spoolman_spools():
-    url = request.args.get('url', '').rstrip('/')
+    url = normalize_url(request.args.get('url', ''))
     if not url:
         return jsonify({"error": "URL manquante"}), 400
     try:
@@ -35,6 +43,10 @@ def api_spoolman_spools():
         return jsonify({"error": f"Connexion refusée — Spoolman démarré sur {url} ?"}), 503
     except requests.exceptions.Timeout:
         return jsonify({"error": "Timeout"}), 504
+    except (requests.exceptions.InvalidURL, requests.exceptions.MissingSchema, requests.exceptions.InvalidSchema):
+        return jsonify({"error": f"Adresse Spoolman invalide : {url}"}), 400
+    except ValueError:
+        return jsonify({"error": f"{url} ne répond pas comme un serveur Spoolman (réponse non JSON)"}), 502
     except Exception as e:
         app_logger.error(f"[Spoolman] Erreur: {e}")
         return jsonify({"error": "Une erreur interne est survenue lors du traitement de la requête"}), 500
@@ -64,6 +76,7 @@ def remaining_g(source_id, user_id):
 
 def get_slots(url):
     slots = []
+    url = normalize_url(url)
     if not url:
         return slots, None
     try:

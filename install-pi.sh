@@ -11,7 +11,7 @@
 set -e
 
 STELLIO_REPO="https://github.com/stellio-app/stellio.git"
-STELLIO_BRANCH="main"
+STELLIO_REF="${STELLIO_REF:-}"
 STELLIO_DIR="${STELLIO_DIR:-$HOME/stellio}"
 STELLIO_DATA_DIR="${STELLIO_DATA_DIR:-$HOME/.stellio}"
 SERVICE_NAME="stellio"
@@ -90,16 +90,35 @@ echo ""
 # ----------------------------------------------------------------------------
 # 2. Récupération / mise à jour du code source
 # ----------------------------------------------------------------------------
+resolve_ref() {
+    if [ -n "$STELLIO_REF" ]; then echo "$STELLIO_REF"; return; fi
+    local tag
+    tag=$(git ls-remote --tags --refs --sort=-v:refname "$STELLIO_REPO" 'v*' 2>/dev/null | awk 'NR==1 {sub("refs/tags/", "", $2); print $2}')
+    echo "${tag:-main}"
+}
+
 if [ -d "$STELLIO_DIR/.git" ]; then
     info "Dépôt existant détecté dans $STELLIO_DIR — mise à jour..."
     cd "$STELLIO_DIR"
-    git fetch origin "$STELLIO_BRANCH"
-    git reset --hard "origin/$STELLIO_BRANCH"
+    git fetch --tags --force origin
+    TARGET_REF=$(resolve_ref)
+    if [ "$TARGET_REF" = "main" ]; then TARGET="origin/main"; else TARGET="$TARGET_REF"; fi
+    if [ -n "$(git status --porcelain 2>/dev/null)" ]; then
+        BACKUP="$STELLIO_DIR/../stellio-local-changes-$(date +%Y%m%d-%H%M%S)"
+        git diff HEAD > "$BACKUP.patch" 2>/dev/null || true
+        git ls-files --others --exclude-standard > "$BACKUP.untracked.txt" 2>/dev/null || true
+        warn "Modifications locales détectées : sauvegardées dans $BACKUP.patch (fichiers non suivis listés dans $BACKUP.untracked.txt)."
+    fi
+    git reset --hard "$TARGET"
     git clean -fd
+    info "Version installée : $TARGET_REF"
 else
     info "Clonage du dépôt Stellio dans $STELLIO_DIR..."
-    git clone --branch "$STELLIO_BRANCH" "$STELLIO_REPO" "$STELLIO_DIR"
+    git clone "$STELLIO_REPO" "$STELLIO_DIR"
     cd "$STELLIO_DIR"
+    TARGET_REF=$(resolve_ref)
+    git checkout --quiet "$TARGET_REF" 2>/dev/null || TARGET_REF="main"
+    info "Version installée : $TARGET_REF"
 fi
 ok "Code source à jour."
 echo ""
@@ -249,7 +268,7 @@ if [ -f "$LIM" ]; then
             sed -i -e "s/^MemoryHigh=.*/MemoryHigh=${WANT_HI}M/" -e "s/^MemoryMax=.*/MemoryMax=${WANT_MX}M/" "$LIM"
             grep -q '^# stellio-auto-limits' "$LIM" || sed -i '1i # stellio-auto-limits' "$LIM"
             systemctl daemon-reload 2>/dev/null
-            log "RAM du conteneur : ${MEM} Mo -> plafonds du service ajustés (MemoryHigh=${WANT_HI}M, MemoryMax=${WANT_MX}M)"
+            log "RAM du conteneur : ${MEM} Mo -> plafonds du service ajustes (MemoryHigh=${WANT_HI}M, MemoryMax=${WANT_MX}M)"
         fi
     fi
 fi
@@ -257,7 +276,7 @@ fi
 # 1. Réseau : plus d'adresse IP (bail DHCP perdu, interface tombée) -> on relance le réseau
 if [ -z "$(hostname -I 2>/dev/null | tr -d ' ')" ]; then
     if [ "$(bump net)" -ge 2 ]; then
-        log "aucune adresse IP : relance du réseau"
+        log "aucune adresse IP : relance du reseau"
         systemctl restart systemd-networkd 2>/dev/null || systemctl restart networking 2>/dev/null
         reset net
     fi
@@ -277,7 +296,7 @@ fi
 
 # 3. Service arrêté (plantage, arrêt par le noyau) -> redémarrage
 if ! systemctl is-active --quiet "$SVC"; then
-    log "service arrêté : démarrage"
+    log "service arrete : demarrage"
     systemctl reset-failed "$SVC" 2>/dev/null
     systemctl start "$SVC"
     reset ping
@@ -289,13 +308,24 @@ PID=$(systemctl show -p MainPID --value "$SVC" 2>/dev/null)
 AGE=$(ps -o etimes= -p "$PID" 2>/dev/null | tr -d ' ')
 if [ -n "$AGE" ] && [ "$AGE" -lt 180 ]; then exit 0; fi
 
-if curl -fs -m 20 -o /dev/null "http://127.0.0.1:${PORT}/api/ping"; then
+busy() {
+    local a b
+    a=$(awk '{print $14+$15}' "/proc/$1/stat" 2>/dev/null)
+    [ -n "$a" ] || return 1
+    sleep 2
+    b=$(awk '{print $14+$15}' "/proc/$1/stat" 2>/dev/null)
+    [ -n "$b" ] && [ $((b - a)) -ge 40 ]
+}
+
+if curl -fs -m 30 -o /dev/null "http://127.0.0.1:${PORT}/api/ping"; then
     reset ping
 else
     N=$(bump ping)
-    log "Stellio ne répond pas ($N/3)"
-    if [ "$N" -ge 3 ]; then
-        log "Stellio ne répond plus : redémarrage"
+    LIMIT=3
+    if busy "$PID"; then LIMIT=10; fi
+    log "Stellio ne repond pas ($N/$LIMIT)"
+    if [ "$N" -ge "$LIMIT" ]; then
+        log "Stellio ne repond plus : redemarrage"
         systemctl restart "$SVC"
         reset ping
     fi

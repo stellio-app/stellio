@@ -7,7 +7,8 @@ import types
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WANT_FUNCS = {'_tigertag_server_extra_roots', '_tigertag_studio_platform_bases', '_tigertag_studio_candidate_roots', '_tigertag_studio_scan_tokens'}
-WANT_VARS = {'_TIGERTAG_STUDIO_TOKEN_RE', '_TIGERTAG_STUDIO_TOKEN_LOOSE_RE', '_TIGERTAG_STUDIO_MAX_FILE_SIZE', 'TIGERTAG_STUDIO_EXTRA_ROOT_MAX_FILES'}
+WANT_VARS = {'_TIGERTAG_STUDIO_TOKEN_RE', '_TIGERTAG_STUDIO_TOKEN_LOOSE_RE', '_TIGERTAG_STUDIO_MAX_FILE_SIZE', 'TIGERTAG_STUDIO_EXTRA_ROOT_MAX_FILES',
+             '_TIGERTAG_STUDIO_MIN_TOKEN_LEN', '_TIGERTAG_STUDIO_UTF16_MARKER', '_TIGERTAG_STUDIO_SKIP_DIRS', '_TIGERTAG_STUDIO_SKIP_EXT'}
 TOKEN = 'A' * 24 + 'm4c-t0ken_' + 'B' * 20
 
 
@@ -76,3 +77,23 @@ def test_message_no_longer_says_pc_only():
     src = open(os.path.join(ROOT, 'main.py'), encoding='utf-8').read()
     assert 'Aucune session TigerTag Studio trouvée sur cet ordinateur' in src
     assert '~/Library/Application Support' in src
+
+
+def test_caches_are_skipped_and_newest_token_comes_first(tmp_path, monkeypatch):
+    base = tmp_path / 'Library' / 'Application Support' / 'TigerTag Studio'
+    (base / 'Cache').mkdir(parents=True)
+    (base / 'Local Storage').mkdir()
+    old, new = 'O' * 50, 'N' * 50
+    (base / 'Cache' / 'f_000001').write_bytes(b'"refreshToken":"' + b'C' * 50 + b'"')
+    (base / 'Local Storage' / 'a.log').write_bytes(b'"refreshToken":"' + old.encode() + b'" "refreshToken":"' + new.encode() + b'"')
+    (base / 'Local Storage' / 'noise.bin').write_bytes(b'nothing here')
+    ns = _ns('darwin', tmp_path, monkeypatch)
+    assert ns['_tigertag_studio_scan_tokens']() == [new, old]
+
+
+def test_short_fragments_are_not_tested_as_tokens(tmp_path, monkeypatch):
+    d = tmp_path / 'Library' / 'Application Support' / 'TigerTag Studio'
+    d.mkdir(parents=True)
+    (d / 'x.log').write_bytes(b'refreshToken short_fragment_abcdefghijklmnopq')
+    ns = _ns('darwin', tmp_path, monkeypatch)
+    assert ns['_tigertag_studio_scan_tokens']() == []

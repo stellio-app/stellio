@@ -312,7 +312,7 @@ def api_delete_file():
     try:
         _purge_expired_trash()
         data = request.json
-        file_path = data.get('file_path', '').strip()
+        file_path = str(data.get('file_path') or '').strip()
         if not file_path:
             return jsonify({"error": "Chemin du fichier requis"}), 400
 

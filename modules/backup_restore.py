@@ -443,6 +443,42 @@ def _merge_backup_categories(backup_db_path, categories):
     finally:
         conn.close()
 
+def _copy_db_consistent(dest):
+    """Copie cohérente de la base (API de sauvegarde SQLite) : en mode WAL, copier le seul fichier stellio.db perd les dernières écritures."""
+    src = dst = None
+    try:
+        src = sqlite3.connect(DB_PATH, timeout=30)
+        dst = sqlite3.connect(dest)
+        src.backup(dst)
+    except Exception:
+        for c in (src, dst):
+            try:
+                if c:
+                    c.close()
+            except Exception:
+                pass
+        src = dst = None
+        shutil.copy2(DB_PATH, dest)
+    finally:
+        for c in (src, dst):
+            try:
+                if c:
+                    c.close()
+            except Exception:
+                pass
+
+
+def _drop_wal_sidecars():
+    """Supprime stellio.db-wal / -shm après un remplacement du fichier : par précaution, pour qu'aucune ancienne page de l'ancienne base ne reste associée à la base restaurée."""
+    for suffix in ('-wal', '-shm'):
+        try:
+            os.remove(DB_PATH + suffix)
+        except FileNotFoundError:
+            pass
+        except OSError as e:
+            app_logger.warning(f"[BACKUP] Impossible de supprimer {os.path.basename(DB_PATH)}{suffix} : {e}")
+
+
 def _restore_backup_zip(zip_path):
     with zipfile.ZipFile(zip_path, 'r') as zf:
         names = zf.namelist()
@@ -458,7 +494,10 @@ def _restore_backup_zip(zip_path):
         for existing, dest_name in [(DB_PATH, 'stellio.db'), (SETTINGS_FILE, 'app_settings.json'),
                                       (KEY_FILE, 'encryption.key'), (KEY_FILE.replace('.key', '.iv'), 'encryption.iv')]:
             if os.path.exists(existing):
-                shutil.copy2(existing, os.path.join(backup_dir, dest_name))
+                if existing == DB_PATH:
+                    _copy_db_consistent(os.path.join(backup_dir, dest_name))
+                else:
+                    shutil.copy2(existing, os.path.join(backup_dir, dest_name))
 
         if partial:
             tmp_db = os.path.join(tempfile.gettempdir(), f'stellio_restore_{secrets.token_hex(6)}.db')
@@ -473,8 +512,11 @@ def _restore_backup_zip(zip_path):
                 except Exception:
                     pass
         else:
-            zf.extract('stellio.db', DATA_DIR)
-            os.replace(os.path.join(DATA_DIR, 'stellio.db'), DB_PATH)
+            restore_tmp = DB_PATH + '.restore'
+            with zf.open('stellio.db') as src, open(restore_tmp, 'wb') as dst:
+                shutil.copyfileobj(src, dst)
+            _drop_wal_sidecars()
+            os.replace(restore_tmp, DB_PATH)
 
         if 'app_settings.json' in names and (not partial or included.get('settings', True)):
             zf.extract('app_settings.json', DATA_DIR)

@@ -1,3 +1,364 @@
+## Stellio v1.3.4
+<details>
+<summary><b>🇫🇷 Français</b></summary>
+
+✓ Inventaire des bobines : un bouton « Dupliquer » sur chaque bobine manuelle ouvre la fiche pré-remplie (la bobine copiée est neuve : poids restant = poids total) avec un champ « Nombre d'exemplaires » (1 à 20) ; utile pour une même bobine en plusieurs exemplaires. Testé dans un navigateur avec des données simulées : 3 copies créées, l'original inchangé
+
+✓ Inventaire manuel : la fenêtre « Dupliquer la bobine » (et « Ajouter / Modifier ») est réorganisée sur plusieurs colonnes et tient maintenant en entier à l'écran, sans défilement
+
+✓ TigerTag : quand plusieurs bobines identiques (même nom, matière, marque et couleur) sont dans TigerTag Studio, l'inventaire Stellio les regroupe sur une seule carte avec un badge « +1 », « +2 », « +3 »… (nombre de bobines en plus) ; l'infobulle du badge liste le poids restant de chacune. Les listes de choix d'une bobine (affectation à un fichier) gardent chaque bobine séparée. Testé dans un navigateur avec un inventaire simulé, pas avec un vrai compte TigerTag Studio ; si deux bobines avaient le même identifiant dans Studio, elles resteraient indiscernables pour l'affectation
+
+✓ Plugins : dans le catalogue, les boutons des cartes (« Réinstaller », « Docs », « Page du plugin ») dépassaient de la carte et le texte du dernier était coupé, car la rangée ne pouvait pas passer à la ligne depuis l'ajout du bouton « Docs ». La rangée passe maintenant à la ligne si la place manque. Mesuré dans Chromium avec un catalogue simulé : avant, 5 px de dépassement à 1800 px de large ; après, plus aucun dépassement. Je n'ai pas reproduit exactement ta largeur de fenêtre ni ta taille de police
+
+✓ TigerTag : pour des bobines identiques, la carte affiche maintenant la bobine la plus entamée (poids le plus bas). Les contrôles de filament (avant impression, compatibilité d'un fichier, fichiers imprimables, alerte de stock bas) comptent le poids total des bobines identiques ; quand une seule bobine ne suffit pas mais que le total suffit, un avertissement indique qu'il faudra changer de bobine en cours d'impression ou avant de lancer
+
+✓ TigerTag : le nombre de bobines pouvait être plus élevé dans Stellio que dans TigerTag Studio (cas relevé : 3 bobines de plus). Hypothèse, non vérifiée avec un vrai compte : Studio fusionne les bobines à deux puces jumelles (icône en forme de maillon) alors que Stellio les comptait deux fois. Stellio écarte maintenant une bobine si un champ « twin » d'une autre bobine la désigne ; sans ce champ, rien ne change. Pour vérifier, ouvrir /api/filament/tigertag?diagnostic=1 dans le navigateur (connecté à Stellio) affiche les champs bruts de l'inventaire et le nombre de bobines écartées
+
+✓ Bibliothèque : avec le tri par dossier, les sections de dossiers sont maintenant repliées par défaut ; un clic sur l'en-tête (ou la flèche) déplie un dossier, et ce choix est mémorisé. Les dossiers que tu avais repliés ou dépliés avant la 1.3.4 reviennent à l'état replié
+
+✓ En-tête : quand la barre de progression des miniatures était affichée sur un grand écran, la zone de droite (tri, vues, filtres, compteur de fichiers) passait sur deux lignes et décalait tout l'en-tête ; elle reste maintenant sur une seule ligne
+
+✓ Inventaire manuel : les cartes affichaient deux boutons d'étiquette identiques (celui de Stellio et celui du module d'étiquettes) ; il n'en reste qu'un
+
+✓ Spoolman : une adresse de serveur saisie sans « http:// » (par exemple 192.168.1.5:7912) provoquait « Une erreur interne est survenue ». Elle est maintenant complétée automatiquement ; une adresse invalide, ou un serveur qui ne répond pas en JSON, affiche un message clair. Testé avec de faux serveurs, pas avec un vrai Spoolman
+
+✓ Téléchargements : un lien collé sans « https:// » (par exemple www.printables.com/model/123) n'était pas reconnu et finissait en « erreur interne ». Il est complété automatiquement ; un lien invalide ou un site trop lent affiche un message précis. Testé sur la normalisation du lien et sur les messages, pas sur de vrais téléchargements
+
+✓ Interface : un nom de fichier, d'imprimante ou de tâche contenant une apostrophe ou un guillemet (« Bob's benchy.jpg ») rendait inutilisables les boutons concernés (ouvrir une photo d'impression, maintenance d'une imprimante, « Réessayer » du viewer 3D, lien GitHub des retours) et permettait d'injecter du code par un nom de fichier. Ces boutons échappent maintenant correctement le texte. Vérifié par analyse du code et test automatique, pas dans chaque navigateur
+
+✓ Sauvegardes : la copie de sécurité faite avant une restauration, et avant la migration des secrets en AES-256-GCM, ne copiait que le fichier de la base, sans les écritures récentes encore dans le journal WAL de SQLite (mesuré sur une base de test : la copie ne contenait même pas la table). Elle utilise maintenant l'API de sauvegarde de SQLite. La restauration passe aussi par un fichier temporaire et supprime les fichiers .db-wal / .db-shm périmés (précaution : je n'ai pas réussi à provoquer de corruption sans cela)
+
+✓ Robustesse : une vingtaine de routes (création de projet, de source, d'étiquette, connexion, historique d'impression…) répondaient « erreur interne » quand un client envoyait une valeur vide (null) à la place d'un texte ; elles la traitent maintenant comme un champ vide. L'accès à distance n'utilise plus une variable propre au lancement principal pour son port. Le bouton « Docs » des plugins ouvre la page dans la langue réellement affichée par l'application
+
+✓ Notes de version : le fichier release-notes/notes.txt contenait deux jeux de notes (la version en cours puis une ancienne) ; le générateur de release gardait le dernier, donc la release aurait affiché les anciennes notes. Il ne contient plus que la version en cours, et un test vérifie qu'une langue n'y apparaît qu'une seule fois
+
+✓ Audit de la 1.3.4 : 671 routes appelées avec 3 jeux de données invalides, navigation sur les 24 pages de l'interface sans erreur JavaScript, 8 langues cohérentes (4 208 clés), analyse statique du code. Limites : une trentaine de routes renvoient encore une erreur interne si on leur envoie directement un type de donnée incorrect (une liste à la place d'un texte) — l'interface ne le fait jamais ; rien n'a été testé sur un vrai Mac, un vrai Windows ni avec de vraies imprimantes
+
+✓ LXC / Linux : le message « Failed to inhibit: Access denied » du journal (verrou anti-veille refusé dans un conteneur) n'est plus répété : Stellio constate le refus une fois et n'insiste plus. Le watchdog de l'installateur écrit ses messages sans accents (ils s'affichaient « r<C3><A9>pond » sur une console non UTF-8), attend 30 s la réponse de Stellio au lieu de 20 s et, tant que le processus travaille à fond (plus de 20 % d'un cœur), tolère jusqu'à 10 échecs au lieu de 3 avant de redémarrer. Cause d'une boucle de redémarrage vue le 3 décembre : non prouvée (hypothèse : service très occupé par un scan, donc ping trop lent) ; non testé sur un vrai conteneur
+
+✓ TigerTag sur Mac : la détection automatique de la session TigerTag Studio est plus rapide (les dossiers de cache et les fichiers sans jeton sont ignorés) et teste d'abord les jetons les plus récents, jusqu'à 25 au lieu de 8. Quand TigerTag (Google) refuse les jetons, le message donne maintenant la vraie raison renvoyée (par exemple TOKEN_EXPIRED) et explique quoi faire : rouvrir TigerTag Studio, se reconnecter avec Google, puis relancer la détection. Non vérifié sur un vrai Mac : la cause exacte du refus (session expirée ou jeton périmé laissé dans les fichiers) reste à confirmer avec le message affiché
+
+✓ Sécurité (suite à un audit externe, vérifié point par point) : les nouveaux mots de passe font 8 caractères minimum (inscription, comptes invités et réinitialisation ; les comptes existants restent valables) ; les tentatives de connexion échouées sont aussi limitées par adresse IP (20 par 5 minutes) en plus du nom d'utilisateur ; les archives (zip, tar, rar, 7z) sont refusées au-delà de 100 000 fichiers ou 20 Go décompressés ; le cookie de session passe automatiquement en Secure quand l'accès se fait en HTTPS (reverse proxy ou tunnel) ; la variable STELLIO_BIND permet de n'écouter que sur une adresse (par exemple 127.0.0.1) ; le script install-pi.sh installe par défaut la dernière version publiée au lieu de la branche main, accepte STELLIO_REF pour figer une version, et sauvegarde les modifications locales dans un fichier .patch avant de mettre à jour. Non modifiés : HTTPS (à fournir par un reverse proxy ou un tunnel), CSP (nécessaire à l'interface actuelle), versions figées des dépendances
+
+✓ Elegoo Centauri Carbon 2 (issue #26, imprimante « Hors ligne » alors qu'un autre outil la voit) : sur les firmwares récents (02.x), l'imprimante ne répond plus à l'enregistrement MQTT mais envoie bien son état ; Stellio attendait cette réponse et restait « Hors ligne ». Il considère maintenant l'imprimante connectée dès qu'il reçoit son état, accepte la réponse d'enregistrement « ok », fusionne correctement les états partiels, retrouve le numéro de série via la page /system/info de l'imprimante si la découverte réseau échoue, et essaie le port WebSocket 9001 si le port 1883 est fermé. Les causes de refus (code d'accès incorrect, enregistrement refusé) sont écrites dans les logs. Hypothèse déduite de la documentation d'autres projets et du firmware indiqué dans l'issue ; non testé sur une vraie CC2
+
+</details>
+
+<details>
+<summary><b>🇬🇧 English</b></summary>
+
+✓ Spool inventory: a "Duplicate" button on each manual spool opens the pre-filled form (the copy is a new spool: remaining weight = total weight) with a "Number of copies" field (1 to 20); useful when you own the same spool several times. Tested in a browser with simulated data: 3 copies created, the original unchanged
+
+✓ Manual inventory: the "Duplicate spool" window (and Add / Edit) is rearranged into several columns and now fits entirely on screen, with no scrolling
+
+✓ TigerTag: when several identical spools (same name, material, brand and colour) are in TigerTag Studio, the Stellio inventory groups them on one card with a "+1", "+2", "+3"… badge (number of extra spools); the badge tooltip lists the remaining weight of each. Spool pickers (assigning to a file) keep each spool separate. Tested in a browser with a simulated inventory, not with a real TigerTag Studio account; if two spools had the same identifier in Studio they would remain indistinguishable for assignment
+
+✓ Plugins: in the catalogue, the card buttons ("Reinstall", "Docs", "Plugin page") overflowed the card and the last one was cut off, because the row could no longer wrap since the "Docs" button was added. The row now wraps when space runs out. Measured in Chromium with a simulated catalogue: before, 5 px of overflow at 1800 px wide; after, no overflow. I did not reproduce your exact window width or font size
+
+✓ TigerTag: for identical spools, the card now shows the most used spool (lowest weight). Filament checks (pre-print, file compatibility, printable files, low-stock alert) count the total weight of the identical spools; when one spool is not enough but the total is, a warning says you will have to swap spools during the print or before starting
+
+✓ TigerTag: the number of spools could be higher in Stellio than in TigerTag Studio (reported case: 3 more spools). Hypothesis, not verified with a real account: Studio merges spools that have two twin tags (link-shaped icon) while Stellio counted them twice. Stellio now discards a spool when a "twin" field of another spool points to it; without such a field, nothing changes. To check, open /api/filament/tigertag?diagnostic=1 in the browser (signed in to Stellio): it shows the raw inventory fields and the number of discarded spools
+
+✓ Library: with sort by folder, folder sections are now collapsed by default; clicking the header (or the arrow) expands a folder and the choice is remembered. Folders you had collapsed or expanded before 1.3.4 go back to collapsed
+
+✓ Header: when the thumbnail progress bar was shown on a wide screen, the right-hand area (sort, views, filters, file counter) wrapped onto two lines and shifted the whole header; it now stays on a single line
+
+✓ Manual inventory: cards showed two identical tag buttons (Stellio's and the labels module's); only one is left
+
+✓ Spoolman: a server address typed without "http://" (for example 192.168.1.5:7912) produced "An internal error occurred". It is now completed automatically; an invalid address, or a server that does not answer in JSON, shows a clear message. Tested with fake servers, not with a real Spoolman
+
+✓ Downloads: a link pasted without "https://" (for example www.printables.com/model/123) was not recognised and ended in an "internal error". It is now completed automatically; an invalid link or a site that is too slow shows a precise message. Tested on the link normalisation and the messages, not on real downloads
+
+✓ Interface: a file, printer or task name containing an apostrophe or a quote ("Bob's benchy.jpg") made the related buttons unusable (open a print photo, printer maintenance, "Retry" in the 3D viewer, GitHub link of feedback entries) and allowed code injection through a file name. These buttons now escape the text correctly. Checked by code analysis and an automated test, not in every browser
+
+✓ Backups: the safety copy made before a restore, and before the migration of secrets to AES-256-GCM, only copied the database file, without the recent writes still in SQLite's WAL journal (measured on a test database: the copy did not even contain the table). It now uses SQLite's backup API. The restore also goes through a temporary file and deletes stale .db-wal / .db-shm files (precaution: I could not trigger any corruption without it)
+
+✓ Robustness: about twenty routes (creating a project, a source or a tag, login, print history…) answered "internal error" when a client sent an empty value (null) instead of text; they now treat it as an empty field. Remote access no longer uses a variable specific to the main launch for its port. The plugins "Docs" button opens the page in the language the app actually displays
+
+✓ Release notes: the release-notes/notes.txt file contained two sets of notes (the current version, then an old one); the release generator kept the last one, so the release would have shown the old notes. It now contains only the current version, and a test checks that each language appears only once
+
+✓ 1.3.4 audit: 671 routes called with 3 sets of invalid data, navigation through the 24 pages of the interface with no JavaScript error, 8 consistent languages (4,208 keys), static code analysis. Limits: about thirty routes still return an internal error if an incorrect data type is sent to them directly (a list instead of text) — the interface never does that; nothing was tested on a real Mac, a real Windows PC or with real printers
+
+✓ LXC / Linux: the "Failed to inhibit: Access denied" journal message (sleep lock refused inside a container) is no longer repeated: Stellio notes the refusal once and stops retrying. The installer's watchdog writes its messages without accents (they showed as "r<C3><A9>pond" on a non-UTF-8 console), waits 30 s for Stellio to answer instead of 20 s and, while the process is working hard (over 20% of a core), tolerates up to 10 failures instead of 3 before restarting. Cause of a restart loop seen on 3 December: not proven (hypothesis: service busy with a scan, so the ping was too slow); not tested on a real container
+
+✓ TigerTag on Mac: automatic detection of the TigerTag Studio session is faster (cache folders and files without a token are skipped) and tries the most recent tokens first, up to 25 instead of 8. When TigerTag (Google) rejects the tokens, the message now gives the real reason returned (for example TOKEN_EXPIRED) and says what to do: reopen TigerTag Studio, sign in again with Google, then rerun the detection. Not verified on a real Mac: the exact cause of the rejection (expired session or stale token left in the files) still has to be confirmed from the message shown
+
+✓ Security (following an external audit, checked point by point): new passwords must be at least 8 characters (registration, guest accounts and reset; existing accounts stay valid); failed sign-in attempts are also limited per IP address (20 per 5 minutes) in addition to per username; archives (zip, tar, rar, 7z) are refused beyond 100,000 files or 20 GB uncompressed; the session cookie automatically becomes Secure when access is over HTTPS (reverse proxy or tunnel); the STELLIO_BIND variable lets you listen on a single address (for example 127.0.0.1); the install-pi.sh script now installs the latest published release by default instead of the main branch, accepts STELLIO_REF to pin a version, and saves local changes to a .patch file before updating. Not changed: HTTPS (to be provided by a reverse proxy or tunnel), CSP (needed by the current interface), pinned dependency versions
+
+✓ Elegoo Centauri Carbon 2 (issue #26, printer shown "Offline" while another tool sees it): on recent firmware (02.x) the printer no longer answers the MQTT registration but does send its state; Stellio waited for that answer and stayed "Offline". It now treats the printer as connected as soon as it receives its state, accepts an "ok" registration reply, merges partial states correctly, finds the serial number through the printer's /system/info page when network discovery fails, and tries WebSocket port 9001 if port 1883 is closed. Refusal causes (wrong access code, registration refused) are written to the logs. Hypothesis deduced from other projects' documentation and the firmware stated in the issue; not tested on a real CC2
+
+</details>
+
+<details>
+<summary><b>🇩🇪 Deutsch</b></summary>
+
+✓ Spulen-Inventar: Eine Schaltfläche „Duplizieren“ an jeder manuellen Spule öffnet das vorausgefüllte Formular (die Kopie ist eine neue Spule: Restgewicht = Gesamtgewicht) mit dem Feld „Anzahl der Exemplare“ (1 bis 20); praktisch, wenn man dieselbe Spule mehrfach besitzt. Im Browser mit simulierten Daten getestet: 3 Kopien erstellt, das Original unverändert
+
+✓ Manuelles Inventar: Das Fenster „Spule duplizieren“ (sowie Hinzufügen/Bearbeiten) ist auf mehrere Spalten verteilt und passt jetzt vollständig auf den Bildschirm, ohne Scrollen
+
+✓ TigerTag: Befinden sich mehrere identische Spulen (gleicher Name, gleiches Material, gleiche Marke und Farbe) in TigerTag Studio, fasst das Stellio-Inventar sie auf einer Karte mit einem Badge „+1“, „+2“, „+3“ … zusammen (Anzahl der zusätzlichen Spulen); der Tooltip des Badges listet das Restgewicht jeder Spule auf. Die Spulenauswahl (Zuweisung zu einer Datei) zeigt weiterhin jede Spule einzeln. Im Browser mit einem simulierten Inventar getestet, nicht mit einem echten TigerTag-Studio-Konto; hätten zwei Spulen in Studio dieselbe Kennung, blieben sie bei der Zuweisung nicht unterscheidbar
+
+✓ Plugins: Im Katalog ragten die Schaltflächen der Karten („Neu installieren“, „Docs“, „Plugin-Seite“) über die Karte hinaus und die letzte wurde abgeschnitten, weil die Zeile seit dem Hinzufügen der Schaltfläche „Docs“ nicht mehr umbrechen konnte. Die Zeile bricht jetzt um, wenn der Platz fehlt. In Chromium mit einem simulierten Katalog gemessen: vorher 5 px Überstand bei 1800 px Breite, nachher kein Überstand. Deine genaue Fensterbreite und Schriftgröße habe ich nicht nachgestellt
+
+✓ TigerTag: Bei identischen Spulen zeigt die Karte jetzt die am meisten verbrauchte Spule (geringstes Gewicht). Die Filament-Prüfungen (vor dem Druck, Dateikompatibilität, druckbare Dateien, Warnung bei niedrigem Bestand) zählen das Gesamtgewicht der identischen Spulen; reicht eine Spule allein nicht, das Gesamtgewicht aber schon, weist eine Warnung darauf hin, dass die Spule während des Drucks oder vor dem Start gewechselt werden muss
+
+✓ TigerTag: Die Anzahl der Spulen konnte in Stellio höher sein als in TigerTag Studio (gemeldeter Fall: 3 Spulen mehr). Hypothese, nicht mit einem echten Konto überprüft: Studio fasst Spulen mit zwei Zwillings-Tags (verkettetes Symbol) zusammen, während Stellio sie doppelt zählte. Stellio verwirft jetzt eine Spule, wenn ein „twin“-Feld einer anderen Spule auf sie verweist; ohne ein solches Feld ändert sich nichts. Zur Prüfung /api/filament/tigertag?diagnostic=1 im Browser öffnen (in Stellio angemeldet): Es zeigt die Rohfelder des Inventars und die Anzahl der verworfenen Spulen
+
+✓ Bibliothek: Bei der Sortierung nach Ordner sind die Ordnerabschnitte jetzt standardmäßig eingeklappt; ein Klick auf die Kopfzeile (oder den Pfeil) klappt einen Ordner auf, und die Wahl wird gespeichert. Ordner, die Sie vor 1.3.4 ein- oder ausgeklappt hatten, sind wieder eingeklappt
+
+✓ Kopfzeile: Wenn auf einem großen Bildschirm der Fortschrittsbalken für Vorschaubilder angezeigt wurde, brach der rechte Bereich (Sortierung, Ansichten, Filter, Dateizähler) in zwei Zeilen um und verschob die ganze Kopfzeile; er bleibt jetzt in einer Zeile
+
+✓ Manuelles Inventar: Die Karten zeigten zwei identische Etikett-Schaltflächen (die von Stellio und die des Etiketten-Moduls); es bleibt nur eine
+
+✓ Spoolman: Eine Serveradresse ohne „http://“ (z. B. 192.168.1.5:7912) führte zu „Ein interner Fehler ist aufgetreten“. Sie wird jetzt automatisch ergänzt; eine ungültige Adresse oder ein Server, der nicht mit JSON antwortet, zeigt eine klare Meldung. Mit Test-Servern geprüft, nicht mit einem echten Spoolman
+
+✓ Downloads: Ein ohne „https://“ eingefügter Link (z. B. www.printables.com/model/123) wurde nicht erkannt und endete in einem „internen Fehler“. Er wird jetzt automatisch ergänzt; ein ungültiger Link oder eine zu langsame Seite zeigt eine genaue Meldung. Getestet wurden die Link-Normalisierung und die Meldungen, keine echten Downloads
+
+✓ Oberfläche: Ein Datei-, Drucker- oder Aufgabenname mit Apostroph oder Anführungszeichen („Bob's benchy.jpg“) machte die zugehörigen Schaltflächen unbrauchbar (Druckfoto öffnen, Druckerwartung, „Wiederholen“ im 3D-Viewer, GitHub-Link der Rückmeldungen) und erlaubte das Einschleusen von Code über einen Dateinamen. Diese Schaltflächen maskieren den Text jetzt korrekt. Per Code-Analyse und automatischem Test geprüft, nicht in jedem Browser
+
+✓ Sicherungen: Die Sicherheitskopie vor einer Wiederherstellung und vor der Migration der Geheimnisse zu AES-256-GCM kopierte nur die Datenbankdatei, ohne die jüngsten Schreibvorgänge im WAL-Journal von SQLite (an einer Testdatenbank gemessen: die Kopie enthielt nicht einmal die Tabelle). Sie nutzt jetzt die Backup-API von SQLite. Die Wiederherstellung läuft außerdem über eine temporäre Datei und löscht veraltete .db-wal-/.db-shm-Dateien (Vorsichtsmaßnahme: Ich konnte ohne sie keine Beschädigung auslösen)
+
+✓ Robustheit: Etwa zwanzig Routen (Projekt, Quelle oder Tag anlegen, Anmeldung, Druckverlauf …) antworteten mit „interner Fehler“, wenn ein Client statt Text einen leeren Wert (null) sendete; sie behandeln ihn jetzt als leeres Feld. Der Fernzugriff verwendet für seinen Port keine Variable mehr, die nur im Hauptstart existiert. Die Schaltfläche „Docs“ der Plugins öffnet die Seite in der Sprache, die die App tatsächlich anzeigt
+
+✓ Versionshinweise: Die Datei release-notes/notes.txt enthielt zwei Notizsätze (die aktuelle und eine alte Version); der Release-Generator behielt den letzten, sodass das Release die alten Notizen angezeigt hätte. Sie enthält jetzt nur noch die aktuelle Version, und ein Test prüft, dass jede Sprache nur einmal vorkommt
+
+✓ Audit der Version 1.3.4: 671 Routen mit 3 Sätzen ungültiger Daten aufgerufen, Navigation durch die 24 Seiten der Oberfläche ohne JavaScript-Fehler, 8 konsistente Sprachen (4.208 Schlüssel), statische Code-Analyse. Grenzen: Etwa dreißig Routen liefern weiterhin einen internen Fehler, wenn ihnen direkt ein falscher Datentyp geschickt wird (eine Liste statt Text) — die Oberfläche tut das nie; nichts wurde auf einem echten Mac, einem echten Windows-PC oder mit echten Druckern getestet
+
+✓ LXC / Linux: Die Journal-Meldung „Failed to inhibit: Access denied“ (Ruhezustandssperre im Container verweigert) wird nicht mehr wiederholt: Stellio merkt sich die Ablehnung und versucht es nicht erneut. Der Watchdog des Installers schreibt seine Meldungen ohne Akzente (auf einer Nicht-UTF-8-Konsole erschienen sie als „r<C3><A9>pond“), wartet 30 s statt 20 s auf die Antwort von Stellio und toleriert, solange der Prozess stark ausgelastet ist (über 20 % eines Kerns), bis zu 10 statt 3 Fehlversuche vor dem Neustart. Ursache einer Neustartschleife vom 3. Dezember: nicht bewiesen (Hypothese: Dienst durch einen Scan ausgelastet, daher zu langsames Ping); nicht in einem echten Container getestet
+
+✓ TigerTag auf dem Mac: Die automatische Erkennung der TigerTag-Studio-Sitzung ist schneller (Cache-Ordner und Dateien ohne Token werden übersprungen) und prüft die neuesten Token zuerst, bis zu 25 statt 8. Lehnt TigerTag (Google) die Token ab, nennt die Meldung jetzt den tatsächlich zurückgegebenen Grund (z. B. TOKEN_EXPIRED) und sagt, was zu tun ist: TigerTag Studio neu öffnen, erneut mit Google anmelden und die Erkennung wiederholen. Auf einem echten Mac nicht überprüft: Die genaue Ursache der Ablehnung (abgelaufene Sitzung oder veraltetes Token in den Dateien) muss anhand der angezeigten Meldung noch bestätigt werden
+
+✓ Sicherheit (nach einem externen Audit, Punkt für Punkt geprüft): Neue Passwörter müssen mindestens 8 Zeichen lang sein (Registrierung, Gastkonten und Zurücksetzen; bestehende Konten bleiben gültig); fehlgeschlagene Anmeldeversuche werden zusätzlich zum Benutzernamen auch pro IP-Adresse begrenzt (20 pro 5 Minuten); Archive (zip, tar, rar, 7z) werden ab 100.000 Dateien oder 20 GB entpackter Größe abgelehnt; das Sitzungs-Cookie wird bei HTTPS-Zugriff (Reverse-Proxy oder Tunnel) automatisch Secure; mit der Variable STELLIO_BIND lässt sich auf nur einer Adresse lauschen (z. B. 127.0.0.1); das Skript install-pi.sh installiert standardmäßig die neueste veröffentlichte Version statt des main-Zweigs, akzeptiert STELLIO_REF zum Festlegen einer Version und sichert lokale Änderungen vor dem Update in einer .patch-Datei. Nicht geändert: HTTPS (über Reverse-Proxy oder Tunnel bereitzustellen), CSP (für die aktuelle Oberfläche nötig), feste Abhängigkeitsversionen
+
+✓ Elegoo Centauri Carbon 2 (Issue #26, Drucker „Offline“ angezeigt, obwohl ein anderes Tool ihn sieht): Bei neuer Firmware (02.x) antwortet der Drucker nicht mehr auf die MQTT-Registrierung, sendet aber seinen Status; Stellio wartete auf diese Antwort und blieb „Offline“. Jetzt gilt der Drucker als verbunden, sobald sein Status eintrifft, die Registrierungsantwort „ok“ wird akzeptiert, Teilstatus werden korrekt zusammengeführt, die Seriennummer wird über die Seite /system/info des Druckers gefunden, wenn die Netzwerkerkennung scheitert, und der WebSocket-Port 9001 wird versucht, wenn Port 1883 geschlossen ist. Ablehnungsgründe (falscher Zugangscode, abgelehnte Registrierung) stehen in den Logs. Hypothese aus der Dokumentation anderer Projekte und der in der Issue genannten Firmware abgeleitet; nicht an einer echten CC2 getestet
+
+</details>
+
+<details>
+<summary><b>🇪🇸 Español</b></summary>
+
+✓ Inventario de bobinas: un botón « Duplicar » en cada bobina manual abre la ficha rellenada (la copia es una bobina nueva: peso restante = peso total) con un campo « Número de copias » (de 1 a 20); útil cuando se tiene la misma bobina en varios ejemplares. Probado en un navegador con datos simulados: 3 copias creadas, el original sin cambios
+
+✓ Inventario manual: la ventana « Duplicar bobina » (y Añadir / Editar) se reorganiza en varias columnas y ahora cabe entera en pantalla, sin desplazamiento
+
+✓ TigerTag: cuando hay varias bobinas idénticas (mismo nombre, material, marca y color) en TigerTag Studio, el inventario de Stellio las agrupa en una sola tarjeta con una insignia « +1 », « +2 », « +3 »… (número de bobinas adicionales); la información emergente de la insignia indica el peso restante de cada una. Las listas de selección de bobina (asignación a un archivo) mantienen cada bobina por separado. Probado en un navegador con un inventario simulado, no con una cuenta real de TigerTag Studio; si dos bobinas tuvieran el mismo identificador en Studio, seguirían siendo indistinguibles para la asignación
+
+✓ Plugins: en el catálogo, los botones de las tarjetas (« Reinstalar », « Docs », « Página del plugin ») sobresalían de la tarjeta y el último quedaba cortado, porque la fila ya no podía saltar de línea desde que se añadió el botón « Docs ». Ahora la fila salta de línea cuando falta espacio. Medido en Chromium con un catálogo simulado: antes, 5 px de desbordamiento con 1800 px de ancho; después, ninguno. No reproduje exactamente tu ancho de ventana ni tu tamaño de fuente
+
+✓ TigerTag: con bobinas idénticas, la tarjeta muestra ahora la más gastada (menor peso). Las comprobaciones de filamento (antes de imprimir, compatibilidad del archivo, archivos imprimibles, alerta de stock bajo) cuentan el peso total de las bobinas idénticas; cuando una sola no basta pero el total sí, un aviso indica que habrá que cambiar de bobina durante la impresión o antes de empezar
+
+✓ TigerTag: el número de bobinas podía ser mayor en Stellio que en TigerTag Studio (caso detectado: 3 bobinas más). Hipótesis, no verificada con una cuenta real: Studio fusiona las bobinas con dos etiquetas gemelas (icono en forma de eslabón) mientras que Stellio las contaba dos veces. Ahora Stellio descarta una bobina si un campo « twin » de otra bobina la designa; sin ese campo, nada cambia. Para comprobarlo, abre /api/filament/tigertag?diagnostic=1 en el navegador (con la sesión de Stellio iniciada): muestra los campos en bruto del inventario y el número de bobinas descartadas
+
+✓ Biblioteca: con la ordenación por carpeta, las secciones de carpeta aparecen ahora plegadas por defecto; un clic en la cabecera (o la flecha) despliega una carpeta y la elección se recuerda. Las carpetas que habías plegado o desplegado antes de la 1.3.4 vuelven a estar plegadas
+
+✓ Cabecera: cuando se mostraba la barra de progreso de las miniaturas en una pantalla ancha, la zona derecha (orden, vistas, filtros, contador de archivos) pasaba a dos líneas y desplazaba toda la cabecera; ahora se mantiene en una sola línea
+
+✓ Inventario manual: las tarjetas mostraban dos botones de etiqueta idénticos (el de Stellio y el del módulo de etiquetas); ahora solo queda uno
+
+✓ Spoolman: una dirección de servidor escrita sin « http:// » (por ejemplo 192.168.1.5:7912) provocaba « Ocurrió un error interno ». Ahora se completa automáticamente; una dirección no válida, o un servidor que no responde en JSON, muestra un mensaje claro. Probado con servidores simulados, no con un Spoolman real
+
+✓ Descargas: un enlace pegado sin « https:// » (por ejemplo www.printables.com/model/123) no se reconocía y acababa en « error interno ». Ahora se completa automáticamente; un enlace no válido o un sitio demasiado lento muestra un mensaje preciso. Probado en la normalización del enlace y en los mensajes, no en descargas reales
+
+✓ Interfaz: un nombre de archivo, de impresora o de tarea con un apóstrofo o unas comillas (« Bob's benchy.jpg ») inutilizaba los botones afectados (abrir una foto de impresión, mantenimiento de una impresora, « Reintentar » del visor 3D, enlace de GitHub de los comentarios) y permitía inyectar código mediante un nombre de archivo. Ahora esos botones escapan correctamente el texto. Comprobado mediante análisis del código y una prueba automática, no en todos los navegadores
+
+✓ Copias de seguridad: la copia de seguridad hecha antes de una restauración, y antes de la migración de los secretos a AES-256-GCM, solo copiaba el archivo de la base de datos, sin las escrituras recientes que aún estaban en el diario WAL de SQLite (medido en una base de prueba: la copia ni siquiera contenía la tabla). Ahora usa la API de copia de SQLite. La restauración también pasa por un archivo temporal y elimina los archivos .db-wal / .db-shm obsoletos (precaución: no logré provocar ninguna corrupción sin ello)
+
+✓ Robustez: una veintena de rutas (crear un proyecto, una fuente o una etiqueta, inicio de sesión, historial de impresión…) respondían « error interno » cuando un cliente enviaba un valor vacío (null) en lugar de un texto; ahora lo tratan como un campo vacío. El acceso remoto ya no usa una variable propia del arranque principal para su puerto. El botón « Docs » de los plugins abre la página en el idioma que la aplicación muestra realmente
+
+✓ Notas de versión: el archivo release-notes/notes.txt contenía dos juegos de notas (la versión actual y una antigua); el generador de la release conservaba el último, así que la release habría mostrado las notas antiguas. Ahora solo contiene la versión actual y una prueba verifica que cada idioma aparece una sola vez
+
+✓ Auditoría de la 1.3.4: 671 rutas llamadas con 3 conjuntos de datos no válidos, navegación por las 24 páginas de la interfaz sin errores de JavaScript, 8 idiomas coherentes (4.208 claves), análisis estático del código. Límites: unas treinta rutas siguen devolviendo un error interno si se les envía directamente un tipo de dato incorrecto (una lista en lugar de un texto) — la interfaz nunca lo hace; no se ha probado nada en un Mac real, un Windows real ni con impresoras reales
+
+✓ LXC / Linux: el mensaje « Failed to inhibit: Access denied » del diario (bloqueo de suspensión rechazado en un contenedor) ya no se repite: Stellio anota el rechazo una vez y no insiste. El watchdog del instalador escribe sus mensajes sin tildes (se veían como « r<C3><A9>pond » en una consola que no es UTF-8), espera 30 s la respuesta de Stellio en lugar de 20 s y, mientras el proceso trabaja a fondo (más del 20 % de un núcleo), tolera hasta 10 fallos en lugar de 3 antes de reiniciar. Causa de un bucle de reinicios visto el 3 de diciembre: no demostrada (hipótesis: servicio ocupado con un escaneo, ping demasiado lento); no probado en un contenedor real
+
+✓ TigerTag en Mac: la detección automática de la sesión de TigerTag Studio es más rápida (se omiten las carpetas de caché y los archivos sin token) y prueba primero los tokens más recientes, hasta 25 en lugar de 8. Cuando TigerTag (Google) rechaza los tokens, el mensaje indica ahora el motivo real devuelto (por ejemplo TOKEN_EXPIRED) y qué hacer: reabrir TigerTag Studio, volver a iniciar sesión con Google y repetir la detección. No verificado en un Mac real: la causa exacta del rechazo (sesión caducada o token obsoleto en los archivos) debe confirmarse con el mensaje mostrado
+
+✓ Seguridad (tras una auditoría externa, verificada punto por punto): las contraseñas nuevas deben tener al menos 8 caracteres (registro, cuentas de invitado y restablecimiento; las cuentas existentes siguen siendo válidas); los intentos fallidos de inicio de sesión también se limitan por dirección IP (20 cada 5 minutos) además del nombre de usuario; se rechazan los archivos comprimidos (zip, tar, rar, 7z) de más de 100 000 archivos o 20 GB descomprimidos; la cookie de sesión pasa automáticamente a Secure cuando el acceso es por HTTPS (proxy inverso o túnel); la variable STELLIO_BIND permite escuchar en una sola dirección (por ejemplo 127.0.0.1); el script install-pi.sh instala por defecto la última versión publicada en lugar de la rama main, acepta STELLIO_REF para fijar una versión y guarda los cambios locales en un archivo .patch antes de actualizar. Sin cambios: HTTPS (a proporcionar mediante proxy inverso o túnel), CSP (necesaria para la interfaz actual), versiones fijas de dependencias
+
+✓ Elegoo Centauri Carbon 2 (issue #26, impresora « Sin conexión » aunque otra herramienta la ve): en el firmware reciente (02.x) la impresora ya no responde al registro MQTT pero sí envía su estado; Stellio esperaba esa respuesta y seguía « Sin conexión ». Ahora la considera conectada en cuanto recibe su estado, acepta la respuesta de registro « ok », fusiona bien los estados parciales, encuentra el número de serie mediante la página /system/info de la impresora si falla la detección en red, y prueba el puerto WebSocket 9001 si el puerto 1883 está cerrado. Las causas de rechazo (código de acceso incorrecto, registro rechazado) se escriben en los registros. Hipótesis deducida de la documentación de otros proyectos y del firmware indicado en la issue; no probado en una CC2 real
+
+</details>
+
+<details>
+<summary><b>🇵🇹 Português</b></summary>
+
+✓ Inventário de bobinas: um botão « Duplicar » em cada bobina manual abre a ficha preenchida (a cópia é uma bobina nova: peso restante = peso total) com um campo « Número de cópias » (de 1 a 20); útil quando se tem a mesma bobina em vários exemplares. Testado em um navegador com dados simulados: 3 cópias criadas, o original inalterado
+
+✓ Inventário manual: a janela « Duplicar bobina » (e Adicionar / Editar) foi reorganizada em várias colunas e agora cabe inteira na tela, sem rolagem
+
+✓ TigerTag: quando há várias bobinas idênticas (mesmo nome, material, marca e cor) no TigerTag Studio, o inventário do Stellio as agrupa em um único cartão com um selo « +1 », « +2 », « +3 »… (número de bobinas adicionais); a dica do selo lista o peso restante de cada uma. As listas de escolha de bobina (atribuição a um arquivo) mantêm cada bobina separada. Testado em um navegador com um inventário simulado, não com uma conta real do TigerTag Studio; se duas bobinas tivessem o mesmo identificador no Studio, continuariam indistinguíveis para a atribuição
+
+✓ Plugins: no catálogo, os botões dos cartões (« Reinstalar », « Docs », « Página do plugin ») ultrapassavam o cartão e o último ficava cortado, porque a linha não podia mais quebrar desde que o botão « Docs » foi adicionado. Agora a linha quebra quando falta espaço. Medido no Chromium com um catálogo simulado: antes, 5 px de excesso com 1800 px de largura; depois, nenhum. Não reproduzi exatamente a largura da sua janela nem o tamanho da fonte
+
+✓ TigerTag: com bobinas idênticas, o cartão agora mostra a mais usada (menor peso). As verificações de filamento (antes de imprimir, compatibilidade do arquivo, arquivos imprimíveis, alerta de estoque baixo) contam o peso total das bobinas idênticas; quando uma só não basta mas o total basta, um aviso indica que será preciso trocar de bobina durante a impressão ou antes de começar
+
+✓ TigerTag: o número de bobinas podia ser maior no Stellio do que no TigerTag Studio (caso relatado: 3 bobinas a mais). Hipótese, não verificada com uma conta real: o Studio une as bobinas com duas etiquetas gêmeas (ícone em forma de elo) enquanto o Stellio as contava duas vezes. Agora o Stellio descarta uma bobina se um campo « twin » de outra bobina a designa; sem esse campo, nada muda. Para verificar, abra /api/filament/tigertag?diagnostic=1 no navegador (com a sessão do Stellio iniciada): mostra os campos brutos do inventário e o número de bobinas descartadas
+
+✓ Biblioteca: com a ordenação por pasta, as seções de pasta agora ficam recolhidas por padrão; um clique no cabeçalho (ou na seta) expande uma pasta e a escolha é memorizada. As pastas que você tinha recolhido ou expandido antes da 1.3.4 voltam a ficar recolhidas
+
+✓ Cabeçalho: quando a barra de progresso das miniaturas aparecia em uma tela larga, a área da direita (ordenação, vistas, filtros, contador de arquivos) quebrava em duas linhas e deslocava todo o cabeçalho; agora fica em uma única linha
+
+✓ Inventário manual: os cartões mostravam dois botões de etiqueta idênticos (o do Stellio e o do módulo de etiquetas); agora resta apenas um
+
+✓ Spoolman: um endereço de servidor digitado sem « http:// » (por exemplo 192.168.1.5:7912) provocava « Ocorreu um erro interno ». Agora é completado automaticamente; um endereço inválido, ou um servidor que não responde em JSON, mostra uma mensagem clara. Testado com servidores simulados, não com um Spoolman real
+
+✓ Downloads: um link colado sem « https:// » (por exemplo www.printables.com/model/123) não era reconhecido e acabava em « erro interno ». Agora é completado automaticamente; um link inválido ou um site lento demais mostra uma mensagem precisa. Testado na normalização do link e nas mensagens, não em downloads reais
+
+✓ Interface: um nome de arquivo, de impressora ou de tarefa contendo apóstrofo ou aspas (« Bob's benchy.jpg ») tornava inutilizáveis os botões envolvidos (abrir uma foto de impressão, manutenção de uma impressora, « Tentar novamente » do visualizador 3D, link do GitHub dos comentários) e permitia injetar código por um nome de arquivo. Esses botões agora escapam corretamente o texto. Verificado por análise do código e teste automático, não em todos os navegadores
+
+✓ Backups: a cópia de segurança feita antes de uma restauração, e antes da migração dos segredos para AES-256-GCM, copiava apenas o arquivo do banco, sem as gravações recentes ainda no diário WAL do SQLite (medido em um banco de teste: a cópia nem continha a tabela). Agora usa a API de backup do SQLite. A restauração também passa por um arquivo temporário e apaga os arquivos .db-wal / .db-shm obsoletos (precaução: não consegui provocar nenhuma corrupção sem isso)
+
+✓ Robustez: umas vinte rotas (criar um projeto, uma fonte ou uma etiqueta, login, histórico de impressão…) respondiam « erro interno » quando um cliente enviava um valor vazio (null) no lugar de um texto; agora o tratam como um campo vazio. O acesso remoto não usa mais uma variável própria da inicialização principal para a sua porta. O botão « Docs » dos plugins abre a página no idioma realmente exibido pelo aplicativo
+
+✓ Notas de versão: o arquivo release-notes/notes.txt continha dois conjuntos de notas (a versão atual e uma antiga); o gerador da release mantinha o último, então a release teria exibido as notas antigas. Agora contém apenas a versão atual, e um teste verifica que cada idioma aparece uma única vez
+
+✓ Auditoria da 1.3.4: 671 rotas chamadas com 3 conjuntos de dados inválidos, navegação pelas 24 páginas da interface sem erro de JavaScript, 8 idiomas coerentes (4.208 chaves), análise estática do código. Limites: cerca de trinta rotas ainda devolvem um erro interno se lhes for enviado diretamente um tipo de dado incorreto (uma lista no lugar de um texto) — a interface nunca faz isso; nada foi testado em um Mac real, em um Windows real nem com impressoras reais
+
+✓ LXC / Linux: a mensagem « Failed to inhibit: Access denied » do diário (bloqueio de suspensão recusado em um contêiner) deixa de se repetir: o Stellio registra a recusa uma vez e não insiste. O watchdog do instalador escreve as mensagens sem acentos (apareciam como « r<C3><A9>pond » em um console que não é UTF-8), espera 30 s pela resposta do Stellio em vez de 20 s e, enquanto o processo trabalha a fundo (mais de 20 % de um núcleo), tolera até 10 falhas em vez de 3 antes de reiniciar. Causa de um ciclo de reinícios visto em 3 de dezembro: não comprovada (hipótese: serviço ocupado com uma varredura, ping lento demais); não testado em um contêiner real
+
+✓ TigerTag no Mac: a detecção automática da sessão do TigerTag Studio está mais rápida (pastas de cache e arquivos sem token são ignorados) e testa primeiro os tokens mais recentes, até 25 em vez de 8. Quando o TigerTag (Google) rejeita os tokens, a mensagem agora mostra o motivo real devolvido (por exemplo TOKEN_EXPIRED) e o que fazer: reabrir o TigerTag Studio, entrar novamente com o Google e repetir a detecção. Não verificado em um Mac real: a causa exata da rejeição (sessão expirada ou token antigo deixado nos arquivos) ainda precisa ser confirmada pela mensagem exibida
+
+✓ Segurança (após uma auditoria externa, verificada ponto a ponto): as novas senhas devem ter pelo menos 8 caracteres (registro, contas de convidado e redefinição; as contas existentes continuam válidas); as tentativas de login falhadas também são limitadas por endereço IP (20 a cada 5 minutos), além do nome de usuário; arquivos compactados (zip, tar, rar, 7z) são recusados acima de 100 000 arquivos ou 20 GB descompactados; o cookie de sessão passa automaticamente a Secure quando o acesso é por HTTPS (proxy reverso ou túnel); a variável STELLIO_BIND permite escutar em um único endereço (por exemplo 127.0.0.1); o script install-pi.sh instala por padrão a última versão publicada em vez do ramo main, aceita STELLIO_REF para fixar uma versão e salva as alterações locais em um arquivo .patch antes de atualizar. Não alterados: HTTPS (a fornecer por proxy reverso ou túnel), CSP (necessária à interface atual), versões fixas das dependências
+
+✓ Elegoo Centauri Carbon 2 (issue #26, impressora « Offline » embora outra ferramenta a veja): no firmware recente (02.x) a impressora não responde mais ao registro MQTT, mas envia seu estado; o Stellio esperava essa resposta e ficava « Offline ». Agora considera a impressora conectada assim que recebe o estado, aceita a resposta de registro « ok », une corretamente os estados parciais, encontra o número de série pela página /system/info da impressora quando a descoberta de rede falha e tenta a porta WebSocket 9001 se a porta 1883 estiver fechada. As causas de recusa (código de acesso incorreto, registro recusado) são gravadas nos logs. Hipótese deduzida da documentação de outros projetos e do firmware indicado na issue; não testado em uma CC2 real
+
+</details>
+
+<details>
+<summary><b>🇮🇹 Italiano</b></summary>
+
+✓ Inventario delle bobine: un pulsante « Duplica » su ogni bobina manuale apre la scheda precompilata (la copia è una bobina nuova: peso residuo = peso totale) con un campo « Numero di copie » (da 1 a 20); utile quando si ha la stessa bobina in più esemplari. Provato in un browser con dati simulati: 3 copie create, l'originale invariato
+
+✓ Inventario manuale: la finestra « Duplica bobina » (e Aggiungi / Modifica) è riorganizzata su più colonne e ora entra interamente nello schermo, senza scorrimento
+
+✓ TigerTag: quando in TigerTag Studio ci sono più bobine identiche (stesso nome, materiale, marca e colore), l'inventario di Stellio le raggruppa in un'unica scheda con un badge « +1 », « +2 », « +3 »… (numero di bobine in più); il suggerimento del badge elenca il peso residuo di ciascuna. Gli elenchi di scelta della bobina (assegnazione a un file) mantengono ogni bobina separata. Provato in un browser con un inventario simulato, non con un vero account TigerTag Studio; se due bobine avessero lo stesso identificatore in Studio, resterebbero indistinguibili per l'assegnazione
+
+✓ Plugin: nel catalogo, i pulsanti delle schede (« Reinstalla », « Docs », « Pagina del plugin ») uscivano dalla scheda e l'ultimo veniva tagliato, perché la riga non poteva più andare a capo da quando è stato aggiunto il pulsante « Docs ». Ora la riga va a capo quando manca lo spazio. Misurato in Chromium con un catalogo simulato: prima, 5 px di sbordo a 1800 px di larghezza; dopo, nessuno. Non ho riprodotto esattamente la larghezza della tua finestra né la dimensione del carattere
+
+✓ TigerTag: con bobine identiche, la scheda mostra ora quella più consumata (peso minore). I controlli del filamento (prima della stampa, compatibilità del file, file stampabili, avviso di scorta bassa) contano il peso totale delle bobine identiche; quando una sola non basta ma il totale sì, un avviso indica che servirà cambiare bobina durante la stampa o prima di avviare
+
+✓ TigerTag: il numero di bobine poteva essere maggiore in Stellio che in TigerTag Studio (caso segnalato: 3 bobine in più). Ipotesi, non verificata con un account reale: Studio unisce le bobine con due tag gemelli (icona a forma di anello) mentre Stellio le contava due volte. Ora Stellio scarta una bobina se un campo « twin » di un'altra bobina la indica; senza quel campo non cambia nulla. Per verificare, apri /api/filament/tigertag?diagnostic=1 nel browser (con la sessione di Stellio aperta): mostra i campi grezzi dell'inventario e il numero di bobine scartate
+
+✓ Libreria: con l'ordinamento per cartella, le sezioni delle cartelle sono ora chiuse per impostazione predefinita; un clic sull'intestazione (o sulla freccia) apre una cartella e la scelta viene ricordata. Le cartelle che avevi chiuso o aperto prima della 1.3.4 tornano chiuse
+
+✓ Intestazione: quando la barra di avanzamento delle miniature era visibile su uno schermo largo, l'area di destra (ordinamento, viste, filtri, contatore dei file) andava su due righe e spostava tutta l'intestazione; ora resta su una sola riga
+
+✓ Inventario manuale: le schede mostravano due pulsanti etichetta identici (quello di Stellio e quello del modulo etichette); ne resta uno solo
+
+✓ Spoolman: un indirizzo di server digitato senza « http:// » (per esempio 192.168.1.5:7912) provocava « Si è verificato un errore interno ». Ora viene completato automaticamente; un indirizzo non valido, o un server che non risponde in JSON, mostra un messaggio chiaro. Provato con server simulati, non con un vero Spoolman
+
+✓ Download: un link incollato senza « https:// » (per esempio www.printables.com/model/123) non veniva riconosciuto e finiva in « errore interno ». Ora viene completato automaticamente; un link non valido o un sito troppo lento mostra un messaggio preciso. Provato sulla normalizzazione del link e sui messaggi, non su download reali
+
+✓ Interfaccia: un nome di file, di stampante o di attività contenente un apostrofo o delle virgolette (« Bob's benchy.jpg ») rendeva inutilizzabili i pulsanti interessati (aprire una foto di stampa, manutenzione di una stampante, « Riprova » del visualizzatore 3D, link GitHub dei feedback) e permetteva di iniettare codice tramite un nome di file. Questi pulsanti ora gestiscono correttamente il testo. Verificato con analisi del codice e test automatico, non in ogni browser
+
+✓ Backup: la copia di sicurezza fatta prima di un ripristino, e prima della migrazione dei segreti ad AES-256-GCM, copiava solo il file del database, senza le scritture recenti ancora nel giornale WAL di SQLite (misurato su un database di prova: la copia non conteneva nemmeno la tabella). Ora usa l'API di backup di SQLite. Il ripristino passa inoltre da un file temporaneo ed elimina i file .db-wal / .db-shm obsoleti (precauzione: non sono riuscito a provocare alcuna corruzione senza di essa)
+
+✓ Robustezza: una ventina di rotte (creazione di un progetto, di una sorgente o di un tag, accesso, cronologia di stampa…) rispondevano « errore interno » quando un client inviava un valore vuoto (null) al posto di un testo; ora lo trattano come un campo vuoto. L'accesso remoto non usa più, per la sua porta, una variabile propria dell'avvio principale. Il pulsante « Docs » dei plugin apre la pagina nella lingua effettivamente mostrata dall'app
+
+✓ Note di versione: il file release-notes/notes.txt conteneva due serie di note (la versione corrente e una vecchia); il generatore della release teneva l'ultima, quindi la release avrebbe mostrato le note vecchie. Ora contiene solo la versione corrente e un test verifica che ogni lingua compaia una sola volta
+
+✓ Audit della 1.3.4: 671 rotte chiamate con 3 serie di dati non validi, navigazione nelle 24 pagine dell'interfaccia senza errori JavaScript, 8 lingue coerenti (4.208 chiavi), analisi statica del codice. Limiti: circa trenta rotte restituiscono ancora un errore interno se si invia loro direttamente un tipo di dato errato (un elenco al posto di un testo) — l'interfaccia non lo fa mai; nulla è stato provato su un vero Mac, un vero Windows né con stampanti reali
+
+✓ LXC / Linux: il messaggio « Failed to inhibit: Access denied » del journal (blocco della sospensione rifiutato in un container) non viene più ripetuto: Stellio registra il rifiuto una volta e non insiste. Il watchdog dell'installatore scrive i messaggi senza accenti (apparivano come « r<C3><A9>pond » su una console non UTF-8), attende 30 s la risposta di Stellio invece di 20 s e, finché il processo lavora a pieno (oltre il 20 % di un core), tollera fino a 10 errori invece di 3 prima di riavviare. Causa di un ciclo di riavvii visto il 3 dicembre: non provata (ipotesi: servizio occupato da una scansione, ping troppo lento); non testato su un container reale
+
+✓ TigerTag su Mac: il rilevamento automatico della sessione di TigerTag Studio è più veloce (cartelle di cache e file senza token vengono ignorati) e prova prima i token più recenti, fino a 25 invece di 8. Quando TigerTag (Google) rifiuta i token, il messaggio indica ora il motivo reale restituito (ad esempio TOKEN_EXPIRED) e cosa fare: riaprire TigerTag Studio, accedere di nuovo con Google e ripetere il rilevamento. Non verificato su un Mac reale: la causa esatta del rifiuto (sessione scaduta o token obsoleto lasciato nei file) resta da confermare con il messaggio mostrato
+
+✓ Sicurezza (a seguito di un audit esterno, verificato punto per punto): le nuove password devono avere almeno 8 caratteri (registrazione, account ospite e reimpostazione; gli account esistenti restano validi); i tentativi di accesso falliti sono limitati anche per indirizzo IP (20 ogni 5 minuti) oltre che per nome utente; gli archivi (zip, tar, rar, 7z) vengono rifiutati oltre 100.000 file o 20 GB decompressi; il cookie di sessione diventa automaticamente Secure quando l'accesso avviene in HTTPS (reverse proxy o tunnel); la variabile STELLIO_BIND permette di ascoltare su un solo indirizzo (ad esempio 127.0.0.1); lo script install-pi.sh installa per impostazione predefinita l'ultima versione pubblicata invece del ramo main, accetta STELLIO_REF per bloccare una versione e salva le modifiche locali in un file .patch prima di aggiornare. Non modificati: HTTPS (da fornire con reverse proxy o tunnel), CSP (necessaria all'interfaccia attuale), versioni bloccate delle dipendenze
+
+✓ Elegoo Centauri Carbon 2 (issue #26, stampante « Offline » anche se un altro strumento la vede): sui firmware recenti (02.x) la stampante non risponde più alla registrazione MQTT ma invia il suo stato; Stellio attendeva quella risposta e restava « Offline ». Ora considera la stampante connessa appena riceve il suo stato, accetta la risposta di registrazione « ok », unisce correttamente gli stati parziali, trova il numero di serie tramite la pagina /system/info della stampante se il rilevamento di rete fallisce e prova la porta WebSocket 9001 se la porta 1883 è chiusa. Le cause di rifiuto (codice di accesso errato, registrazione rifiutata) vengono scritte nei log. Ipotesi dedotta dalla documentazione di altri progetti e dal firmware indicato nell'issue; non testato su una CC2 reale
+
+</details>
+
+<details>
+<summary><b>🇨🇳 中文</b></summary>
+
+✓ 料盘库存：每个手动料盘上新增“复制”按钮，打开已预填的表单（副本是新料盘：剩余重量 = 总重量），并带有“份数”字段（1 到 20）；适合同一种料盘有多个的情况。已在浏览器中用模拟数据测试：创建了 3 个副本，原料盘不变
+
+✓ 手动库存：“复制料盘”窗口（以及添加/编辑）改为多列布局，现在可完整显示在屏幕上，无需滚动
+
+✓ TigerTag：当 TigerTag Studio 中有多个相同的料盘（名称、材料、品牌和颜色都相同）时，Stellio 库存会把它们合并到一张卡片上，并显示“+1”“+2”“+3”……徽章（多出的料盘数量）；徽章的提示会列出每个料盘的剩余重量。选择料盘的列表（分配给文件）仍然分别显示每个料盘。已在浏览器中用模拟库存测试，未使用真实的 TigerTag Studio 账户；如果两个料盘在 Studio 中的标识相同，它们在分配时仍然无法区分
+
+✓ 插件：在目录中，卡片上的按钮（“重新安装”“Docs”“插件页面”）超出了卡片，最后一个被截断，原因是添加“Docs”按钮后这一行无法换行。现在空间不足时会自动换行。已在 Chromium 中用模拟目录测量：修复前在 1800 px 宽度下溢出 5 px，修复后不再溢出。我没有精确复现你的窗口宽度和字体大小
+
+✓ TigerTag：对于相同的料盘，卡片现在显示用得最多的那个（重量最低）。耗材检查（打印前、文件兼容性、可打印文件、低库存提醒）会计入相同料盘的总重量；当单个料盘不够但总量足够时，会提示需要在打印中途或开始前更换料盘
+
+✓ TigerTag：Stellio 中的料盘数量可能比 TigerTag Studio 多（已报告的情况：多了 3 个）。假设（尚未用真实账户验证）：Studio 会合并带有两个孪生标签的料盘（链接形图标），而 Stellio 把它们算了两次。现在，如果另一个料盘的“twin”字段指向某个料盘，Stellio 就会排除它；没有这种字段时不会有任何变化。要验证，请在浏览器中（已登录 Stellio）打开 /api/filament/tigertag?diagnostic=1：它会显示库存的原始字段和被排除的料盘数量
+
+✓ 资源库：按文件夹排序时，文件夹分区现在默认折叠；点击标题（或箭头）即可展开某个文件夹，并会记住该选择。1.3.4 之前你折叠或展开过的文件夹会恢复为折叠状态
+
+✓ 页眉：在宽屏上显示缩略图进度条时，右侧区域（排序、视图、筛选、文件计数）会换成两行并使整个页眉错位；现在保持单行
+
+✓ 手动库存：卡片上出现了两个相同的标签按钮（Stellio 自带的和标签模块的）；现在只保留一个
+
+✓ Spoolman：输入不带“http://”的服务器地址（例如 192.168.1.5:7912）会出现“发生内部错误”。现在会自动补全；地址无效或服务器不以 JSON 响应时会显示清晰的提示。已用模拟服务器测试，未在真实的 Spoolman 上测试
+
+✓ 下载：粘贴不带“https://”的链接（例如 www.printables.com/model/123）无法被识别，最终显示“内部错误”。现在会自动补全；链接无效或网站响应过慢时会显示明确的提示。已测试链接规范化和提示信息，未进行真实下载测试
+
+✓ 界面：文件名、打印机名或任务名含有撇号或引号（“Bob's benchy.jpg”）时，相关按钮（打开打印照片、打印机维护、3D 查看器的“重试”、反馈的 GitHub 链接）会失效，并且可能通过文件名注入代码。这些按钮现在会正确转义文本。已通过代码分析和自动化测试验证，未在每种浏览器中验证
+
+✓ 备份：恢复前（以及将密钥迁移到 AES-256-GCM 前）做的安全副本只复制了数据库文件，没有包含仍在 SQLite WAL 日志中的最新写入（在测试数据库上实测：副本里连表都没有）。现在改用 SQLite 的备份 API。恢复时还会先写入临时文件，并删除过期的 .db-wal / .db-shm 文件（预防措施：没有它我也无法触发损坏）
+
+✓ 稳健性：约二十个路由（创建项目、来源或标签、登录、打印历史等）在客户端发送空值（null）而非文本时会返回“内部错误”；现在会把它当作空字段处理。远程访问不再使用仅存在于主启动流程中的变量作为端口。插件的“Docs”按钮会用应用实际显示的语言打开页面
+
+✓ 版本说明：release-notes/notes.txt 文件里有两套说明（当前版本和一个旧版本）；发布生成器保留最后一套，因此发布页会显示旧说明。现在文件只包含当前版本，并有测试确保每种语言只出现一次
+
+✓ 1.3.4 审计：用 3 组无效数据调用了 671 个路由，浏览界面的 24 个页面没有 JavaScript 错误，8 种语言保持一致（4,208 个键），并做了静态代码分析。局限：如果直接向约三十个路由发送错误的数据类型（用列表代替文本），它们仍会返回内部错误——界面从不这样做；未在真实的 Mac、真实的 Windows 或真实的打印机上测试
+
+✓ LXC / Linux：日志中的“Failed to inhibit: Access denied”（容器内禁止休眠锁被拒绝）不再重复出现：Stellio 只记录一次拒绝，不再重试。安装程序的看门狗改用无重音的消息（在非 UTF-8 控制台上会显示为“r<C3><A9>pond”），等待 Stellio 响应的时间由 20 秒改为 30 秒，并且在进程高负载（占用超过一个核心的 20%）时，重启前容忍最多 10 次失败而不是 3 次。12 月 3 日出现的重启循环原因：未证实（假设：服务忙于扫描，ping 响应过慢）；未在真实容器中测试
+
+✓ Mac 上的 TigerTag：自动检测 TigerTag Studio 会话更快（跳过缓存文件夹和不含令牌的文件），并优先尝试最新的令牌，最多 25 个而不是 8 个。当 TigerTag（Google）拒绝令牌时，提示信息现在会给出返回的真实原因（例如 TOKEN_EXPIRED），并说明该怎么做：重新打开 TigerTag Studio，用 Google 重新登录，然后再次运行检测。尚未在真实 Mac 上验证：拒绝的确切原因（会话过期或文件中残留的旧令牌）仍需根据显示的信息确认
+
+✓ 安全（根据外部审计，已逐项核实）：新密码至少 8 个字符（注册、访客账户和重置；现有账户仍然有效）；除用户名外，登录失败还按 IP 地址限制（每 5 分钟 20 次）；压缩包（zip、tar、rar、7z）解压后超过 100,000 个文件或 20 GB 时会被拒绝；通过 HTTPS（反向代理或隧道）访问时，会话 Cookie 会自动设为 Secure；变量 STELLIO_BIND 可让服务只监听一个地址（例如 127.0.0.1）；install-pi.sh 脚本默认安装最新发布的版本而不是 main 分支，支持用 STELLIO_REF 固定版本，并在更新前将本地修改保存为 .patch 文件。未更改：HTTPS（需由反向代理或隧道提供）、CSP（当前界面需要）、依赖版本锁定
+
+✓ Elegoo Centauri Carbon 2（issue #26：打印机显示“离线”，但其他工具能看到它）：在较新的固件（02.x）上，打印机不再响应 MQTT 注册，但会发送状态；Stellio 一直等待该响应，因此保持“离线”。现在只要收到打印机状态就视为已连接，接受“ok”注册响应，正确合并部分状态，在网络发现失败时通过打印机的 /system/info 页面获取序列号，并在 1883 端口关闭时尝试 WebSocket 9001 端口。拒绝原因（访问码错误、注册被拒）会写入日志。该假设来自其他项目的文档和 issue 中提到的固件；尚未在真实 CC2 上测试
+
+</details>
+
+<details>
+<summary><b>🇯🇵 日本語</b></summary>
+
+✓ スプール在庫：手動スプールごとに「複製」ボタンを追加。入力済みのフォームが開き（コピーは新品のスプール：残量 = 総重量）、「コピー数」欄（1～20）があります。同じスプールを複数持っている場合に便利です。ブラウザーで疑似データを使ってテスト済み：3 個のコピーを作成、元のスプールは変更なし
+
+✓ 手動在庫：「スプールを複製」ウィンドウ（および追加／編集）を複数列に再配置し、スクロールなしで画面に収まるようにしました
+
+✓ TigerTag：TigerTag Studio に同一のスプール（名前・素材・ブランド・色が同じ）が複数ある場合、Stellio の在庫では 1 枚のカードにまとめ、「+1」「+2」「+3」…のバッジ（追加分の数）を表示します。バッジのツールチップに各スプールの残量が一覧表示されます。スプールの選択リスト（ファイルへの割り当て）では各スプールを別々のまま表示します。疑似の在庫でブラウザーテスト済みで、実際の TigerTag Studio アカウントでは未テストです。Studio で 2 つのスプールが同じ識別子を持つ場合、割り当てでは区別できないままです
+
+✓ プラグイン：カタログのカードのボタン（「再インストール」「Docs」「プラグインのページ」）がカードからはみ出し、最後のボタンが切れていました。「Docs」ボタンの追加以降、この行が折り返せなくなっていたためです。現在は幅が足りないと折り返します。疑似カタログを使った Chromium での計測：修正前は幅 1800 px で 5 px はみ出し、修正後ははみ出しなし。お使いのウィンドウ幅とフォントサイズは正確には再現していません
+
+✓ TigerTag：同じスプールが複数ある場合、カードには最も使用済みのスプール（重量が最小）を表示します。フィラメントのチェック（印刷前、ファイルの互換性、印刷可能なファイル、在庫僅少の警告）は同じスプールの合計重量で判定し、1 個では足りなくても合計で足りる場合は、印刷中または開始前にスプール交換が必要という警告を表示します
+
+✓ TigerTag：Stellio のスプール数が TigerTag Studio より多くなることがありました（報告例：3 個多い）。仮説（実際のアカウントでは未確認）：Studio は 2 つのツインタグを持つスプール（リンク形のアイコン）を 1 つにまとめますが、Stellio は 2 回数えていました。現在は、他のスプールの「twin」フィールドが指しているスプールを除外します。このフィールドがない場合は何も変わりません。確認するには、Stellio にログインしたブラウザーで /api/filament/tigertag?diagnostic=1 を開くと、在庫の生のフィールドと除外されたスプール数が表示されます
+
+✓ ライブラリ：フォルダー順の並べ替えで、フォルダーのセクションが既定で折りたたまれるようになりました。見出し（または矢印）をクリックすると展開され、その選択は記憶されます。1.3.4 より前に折りたたみ／展開していたフォルダーは折りたたみ状態に戻ります
+
+✓ ヘッダー：広い画面でサムネイルの進行バーが表示されると、右側の領域（並べ替え、表示切替、フィルター、ファイル数）が 2 行に折り返してヘッダー全体がずれていました。現在は 1 行に収まります
+
+✓ 手動在庫：カードに同じラベルボタンが 2 つ表示されていました（Stellio 本体とラベルモジュールのもの）。1 つだけにしました
+
+✓ Spoolman：「http://」を付けずに入力したサーバーアドレス（例：192.168.1.5:7912）で「内部エラーが発生しました」と表示されていました。現在は自動的に補完され、無効なアドレスや JSON で応答しないサーバーには分かりやすいメッセージが表示されます。疑似サーバーでテストしており、実際の Spoolman では未テストです
+
+✓ ダウンロード：「https://」なしで貼り付けたリンク（例：www.printables.com/model/123）が認識されず、「内部エラー」になっていました。現在は自動的に補完され、無効なリンクや応答が遅すぎるサイトには具体的なメッセージが表示されます。リンクの正規化とメッセージをテストしており、実際のダウンロードは未テストです
+
+✓ インターフェース：ファイル名・プリンター名・タスク名にアポストロフィや引用符（「Bob's benchy.jpg」）が含まれると、関連するボタン（印刷写真を開く、プリンターのメンテナンス、3D ビューアーの「再試行」、フィードバックの GitHub リンク）が使えなくなり、ファイル名からコードを注入できる状態でした。これらのボタンはテキストを正しくエスケープするようになりました。コード解析と自動テストで確認しており、すべてのブラウザーでは未確認です
+
+✓ バックアップ：復元前（および秘密情報の AES-256-GCM への移行前）に作る安全コピーは、SQLite の WAL ジャーナルに残っている最新の書き込みを含まず、データベースファイルだけをコピーしていました（テスト用データベースでの実測：コピーにテーブルすら含まれていませんでした）。現在は SQLite のバックアップ API を使います。復元も一時ファイル経由になり、古い .db-wal / .db-shm ファイルを削除します（予防措置：これがなくても破損を再現できませんでした）
+
+✓ 堅牢性：約 20 のルート（プロジェクト・ソース・タグの作成、ログイン、印刷履歴など）は、クライアントがテキストの代わりに空の値（null）を送ると「内部エラー」を返していました。現在は空のフィールドとして扱います。リモートアクセスはポートにメイン起動時だけの変数を使わなくなりました。プラグインの「Docs」ボタンは、アプリが実際に表示している言語でページを開きます
+
+✓ リリースノート：release-notes/notes.txt に 2 セットのノート（現在のバージョンと古いバージョン）が入っており、リリース生成ツールが最後のセットを使うため、古いノートが表示されるところでした。現在は現在のバージョンのみで、各言語が 1 回だけ現れることをテストで確認します
+
+✓ 1.3.4 の監査：無効なデータ 3 種で 671 のルートを呼び出し、インターフェースの 24 ページを巡回して JavaScript エラーはなく、8 言語は整合（4,208 キー）、コードの静的解析も実施しました。制限：約 30 のルートは、誤ったデータ型（テキストの代わりにリスト）を直接送ると内部エラーを返します（インターフェースは決してそうしません）。実際の Mac や Windows、実際のプリンターでは何もテストしていません
+
+✓ LXC / Linux：ジャーナルの「Failed to inhibit: Access denied」（コンテナ内でスリープ抑止が拒否される）が繰り返されなくなりました。Stellio は拒否を 1 回だけ記録し、再試行しません。インストーラーの watchdog はメッセージをアクセントなしで出力し（UTF-8 でないコンソールでは「r<C3><A9>pond」と表示されていました）、Stellio の応答を 20 秒ではなく 30 秒待ち、プロセスが高負荷（1 コアの 20 % 超）の間は再起動までの失敗許容を 3 回から 10 回に増やします。12 月 3 日に見られた再起動ループの原因は未確認（仮説：スキャンで多忙なため ping が遅かった）。実際のコンテナでは未テストです
+
+✓ Mac の TigerTag：TigerTag Studio セッションの自動検出が高速になりました（キャッシュフォルダーとトークンを含まないファイルを除外）。最新のトークンから順に、8 個ではなく最大 25 個を試します。TigerTag（Google）がトークンを拒否した場合、返された本当の理由（例：TOKEN_EXPIRED）と対処法（TigerTag Studio を開き直し、Google で再ログインして検出をやり直す）をメッセージに表示します。実際の Mac では未確認：拒否の正確な原因（セッションの期限切れ、またはファイルに残った古いトークン）は、表示されるメッセージで確認する必要があります
+
+✓ セキュリティ（外部監査を受けて項目ごとに確認）：新しいパスワードは 8 文字以上（登録、ゲストアカウント、リセット。既存のアカウントはそのまま有効）。ログイン失敗はユーザー名に加えて IP アドレス単位でも制限（5 分間に 20 回）。アーカイブ（zip、tar、rar、7z）は展開後 100,000 ファイルまたは 20 GB を超えると拒否。HTTPS（リバースプロキシやトンネル）経由のアクセスではセッションクッキーが自動的に Secure になります。変数 STELLIO_BIND で 1 つのアドレス（例：127.0.0.1）のみで待ち受けできます。install-pi.sh は既定で main ブランチではなく最新の公開バージョンをインストールし、STELLIO_REF でバージョンを固定でき、更新前にローカルの変更を .patch ファイルに保存します。変更なし：HTTPS（リバースプロキシやトンネルで用意）、CSP（現在の画面に必要）、依存関係のバージョン固定
+
+✓ Elegoo Centauri Carbon 2（issue #26：他のツールでは見えるのに「オフライン」と表示される）：新しいファームウェア（02.x）では、プリンターは MQTT 登録に応答しなくなりましたが、状態は送信します。Stellio はその応答を待ち続けて「オフライン」のままでした。現在は状態を受信した時点で接続済みとみなし、登録応答「ok」を受け付け、部分的な状態を正しく統合し、ネットワーク検出に失敗した場合はプリンターの /system/info ページからシリアル番号を取得し、ポート 1883 が閉じている場合は WebSocket のポート 9001 を試します。拒否の原因（アクセスコード誤り、登録拒否）はログに記録されます。他プロジェクトの資料と issue に記載のファームウェアからの推定で、実際の CC2 では未テストです
+
+</details>
+
 ## Stellio v1.3.3
 <details>
 <summary><b>🇫🇷 Français</b></summary>

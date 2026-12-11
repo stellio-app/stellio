@@ -258,9 +258,9 @@ def test_paged_js_is_wired_and_budgeted():
 
 
 def test_version_130():
-    assert 'CURRENT_VERSION = "1.3.3"' in _read('main.py')
+    assert 'CURRENT_VERSION = "1.3.4"' in _read('main.py')
     for p in ('changelog.json', 'languages/changelog.json'):
         d = json.load(open(os.path.join(ROOT, p), encoding='utf-8'))
-        assert d[3]['version'] == '1.3.0' and set(d[3]['items']) == set(LANGS) and len({len(v) for v in d[3]['items'].values()}) == 1
-    assert "versionName '1.3.3'" in _read('apk-src/app/build.gradle') and 'versionCode 133' in _read('apk-src/app/build.gradle')
+        assert d[4]['version'] == '1.3.0' and set(d[4]['items']) == set(LANGS) and len({len(v) for v in d[4]['items'].values()}) == 1
+    assert "versionName '1.3.4'" in _read('apk-src/app/build.gradle') and 'versionCode 134' in _read('apk-src/app/build.gradle')
     assert os.path.exists(os.path.join(ROOT, 'docs', 'RELEASE.md'))

@@ -8,7 +8,6 @@ import importlib.util
 import warnings
 import math
 
-
 if '--stellio-thumb-worker' in sys.argv and __name__ in ('__main__', 'stellio_main'):
     def _thumb_worker_entry():
         import runpy
@@ -1673,11 +1672,12 @@ _ES_CONTINUOUS = 0x80000000
 _ES_SYSTEM_REQUIRED = 0x00000001
 _sleep_prevention_lock = threading.Lock()
 _sleep_prevention_active = False
-_sleep_prevention_proc = None  
+_sleep_prevention_proc = None
+_sleep_inhibit_unavailable = False
 
 
 def _prevent_system_sleep(enable):
-    global _sleep_prevention_active, _sleep_prevention_proc
+    global _sleep_prevention_active, _sleep_prevention_proc, _sleep_inhibit_unavailable
     try:
         with _sleep_prevention_lock:
             if enable and not _sleep_prevention_active:
@@ -1689,11 +1689,16 @@ def _prevent_system_sleep(enable):
                 elif sys.platform == 'darwin':
                     _sleep_prevention_proc = subprocess.Popen(['caffeinate', '-d', '-i'])
                 else:
-                    if shutil.which('systemd-inhibit'):
+                    if shutil.which('systemd-inhibit') and not _sleep_inhibit_unavailable:
                         _sleep_prevention_proc = subprocess.Popen([
                             'systemd-inhibit', '--what=idle:sleep', '--why=Stellio: génération en cours',
                             'sleep', 'infinity'
-                        ])
+                        ], stderr=subprocess.DEVNULL)
+                        time.sleep(0.4)
+                        if _sleep_prevention_proc.poll() is not None:
+                            _sleep_prevention_proc = None
+                            _sleep_inhibit_unavailable = True
+                            app_logger.info("[POWER] systemd-inhibit refusé (conteneur ou droits insuffisants) — veille non inhibée")
                     else:
                         app_logger.info("[POWER] systemd-inhibit indisponible — veille non inhibée sur ce système")
                 _sleep_prevention_active = True
@@ -1709,6 +1714,11 @@ def _prevent_system_sleep(enable):
                 app_logger.info("[POWER] Veille système ré-autorisée (génération terminée)")
     except Exception as e:
         app_logger.warning(f"[POWER] Impossible de gérer l'état de veille: {e}")
+
+
+def _server_bind_host():
+    host = os.environ.get('STELLIO_BIND', '').strip()
+    return host if host else '0.0.0.0'
 
 
 def get_base_path():
@@ -2630,7 +2640,11 @@ def upgrade_legacy_secrets_to_gcm():
         backup = DB_PATH + '.avant-gcm'
         if not os.path.exists(backup):
             try:
-                shutil.copy2(DB_PATH, backup)
+                _bk = sqlite3.connect(backup)
+                try:
+                    conn.backup(_bk)
+                finally:
+                    _bk.close()
             except Exception as e:
                 app_logger.warning(f"[MIGRATION] Copie de sécurité avant AES-GCM impossible ({e}) : migration reportée")
                 return 0
@@ -3744,6 +3758,36 @@ def _elegoo_sdcp_discover(ip, timeout=3):
         return None
 
 
+def _elegoo_cc2_serial_from_http(ip, access_code, timeout=4):
+    """Numéro de série d'une CC2 via son serveur web (firmware récents) : GET /system/info?X-Token=<code>."""
+    try:
+        r = requests.get(f"http://{ip}/system/info", params={'X-Token': access_code or '123456'}, timeout=timeout)
+        if not r.ok:
+            return None
+        data = r.json() or {}
+        info = data.get('system_info') if isinstance(data.get('system_info'), dict) else data
+        sn = info.get('sn') or info.get('serial') or info.get('serial_number')
+        return str(sn) if sn else None
+    except Exception as e:
+        app_logger.info(f"[Elegoo CC2] Série via HTTP indisponible pour {ip}: {e}")
+        return None
+
+
+def _elegoo_cc2_deep_merge(target, update):
+    for key, value in update.items():
+        if isinstance(value, dict) and isinstance(target.get(key), dict):
+            _elegoo_cc2_deep_merge(target[key], value)
+        else:
+            target[key] = value
+
+
+def _elegoo_cc2_register_ok(payload):
+    err = payload.get('error', payload.get('error_code', 0))
+    if isinstance(err, str):
+        return err.strip().lower() in ('', 'ok', 'success', '0')
+    return err in (0, None)
+
+
 def _elegoo_cc2_discover(ip, timeout=3):
     try:
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
@@ -4656,6 +4700,8 @@ class ElegooCC2Connection:
         self.lock = threading.Lock()
         self.is_connected = False
         self.is_registered = False
+        self.last_error = ''
+        self.transport = 'tcp'
         self.client = None
         self._stopping = False
         self._thread = None
@@ -4667,7 +4713,12 @@ class ElegooCC2Connection:
     def _on_connect(self, client, userdata, flags, rc):
         self.is_connected = (rc == 0)
         if rc != 0:
+            reasons = {1: 'protocole refusé', 2: 'identifiant refusé', 3: 'serveur indisponible', 4: 'identifiants invalides', 5: "non autorisé (code d'accès incorrect ?)"}
+            self.last_error = f"connexion MQTT refusée : {reasons.get(rc, rc)}"
+            app_logger.info(f"[Elegoo CC2] Imprimante #{self.pid} : {self.last_error}")
             return
+        self.last_error = ''
+        app_logger.info(f"[Elegoo CC2] Imprimante #{self.pid} : connectée en MQTT ({self.transport})")
         client.subscribe(f"elegoo/{self.serial}/{self.client_id}/api_response")
         client.subscribe(f"elegoo/{self.serial}/api_status")
         client.subscribe(f"elegoo/{self.serial}/{self.client_id}/register_response")
@@ -4684,13 +4735,19 @@ class ElegooCC2Connection:
             payload = json.loads(msg.payload.decode('utf-8'))
             topic = msg.topic
             if 'register_response' in topic:
-                self.is_registered = (payload.get('error', payload.get('error_code', 0)) in (0, None, ''))
+                self.is_registered = _elegoo_cc2_register_ok(payload)
+                if not self.is_registered:
+                    self.last_error = f"enregistrement refusé : {payload.get('error', payload.get('error_code'))}"
+                    app_logger.info(f"[Elegoo CC2] Imprimante #{self.pid} : {self.last_error}")
                 return
             result = payload.get('result', payload.get('params', {}))
             if not isinstance(result, dict):
                 return
             with self.lock:
-                self.raw_state.update(result)
+                _elegoo_cc2_deep_merge(self.raw_state, result)
+            if not self.is_registered and self.is_connected:
+                self.is_registered = True
+                app_logger.info(f"[Elegoo CC2] Imprimante #{self.pid} : état reçu sans réponse d'enregistrement (firmware récent), considérée connectée")
         except Exception as e:
             app_logger.info(f"[Elegoo CC2] Erreur parsing (printer #{self.pid}): {e}")
 
@@ -4707,27 +4764,49 @@ class ElegooCC2Connection:
         while not self._stopping:
             time.sleep(8)
             if self.is_connected:
+                if not self.is_registered:
+                    try:
+                        self.client.publish(f"elegoo/{self.serial}/api_register", json.dumps({
+                            "client_id": self.client_id, "request_id": self.client_id}))
+                    except Exception:
+                        pass
                 self._request_status()
                 try:
                     self.client.publish(f"elegoo/{self.serial}/{self.client_id}/api_request", json.dumps({"type": "PING"}))
                 except Exception:
                     pass
 
-    def start(self):
+    def _new_client(self, transport):
         try:
+            client = mqtt.Client(
+                callback_api_version=mqtt.CallbackAPIVersion.VERSION1,
+                client_id=self.client_id, protocol=mqtt.MQTTv311, clean_session=True, transport=transport
+            )
+        except TypeError:
+            client = mqtt.Client(client_id=self.client_id, protocol=mqtt.MQTTv311, clean_session=True, transport=transport)
+        client.username_pw_set('elegoo', self.access_code)
+        client.on_connect = self._on_connect
+        client.on_disconnect = self._on_disconnect
+        client.on_message = self._on_message
+        client.reconnect_delay_set(min_delay=1, max_delay=30)
+        return client
+
+    def start(self):
+        last_exc = None
+        for transport, port in (('tcp', 1883), ('websockets', 9001)):
             try:
-                self.client = mqtt.Client(
-                    callback_api_version=mqtt.CallbackAPIVersion.VERSION1,
-                    client_id=self.client_id, protocol=mqtt.MQTTv311, clean_session=True
-                )
-            except TypeError:
-                self.client = mqtt.Client(client_id=self.client_id, protocol=mqtt.MQTTv311, clean_session=True)
-            self.client.username_pw_set('elegoo', self.access_code)
-            self.client.on_connect = self._on_connect
-            self.client.on_disconnect = self._on_disconnect
-            self.client.on_message = self._on_message
-            self.client.reconnect_delay_set(min_delay=1, max_delay=30)
-            self.client.connect(self.ip, 1883, keepalive=60)
+                self.client = self._new_client(transport)
+                self.transport = f"{transport}:{port}"
+                self.client.connect(self.ip, port, keepalive=60)
+                last_exc = None
+                break
+            except Exception as e:
+                last_exc = e
+                self.last_error = f"connexion impossible sur {transport}:{port} ({e})"
+                app_logger.info(f"[Elegoo CC2] Imprimante #{self.pid} : {self.last_error}")
+        if last_exc is not None:
+            return
+        try:
             self._loop_thread = threading.Thread(target=self.client.loop_forever, kwargs={'retry_first_connection': False}, daemon=True)
             self._loop_thread.start()
             self._thread = threading.Thread(target=self._heartbeat_loop, daemon=True)
@@ -4764,9 +4843,9 @@ def _ensure_elegoo_cc2_connection(db_row):
     serial = config.get('serial', '')
     if not serial:
         discovered = _elegoo_cc2_discover(ip)
-        if not discovered or not discovered.get('serial'):
+        serial = (discovered or {}).get('serial') or _elegoo_cc2_serial_from_http(ip, access_code)
+        if not serial:
             return None
-        serial = discovered['serial']
     with _elegoo_cc2_connections_lock:
         existing = _elegoo_cc2_connections.get(pid)
         if existing:
@@ -5519,6 +5598,24 @@ app.config['PERMANENT_SESSION_LIFETIME'] = datetime.timedelta(days=30)
 app.config['SESSION_COOKIE_HTTPONLY'] = True
 app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
 app.config['SESSION_COOKIE_SECURE'] = os.environ.get('STELLIO_COOKIE_SECURE', '').strip().lower() in ('1', 'true', 'yes', 'on')
+
+
+def _request_is_https():
+    try:
+        return request.is_secure or request.headers.get('X-Forwarded-Proto', '').split(',')[0].strip().lower() == 'https'
+    except RuntimeError:
+        return False
+
+
+from flask.sessions import SecureCookieSessionInterface as _SecureCookieSessionInterface
+
+
+class _AutoSecureSessionInterface(_SecureCookieSessionInterface):
+    def get_cookie_secure(self, app):
+        return bool(app.config.get('SESSION_COOKIE_SECURE')) or _request_is_https()
+
+
+app.session_interface = _AutoSecureSessionInterface()
 app.config['MAX_CONTENT_LENGTH'] = 50 * 1024 * 1024
 
 BLOCK_PC_BROWSER = sys.platform == 'win32' and not IS_SERVER_EDITION
@@ -5801,7 +5898,7 @@ def _set_security_headers(response):
     if csrf_token and request.cookies.get('stellio_csrf') != csrf_token:
         response.set_cookie('stellio_csrf', csrf_token, httponly=False,
                              samesite='Lax', max_age=60 * 60 * 24 * 30,
-                             secure=bool(app.config.get('SESSION_COOKIE_SECURE')))
+                             secure=bool(app.config.get('SESSION_COOKIE_SECURE')) or _request_is_https())
     if IS_SERVER_EDITION and request.method == 'GET' and not request.path.startswith('/api/') \
             and (request.path == '/' or request.path.lower().endswith(('.js', '.css', '.html', '.json'))):
         response.headers.setdefault('Cache-Control', 'no-cache')
@@ -6198,14 +6295,27 @@ def _assert_safe_member_path(member_name, target_dir):
     if dest != real_target and not dest.startswith(real_target + os.sep):
         raise UnsafeArchiveError(f"Entrée d'archive suspecte (path traversal) refusée: {member_name}")
 
+ARCHIVE_MAX_FILES = 100_000
+ARCHIVE_MAX_TOTAL_BYTES = 20 * 1024 ** 3
+
+def _assert_archive_limits(count, total_bytes):
+    if count > ARCHIVE_MAX_FILES:
+        raise UnsafeArchiveError(f"Archive refusée : {count} fichiers (maximum {ARCHIVE_MAX_FILES})")
+    if total_bytes > ARCHIVE_MAX_TOTAL_BYTES:
+        raise UnsafeArchiveError(f"Archive refusée : {round(total_bytes / 1024 ** 3, 1)} Go une fois décompressée (maximum {ARCHIVE_MAX_TOTAL_BYTES // 1024 ** 3} Go)")
+
 def safe_extract_zip(zf, target_dir):
+    infos = zf.infolist()
+    _assert_archive_limits(len(infos), sum(i.file_size for i in infos))
     for name in zf.namelist():
         _assert_safe_member_path(name, target_dir)
     zf.extractall(target_dir)  # nosec B202 - chemins validés ci-dessus
 
 def safe_extract_tar(tar_ref, target_dir):
     real_target = os.path.realpath(target_dir)
-    for member in tar_ref.getmembers():
+    members = tar_ref.getmembers()
+    _assert_archive_limits(len(members), sum(max(m.size, 0) for m in members))
+    for member in members:
         _assert_safe_member_path(member.name, target_dir)
         if member.issym() or member.islnk():
             link_dest = os.path.realpath(os.path.join(target_dir, os.path.dirname(member.name), member.linkname))
@@ -6217,12 +6327,21 @@ def safe_extract_tar(tar_ref, target_dir):
         tar_ref.extractall(target_dir)  # nosec B202 - membres validés ci-dessus (Python sans filter=)
 
 def safe_extract_rar(rf, target_dir):
+    try:
+        infos = rf.infolist()
+        _assert_archive_limits(len(infos), sum(getattr(i, 'file_size', 0) or 0 for i in infos))
+    except AttributeError:
+        pass
     for name in rf.namelist():
         _assert_safe_member_path(name, target_dir)
     rf.extractall(target_dir)  # nosec B202 - chemins validés ci-dessus
 
 def safe_extract_7z(z, target_dir):
     names = list(z.getnames()) if hasattr(z, 'getnames') else []
+    try:
+        _assert_archive_limits(len(names), sum((getattr(i, 'uncompressed', 0) or 0) for i in z.list()))
+    except AttributeError:
+        _assert_archive_limits(len(names), 0)
     for name in names:
         _assert_safe_member_path(name, target_dir)
     z.extractall(path=target_dir)  # nosec B202 - chemins validés ci-dessus
@@ -9396,6 +9515,8 @@ def api_first_launch():
     return jsonify({"first_launch": is_first_launch(), "server_edition": IS_SERVER_EDITION,
                     "system_lang": None if IS_SERVER_EDITION else _system_ui_lang()})
 
+MIN_PASSWORD_LENGTH = 8
+LOGIN_IP_MAX_ATTEMPTS = 20
 _login_attempts = {}
 _login_attempts_lock = threading.Lock()
 LOGIN_MAX_ATTEMPTS = 5
@@ -9420,6 +9541,26 @@ def _record_failed_attempt(bucket, key):
     with _login_attempts_lock:
         _login_attempts.setdefault(full_key, []).append(time.time())
 
+def _client_ip():
+    return (request.remote_addr or 'unknown').strip()
+
+def _check_ip_rate_limit(bucket):
+    full_key = f"{bucket}_ip:{_client_ip()}"
+    now = time.time()
+    with _login_attempts_lock:
+        attempts = [t for t in _login_attempts.get(full_key, []) if now - t < LOGIN_LOCKOUT_SECONDS]
+        if attempts:
+            _login_attempts[full_key] = attempts
+        else:
+            _login_attempts.pop(full_key, None)
+        if len(attempts) >= LOGIN_IP_MAX_ATTEMPTS:
+            return False, max(int(LOGIN_LOCKOUT_SECONDS - (now - min(attempts))), 1)
+    return True, 0
+
+def _record_ip_failure(bucket):
+    with _login_attempts_lock:
+        _login_attempts.setdefault(f"{bucket}_ip:{_client_ip()}", []).append(time.time())
+
 def _clear_attempts(bucket, key):
     full_key = f"{bucket}:{(key or '').strip().lower()}"
     with _login_attempts_lock:
@@ -9428,16 +9569,16 @@ def _clear_attempts(bucket, key):
 @app.route('/api/auth/register', methods=['POST'])
 def api_register():
     data = request.json
-    username = data.get('username', '').strip()
+    username = str(data.get('username') or '').strip()
     password = data.get('password', '')
-    question_key = data.get('security_question_key', '').strip()
-    question_custom = data.get('security_question_custom', '').strip()
+    question_key = str(data.get('security_question_key') or '').strip()
+    question_custom = str(data.get('security_question_custom') or '').strip()
     answer = data.get('security_answer', '')
 
     if not username or not password:
         return jsonify({"error": "Nom et mot de passe requis"}), 400
-    if len(password) < 3:
-        return jsonify({"error": "Mot de passe trop court"}), 400
+    if len(password) < MIN_PASSWORD_LENGTH:
+        return jsonify({"error": f"Mot de passe trop court ({MIN_PASSWORD_LENGTH} caractères minimum)"}), 400
     if question_key not in SECURITY_QUESTION_KEYS:
         return jsonify({"error": "Question secrète requise"}), 400
     if question_key == 'custom' and not question_custom:
@@ -9476,11 +9617,13 @@ def api_register():
 @app.route('/api/auth/login', methods=['POST'])
 def api_login():
     data = request.json
-    username = data.get('username', '').strip()
+    username = str(data.get('username') or '').strip()
     password = data.get('password', '')
     remember = bool(data.get('remember', False))
 
     allowed, wait_seconds = _check_rate_limit('login', username)
+    if allowed:
+        allowed, wait_seconds = _check_ip_rate_limit('login')
     if not allowed:
         return jsonify({"error": f"Trop de tentatives échouées. Réessayez dans {wait_seconds} secondes."}), 429
 
@@ -9512,6 +9655,7 @@ def api_login():
         return jsonify({"message": "Connecté", "user": {"id": effective_id, "username": user['username'], "role": role}})
     conn.close()
     _record_failed_attempt('login', username)
+    _record_ip_failure('login')
     login_log.log_event('login_fail', username, (user['owner_id'] if user['role'] == 'viewer' else user['id']) if user else None)
     return jsonify({"error": "Identifiants invalides"}), 401
 
@@ -9551,8 +9695,8 @@ def api_guests_create():
     password = data.get('password') or ''
     if not username or not password:
         return jsonify({"error": "Nom et mot de passe requis"}), 400
-    if len(password) < 4:
-        return jsonify({"error": "Mot de passe trop court (4 caractères minimum)"}), 400
+    if len(password) < MIN_PASSWORD_LENGTH:
+        return jsonify({"error": f"Mot de passe trop court ({MIN_PASSWORD_LENGTH} caractères minimum)"}), 400
     conn = get_db()
     try:
         conn.execute(
@@ -9572,8 +9716,8 @@ def api_guests_create():
 def api_guests_update(guest_id):
     data = request.json or {}
     password = data.get('password') or ''
-    if len(password) < 4:
-        return jsonify({"error": "Mot de passe trop court (4 caractères minimum)"}), 400
+    if len(password) < MIN_PASSWORD_LENGTH:
+        return jsonify({"error": f"Mot de passe trop court ({MIN_PASSWORD_LENGTH} caractères minimum)"}), 400
     conn = get_db()
     try:
         cur = conn.execute(
@@ -9646,17 +9790,19 @@ def api_regenerate_recovery_code():
 @app.route('/api/auth/reset-with-recovery', methods=['POST'])
 def api_reset_with_recovery():
     data = request.json
-    username = data.get('username', '').strip()
-    recovery_code = data.get('recovery_code', '').strip().upper()
+    username = str(data.get('username') or '').strip()
+    recovery_code = str(data.get('recovery_code') or '').strip().upper()
     answer = data.get('security_answer', '')
     new_password = data.get('password', '')
 
     if not username or not recovery_code or not normalize_answer(answer) or not new_password:
         return jsonify({"error": "Champs requis"}), 400
-    if len(new_password) < 3:
-        return jsonify({"error": "Mot de passe trop court"}), 400
+    if len(new_password) < MIN_PASSWORD_LENGTH:
+        return jsonify({"error": f"Mot de passe trop court ({MIN_PASSWORD_LENGTH} caractères minimum)"}), 400
 
     allowed, wait_seconds = _check_rate_limit('reset', username)
+    if allowed:
+        allowed, wait_seconds = _check_ip_rate_limit('reset')
     if not allowed:
         return jsonify({"error": f"Trop de tentatives échouées. Réessayez dans {wait_seconds} secondes."}), 429
 
@@ -9886,7 +10032,7 @@ def api_source_suggestions():
 @login_required
 def api_add_source():
     data = request.json
-    name = data.get('name', '').strip()
+    name = str(data.get('name') or '').strip()
     src_type = data.get('type')
     path = data.get('path')
     config = json.dumps(data.get('config', {}))
@@ -12239,7 +12385,7 @@ def api_get_tags():
 @login_required
 def api_create_tag():
     data = request.json
-    name = data.get('name', '').strip()
+    name = str(data.get('name') or '').strip()
     color = data.get('color', '#4ea1d3')
 
     if not name:
@@ -12263,7 +12409,7 @@ def api_create_tag():
 @login_required
 def api_update_tag(tag_id):
     data = request.json
-    name = data.get('name', '').strip()
+    name = str(data.get('name') or '').strip()
     color = data.get('color')
 
     if not name:
@@ -13923,7 +14069,7 @@ def _show_open_with_dialog_windows(file_path):
 def api_open_file_with():
     try:
         data = request.json
-        file_path = data.get('file_path', '').strip()
+        file_path = str(data.get('file_path') or '').strip()
         if not file_path:
             return jsonify({"error": "Chemin du fichier requis"}), 400
 
@@ -15183,8 +15329,8 @@ def api_browse_folder():
 def api_move_file():
     try:
         data = request.json
-        source_path = data.get('source_path', '').strip()
-        destination_folder = data.get('destination_folder', '').strip()
+        source_path = str(data.get('source_path') or '').strip()
+        destination_folder = str(data.get('destination_folder') or '').strip()
 
         if not source_path or not destination_folder:
             return jsonify({"error": "Chemin source et destination requis"}), 400
@@ -17014,16 +17160,16 @@ def api_test_connection():
             return jsonify({"error": "Invalide"}), 400
 
         conn_type = data.get('type', '')
-        host = data.get('host', '').strip()
+        host = str(data.get('host') or '').strip()
 
         if not host:
             return jsonify({"error": "Hôte requis"}), 400
 
         if conn_type == 'smb':
-            share    = data.get('share', '').strip()
-            username = data.get('username', '').strip()
+            share    = str(data.get('share') or '').strip()
+            username = str(data.get('username') or '').strip()
             password = data.get('password', '')
-            path     = data.get('path', '').strip()
+            path     = str(data.get('path') or '').strip()
 
             if not share:
                 return jsonify({"error": "Nom du partage requis"}), 400
@@ -17107,7 +17253,7 @@ def api_create_download_folder():
     try:
         data = request.json
         folder_path = data.get('folder_path')
-        folder_name = data.get('folder_name', '').strip()
+        folder_name = str(data.get('folder_name') or '').strip()
         add_as_source = data.get('add_as_source', False)
 
         if not folder_path or not folder_name:
@@ -18406,13 +18552,21 @@ def _dl_listing(url):
     return None
 
 
+def _normalize_download_url(url):
+    """Complète une adresse collée sans schéma (« www.printables.com/model/123 ») en https:// ; les autres valeurs sont renvoyées telles quelles."""
+    url = str(url or '').strip()
+    if url and '://' not in url and re.match(r'^(www\.)?[\w-]+(\.[\w-]+)+(:\d+)?([/?#]|$)', url, re.I):
+        return 'https://' + url
+    return url
+
+
 @app.route('/api/download/preview', methods=['POST'])
 @login_required
 def api_download_preview():
     """Avant un téléchargement : la page propose-t-elle plusieurs fichiers ou profils, ou un fichier du même nom existe-t-il déjà dans le dossier ?
     Si oui, on liste pour que l'utilisateur choisisse (rien n'est téléchargé ici)."""
     data = request.json or {}
-    url = (data.get('url') or '').strip()
+    url = _normalize_download_url(data.get('url'))
     if not url:
         return jsonify({"choices": []})
     existing = _dl_existing_names(_dl_target_dir(data))
@@ -18459,7 +18613,7 @@ def api_download_file():
     _dl_cache_tls.bad = 0
 
     data = request.json or {}
-    url = (data.get('url') or '').strip()
+    url = _normalize_download_url(data.get('url'))
     target_source_id = data.get('target_source_id')
     try:
         download_id = int(data.get('download_id', 0))
@@ -19139,6 +19293,14 @@ def api_download_file():
     except requests.exceptions.ConnectionError:
         active_downloads.pop(download_id, None)
         return jsonify({"error": "Impossible de se connecter à l'URL fournie. Vérifiez votre connexion internet."}), 502
+
+    except (requests.exceptions.MissingSchema, requests.exceptions.InvalidSchema, requests.exceptions.InvalidURL):
+        active_downloads.pop(download_id, None)
+        return jsonify({"error": "Adresse invalide : collez un lien complet commençant par https://"}), 400
+
+    except requests.exceptions.Timeout:
+        active_downloads.pop(download_id, None)
+        return jsonify({"error": "Le site met trop de temps à répondre. Réessayez dans un instant."}), 504
 
     except Exception as e:
         active_downloads.pop(download_id, None)
@@ -20011,8 +20173,8 @@ def api_get_projects():
 @login_required
 def api_create_project():
     data = request.json or {}
-    name = data.get('name', '').strip()
-    description = data.get('description', '').strip()
+    name = str(data.get('name') or '').strip()
+    description = str(data.get('description') or '').strip()
     color = data.get('color', '#4ea1d3')
     if not name:
         return jsonify({"error": "Nom requis"}), 400
@@ -21383,7 +21545,7 @@ from packaging import version
 
 GITHUB_REPO = "stellio-app/stellio"
 GITHUB_API_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
-CURRENT_VERSION = "1.3.3"
+CURRENT_VERSION = "1.3.4"
 
 CHANGELOG_FILE = os.path.join(BASE_DIR, 'languages', 'changelog.json')
 
@@ -25204,6 +25366,21 @@ def _get_spoolman_slots(url):
     return _sp.get_slots(url) if _sp else ([], None)
 
 
+def _slot_usable_g(slot):
+    """Poids utilisable pour une impression : total des bobines identiques si le slot appartient à un groupe, sinon son poids restant."""
+    rem = slot.get('remaining_g')
+    total = slot.get('group_total_g')
+    if isinstance(rem, (int, float)) and isinstance(total, (int, float)) and (slot.get('group_count') or 1) > 1:
+        return max(rem, total)
+    return rem
+
+
+def _slot_needs_spool_change(slot, required_g):
+    rem = slot.get('remaining_g')
+    return (isinstance(rem, (int, float)) and isinstance(required_g, (int, float)) and rem < required_g
+            and (slot.get('group_count') or 1) > 1 and _slot_usable_g(slot) >= required_g)
+
+
 def _get_spool_remaining_g(source_type, source_id, user_id):
     if source_type == 'manual':
         try:
@@ -25219,6 +25396,13 @@ def _get_spool_remaining_g(source_type, source_id, user_id):
     elif source_type == 'spoolman':
         _sp = _hosted('spoolman')
         return _sp.remaining_g(source_id, user_id) if _sp else None
+    elif source_type == 'tigertag':
+        try:
+            for sl in _get_tigertag_slots(user_id):
+                if str(sl.get('source_id')) == str(source_id):
+                    return _slot_usable_g(sl)
+        except Exception:
+            return None
     return None
 
 def _check_restock_for_files(file_paths, user_id):
@@ -25540,8 +25724,12 @@ from modules.tigertag import (
     TIGERTAG_REFERENCES_TTL,
     _get_tigertag_slots,
     _tigertag_ensure_firebase_config,
+    _tigertag_annotate_groups,
+    _tigertag_diagnostic,
     _tigertag_fetch_inventory,
+    _tigertag_fetch_inventory_raw,
     _tigertag_firebase_config,
+    _tigertag_merge_twins,
     _tigertag_fs_value,
     _tigertag_get_references,
     _tigertag_get_valid_session,
@@ -25572,6 +25760,13 @@ def _tigertag_lookup_email(id_token):
 _TIGERTAG_STUDIO_TOKEN_RE = re.compile(r'"refreshToken"\s*:\s*"([^"]{20,600})"')
 _TIGERTAG_STUDIO_TOKEN_LOOSE_RE = re.compile(r'refreshToken.{0,60}?([A-Za-z0-9_-]{20,600})', re.DOTALL)
 _TIGERTAG_STUDIO_MAX_FILE_SIZE = 80 * 1024 * 1024
+_TIGERTAG_STUDIO_MIN_TOKEN_LEN = 40
+_TIGERTAG_STUDIO_UTF16_MARKER = 'refreshToken'.encode('utf-16-le')
+_TIGERTAG_STUDIO_SKIP_DIRS = frozenset({
+    'cache', 'code cache', 'gpucache', 'dawncache', 'grshadercache', 'shadercache', 'cachestorage', 'blob_storage',
+    'crashpad', 'logs', 'node_modules', 'component_crx_cache', 'dictionaries', 'videos', 'media cache'})
+_TIGERTAG_STUDIO_SKIP_EXT = ('.png', '.jpg', '.jpeg', '.gif', '.webp', '.ico', '.icns', '.woff', '.woff2', '.ttf', '.otf',
+                             '.pak', '.dll', '.exe', '.dylib', '.so', '.node', '.asar', '.mp4', '.zip', '.gz', '.stl', '.3mf')
 
 
 TIGERTAG_STUDIO_EXTRA_ROOT_MAX_FILES = 20000
@@ -25758,10 +25953,14 @@ def _tigertag_studio_scan_tokens():
         root_files = 0
         root_limit = TIGERTAG_STUDIO_EXTRA_ROOT_MAX_FILES if root in extra_roots else None
         for dirpath, _dirnames, filenames in os.walk(root):
+            _dirnames[:] = [d for d in _dirnames if d.lower() not in _TIGERTAG_STUDIO_SKIP_DIRS]
             if root_limit and root_files >= root_limit:
                 app_logger.warning(f"[TigerTag] Détection auto : limite de {root_limit} fichiers atteinte dans {root}")
                 break
             for fn in filenames:
+                if fn.lower().endswith(_TIGERTAG_STUDIO_SKIP_EXT):
+                    files_skipped += 1
+                    continue
                 path = os.path.join(dirpath, fn)
                 try:
                     size = os.path.getsize(path)
@@ -25776,20 +25975,24 @@ def _tigertag_studio_scan_tokens():
                     continue
                 files_scanned += 1
                 root_files += 1
-                for text in (data.decode('utf-8', errors='ignore'),
-                             data.decode('utf-16-le', errors='ignore')):
+                texts = []
+                if b'refreshToken' in data:
+                    texts.append(data.decode('utf-8', errors='ignore'))
+                if _TIGERTAG_STUDIO_UTF16_MARKER in data:
+                    texts.append(data.decode('utf-16-le', errors='ignore'))
+                for text in texts:
                     for m in _TIGERTAG_STUDIO_TOKEN_RE.finditer(text):
                         token = m.group(1)
-                        if token not in seen:
+                        if token not in seen and len(token) >= _TIGERTAG_STUDIO_MIN_TOKEN_LEN:
                             seen.add(token)
-                            candidates.append((mtime, token))
+                            candidates.append((mtime, m.start(), token))
                             strict_hits += 1
                     if 'refreshToken' in text:
                         for m in _TIGERTAG_STUDIO_TOKEN_LOOSE_RE.finditer(text):
                             token = m.group(1)
-                            if token not in seen:
+                            if token not in seen and len(token) >= _TIGERTAG_STUDIO_MIN_TOKEN_LEN:
                                 seen.add(token)
-                                candidates.append((mtime, token))
+                                candidates.append((mtime, m.start(), token))
                                 loose_hits += 1
         app_logger.info(f"[TigerTag] Détection auto : {root_files} fichier(s) lu(s) dans {root}")
 
@@ -25800,8 +26003,8 @@ def _tigertag_studio_scan_tokens():
         f"{len(candidates)} candidat(s) unique(s) au total."
     )
 
-    candidates.sort(key=lambda x: -x[0])
-    return [t for _, t in candidates]
+    candidates.sort(key=lambda x: (-x[0], -x[1]))
+    return [t for _, _, t in candidates]
 
 
 @app.route('/api/accounts/tigertag/auto-detect-studio', methods=['POST'])
@@ -25828,10 +26031,22 @@ def tigertag_auto_detect_studio():
     app_logger.info(f"[TigerTag] Détection auto : {len(tokens)} jeton(s) candidat(s) à tester")
 
     last_error = "Aucun jeton valide trouvé"
-    for token in tokens[:8]:  
+    tested = 0
+    reasons = {}
+    for token in tokens[:25]:
         try:
             id_token, new_refresh_token, expires_at, firebase_uid = _tigertag_refresh_id_token(token)
+        except requests.exceptions.HTTPError as e:
+            tested += 1
+            last_error = str(e)
+            reasons[last_error] = reasons.get(last_error, 0) + 1
+            app_logger.info(f"[TigerTag] Détection auto : jeton candidat rejeté ({last_error})")
+            continue
+        except (requests.exceptions.ConnectionError, requests.exceptions.Timeout) as e:
+            app_logger.warning(f"[TigerTag] Détection auto : serveur TigerTag injoignable ({e})")
+            return jsonify({"error": "Impossible de joindre le service d'authentification TigerTag (Google). Vérifie ta connexion Internet."}), 502
         except Exception as e:
+            tested += 1
             last_error = str(e)
             app_logger.info(f"[TigerTag] Détection auto : jeton candidat rejeté ({last_error})")
             continue
@@ -25867,7 +26082,10 @@ def tigertag_auto_detect_studio():
             continue
 
     app_logger.warning(f"[TigerTag] Détection auto : échec final ({last_error})")
-    return jsonify({"error": f"Jeton(s) trouvé(s) mais invalide(s) : {last_error}"}), 401
+    top = max(reasons, key=reasons.get) if reasons else last_error
+    return jsonify({"error": f"{tested} jeton(s) trouvé(s) dans TigerTag Studio, tous refusés ({top}). "
+                             "La session de TigerTag Studio a probablement expiré : ouvre TigerTag Studio, reconnecte-toi avec Google, "
+                             "puis relance la détection."}), 401
 
 
 
@@ -27507,7 +27725,9 @@ def api_filament_low_stock():
 
     try:
         for s in _get_tigertag_slots(user_id):
-            if _is_low_stock(s.get('remaining_g'), s.get('capacity_g')):
+            _cnt = s.get('group_count') or 1
+            _rem = s.get('group_total_g') if _cnt > 1 else s.get('remaining_g')
+            if _is_low_stock(_rem, (s.get('capacity_g') or 0) * _cnt or s.get('capacity_g')):
                 low.append({
                     **s,
                     **_spool_buy_info(s.get('vendor'), '' if str(s.get('material') or '').strip().isdigit() else s.get('material'), s.get('color_name') or s.get('name')),
@@ -27882,6 +28102,17 @@ def api_pre_print_check():
                 for slot in _get_tigertag_slots(user_id):
                     if str(slot.get('source_id')) == str(source_id):
                         remaining, slot_name = slot.get('remaining_g'), slot.get('name')
+                        if _slot_needs_spool_change(slot, required_g):
+                            warnings.append({
+                                "level": "warning",
+                                "code": "spool_change",
+                                "params": {"name": slot_name or '?', "remaining": round(remaining, 1), "required": round(required_g, 1),
+                                           "count": slot.get('group_count'), "total": round(slot.get('group_total_g'), 1)},
+                                "message": f"Filament assigné ({slot_name or '?'}) : {round(remaining,1)}g sur cette bobine pour {round(required_g,1)}g nécessaires. Les {slot.get('group_count')} bobines identiques totalisent {round(slot.get('group_total_g'),1)}g : il faudra changer de bobine en cours d'impression, ou en prendre une autre avant de lancer."
+                            })
+                            remaining = None
+                        elif isinstance(slot.get('group_total_g'), (int, float)) and (slot.get('group_count') or 1) > 1:
+                            remaining = slot.get('group_total_g')
                         break
             if isinstance(remaining, (int, float)) and remaining < required_g:
                 warnings.append({
@@ -27930,13 +28161,15 @@ def api_filament_compatibility():
     all_slots.extend(_get_tigertag_slots(session['user_id']))
 
     for slot in all_slots:
-        remaining = slot.get('remaining_g')
+        remaining = _slot_usable_g(slot)
         if required_g is not None and isinstance(remaining, (int, float)):
             slot['compatible'] = remaining >= required_g
+            slot['needs_spool_change'] = _slot_needs_spool_change(slot, required_g)
         else:
             slot['compatible'] = None
+            slot['needs_spool_change'] = False
 
-    all_slots.sort(key=lambda s: (not s.get('compatible', False), s.get('remaining_g') is None, -(s.get('remaining_g') or 0)))
+    all_slots.sort(key=lambda s: (not s.get('compatible', False), s.get('remaining_g') is None, -(_slot_usable_g(s) or 0)))
 
     assigned = None
     try:
@@ -27998,7 +28231,7 @@ def api_filament_printable_files():
     except Exception as e:
         app_logger.warning(f"[FilamentStock] Lecture du stock incomplète: {e}")
 
-    remaining = [s.get('remaining_g') for s in slots
+    remaining = [_slot_usable_g(s) for s in slots
                  if not s.get('archived') and _slot_matches_material(s, wanted)
                  and isinstance(s.get('remaining_g'), (int, float))]
     if not remaining:
@@ -28050,7 +28283,7 @@ def api_filament_printable_now():
         slots.extend(_get_bambu_ams_slots(user_id))
     except Exception as e:
         app_logger.info(f"[PrintableNow] AMS ignoré: {e}")
-    remaining = [s.get('remaining_g') for s in slots
+    remaining = [_slot_usable_g(s) for s in slots
                  if not s.get('archived') and isinstance(s.get('remaining_g'), (int, float))]
     best = max(remaining) if remaining else 0
 
@@ -28106,6 +28339,14 @@ def api_filament_printable_now():
 @app.route('/api/filament/tigertag', methods=['GET'])
 @login_required
 def api_list_tigertag_spools():
+    if request.args.get('diagnostic'):
+        try:
+            return jsonify(_tigertag_diagnostic(session['user_id'])), 200
+        except ValueError:
+            return jsonify({"error": "Compte TigerTag non connecté"}), 400
+        except Exception as e:
+            app_logger.warning(f"[TigerTag] Diagnostic impossible: {e}")
+            return jsonify({"error": "Lecture de l'inventaire TigerTag impossible"}), 502
     return jsonify(_get_tigertag_slots(session['user_id'])), 200
 
 _SPOOL_IMPORT_MAX_BYTES = 5 * 1024 * 1024
@@ -28857,7 +29098,7 @@ def api_remote_access_toggle():
     if enabled:
         threading.Thread(
             target=start_remote_access,
-            args=(DATA_DIR, SERVER_PORT, app_logger),
+            args=(DATA_DIR, _local_port(), app_logger),
             kwargs=_remote_start_kwargs(current_settings),
             daemon=True
         ).start()
@@ -28917,7 +29158,7 @@ def api_remote_access_custom():
     if current_settings.get('remote_access_enabled', False):
         threading.Thread(
             target=restart_remote_access,
-            args=(DATA_DIR, SERVER_PORT, app_logger),
+            args=(DATA_DIR, _local_port(), app_logger),
             kwargs=_remote_start_kwargs(current_settings),
             daemon=True
         ).start()
@@ -28934,7 +29175,7 @@ def api_remote_access_disable_custom():
     if current_settings.get('remote_access_enabled', False):
         threading.Thread(
             target=restart_remote_access,
-            args=(DATA_DIR, SERVER_PORT, app_logger),
+            args=(DATA_DIR, _local_port(), app_logger),
             kwargs=_remote_start_kwargs(current_settings),
             daemon=True
         ).start()
@@ -29259,10 +29500,10 @@ if __name__ in ('__main__', 'stellio_main'):
             def run_server():
                 try:
                     from waitress import serve
-                    serve(app, host='0.0.0.0', port=SERVER_PORT, threads=32, channel_timeout=120,
+                    serve(app, host=_server_bind_host(), port=SERVER_PORT, threads=32, channel_timeout=120,
                           cleanup_interval=15, connection_limit=300, asyncore_use_poll=True)
                 except ImportError:
-                    app.run(host='0.0.0.0', port=SERVER_PORT, debug=False)
+                    app.run(host=_server_bind_host(), port=SERVER_PORT, debug=False)
             threading.Thread(target=run_server, daemon=True).start()
 
             server_ready = False

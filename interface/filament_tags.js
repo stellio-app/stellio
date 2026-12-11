@@ -173,13 +173,15 @@ function decorateCards() {
         exp.type = 'button'; exp.className = 'btn btn-ghost btn-sm'; exp.title = t('tip_export');
         exp.setAttribute('aria-label', t('tip_export')); exp.innerHTML = '<i class="fa-solid fa-tag"></i>';
         exp.onclick = (ev) => { ev.stopPropagation(); window.location.href = `/api/openprinttag/export/${id}`; };
-        edit.insertAdjacentElement('afterend', exp);
+        const native = bar.querySelector('[onclick*="exportSpoolTag("]');
+        if (native) { native.title = exp.title; native.setAttribute('aria-label', exp.title); }
+        else edit.insertAdjacentElement('afterend', exp);
         if (nfc) {
             const w = document.createElement('button');
             w.type = 'button'; w.className = 'btn btn-ghost btn-sm'; w.title = t('tip_write');
             w.setAttribute('aria-label', t('tip_write')); w.innerHTML = '<i class="fa-solid fa-tower-broadcast"></i>';
             w.onclick = (ev) => { ev.stopPropagation(); writeNfc(id); };
-            exp.insertAdjacentElement('afterend', w);
+            (native || exp).insertAdjacentElement('afterend', w);
         }
     });
 }
