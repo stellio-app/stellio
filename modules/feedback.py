@@ -64,6 +64,10 @@ request = None
 MEDIA_MAX_IMAGE = 8 * 1024 * 1024
 MEDIA_MAX_VIDEO = 40 * 1024 * 1024
 MEDIA_MAX_FILES = 5
+CODE_MAX_BLOCKS = 3
+CODE_MAX_TOTAL = 30000
+CODE_MAX_NAME = 60
+_CODE_LANG = re.compile(r'^[A-Za-z0-9+#._-]{0,20}$')
 _MEDIA_ID = re.compile(r'^(?:[0-9a-f]{32}|gh-\d{1,12})$')
 _media_caps_cache = {'at': 0.0, 'url': '', 'caps': None}
 
@@ -92,7 +96,8 @@ def media_caps(force=False):
     """Capacités du relais (GET /) : {'media': bool, 'max_image', 'max_video', 'max_files'}. Mémorisé 10 minutes ; un relais ancien ou
     injoignable donne media=False, et le formulaire n'affiche alors pas la zone de pièces jointes."""
     relay = _feedback_relay()
-    off = {'media': False, 'max_image': MEDIA_MAX_IMAGE, 'max_video': MEDIA_MAX_VIDEO, 'max_files': MEDIA_MAX_FILES}
+    off = {'media': False, 'max_image': MEDIA_MAX_IMAGE, 'max_video': MEDIA_MAX_VIDEO, 'max_files': MEDIA_MAX_FILES,
+           'code': False, 'max_code_total': CODE_MAX_TOTAL, 'max_code_blocks': CODE_MAX_BLOCKS}
     if not relay:
         return off
     c = _media_caps_cache
@@ -102,11 +107,17 @@ def media_caps(force=False):
     try:
         res = requests.get(relay + '/', timeout=6, headers={'User-Agent': f'Stellio-App/{CURRENT_VERSION}'})
         j = res.json() if res.status_code == 200 else {}
-        if isinstance(j, dict) and j.get('media') is True:
-            caps = {'media': True,
-                    'max_image': min(MEDIA_MAX_IMAGE, int(j.get('max_image') or MEDIA_MAX_IMAGE)),
-                    'max_video': min(MEDIA_MAX_VIDEO, int(j.get('max_video') or MEDIA_MAX_VIDEO)),
-                    'max_files': min(MEDIA_MAX_FILES, int(j.get('max_files') or MEDIA_MAX_FILES))}
+        if isinstance(j, dict):
+            caps = dict(off)
+            if j.get('media') is True:
+                caps.update({'media': True,
+                             'max_image': min(MEDIA_MAX_IMAGE, int(j.get('max_image') or MEDIA_MAX_IMAGE)),
+                             'max_video': min(MEDIA_MAX_VIDEO, int(j.get('max_video') or MEDIA_MAX_VIDEO)),
+                             'max_files': min(MEDIA_MAX_FILES, int(j.get('max_files') or MEDIA_MAX_FILES))})
+            if j.get('code') is True:
+                caps.update({'code': True,
+                             'max_code_total': min(CODE_MAX_TOTAL, int(j.get('max_code_total') or CODE_MAX_TOTAL)),
+                             'max_code_blocks': min(CODE_MAX_BLOCKS, int(j.get('max_code_blocks') or CODE_MAX_BLOCKS))})
     except Exception as e:
         app_logger.debug(f"[FEEDBACK] Capacités du relais illisibles : {e}")
     c.update({'at': time.time(), 'url': relay, 'caps': caps})
@@ -186,6 +197,25 @@ def api_feedback_submit():
         if not media_caps()['media']:
             return jsonify({"error": "media_not_supported"}), 503
 
+    code = []
+    if d.get('code'):
+        raw = d.get('code')
+        caps = media_caps()
+        if not isinstance(raw, list) or len(raw) > caps['max_code_blocks']:
+            return jsonify({"error": "invalid_code"}), 400
+        total = 0
+        for b in raw:
+            content = b.get('content') if isinstance(b, dict) else None
+            lang = str(b.get('lang') or '') if isinstance(b, dict) else ''
+            if not isinstance(content, str) or not content.strip() or not _CODE_LANG.match(lang):
+                return jsonify({"error": "invalid_code"}), 400
+            total += len(content)
+            if total > caps['max_code_total']:
+                return jsonify({"error": "code_too_large"}), 400
+            code.append({'name': str(b.get('name') or '')[:CODE_MAX_NAME], 'lang': lang, 'content': content})
+        if not caps['code']:
+            return jsonify({"error": "code_not_supported"}), 503
+
     with _feedback_lock:
         if time.time() - _feedback_last_submit < FEEDBACK_MIN_SUBMIT_INTERVAL:
             return jsonify({"error": "too_fast"}), 429
@@ -196,6 +226,8 @@ def api_feedback_submit():
                'include_tech': include_tech, 'website': ''}
     if media:
         payload['media'] = media
+    if code:
+        payload['code'] = code
     if include_tech:
         try:
             summary = _MAIN.get('_printers_tech_summary')

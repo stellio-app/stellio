@@ -23,6 +23,8 @@ def test_duplicate_spool_creates_copies_in_browser():
         pg.evaluate("() => { const m = document.getElementById('modal-whats-new'); if (m) m.remove(); document.querySelector('.nav-btn[data-page=\"spoolman\"]').click(); }")
         time.sleep(2.5)
         pg.evaluate("() => { const m = document.getElementById('modal-whats-new'); if (m) m.remove(); }")
+        pg.evaluate("() => document.getElementById('manual-section').classList.remove('inv-collapsed')")
+        pg.evaluate("() => document.querySelectorAll('#manual-grid .spool-material-sep').forEach(b => b.click())")
         btn = pg.locator('button[onclick^="openSpoolInventoryModal(null,"]')
         assert btn.count() == 1
         assert pg.locator('#manual-grid .spool-card-actions .fa-tag').count() == pg.locator('#manual-grid .spool-card-actions').count()

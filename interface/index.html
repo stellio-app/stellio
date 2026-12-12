@@ -1316,13 +1316,13 @@
                                     <i class="fa-solid fa-trash"></i> <span data-i18n="history.clear">Vider</span>
                                 </button>
                             </div>
-                            <div id="model-updates-card" class="model-updates-card"></div>
                             <div id="download-history-empty" class="empty-state hidden" style="padding:20px 0;">
                                 <i class="fa-solid fa-download"></i>
                                 <p data-i18n="history.no_downloads">Aucun fichier téléchargé depuis le web pour l'instant.</p>
                             </div>
                             <select id="download-history-select" class="download-history-select hidden" size="6">
                             </select>
+                            <div id="model-updates-card" class="model-updates-card"></div>
                         </div>
                     </div>
                 </div>
@@ -4208,6 +4208,55 @@
         </div>
     </div>
 
+    <div id="modal-feedback-code" class="modal hidden">
+        <div class="modal-content" style="max-width:720px;">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-code"></i> <span data-i18n="feedback.code_title">Ajouter du code</span></h3>
+                <button class="modal-close" onclick="closeModal('modal-feedback-code')" aria-label="Fermer" data-i18n-aria="actions.close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="fb-field" style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <div style="flex:2; min-width:160px;">
+                        <label for="fb-code-name"><span data-i18n="feedback.code_name">Nom du fichier</span></label>
+                        <input type="text" id="fb-code-name" class="settings-select" style="width:100%; max-width:none;" maxlength="60" placeholder="fix_bug.py" spellcheck="false" autocomplete="off">
+                    </div>
+                    <div style="flex:1; min-width:120px;">
+                        <label for="fb-code-lang"><span data-i18n="feedback.code_lang">Langage</span></label>
+                        <select id="fb-code-lang" class="settings-select" style="width:100%; max-width:none;">
+                            <option value="">Texte</option><option value="python">Python</option><option value="javascript">JavaScript</option><option value="json">JSON</option><option value="bash">Shell</option><option value="powershell">PowerShell</option><option value="yaml">YAML</option><option value="html">HTML</option><option value="css">CSS</option><option value="diff">Diff</option><option value="gcode">G-code</option><option value="ini">INI</option><option value="sql">SQL</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="fb-field">
+                    <label for="fb-code-text"><span data-i18n="feedback.code_paste">Code</span> <span class="fb-counter" id="fb-code-counter">0</span></label>
+                    <textarea id="fb-code-text" class="fb-code-textarea" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off" data-i18n-placeholder="feedback.code_paste_ph" placeholder="Collez votre code ici"></textarea>
+                </div>
+                <div id="fb-code-error" class="fb-error hidden"></div>
+                <div style="display:flex; gap:8px; justify-content:flex-end;">
+                    <button type="button" class="btn btn-ghost" onclick="closeModal('modal-feedback-code')" data-i18n="actions.cancel">Annuler</button>
+                    <button type="button" class="btn btn-primary" onclick="saveFeedbackCode()"><i class="fa-solid fa-check"></i> <span data-i18n="feedback.code_confirm">Ajouter</span></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-feedback-code-view" class="modal hidden">
+        <div class="modal-content" style="max-width:820px;">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-code"></i> <span id="fb-code-view-title"></span></h3>
+                <button class="modal-close" onclick="closeModal('modal-feedback-code-view')" aria-label="Fermer" data-i18n-aria="actions.close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="settings-hint" id="fb-code-view-meta" style="margin-bottom:8px;"></div>
+                <pre class="fb-code-view" id="fb-code-view-pre"></pre>
+                <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:10px;">
+                    <button type="button" class="btn btn-ghost" onclick="copyFeedbackCode()"><i class="fa-solid fa-copy"></i> <span data-i18n="feedback.code_copy">Copier</span></button>
+                    <button type="button" class="btn btn-primary" onclick="closeModal('modal-feedback-code-view')" data-i18n="feedback.code_close">Fermer</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div id="modal-feedback" class="modal hidden">
         <div class="modal-content" style="max-width:640px;">
             <div class="modal-header">
@@ -4242,6 +4291,12 @@
                     <div class="fb-field">
                         <label for="feedback-desc"><span data-i18n="feedback.description">Description (Markdown accepté)</span> <span class="fb-counter" id="feedback-desc-count">0/6000</span></label>
                         <textarea id="feedback-desc" class="settings-select" style="width:100%; max-width:none; min-height:150px; resize:vertical;" maxlength="6000" data-i18n-placeholder="feedback.description_ph" placeholder="Décrivez le problème ou l'idée : que s'est-il passé, comment le reproduire, ce que vous attendiez…"></textarea>
+                    </div>
+                    <div class="fb-field hidden" id="feedback-code-field">
+                        <label><span data-i18n="feedback.code_label">Code (facultatif)</span> <span class="fb-counter" id="feedback-code-count">0/3</span></label>
+                        <button type="button" class="btn btn-ghost btn-sm" id="feedback-code-add" onclick="openFeedbackCodeEditor()"><i class="fa-solid fa-code"></i> <span data-i18n="feedback.code_add">Ajouter du code</span></button>
+                        <div id="feedback-code-list" class="fb-code-list"></div>
+                        <div class="settings-hint" style="margin-top:6px;" data-i18n="feedback.code_hint">Un script, un correctif ou un extrait de log : il sera publié tel quel (sans aucune modification) dans un bloc repliable de la demande.</div>
                     </div>
                     <div class="fb-field hidden" id="feedback-media-field">
                         <label><span data-i18n="feedback.media_label">Captures d'écran et vidéos (facultatif)</span> <span class="fb-counter" id="feedback-media-count">0/5</span></label>

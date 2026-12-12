@@ -567,11 +567,20 @@ def _ext_clean_url(raw):
 _EXT_STORE_HOSTS = {'chrome': ('chromewebstore.google.com', 'chrome.google.com'), 'edge': ('microsoftedge.microsoft.com',), 'firefox': ('addons.mozilla.org',)}
 
 
+_EXT_DEFAULT_STORE_LINKS = {
+    'chrome': 'https://chromewebstore.google.com/detail/envoyer-vers-stellio/pccnmjpmlheokckanhmpkmdlangcfnfl',
+    'edge': 'https://microsoftedge.microsoft.com/addons/detail/envoyer-vers-stellio/cngnabepmcgamldiccmakoflidiigncm',
+    'firefox': 'https://addons.mozilla.org/fr/firefox/addon/stellio-app/',
+}
+
+
 def _ext_store_links():
     """Adresses des fiches de l'extension sur les boutiques (browser-extension/store-links.json), à renseigner une fois l'extension acceptée.
     Seules les adresses https:// de la boutique officielle du navigateur sont retenues."""
     try:
         raw = json.load(open(os.path.join(_ext_source_dir(), 'store-links.json'), encoding='utf-8'))
+    except (FileNotFoundError, NotADirectoryError):
+        raw = _EXT_DEFAULT_STORE_LINKS
     except Exception:
         return {}
     out = {}
@@ -735,7 +744,9 @@ def api_extension_setup():
         browser = 'chrome'
     base_url = _ext_clean_url(data.get('base_url')) or request.host_url.rstrip('/')
     src = _ext_source_dir()
-    if not os.path.isfile(os.path.join(src, 'manifest.json')):
+    has_source = os.path.isfile(os.path.join(src, 'manifest.json'))
+    store_url = _ext_store_links().get(browser)
+    if not has_source and not (store_url and not data.get('manual')):
         return jsonify({'error': "Le dossier de l'extension est introuvable dans cette installation."}), 404
     conn = get_db()
     try:
@@ -749,7 +760,6 @@ def api_extension_setup():
     except OSError:
         pass
     local = (request.remote_addr or '') in ('127.0.0.1', '::1')
-    store_url = _ext_store_links().get(browser)
     if store_url and not data.get('manual'):
         opened = bool(local and data.get('open', True) and _ext_open_browser(browser, store_url))
         return jsonify({'success': True, 'store': True, 'store_url': store_url, 'browser': browser, 'local': local, 'opened_browser': opened,

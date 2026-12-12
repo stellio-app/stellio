@@ -6,6 +6,8 @@ const TYPES = {
   question:    { prefix: '[Question]',    label: 'question' },
 };
 const LIMITS = { titleMin: 5, titleMax: 120, descMin: 10, descMax: 6000, shortField: 80 };
+const CODE = { maxBlocks: 3, maxTotal: 30000, maxName: 60 };
+const CODE_LANG = /^[a-z0-9+#._-]{0,20}$/i;
 const MEDIA = { maxImage: 8 * 1024 * 1024, maxVideo: 40 * 1024 * 1024, maxFiles: 5 };
 const MEDIA_ID = /^[0-9a-f]{32}$/;
 const RELEASE_ID = /^gh-(\d{1,12})$/;
@@ -93,8 +95,37 @@ async function verifyManageToken(env, number, token) {
   return crypto.subtle.verify('HMAC', await hmacKey(env), bytes, new TextEncoder().encode(`issue:${number}`));
 }
 
-function buildBody(p, typeKey, media = []) {
+function parseCode(raw) {
+  if (raw === undefined || raw === null) return { blocks: [] };
+  if (!Array.isArray(raw) || raw.length > CODE.maxBlocks) return { error: 'invalid_code' };
+  const blocks = [];
+  let total = 0;
+  for (const b of raw) {
+    if (!b || typeof b.content !== 'string' || !b.content.trim()) return { error: 'invalid_code' };
+    const lang = String(b.lang || '');
+    if (!CODE_LANG.test(lang)) return { error: 'invalid_code' };
+    total += b.content.length;
+    if (total > CODE.maxTotal) return { error: 'code_too_large' };
+    const name = clean(b.name, CODE.maxName).replace(/[\[\]()<>`|\\&]/g, '_') || 'code';
+    blocks.push({ name, lang: lang.toLowerCase(), content: b.content });
+  }
+  return { blocks };
+}
+
+function codeSection(blocks) {
+  const lines = ['**Code joint**', ''];
+  for (const b of blocks) {
+    const runs = b.content.match(/`+/g) || [];
+    const fence = '`'.repeat(Math.max(3, ...runs.map((r) => r.length + 1)));
+    const count = b.content.split('\n').length;
+    lines.push(`<details><summary>${b.name}${b.lang ? ` (${b.lang})` : ''} · ${count} ligne${count > 1 ? 's' : ''}</summary>`, '', fence + b.lang, b.content, fence, '', '</details>', '');
+  }
+  return lines;
+}
+
+function buildBody(p, typeKey, media = [], code = []) {
   const lines = [defang(p.description), ''];
+  if (code.length) lines.push(...codeSection(code));
   if (media.length) {
     lines.push('**Pièces jointes**', '');
     for (const m of media) lines.push(m.kind === 'image' ? `![${m.name}](${m.url})` : `🎬 [${m.name} (${humanSize(m.size)})](${m.url})`, '');
@@ -123,6 +154,8 @@ async function createIssue(request, env) {
   if (title.length < LIMITS.titleMin) return json({ error: 'title_too_short' }, 400);
   if (description.length < LIMITS.descMin) return json({ error: 'description_too_short' }, 400);
 
+  const parsedCode = parseCode(p.code);
+  if (parsedCode.error) return json({ error: parsedCode.error }, 400);
   const media = [];
   if (Array.isArray(p.media) && p.media.length) {
     const backend = mediaBackend(env);
@@ -153,7 +186,7 @@ async function createIssue(request, env) {
     headers: await GH_HEADERS(env),
     body: JSON.stringify({
       title: `${type.prefix} ${defang(title)}`,
-      body: buildBody({ ...p, description }, p.type, media),
+      body: buildBody({ ...p, description }, p.type, media, parsedCode.blocks),
       labels: [type.label, 'from-stellio'],
     }),
   });
@@ -329,7 +362,7 @@ async function handle(request, env) {
 
     if ((request.method === 'GET' || request.method === 'HEAD') && path.startsWith('/m/')) return serveMedia(request, env, path.slice(3));
     if (request.method === 'GET' && path === '') {
-      return json({ ok: true, media: !!mediaBackend(env), storage: mediaBackend(env), max_image: MEDIA.maxImage, max_video: MEDIA.maxVideo, max_files: MEDIA.maxFiles });
+      return json({ ok: true, media: !!mediaBackend(env), storage: mediaBackend(env), max_image: MEDIA.maxImage, max_video: MEDIA.maxVideo, max_files: MEDIA.maxFiles, code: true, max_code_total: CODE.maxTotal, max_code_blocks: CODE.maxBlocks });
     }
 
     if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
@@ -342,7 +375,7 @@ async function handle(request, env) {
       if (!success) return json({ error: 'rate_limited' }, 429);
     }
     if (path === '/media') return uploadMedia(request, env);
-    if (Number(request.headers.get('content-length') || 0) > 20000) return json({ error: 'too_large' }, 413);
+    if (Number(request.headers.get('content-length') || 0) > 70000) return json({ error: 'too_large' }, 413);
 
     if (path === '/issue') return createIssue(request, env);
     if (path === '/issue/close') return closeIssue(request, env);

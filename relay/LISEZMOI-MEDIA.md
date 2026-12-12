@@ -36,3 +36,7 @@ Pour tout désactiver : `MEDIA_STORAGE = "off"` dans `[vars]` de `wrangler.toml`
 - La limite par adresse IP est de 15 requêtes par minute (`wrangler.toml`), chaque fichier est une requête.
 - Non vérifié ici : le déploiement réel, l'affichage des images de release dans une issue GitHub (attendu normal pour un dépôt public),
   et les droits exacts demandés par GitHub pour créer une release avec un jeton fin.
+
+## Code joint (v1.3.5)
+
+Le relais accepte un champ facultatif `code` dans `POST /issue` : jusqu'à 3 extraits `{name, lang, content}`, 30 000 caractères au total. Le contenu est recopié tel quel dans un bloc `<details>` (clôture de backticks plus longue que ceux du code, aucune neutralisation des `@`). `GET /` annonce `code: true`. **Redéployer le worker** (`relay/worker.js`) pour activer le bouton « Ajouter du code » dans Stellio ; tant qu'il n'est pas à jour, le bouton reste masqué.

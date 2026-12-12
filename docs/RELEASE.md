@@ -1,3 +1,220 @@
+## Stellio v1.3.5
+<details>
+<summary><b>🇫🇷 Français</b></summary>
+
+✓ Tableau de bord : après une mise à jour (ou une première ouverture), tous les widgets s'affichaient un instant puis ceux que vous aviez masqués disparaissaient et la grille se réorganisait. La grille reste maintenant invisible jusqu'à ce que votre configuration (ordre et widgets masqués) soit appliquée, il n'y a plus de clignotement
+
+✓ Version LXC / Linux : pendant la génération des miniatures d'une grosse bibliothèque (8 500 fichiers), le serveur pouvait devenir inaccessible jusqu'au redémarrage du conteneur. Garde-fous ajoutés : le rendu logiciel OSMesa est limité à 1 thread (il en prenait autant que de cœurs), le mode « Éco » ne lance plus qu'un seul rendu (il en gardait 2), la génération se met en pause tant que la charge de la machine dépasse nettement ses cœurs, et la réconciliation du cache ne réécrit plus tout le fichier en JSON indenté. Un journal « [THUMBS] Ressources » (file, charge, RAM libre) est écrit toutes les 20 secondes pendant la génération. Cause exacte non reproduite ici : si le gel persiste, envoyez ces lignes du journal
+
+✓ Extension navigateur : le bouton « Installer l'extension navigateur » affichait « Le dossier de l'extension est introuvable dans cette installation » sur les installations sans dossier d'extension, alors que l'extension est publiée sur les boutiques. Les liens des boutiques Chrome, Edge et Firefox sont maintenant intégrés au programme : le bouton ouvre la fiche de la boutique et affiche l'adresse et le jeton à coller, sans avoir besoin du dossier local
+
+✓ Mes likes : sur les modèles déjà présents dans la bibliothèque, un bouton « Afficher » (à côté de « Ouvrir ») ouvre la bibliothèque directement sur le fichier, avec les dossiers dépliés et un halo bleu clignotant qui s'arrête dès que la souris survole la miniature ou qu'on change de page. Le lien « Page du modèle » est maintenant toujours sur la ligne du dessous. Le chemin du fichier est comparé sans tenir compte des « \ » Windows ni de la casse (avant : « Fichier introuvable dans la bibliothèque » alors qu'il y était)
+
+✓ Historique : la liste « Fichiers téléchargés » n'est plus mise en cache, se rafraîchit à la fin d'un téléchargement si la page est ouverte, et s'affiche maintenant juste sous son titre (la carte « Mises à jour des modèles » est passée en dessous). Le téléchargement depuis « Mes likes » (MakerWorld) est bien enregistré côté serveur : vérifié par un test complet
+
+✓ Inventaire manuel : les bobines identiques (même nom, marque, matière et couleur) sont regroupées en une seule carte, qui montre la bobine la plus entamée avec un badge « +N » ; un clic sur le badge ouvre une fenêtre listant toutes les bobines (poids restant, rangement, bouton Modifier). Le même badge cliquable est maintenant disponible pour les bobines TigerTag. Dans la fenêtre d'un groupe de bobines identiques, chaque bobine a maintenant un bouton Supprimer (la fenêtre reste ouverte tant qu'il en reste plusieurs)
+
+✓ Inventaire filament (manuel et TigerTag) : les bobines sont maintenant regroupées par matière, avec un séparateur « PLA », « PETG », « ABS »… suivi des bobines de cette matière (avec leur nombre). Seules les matières dont vous avez au moins une bobine sont affichées ; les matières courantes (PLA, PETG, PET, ABS, ASA, TPU, PA/Nylon, PC, PP, PVA, HIPS, etc.) sont rangées dans cet ordre, les autres ensuite par ordre alphabétique, puis « Autre » pour les bobines sans matière. Chaque matière est repliée par défaut et se déplie d'un clic sur son séparateur (l'état n'est pas mémorisé : en changeant de page, tout est de nouveau replié) et affiche au plus 3 lignes de bobines, le reste se fait défiler
+
+✓ Sections repliables : toutes les sections de l'application (inventaires manuel/TigerTag/Spoolman, dossiers de la bibliothèque, modèles des comptes, jours de l'historique, cartes de comptes et blocs « détails » des réglages) sont repliées à l'ouverture de Stellio et se replient dès qu'on change de page, au lieu de mémoriser leur dernier état. Les widgets du tableau de bord gardent leur mise en page personnelle
+
+✓ Gros fichiers 3MF (issue remontée sur la version serveur Linux) : quand un 3MF contient un gros fichier modèle (plus de 4 Mo), Stellio le décompressait entièrement une fois par objet (50 objets = 50 décompressions), ce qui saturait le processeur à 100 % et la mémoire pendant l'analyse et bloquait les autres pages. Le fichier est maintenant lu et indexé une seule fois, quel que soit le nombre d'objets
+
+✓ Tableau de bord : un clic sur un fichier récent, un favori ou une suggestion de réimpression emmène sur le fichier dans la bibliothèque avec le même halo clignotant que « Mes likes » (il reste jusqu'au survol de la souris ou au changement de page, au lieu de disparaître au bout de quelques secondes)
+
+✓ Suggestions & bugs : nouveau bouton « Ajouter du code » pour joindre un script, un correctif ou un extrait de log à une demande (jusqu'à 3 extraits, 30 000 caractères au total). Une fenêtre permet de le coller et de le visualiser en lecture seule ; il est publié tel quel, sans aucune modification, dans un bloc repliable de l'issue GitHub. Nécessite le relais d'envoi à jour
+
+</details>
+
+<details>
+<summary><b>🇬🇧 English</b></summary>
+
+✓ Dashboard: after an update (or a first launch), every widget showed for a moment, then the ones you had hidden disappeared and the grid rearranged itself. The grid now stays invisible until your configuration (order and hidden widgets) is applied, so there is no more flicker
+
+✓ LXC / Linux version: while generating thumbnails for a large library (8,500 files), the server could become unreachable until the container was restarted. Safeguards added: OSMesa software rendering is limited to 1 thread (it used as many as there are cores), "Eco" mode now runs a single render (it kept 2), generation pauses while the machine load clearly exceeds its cores, and cache reconciliation no longer rewrites the whole file as indented JSON. A "[THUMBS] Ressources" log line (queue, load, free RAM) is written every 20 seconds during generation. The exact cause could not be reproduced here: if the freeze persists, send those log lines
+
+✓ Browser extension: the "Install the browser extension" button showed "The extension folder cannot be found in this installation" on installs without an extension folder, even though the extension is published on the stores. The Chrome, Edge and Firefox store links are now built into the program: the button opens the store page and shows the address and token to paste, without needing the local folder
+
+✓ My likes: for models already in the library, a "Show" button (next to "Open") opens the library right on the file, with its folders expanded and a blinking blue halo that stops as soon as the mouse hovers the thumbnail or you change page. The "Model page" link is now always on the line below. The file path is now matched regardless of Windows "\" separators and letter case (before: "File not found in library" although it was there)
+
+✓ History: the "Downloaded files" list is no longer cached, refreshes when a download ends if the page is open, and now appears right under its title (the "Model updates" card moved below it). Downloading from "My likes" (MakerWorld) is properly recorded server-side: checked by a full test
+
+✓ Manual inventory: identical spools (same name, brand, material and colour) are grouped into a single card showing the most used spool with a "+N" badge; clicking the badge opens a window listing all the spools (remaining weight, storage, Edit button). The same clickable badge is now available for TigerTag spools. In the window of a group of identical spools, each spool now has a Delete button (the window stays open while several remain)
+
+✓ Filament inventory (manual and TigerTag): spools are now grouped by material, with a "PLA", "PETG", "ABS"… separator followed by the spools of that material (with their count). Only materials you have at least one spool of are shown; common materials (PLA, PETG, PET, ABS, ASA, TPU, PA/Nylon, PC, PP, PVA, HIPS, etc.) come in that order, the others follow alphabetically, then "Other" for spools without a material. Each material is collapsed by default and expands with a click on its separator (the state is not remembered: after changing page, everything is collapsed again) and shows at most 3 rows of spools, the rest scrolls
+
+✓ Collapsible sections: all sections of the app (manual/TigerTag/Spoolman inventories, library folders, account models, history days, account cards and settings "details" blocks) are collapsed when Stellio opens and collapse again as soon as you change page, instead of remembering their last state. Dashboard widgets keep their personal layout
+
+✓ Large 3MF files (issue reported on the Linux server version): when a 3MF contains a large model file (over 4 MB), Stellio decompressed it entirely once per object (50 objects = 50 decompressions), which pinned the CPU at 100% and used a lot of memory during analysis, blocking the other pages. The file is now read and indexed only once, however many objects it contains
+
+✓ Dashboard: clicking a recent file, a favorite or a reprint suggestion takes you to the file in the library with the same blinking halo as “My likes” (it stays until you hover it or change page, instead of vanishing after a few seconds)
+
+✓ Suggestions & bugs: new “Add code” button to attach a script, a fix or a log excerpt to a request (up to 3 snippets, 30,000 characters in total). A window lets you paste it and view it read-only; it is published as-is, with no modification at all, in a collapsible block of the GitHub issue. Requires the up-to-date sending relay
+
+</details>
+
+<details>
+<summary><b>🇩🇪 Deutsch</b></summary>
+
+✓ Dashboard: Nach einem Update (oder beim ersten Start) wurden kurz alle Widgets angezeigt, dann verschwanden die ausgeblendeten und das Raster ordnete sich neu. Das Raster bleibt jetzt unsichtbar, bis Ihre Konfiguration (Reihenfolge und ausgeblendete Widgets) angewendet ist, kein Flackern mehr
+
+✓ LXC-/Linux-Version: Bei der Miniaturansichten-Erzeugung einer großen Bibliothek (8.500 Dateien) konnte der Server bis zum Neustart des Containers unerreichbar werden. Neue Schutzmaßnahmen: OSMesa-Software-Rendering ist auf 1 Thread begrenzt (es nutzte so viele wie Kerne), der „Eco“-Modus startet nur noch ein Rendering (vorher 2), die Erzeugung pausiert, solange die Last die Kerne deutlich übersteigt, und der Cache-Abgleich schreibt nicht mehr die ganze Datei als eingerücktes JSON neu. Während der Erzeugung wird alle 20 Sekunden eine Zeile „[THUMBS] Ressources“ (Warteschlange, Last, freier RAM) protokolliert. Die genaue Ursache ließ sich hier nicht reproduzieren: Bleibt das Einfrieren bestehen, senden Sie diese Logzeilen
+
+✓ Browser-Erweiterung: Die Schaltfläche „Browser-Erweiterung installieren“ meldete bei Installationen ohne Erweiterungsordner „Der Ordner der Erweiterung wurde in dieser Installation nicht gefunden“, obwohl die Erweiterung in den Stores veröffentlicht ist. Die Store-Links für Chrome, Edge und Firefox sind jetzt im Programm enthalten: Die Schaltfläche öffnet die Store-Seite und zeigt Adresse und Token zum Einfügen, ohne den lokalen Ordner zu benötigen
+
+✓ Meine Likes: Bei Modellen, die bereits in der Bibliothek sind, öffnet die Schaltfläche „Zeigen“ (neben „Öffnen“) die Bibliothek direkt bei der Datei, mit aufgeklappten Ordnern und einem blinkenden blauen Leuchtrahmen, der endet, sobald die Maus die Miniatur berührt oder die Seite gewechselt wird. Der Link „Modellseite“ steht jetzt immer in der Zeile darunter
+
+✓ Verlauf: Die Liste „Heruntergeladene Dateien“ wird nicht mehr zwischengespeichert, aktualisiert sich am Ende eines Downloads, wenn die Seite geöffnet ist, und steht jetzt direkt unter ihrem Titel (die Karte „Modell-Updates“ liegt darunter). Der Download aus „Meine Likes“ (MakerWorld) wird serverseitig korrekt erfasst: durch einen vollständigen Test geprüft
+
+✓ Manuelles Inventar: Identische Spulen (gleicher Name, gleiche Marke, gleiches Material und gleiche Farbe) werden zu einer Karte zusammengefasst, die die am meisten verbrauchte Spule mit einem „+N“-Badge zeigt; ein Klick auf das Badge öffnet ein Fenster mit allen Spulen (Restgewicht, Lagerort, Schaltfläche Bearbeiten). Dasselbe klickbare Badge gibt es jetzt auch für TigerTag-Spulen. Im Fenster einer Gruppe identischer Spulen hat jede Spule jetzt eine Schaltfläche Löschen (das Fenster bleibt offen, solange mehrere übrig sind)
+
+✓ Filament-Inventar (manuell und TigerTag): Spulen sind jetzt nach Material gruppiert, mit einem Trenner „PLA“, „PETG“, „ABS“ … gefolgt von den Spulen dieses Materials (mit Anzahl). Es werden nur Materialien angezeigt, von denen Sie mindestens eine Spule haben; gängige Materialien (PLA, PETG, PET, ABS, ASA, TPU, PA/Nylon, PC, PP, PVA, HIPS usw.) stehen in dieser Reihenfolge, die übrigen alphabetisch, danach „Sonstige“ für Spulen ohne Material. Jedes Material ist standardmäßig eingeklappt und lässt sich per Klick auf den Trenner aufklappen (der Zustand wird nicht gemerkt: nach einem Seitenwechsel ist wieder alles eingeklappt) und zeigt höchstens 3 Zeilen Spulen, der Rest scrollt
+
+✓ Einklappbare Bereiche: Alle Bereiche der App (manuelles/TigerTag-/Spoolman-Inventar, Bibliotheksordner, Konto-Modelle, Verlaufstage, Konto-Karten und „Details“-Blöcke der Einstellungen) sind beim Start eingeklappt und klappen beim Seitenwechsel wieder zu, statt ihren letzten Zustand zu merken. Dashboard-Widgets behalten ihr persönliches Layout
+
+✓ Große 3MF-Dateien (auf der Linux-Server-Version gemeldet): Enthält eine 3MF eine große Modelldatei (über 4 MB), hat Stellio sie pro Objekt komplett entpackt (50 Objekte = 50 Mal), was die CPU auf 100 % und viel Speicher belegte und die anderen Seiten blockierte. Die Datei wird jetzt nur noch einmal gelesen und indexiert, egal wie viele Objekte sie enthält
+
+✓ Dashboard: Ein Klick auf eine zuletzt verwendete Datei, einen Favoriten oder einen Nachdruck-Vorschlag führt zur Datei in der Bibliothek mit demselben blinkenden Halo wie bei „Meine Likes“ (er bleibt bis zum Überfahren mit der Maus oder Seitenwechsel, statt nach wenigen Sekunden zu verschwinden)
+
+✓ Vorschläge & Bugs: neuer Button „Code hinzufügen“, um ein Skript, einen Fix oder einen Log-Auszug an eine Anfrage anzuhängen (bis zu 3 Ausschnitte, insgesamt 30.000 Zeichen). Ein Fenster erlaubt das Einfügen und die schreibgeschützte Ansicht; der Code wird unverändert in einem einklappbaren Block des GitHub-Issues veröffentlicht. Erfordert das aktualisierte Sende-Relay
+
+</details>
+
+<details>
+<summary><b>🇪🇸 Español</b></summary>
+
+✓ Panel: tras una actualización (o un primer arranque), todos los widgets se mostraban un instante y luego desaparecían los que había ocultado y la cuadrícula se reorganizaba. Ahora la cuadrícula permanece invisible hasta que se aplica su configuración (orden y widgets ocultos), sin parpadeo
+
+✓ Versión LXC / Linux: durante la generación de miniaturas de una biblioteca grande (8 500 archivos), el servidor podía quedar inaccesible hasta reiniciar el contenedor. Salvaguardas añadidas: el renderizado por software OSMesa se limita a 1 hilo (usaba tantos como núcleos), el modo « Eco » lanza un solo renderizado (mantenía 2), la generación se pausa mientras la carga supere claramente los núcleos, y la reconciliación de la caché ya no reescribe todo el archivo como JSON con sangría. Se escribe cada 20 segundos una línea « [THUMBS] Ressources » (cola, carga, RAM libre) durante la generación. No se pudo reproducir la causa exacta: si el bloqueo persiste, envíe esas líneas del registro
+
+✓ Extensión del navegador: el botón « Instalar la extensión del navegador » mostraba « No se encuentra la carpeta de la extensión en esta instalación » en instalaciones sin carpeta de extensión, aunque la extensión está publicada en las tiendas. Los enlaces de las tiendas de Chrome, Edge y Firefox ahora vienen integrados: el botón abre la ficha de la tienda y muestra la dirección y el token que hay que pegar, sin necesitar la carpeta local
+
+✓ Mis likes: en los modelos que ya están en la biblioteca, un botón « Mostrar » (junto a « Abrir ») abre la biblioteca directamente en el archivo, con las carpetas desplegadas y un halo azul parpadeante que se detiene en cuanto el ratón pasa sobre la miniatura o se cambia de página. El enlace « Página del modelo » queda siempre en la línea de abajo
+
+✓ Historial: la lista « Archivos descargados » ya no se guarda en caché, se actualiza al terminar una descarga si la página está abierta y ahora aparece justo bajo su título (la tarjeta « Actualizaciones de modelos » pasa debajo). La descarga desde « Mis likes » (MakerWorld) se registra bien en el servidor: comprobado con una prueba completa
+
+✓ Inventario manual: las bobinas idénticas (mismo nombre, marca, material y color) se agrupan en una sola tarjeta que muestra la más gastada con una insignia « +N »; al hacer clic en la insignia se abre una ventana con todas las bobinas (peso restante, ubicación, botón Editar). La misma insignia clicable está ahora disponible para las bobinas TigerTag. En la ventana de un grupo de bobinas idénticas, cada bobina tiene ahora un botón Eliminar (la ventana sigue abierta mientras quedan varias)
+
+✓ Inventario de filamento (manual y TigerTag): las bobinas ahora se agrupan por material, con un separador « PLA », « PETG », « ABS »… seguido de las bobinas de ese material (con su número). Solo se muestran los materiales de los que tiene al menos una bobina; los materiales habituales (PLA, PETG, PET, ABS, ASA, TPU, PA/Nylon, PC, PP, PVA, HIPS, etc.) van en ese orden, los demás por orden alfabético y luego « Otro » para las bobinas sin material. Cada material está plegado por defecto y se despliega haciendo clic en su separador (el estado no se recuerda: al cambiar de página todo vuelve a estar plegado) y muestra como máximo 3 filas de bobinas; el resto se desplaza
+
+✓ Secciones plegables: todas las secciones de la aplicación (inventarios manual/TigerTag/Spoolman, carpetas de la biblioteca, modelos de las cuentas, días del historial, tarjetas de cuentas y bloques « detalles » de los ajustes) están plegadas al abrir Stellio y se pliegan de nuevo al cambiar de página, en lugar de recordar su último estado. Los widgets del panel conservan su diseño personal
+
+✓ Archivos 3MF grandes (incidencia notificada en la versión servidor Linux): cuando un 3MF contiene un archivo de modelo grande (más de 4 MB), Stellio lo descomprimía por completo una vez por objeto (50 objetos = 50 descompresiones), lo que saturaba la CPU al 100 % y consumía mucha memoria durante el análisis, bloqueando las demás páginas. Ahora el archivo se lee e indexa una sola vez, sea cual sea el número de objetos
+
+✓ Panel: al hacer clic en un archivo reciente, un favorito o una sugerencia de reimpresión, se va al archivo en la biblioteca con el mismo halo parpadeante que «Mis likes» (permanece hasta pasar el ratón o cambiar de página, en vez de desaparecer a los pocos segundos)
+
+✓ Sugerencias y errores: nuevo botón «Añadir código» para adjuntar un script, una corrección o un extracto de registro a una solicitud (hasta 3 fragmentos, 30 000 caracteres en total). Una ventana permite pegarlo y verlo en solo lectura; se publica tal cual, sin ninguna modificación, en un bloque plegable de la issue de GitHub. Requiere el relé de envío actualizado
+
+</details>
+
+<details>
+<summary><b>🇵🇹 Português</b></summary>
+
+✓ Painel: após uma atualização (ou na primeira abertura), todos os widgets apareciam por um instante e depois os que você ocultou desapareciam e a grade se reorganizava. Agora a grade fica invisível até que sua configuração (ordem e widgets ocultos) seja aplicada, sem piscar
+
+✓ Versão LXC / Linux: durante a geração de miniaturas de uma biblioteca grande (8 500 arquivos), o servidor podia ficar inacessível até reiniciar o contêiner. Proteções adicionadas: a renderização por software OSMesa é limitada a 1 thread (usava tantas quanto núcleos), o modo « Eco » executa uma única renderização (mantinha 2), a geração pausa enquanto a carga superar claramente os núcleos, e a reconciliação do cache não reescreve mais todo o arquivo como JSON indentado. Uma linha « [THUMBS] Ressources » (fila, carga, RAM livre) é gravada a cada 20 segundos durante a geração. A causa exata não pôde ser reproduzida: se o travamento persistir, envie essas linhas do log
+
+✓ Extensão do navegador: o botão « Instalar a extensão do navegador » mostrava « A pasta da extensão não foi encontrada nesta instalação » em instalações sem pasta de extensão, embora a extensão esteja publicada nas lojas. Os links das lojas do Chrome, Edge e Firefox agora são integrados ao programa: o botão abre a página da loja e mostra o endereço e o token a colar, sem precisar da pasta local
+
+✓ Meus likes: nos modelos que já estão na biblioteca, um botão « Mostrar » (ao lado de « Abrir ») abre a biblioteca diretamente no arquivo, com as pastas expandidas e um halo azul piscante que para assim que o mouse passa sobre a miniatura ou a página muda. O link « Página do modelo » fica sempre na linha de baixo
+
+✓ Histórico: a lista « Arquivos baixados » não é mais armazenada em cache, atualiza ao fim de um download se a página estiver aberta e agora aparece logo abaixo do título (o cartão « Atualizações de modelos » foi para baixo). O download a partir de « Meus likes » (MakerWorld) é registrado corretamente no servidor: verificado por um teste completo
+
+✓ Inventário manual: bobinas idênticas (mesmo nome, marca, material e cor) são agrupadas em um único cartão que mostra a mais usada com um selo « +N »; ao clicar no selo abre-se uma janela com todas as bobinas (peso restante, local, botão Editar). O mesmo selo clicável agora existe para as bobinas TigerTag. Na janela de um grupo de bobinas idênticas, cada bobina agora tem um botão Excluir (a janela permanece aberta enquanto restarem várias)
+
+✓ Inventário de filamento (manual e TigerTag): as bobinas agora são agrupadas por material, com um separador « PLA », « PETG », « ABS »… seguido das bobinas desse material (com a contagem). Só aparecem os materiais dos quais você tem pelo menos uma bobina; os materiais comuns (PLA, PETG, PET, ABS, ASA, TPU, PA/Nylon, PC, PP, PVA, HIPS etc.) seguem essa ordem, os outros em ordem alfabética e depois « Outro » para bobinas sem material. Cada material fica recolhido por padrão e se expande ao clicar no separador (o estado não é lembrado: ao mudar de página tudo volta a ficar recolhido) e mostra no máximo 3 linhas de bobinas; o resto rola
+
+✓ Seções recolhíveis: todas as seções do aplicativo (inventários manual/TigerTag/Spoolman, pastas da biblioteca, modelos das contas, dias do histórico, cartões de contas e blocos « detalhes » das configurações) ficam recolhidas ao abrir o Stellio e recolhem de novo ao mudar de página, em vez de lembrar o último estado. Os widgets do painel mantêm o layout pessoal
+
+✓ Arquivos 3MF grandes (problema relatado na versão servidor Linux): quando um 3MF contém um arquivo de modelo grande (mais de 4 MB), o Stellio o descompactava inteiro uma vez por objeto (50 objetos = 50 descompactações), saturando a CPU a 100 % e consumindo muita memória durante a análise, bloqueando as outras páginas. Agora o arquivo é lido e indexado uma única vez, qualquer que seja o número de objetos
+
+✓ Painel: ao clicar num arquivo recente, num favorito ou numa sugestão de reimpressão, vai-se ao arquivo na biblioteca com o mesmo halo piscante de «Meus likes» (permanece até passar o rato ou mudar de página, em vez de desaparecer após alguns segundos)
+
+✓ Sugestões e bugs: novo botão «Adicionar código» para anexar um script, uma correção ou um trecho de log a um pedido (até 3 trechos, 30 000 caracteres no total). Uma janela permite colá-lo e vê-lo em modo somente leitura; é publicado tal qual, sem qualquer modificação, num bloco recolhível da issue do GitHub. Requer o relé de envio atualizado
+
+</details>
+
+<details>
+<summary><b>🇮🇹 Italiano</b></summary>
+
+✓ Dashboard: dopo un aggiornamento (o al primo avvio), tutti i widget comparivano per un istante, poi quelli nascosti sparivano e la griglia si riorganizzava. Ora la griglia resta invisibile finché la configurazione (ordine e widget nascosti) non è applicata, senza sfarfallio
+
+✓ Versione LXC / Linux: durante la generazione delle miniature di una grande libreria (8 500 file), il server poteva diventare irraggiungibile fino al riavvio del container. Protezioni aggiunte: il rendering software OSMesa è limitato a 1 thread (ne usava quanti i core), la modalità « Eco » avvia un solo rendering (ne manteneva 2), la generazione si ferma finché il carico supera nettamente i core, e la riconciliazione della cache non riscrive più l'intero file come JSON indentato. Una riga « [THUMBS] Ressources » (coda, carico, RAM libera) viene scritta ogni 20 secondi durante la generazione. La causa esatta non è stata riprodotta: se il blocco persiste, invii quelle righe del log
+
+✓ Estensione del browser: il pulsante « Installa l'estensione del browser » mostrava « Impossibile trovare la cartella dell'estensione in questa installazione » nelle installazioni senza cartella dell'estensione, anche se l'estensione è pubblicata negli store. I link degli store di Chrome, Edge e Firefox sono ora integrati nel programma: il pulsante apre la scheda dello store e mostra l'indirizzo e il token da incollare, senza bisogno della cartella locale
+
+✓ I miei like: nei modelli già presenti nella libreria, un pulsante « Mostra » (accanto a « Apri ») apre la libreria direttamente sul file, con le cartelle espanse e un alone blu lampeggiante che si ferma appena il mouse passa sulla miniatura o si cambia pagina. Il link « Pagina del modello » resta sempre sulla riga sotto
+
+✓ Cronologia: l'elenco « File scaricati » non viene più messo in cache, si aggiorna al termine di un download se la pagina è aperta e ora appare subito sotto il titolo (la scheda « Aggiornamenti dei modelli » è passata sotto). Il download da « I miei like » (MakerWorld) viene registrato correttamente sul server: verificato con un test completo
+
+✓ Inventario manuale: le bobine identiche (stesso nome, marca, materiale e colore) sono raggruppate in un'unica scheda che mostra la più consumata con un badge « +N »; cliccando sul badge si apre una finestra con tutte le bobine (peso residuo, posizione, pulsante Modifica). Lo stesso badge cliccabile è ora disponibile per le bobine TigerTag. Nella finestra di un gruppo di bobine identiche, ogni bobina ha ora un pulsante Elimina (la finestra resta aperta finché ne restano più d'una)
+
+✓ Inventario filamento (manuale e TigerTag): le bobine sono ora raggruppate per materiale, con un separatore « PLA », « PETG », « ABS »… seguito dalle bobine di quel materiale (con il numero). Sono mostrati solo i materiali di cui si ha almeno una bobina; i materiali comuni (PLA, PETG, PET, ABS, ASA, TPU, PA/Nylon, PC, PP, PVA, HIPS ecc.) seguono questo ordine, gli altri in ordine alfabetico, poi « Altro » per le bobine senza materiale. Ogni materiale è compresso per impostazione predefinita e si espande cliccando sul separatore (lo stato non viene memorizzato: cambiando pagina tutto torna compresso) e mostra al massimo 3 righe di bobine; il resto scorre
+
+✓ Sezioni comprimibili: tutte le sezioni dell'app (inventari manuale/TigerTag/Spoolman, cartelle della libreria, modelli degli account, giorni della cronologia, schede account e blocchi « dettagli » delle impostazioni) sono compresse all'apertura di Stellio e si comprimono di nuovo appena si cambia pagina, invece di ricordare l'ultimo stato. I widget della dashboard mantengono il layout personale
+
+✓ File 3MF grandi (problema segnalato sulla versione server Linux): quando un 3MF contiene un file modello grande (oltre 4 MB), Stellio lo decomprimeva interamente una volta per oggetto (50 oggetti = 50 decompressioni), saturando la CPU al 100 % e usando molta memoria durante l'analisi, bloccando le altre pagine. Ora il file viene letto e indicizzato una sola volta, qualunque sia il numero di oggetti
+
+✓ Dashboard: cliccando su un file recente, un preferito o un suggerimento di ristampa si va al file nella libreria con lo stesso alone lampeggiante di «I miei like» (resta finché non ci passi il mouse o cambi pagina, invece di sparire dopo pochi secondi)
+
+✓ Suggerimenti e bug: nuovo pulsante «Aggiungi codice» per allegare uno script, una correzione o un estratto di log a una richiesta (fino a 3 frammenti, 30 000 caratteri in totale). Una finestra permette di incollarlo e vederlo in sola lettura; viene pubblicato così com'è, senza alcuna modifica, in un blocco comprimibile della issue GitHub. Richiede il relay di invio aggiornato
+
+</details>
+
+<details>
+<summary><b>🇨🇳 中文</b></summary>
+
+✓ 仪表盘：更新后（或首次打开时），所有小部件会短暂全部显示，随后您隐藏的小部件消失、网格重新排列。现在网格在您的配置（顺序和隐藏的小部件）应用之前保持不可见，不再闪烁
+
+✓ LXC / Linux 版本：为大型库（8 500 个文件）生成缩略图时，服务器可能无法访问，直到重启容器。新增保护措施：OSMesa 软件渲染限制为 1 个线程（此前与核心数相同），“节能”模式只运行 1 个渲染（此前保留 2 个），当负载明显超过核心数时暂停生成，缓存对账不再把整个文件重写为带缩进的 JSON。生成期间每 20 秒写入一行“[THUMBS] Ressources”日志（队列、负载、可用内存）。未能在此复现确切原因：如果仍然卡死，请发送这些日志行
+
+✓ 浏览器扩展：在没有扩展文件夹的安装中，“安装浏览器扩展”按钮会提示“在此安装中找不到扩展文件夹”，尽管扩展已在应用商店发布。现在 Chrome、Edge 和 Firefox 的商店链接已内置于程序：按钮会打开商店页面并显示需要粘贴的地址和令牌，无需本地文件夹
+
+✓ 我的点赞：对于已在库中的模型，“显示”按钮（位于“打开”旁）会直接打开库并定位到该文件，展开其文件夹，并显示蓝色闪烁光晕；鼠标悬停在缩略图上或切换页面时光晕即停止。“模型页面”链接现在始终位于下一行
+
+✓ 历史记录：“已下载文件”列表不再被缓存，页面打开时会在下载结束后刷新，并且现在直接显示在标题下方（“模型更新”卡片移到其下方）。从“我的点赞”（MakerWorld）下载已在服务器端正确记录：已通过完整测试验证
+
+✓ 手动库存：相同的耗材盘（名称、品牌、材料、颜色都相同）会合并为一张卡片，显示用得最多的一盘并带有“+N”徽章；点击徽章会打开列出所有耗材盘的窗口（剩余重量、存放位置、编辑按钮）。TigerTag 耗材盘现在也有同样可点击的徽章。在相同耗材盘组的窗口中，每盘现在都有删除按钮（只要还剩多盘，窗口就保持打开）
+
+✓ 耗材库存（手动和 TigerTag）：耗材盘现在按材料分组，以“PLA”“PETG”“ABS”……分隔线开头，其下是该材料的耗材盘（含数量）。只显示您至少有一盘的材料；常见材料（PLA、PETG、PET、ABS、ASA、TPU、PA/尼龙、PC、PP、PVA、HIPS 等）按此顺序排列，其余按字母顺序，没有材料的耗材盘归入“其他”。每种材料默认折叠，点击分隔线展开（不记住状态：切换页面后全部重新折叠），每种材料最多显示 3 行耗材盘，其余可滚动查看
+
+✓ 可折叠区域：应用中的所有区域（手动/TigerTag/Spoolman 库存、库文件夹、账户模型、历史记录日期、账户卡片和设置中的“详情”块）在打开 Stellio 时都是折叠的，切换页面后会再次折叠，不再记住上次的状态。仪表盘小部件保留其个人布局
+
+✓ 大型 3MF 文件（Linux 服务器版反馈的问题）：当 3MF 包含大型模型文件（超过 4 MB）时，Stellio 会为每个对象完整解压一次（50 个对象 = 50 次解压），分析期间 CPU 占用 100% 且占用大量内存，导致其他页面被阻塞。现在无论有多少个对象，文件只读取并建立索引一次
+
+✓ 仪表盘：点击最近文件、收藏或重新打印建议后，会跳转到库中的该文件，并显示与“我的点赞”相同的闪烁光晕（会持续到鼠标悬停或切换页面，而不是几秒后消失）
+
+✓ 建议与错误：新增“添加代码”按钮，可在请求中附加脚本、修复补丁或日志片段（最多 3 个片段，总计 30000 个字符）。可在窗口中粘贴并以只读方式查看；代码将原样发布（不做任何修改）到 GitHub issue 的可折叠区块中。需要更新后的发送中继
+
+</details>
+
+<details>
+<summary><b>🇯🇵 日本語</b></summary>
+
+✓ ダッシュボード：更新後（または初回起動時）、一瞬すべてのウィジェットが表示され、その後非表示にしていたものが消えてグリッドが並び替わっていました。設定（順序と非表示ウィジェット）が適用されるまでグリッドを隠すようにし、ちらつきをなくしました
+
+✓ LXC / Linux 版：大きなライブラリ（8 500 ファイル）のサムネイル生成中に、コンテナを再起動するまでサーバーにアクセスできなくなることがありました。対策：OSMesa ソフトウェアレンダリングを 1 スレッドに制限（従来はコア数と同じ）、「エコ」モードでレンダリングを 1 つだけ実行（従来は 2 つ）、負荷がコア数を大きく超える間は生成を一時停止、キャッシュ照合で全体をインデント付き JSON として書き直さない。生成中は 20 秒ごとに「[THUMBS] Ressources」ログ（キュー、負荷、空きメモリ）を出力します。正確な原因はここでは再現できていません：固まる場合はこのログ行を送ってください
+
+✓ ブラウザー拡張機能：拡張機能フォルダーのないインストールで、拡張機能はストアで公開されているにもかかわらず「このインストールで拡張機能のフォルダーが見つかりません」と表示されていました。Chrome、Edge、Firefox のストアのリンクをプログラムに組み込み、ローカルフォルダーなしでストアのページを開き、貼り付けるアドレスとトークンを表示します
+
+✓ いいね：すでにライブラリにあるモデルでは、「表示」ボタン（「開く」の隣）でライブラリのそのファイルへ直接移動し、フォルダーを展開して青い光の枠を点滅させます。サムネイルにマウスを重ねるかページを切り替えると止まります。「モデルページ」リンクは常に下の行に表示されます
+
+✓ 履歴：「ダウンロード済みファイル」リストはキャッシュされなくなり、ページを開いている場合はダウンロード終了時に更新され、タイトルの直下に表示されます（「モデルの更新」カードはその下に移動）。「いいね」（MakerWorld）からのダウンロードはサーバー側で正しく記録されます：完全なテストで確認済み
+
+✓ 手動在庫：同一のスプール（名前・ブランド・素材・色が同じ）は 1 枚のカードにまとめられ、最も使用されたスプールを「+N」バッジ付きで表示します。バッジをクリックすると、すべてのスプール（残量、保管場所、編集ボタン）を一覧するウィンドウが開きます。同じクリック可能なバッジが TigerTag のスプールにも付きました。同一スプールのグループのウィンドウで、各スプールに削除ボタンが付きました（複数残っている間はウィンドウが開いたままです）
+
+✓ フィラメント在庫（手動と TigerTag）：スプールを素材ごとにまとめ、「PLA」「PETG」「ABS」…の区切りの下にその素材のスプール（個数付き）を表示します。1 つ以上持っている素材だけが表示されます。一般的な素材（PLA、PETG、PET、ABS、ASA、TPU、PA/ナイロン、PC、PP、PVA、HIPS など）はこの順、その他は五十音/アルファベット順、素材なしは「その他」に入ります。各素材は初期状態で折りたたまれ、区切りをクリックすると展開します（状態は記憶されず、ページを切り替えるとすべて折りたたまれます）、各素材は最大 3 行分を表示し、残りはスクロールで表示します
+
+✓ 折りたたみセクション：アプリ内のすべてのセクション（手動/TigerTag/Spoolman の在庫、ライブラリのフォルダー、アカウントのモデル、履歴の日付、アカウントカード、設定の「詳細」ブロック）は、Stellio の起動時に折りたたまれ、ページを切り替えると再び折りたたまれます（以前の状態は記憶されません）。ダッシュボードのウィジェットは個人のレイアウトを保持します
+
+✓ 大きな 3MF ファイル（Linux サーバー版で報告された問題）：3MF に大きなモデルファイル（4 MB 超）が含まれる場合、Stellio はオブジェクトごとに全体を展開していました（50 個なら 50 回）。そのため解析中に CPU が 100 % になりメモリも大量に消費し、他のページが待たされていました。オブジェクト数にかかわらず、ファイルを 1 回だけ読み込んでインデックス化するようにしました
+
+✓ ダッシュボード：最近のファイル、お気に入り、再印刷の提案をクリックすると、「いいね」と同じ点滅ハローでライブラリ内のファイルへ移動します（数秒で消えず、マウスを重ねるかページを切り替えるまで残ります）
+
+✓ 提案とバグ：リクエストにスクリプト、修正パッチ、ログの抜粋を添付できる「コードを追加」ボタンを追加（最大 3 個、合計 30,000 文字）。ウィンドウで貼り付けと読み取り専用の表示ができ、コードは一切変更されずに GitHub issue の折りたたみブロックへそのまま公開されます。更新された送信リレーが必要です
+
+</details>
+
 ## Stellio v1.3.4
 <details>
 <summary><b>🇫🇷 Français</b></summary>

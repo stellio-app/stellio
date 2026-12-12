@@ -35,6 +35,9 @@ if sys.platform == 'darwin':
 if sys.platform.startswith('linux'):
     os.environ['PYOPENGL_PLATFORM'] = 'osmesa'
     os.environ['PYRENDER_OFFSCREEN'] = '1'
+    os.environ.setdefault('LP_NUM_THREADS', '1')
+    os.environ.setdefault('OMP_NUM_THREADS', '2')
+    os.environ.setdefault('OPENBLAS_NUM_THREADS', '2')
 
 
 def _portable_data_dir():
@@ -1254,6 +1257,35 @@ def _low_memory(threshold_mb=300):
         return vm.available < max(floor, vm.total * 0.10)
     except Exception:
         return False
+
+
+def _thumb_resources_line():
+    parts = [f"[THUMBS] Ressources : file={thumb_generation_queue.qsize()}", f"workers={_thumb_allowed_workers()}"]
+    try:
+        parts.append("charge=" + "/".join(f"{x:.1f}" for x in os.getloadavg()))
+    except (AttributeError, OSError):
+        pass
+    try:
+        import psutil
+        vm = psutil.virtual_memory()
+        parts.append(f"RAM libre={vm.available // 1048576} Mo/{vm.total // 1048576} Mo")
+        parts.append(f"Stellio={_process_rss() // 1048576} Mo")
+    except Exception:
+        pass
+    parts.append(f"cœurs={_effective_cpu_count()}")
+    return " ".join(parts)
+
+
+def _machine_saturated():
+    """Vrai si la charge moyenne dépasse nettement les cœurs utilisables : on laisse alors respirer le serveur web."""
+    try:
+        return os.getloadavg()[0] > _effective_cpu_count() * 1.5 + 0.5
+    except (AttributeError, OSError):
+        return False
+
+
+def _thumb_floor_workers():
+    return 1 if _thumb_perf_cache.get('mode') == 'eco' else 2
 
 
 def _thumb_allowed_workers():
@@ -6770,8 +6802,11 @@ def process_generation_queue():
             if worker_id >= _thumb_allowed_workers() and _thumb_high_pending <= 0:
                 time.sleep(1)
                 continue
-            if worker_id >= max(2, _thumb_allowed_workers()):
+            if worker_id >= max(_thumb_floor_workers(), _thumb_allowed_workers()):
                 time.sleep(1)
+                continue
+            if _thumb_high_pending <= 0 and _machine_saturated():
+                time.sleep(3)
                 continue
             if _low_memory():
                 time.sleep(3)
@@ -6929,6 +6964,8 @@ def process_generation_queue():
                         f"[THUMBS] Couverture: {with_thumb}/{total} miniature(s)"
                         + (f" — {requeued} remise(s) en file" if requeued else "")
                     )
+                if not thumb_generation_queue.empty():
+                    app_logger.info(_thumb_resources_line())
                 if requeued > 0 or not thumb_generation_queue.empty():
                     time.sleep(20)
                 else:
@@ -7315,6 +7352,7 @@ def _resolve_3mf_plate_mesh(source, wanted_ids, want_colors=False, max_faces=Non
             color_ctx = _read_3mf_color_context(zf) if want_colors else None
             _mat_cache = {}
             _fast_cache = {}
+            _raw_cache = {}
 
             _non_printed_parts = set()
             try:
@@ -7384,13 +7422,19 @@ def _resolve_3mf_plate_mesh(source, wanted_ids, want_colors=False, max_faces=Non
                     key = (model_path, oid)
                     if key not in _fast_cache:
                         parsed = None
-                        raw = zf.read(model_path)
-                        pos = raw.find(b'<object id="' + oid.encode() + b'"')
+                        if _raw_cache.get('path') != model_path:
+                            _raw_cache.clear()
+                            raw_all = zf.read(model_path)
+                            index = {}
+                            for mo in re.finditer(rb'<object id="([^"]*)"', raw_all):
+                                index.setdefault(mo.group(1), mo.start())
+                            _raw_cache.update(path=model_path, raw=raw_all, index=index)
+                        raw = _raw_cache['raw']
+                        pos = _raw_cache['index'].get(oid.encode(), -1)
                         if pos >= 0:
                             endpos = raw.find(b'</object>', pos)
                             if endpos > 0:
                                 parsed = _fast_parse_mesh_block(raw, pos, endpos)
-                        del raw
                         _fast_cache[key] = parsed
                     parsed = _fast_cache[key]
                     if parsed is not None:
@@ -12073,7 +12117,7 @@ def reconcile_thumbnails_with_disk():
                     try:
                         tmp_path = CACHE_FILE + '.tmp'
                         with open(tmp_path, 'w', encoding='utf-8') as f_out:
-                            json.dump(cache, f_out, indent=2, ensure_ascii=False)
+                            json.dump(cache, f_out, ensure_ascii=False, separators=(',', ':'))
                         _atomic_replace(tmp_path, CACHE_FILE)
                     except Exception as e:
                         app_logger.info(f"[THUMBS] Échec sauvegarde après réconciliation: {e}")
@@ -19369,7 +19413,9 @@ def api_get_download_history():
             ).fetchall()
         finally:
             conn.close()
-        return jsonify([dict(r) for r in rows]), 200
+        resp = jsonify([dict(r) for r in rows])
+        resp.headers['Cache-Control'] = 'no-store'
+        return resp, 200
     except Exception as e:
         app_logger.error(f"[API] Erreur non gérée: {e}")
         return jsonify({"error": "Une erreur interne est survenue lors du traitement de la requête"}), 500
@@ -20973,7 +21019,9 @@ def api_feedback_config():
     caps = feedback.media_caps(force=request.args.get('refresh') == '1')
     return jsonify({'relay_configured': bool(_feedback_relay()), 'repo': _feedback_repo(),
                     'version': CURRENT_VERSION, 'media_enabled': bool(caps['media']),
-                    'media_limits': {'image': caps['max_image'], 'video': caps['max_video'], 'files': caps['max_files']}}), 200
+                    'media_limits': {'image': caps['max_image'], 'video': caps['max_video'], 'files': caps['max_files']},
+                    'code_enabled': bool(caps['code']),
+                    'code_limits': {'total': caps['max_code_total'], 'blocks': caps['max_code_blocks']}}), 200
 
 
 @app.route('/api/system/modules', methods=['GET'])
@@ -21545,7 +21593,7 @@ from packaging import version
 
 GITHUB_REPO = "stellio-app/stellio"
 GITHUB_API_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
-CURRENT_VERSION = "1.3.4"
+CURRENT_VERSION = "1.3.5"
 
 CHANGELOG_FILE = os.path.join(BASE_DIR, 'languages', 'changelog.json')
 

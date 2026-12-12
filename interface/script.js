@@ -949,9 +949,13 @@ async function openFeedbackModal(tab = 'new') {
             _feedbackRelayOk = !!cfg.relay_configured;
             _fbMedia.enabled = !!cfg.media_enabled;
             if (cfg.media_limits) _fbMedia.limits = cfg.media_limits;
+            _fbCode.enabled = !!cfg.code_enabled;
+            if (cfg.code_limits) _fbCode.limits = cfg.code_limits;
         }
     } catch (e) { }
     document.getElementById('feedback-media-field')?.classList.toggle('hidden', !_feedbackRelayOk);
+    document.getElementById('feedback-code-field')?.classList.toggle('hidden', !(_feedbackRelayOk && _fbCode.enabled));
+    _fbCodeRender();
     document.getElementById('feedback-media-off')?.classList.toggle('hidden', _fbMedia.enabled);
     ['feedback-media-drop', 'feedback-capture-bar', 'feedback-media-list'].forEach(id => { const e = document.getElementById(id); if (e) { e.style.opacity = _fbMedia.enabled ? '' : '0.45'; e.style.pointerEvents = _fbMedia.enabled ? '' : 'none'; } });
     document.querySelectorAll('#feedback-capture-bar button').forEach(b => { b.disabled = !_fbMedia.enabled; });
@@ -970,6 +974,91 @@ function _fbValidate() {
     if (!document.getElementById('feedback-consent').checked) return _fbT('feedback.err_consent', 'Cochez la case de consentement pour envoyer votre demande.');
     return '';
 }
+
+const _fbCode = { enabled: false, blocks: [], limits: { total: 30000, blocks: 3 }, viewing: -1 };
+function _fbCodeTotal() { return _fbCode.blocks.reduce((n, b) => n + b.content.length, 0); }
+function _fbCodeRender() {
+    const box = document.getElementById('feedback-code-list'); if (!box) return;
+    box.innerHTML = '';
+    _fbCode.blocks.forEach((b, i) => {
+        const row = document.createElement('div');
+        row.className = 'fb-code-item';
+        const name = document.createElement('span');
+        name.className = 'fb-code-name';
+        name.textContent = b.name;
+        const meta = document.createElement('span');
+        meta.className = 'fb-code-meta';
+        const lines = b.content.split('\n').length;
+        meta.textContent = `${b.lang || 'texte'} · ${_fbT('feedback.code_lines', '{{n}} lignes', { n: lines })}`;
+        const view = document.createElement('button');
+        view.type = 'button'; view.className = 'btn btn-ghost btn-sm';
+        view.innerHTML = `<i class="fa-solid fa-eye"></i> ${escapeHtml(_fbT('feedback.code_view', 'Voir'))}`;
+        view.onclick = () => viewFeedbackCode(i);
+        const rm = document.createElement('button');
+        rm.type = 'button'; rm.className = 'btn btn-ghost btn-sm';
+        rm.title = _fbT('feedback.code_remove', 'Retirer');
+        rm.innerHTML = '<i class="fa-solid fa-xmark"></i>';
+        rm.onclick = () => { _fbCode.blocks.splice(i, 1); _fbCodeRender(); };
+        row.append(name, meta, view, rm);
+        box.appendChild(row);
+    });
+    const c = document.getElementById('feedback-code-count'); if (c) c.textContent = `${_fbCode.blocks.length}/${_fbCode.limits.blocks}`;
+    const add = document.getElementById('feedback-code-add'); if (add) add.disabled = _fbCode.blocks.length >= _fbCode.limits.blocks;
+}
+function _fbCodeClear() { _fbCode.blocks = []; _fbCodeRender(); }
+function _fbCodeError(msg) { const e = document.getElementById('fb-code-error'); if (!e) return; e.textContent = msg || ''; e.classList.toggle('hidden', !msg); }
+function openFeedbackCodeEditor() {
+    document.getElementById('fb-code-name').value = '';
+    document.getElementById('fb-code-lang').value = '';
+    document.getElementById('fb-code-text').value = '';
+    document.getElementById('fb-code-counter').textContent = '0';
+    _fbCodeError('');
+    openModal('modal-feedback-code');
+    const ta = document.getElementById('fb-code-text');
+    if (!ta._wired) {
+        ta._wired = true;
+        ta.addEventListener('input', () => {
+            const used = _fbCodeTotal() + ta.value.length;
+            document.getElementById('fb-code-counter').textContent = `${ta.value.length} (${used}/${_fbCode.limits.total})`;
+        });
+    }
+    setTimeout(() => ta.focus(), 50);
+}
+function saveFeedbackCode() {
+    const content = document.getElementById('fb-code-text').value;
+    if (!content.trim()) { _fbCodeError(_fbT('feedback.err_code_empty', 'Collez du code avant de valider.')); return; }
+    if (_fbCodeTotal() + content.length > _fbCode.limits.total) {
+        _fbCodeError(_fbT('feedback.err_code_size', 'Trop de code : {{max}} caractères au maximum au total.', { max: _fbCode.limits.total }));
+        return;
+    }
+    if (_fbCode.blocks.length >= _fbCode.limits.blocks) { _fbCodeError(_fbT('feedback.err_code_count', '{{n}} extraits au maximum.', { n: _fbCode.limits.blocks })); return; }
+    const lang = document.getElementById('fb-code-lang').value;
+    let name = document.getElementById('fb-code-name').value.trim();
+    if (!name) name = `code-${_fbCode.blocks.length + 1}`;
+    _fbCode.blocks.push({ name, lang, content });
+    _fbCodeRender();
+    closeModal('modal-feedback-code');
+}
+function viewFeedbackCode(i) {
+    const b = _fbCode.blocks[i]; if (!b) return;
+    _fbCode.viewing = i;
+    document.getElementById('fb-code-view-title').textContent = b.name;
+    document.getElementById('fb-code-view-meta').textContent = `${b.lang || 'texte'} · ${_fbT('feedback.code_lines', '{{n}} lignes', { n: b.content.split('\n').length })} · ${_fbT('feedback.code_chars', '{{n}} caractères', { n: b.content.length })} — ${_fbT('feedback.code_readonly', 'affichage en lecture seule, le code sera envoyé exactement ainsi')}`;
+    document.getElementById('fb-code-view-pre').textContent = b.content;
+    openModal('modal-feedback-code-view');
+}
+async function copyFeedbackCode() {
+    const b = _fbCode.blocks[_fbCode.viewing]; if (!b) return;
+    try { await navigator.clipboard.writeText(b.content); showToast(_fbT('feedback.code_copied', 'Code copié'), 'success'); }
+    catch (e) {
+        const r = document.createRange(); r.selectNodeContents(document.getElementById('fb-code-view-pre'));
+        const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    }
+}
+window.openFeedbackCodeEditor = openFeedbackCodeEditor;
+window.saveFeedbackCode = saveFeedbackCode;
+window.viewFeedbackCode = viewFeedbackCode;
+window.copyFeedbackCode = copyFeedbackCode;
 
 const _fbMedia = { enabled: false, files: [], limits: { image: 8 * 1024 * 1024, video: 40 * 1024 * 1024, files: 5 } };
 const _FB_MEDIA_EXT = { png: 'image', jpg: 'image', jpeg: 'image', gif: 'image', webp: 'image', mp4: 'video', webm: 'video', mov: 'video' };
@@ -1091,6 +1180,7 @@ async function submitFeedback() {
                 include_tech: document.getElementById('feedback-tech').checked,
                 consent: true,
                 ...(media.length ? { media } : {}),
+                ...(_fbCode.enabled && _fbCode.blocks.length ? { code: _fbCode.blocks.map(b => ({ name: b.name, lang: b.lang, content: b.content })) } : {}),
             })
         });
         const data = await res.json().catch(() => ({}));
@@ -1099,6 +1189,7 @@ async function submitFeedback() {
             ['feedback-title', 'feedback-desc'].forEach(id => { document.getElementById(id).value = ''; });
             document.getElementById('feedback-consent').checked = false;
             _fbMediaClear();
+            _fbCodeClear();
             _fbUpdateCounters();
             showToast(_fbT('feedback.sent', 'Demande n°{{n}} envoyée', { n: data.request.number }), 'success');
             switchFeedbackTab('list');
@@ -1108,6 +1199,9 @@ async function submitFeedback() {
                 invalid_description: _fbT('feedback.err_description', 'La description doit contenir entre 10 et 6000 caractères.'),
                 consent_required: _fbT('feedback.err_consent', 'Cochez la case de consentement pour envoyer votre demande.'),
                 too_fast: _fbT('feedback.rate_wait', 'Patientez quelques secondes avant d\'envoyer une autre demande.'),
+                code_too_large: _fbT('feedback.err_code_size', 'Trop de code : {{max}} caractères au maximum au total.', { max: _fbCode.limits.total }),
+                invalid_code: _fbT('feedback.err_code_invalid', 'Le code joint est refusé. Retirez-le ou vérifiez son contenu.'),
+                code_not_supported: _fbT('feedback.code_off', 'Le relais ne gère pas encore le code joint. Retirez-le pour envoyer la demande.'),
             };
             _fbShowError(map[data.error] || _fbT('feedback.err_generic', "Impossible d'envoyer la demande pour le moment. Réessayez plus tard ou utilisez le lien GitHub."));
             if (data.error === 'relay_not_configured' || data.error === 'relay_unreachable' || data.error === 'relay_error') {
@@ -3207,6 +3301,7 @@ function _getStoredDashboardConfig() {
 }
 
 let _dashboardConfigCache = null;
+setTimeout(() => document.getElementById('dashboard-grid')?.classList.add('dashboard-ready'), 4000);
 
 function _normalizeDashboardConfig(config) {
     const c = { order: Array.isArray(config?.order) ? [...config.order] : [], hidden: Array.isArray(config?.hidden) ? [...config.hidden] : [] };
@@ -3217,6 +3312,7 @@ function _normalizeDashboardConfig(config) {
 function _paintDashboardConfig(config) {
     const grid = document.getElementById('dashboard-grid');
     if (!grid) return;
+    grid.classList.add('dashboard-ready');
     const current = _getCurrentDashboardOrder().filter(id => config.order.includes(id));
     const wanted = config.order.filter(id => current.includes(id));
     if (current.join() !== wanted.join()) {
@@ -3445,7 +3541,7 @@ async function _loadDashboardFavorites() {
             return;
         }
         body.innerHTML = favs.map(f => `
-            <div class="dashboard-row" onclick="goToFileInLibrary('${escapeJs(f.name)}')" style="cursor:pointer;">
+            <div class="dashboard-row" onclick="goToFileInLibrary('${escapeJs(f.path)}','${escapeJs(f.name)}',{blink:true})" style="cursor:pointer;">
                 <div class="dashboard-row-thumb">${f.has_thumb ? `<img src="${API}/api/thumb?path=${encodeURIComponent(f.path)}" loading="lazy">` : '<i class="fa-solid fa-cube"></i>'}</div>
                 <div class="dashboard-row-body">
                     <div class="dashboard-row-title" title="${escapeHtml(f.name)}">${escapeHtml(f.name)}</div>
@@ -5014,7 +5110,7 @@ async function _loadDashboardDownloads() {
     const body = document.getElementById('dashboard-downloads-body');
     if (!body) return;
     try {
-        const res = await fetch(`${API}/api/download-history`);
+        const res = await fetch(`${API}/api/download-history`, { cache: 'no-store' });
         const data = await res.json();
         const recent = (Array.isArray(data) ? data : []).slice(0, 5);
         const sig = recent.map(d => `${d.id || ''}|${d.file_name}|${d.downloaded_at}`).join(';');
@@ -5186,7 +5282,7 @@ async function _loadDashboardSuggestions() {
         body.innerHTML = suggestions.map(s => {
             if (s.type === 'reprint') {
                 return `
-                <div class="dashboard-row" onclick="goToFileInLibrary('${escapeJs(s.file_name)}')" style="cursor:pointer;">
+                <div class="dashboard-row" onclick="goToFileInLibrary('${escapeJs(s.file_name)}','${escapeJs(s.file_name)}',{blink:true})" style="cursor:pointer;">
                     <div class="dashboard-row-icon"><i class="fa-solid fa-arrows-rotate"></i></div>
                     <div class="dashboard-row-body">
                         <div class="dashboard-row-title" title="${escapeHtml(s.file_name)}">${escapeHtml(s.file_name)}</div>
@@ -5870,7 +5966,7 @@ function _fileCommands(query) {
             type: 'file',
             icon: 'fa-cube',
             label: f.name,
-            action: () => goToFileInLibrary(f.name),
+            action: () => goToFileInLibrary(f.path, f.name, { blink: true }),
         }));
 }
 
@@ -6525,7 +6621,7 @@ async function _loadDashboardRecentFiles() {
         const recent = _recentFilesTop(files);
         _recentSig = _recentSignature(recent);
         body.innerHTML = recent.map(f => `
-            <div class="dashboard-row" onclick="goToFileInLibrary('${escapeJs(f.name)}')" style="cursor:pointer;">
+            <div class="dashboard-row" onclick="goToFileInLibrary('${escapeJs(f.path)}','${escapeJs(f.name)}',{blink:true})" style="cursor:pointer;">
                 <div class="dashboard-row-thumb">${f.has_thumb ? `<img src="${API}/api/thumb?path=${encodeURIComponent(f.path)}" loading="lazy">` : '<i class="fa-solid fa-cube"></i>'}</div>
                 <div class="dashboard-row-body">
                     <div class="dashboard-row-title" title="${escapeHtml(f.name)}">${escapeHtml(f.name)}</div>
@@ -9849,6 +9945,7 @@ updateDownloadToast(downloadInfo, currentMB, totalMB);
         showToast(`✓ ${downloadInfo.filename} ${I18N.t('toast.download_success')}`, 'success');
         setTimeout(() => { removeDownloadToast(downloadInfo.id); }, 3000);
         loadFiles();
+        if (document.getElementById('page-history')?.classList.contains('active')) loadDownloadHistory();
     } else {
         downloadInfo.status = 'error';
         updateDownloadToast(downloadInfo, 0, 0, false, data.error || I18N.t('app.error'));
@@ -15295,7 +15392,21 @@ function _renderManualSpoolCards(spools) {
             </div>`;
         return;
     }
-    grid.innerHTML = spools.map(s => {
+    const mgroups = new Map();
+    spools.forEach(sp => { const k = _spoolGroupKey(sp); if (!mgroups.has(k)) mgroups.set(k, []); mgroups.get(k).push(sp); });
+    const reps = [];
+    mgroups.forEach((members, gkey) => {
+        const usable = members.filter(x => typeof x.remaining_g === 'number' && x.remaining_g > 0);
+        const rep = usable.length ? usable.reduce((a, b) => (b.remaining_g < a.remaining_g ? b : a)) : members[0];
+        const rows = members.map(x => ({
+            id: x.id, title: x.name || '', color: x.color_hex || '#888888', grams: typeof x.remaining_g === 'number' ? x.remaining_g : null,
+            weight: typeof x.remaining_g === 'number' ? `${Math.round(x.remaining_g)} g` : '?',
+            pct: (typeof x.remaining_g === 'number' && x.capacity_g) ? Math.max(0, Math.min(100, x.remaining_g / x.capacity_g * 100)) : null,
+            extra: x.storage_location || ''
+        }));
+        reps.push({ s: rep, badge: _spoolGroupBadge('man:' + gkey, members, rows) });
+    });
+    grid.innerHTML = _materialSections(reps.map(({ s, badge }) => ({ material: s.material, html: ((s, badge) => {
         const color = s.color_hex || '#888888';
         const remaining = typeof s.remaining_g === 'number' ? s.remaining_g : null;
         const capacity = s.capacity_g || null;
@@ -15311,6 +15422,7 @@ function _renderManualSpoolCards(spools) {
                         <span class="spool-name">${escapeHtml(s.name)}</span>
                         ${s.vendor ? `<span class="spool-vendor">${escapeHtml(s.vendor)}</span>` : ''}
                     </div>
+                    ${badge}
                     ${archived ? `<span class="spool-badge">${_t2('spoolman.archived', 'Archivée')}</span>` : ''}
                 </div>
                 <div class="spool-card-body">
@@ -15351,7 +15463,8 @@ function _renderManualSpoolCards(spools) {
                     </button>
                 </div>
             </div>`;
-    }).join('');
+    })(s, badge) })), 'man');
+    _fitMaterialBodies(grid);
 }
 
 function openSpoolInventoryModal(spoolId, duplicateOfId) {
@@ -15578,15 +15691,17 @@ window.toggleArchiveManualSpool = toggleArchiveManualSpool;
 
 async function deleteManualSpoolFromInventory(spoolId) {
     const ok = await showConfirmDialog(_t2('spoolman.confirm_delete', 'Supprimer cette bobine de l\u2019inventaire ?'), { title: _t2('actions.delete', 'Supprimer') });
-    if (!ok) return;
+    if (!ok) return false;
     try {
         const res = await fetch(`${API}/api/filament/manual/${spoolId}`, { method: 'DELETE' });
-        if (!res.ok) { showToast(_t2('toast.error', 'Erreur'), 'error'); return; }
+        if (!res.ok) { showToast(_t2('toast.error', 'Erreur'), 'error'); return false; }
         const _sd = await res.json().catch(() => ({}));
         showTrashedToast(I18N.t('trash.kind_spool'), _sd.trash_key, () => loadManualSpoolInventory());
         await loadManualSpoolInventory();
+        return true;
     } catch (err) {
         showToast(_t2('toast.connection_error', 'Erreur de connexion'), 'error');
+        return false;
     }
 }
 window.deleteManualSpoolFromInventory = deleteManualSpoolFromInventory;
@@ -17262,35 +17377,176 @@ function startTigerTagAutoRefresh() {
     });
 }
 
+const _MATERIAL_ORDER = ['PLA', 'PETG', 'PET', 'ABS', 'ASA', 'TPU', 'TPE', 'PA', 'NYLON', 'PC', 'PP', 'PVA', 'BVOH', 'HIPS', 'PEEK', 'PEI', 'PPS', 'PVB', 'WOOD', 'BOIS', 'CF', 'GF'];
+
+function _materialRank(label) {
+    const up = String(label || '').toUpperCase();
+    if (!up) return 9999;
+    const first = up.split(/[\s\-_+\/]/)[0];
+    let i = _MATERIAL_ORDER.indexOf(first);
+    if (i < 0) i = _MATERIAL_ORDER.findIndex(m => first.startsWith(m));
+    return i < 0 ? 1000 : i;
+}
+
+const _materialExpanded = new Set();
+
+document.addEventListener('click', (ev) => {
+    if (ev.target.closest?.('.nav-btn')) _materialExpanded.clear();
+}, true);
+
+function _materialSections(entries, scope) {
+    const buckets = new Map();
+    entries.forEach(e => {
+        const label = String(e.material || '').trim();
+        const key = label.toLowerCase();
+        if (!buckets.has(key)) buckets.set(key, { label, key, items: [] });
+        buckets.get(key).items.push(e.html);
+    });
+    const list = Array.from(buckets.values()).sort((a, b) => _materialRank(a.label) - _materialRank(b.label) || a.label.localeCompare(b.label));
+    return list.map(b => {
+        const id = `${scope || 'x'}:${b.key}`;
+        const name = b.label ? (_materialRank(b.label) < 1000 ? b.label.toUpperCase() : b.label) : _t2('spoolman.material_other', 'Autre');
+        const isCollapsed = !_materialExpanded.has(id);
+        return `<section class="spool-material-section${isCollapsed ? ' collapsed' : ''}" data-material-id="${escapeHtml(id)}">
+            <button type="button" class="spool-material-sep" aria-expanded="${!isCollapsed}"><i class="fa-solid fa-chevron-down spool-material-chevron"></i><span class="spool-material-sep-name">${escapeHtml(name)}</span><span class="spool-material-sep-count">${b.items.length}</span></button>
+            <div class="spool-material-body">${b.items.join('')}</div>
+        </section>`;
+    }).join('');
+}
+
+const _fitObserved = new WeakSet();
+
+function _observeMaterialGrid(grid) {
+    if (_fitObserved.has(grid) || typeof ResizeObserver === 'undefined') return;
+    _fitObserved.add(grid);
+    let lastWidth = grid.clientWidth;
+    new ResizeObserver(() => {
+        if (grid.clientWidth === lastWidth) return;
+        lastWidth = grid.clientWidth;
+        if (lastWidth) _fitMaterialBodies(grid);
+    }).observe(grid);
+}
+
+function _fitMaterialBodies(root) {
+    if (root && root.id) _observeMaterialGrid(root);
+    (root || document).querySelectorAll('.spool-material-section:not(.collapsed) .spool-material-body').forEach(body => {
+        body.style.maxHeight = '';
+        const kids = Array.from(body.children);
+        if (!kids.length) return;
+        const tops = [...new Set(kids.map(k => k.offsetTop))].sort((x, y) => x - y);
+        if (tops.length <= 3) return;
+        const limit = tops[3];
+        const lastOfThird = kids.filter(k => k.offsetTop < limit).reduce((m, k) => Math.max(m, k.offsetTop + k.offsetHeight), 0);
+        body.style.maxHeight = `${lastOfThird + 4}px`;
+        body.classList.add('limited');
+    });
+}
+
+document.addEventListener('click', (ev) => {
+    const head = ev.target.closest?.('.spool-material-sep');
+    if (!head) return;
+    const section = head.closest('.spool-material-section');
+    if (!section) return;
+    const nowCollapsed = section.classList.toggle('collapsed');
+    head.setAttribute('aria-expanded', String(!nowCollapsed));
+    if (nowCollapsed) _materialExpanded.delete(section.dataset.materialId); else _materialExpanded.add(section.dataset.materialId);
+    if (!nowCollapsed) _fitMaterialBodies(section.parentElement);
+});
+
+let _fitMaterialTimer = null;
+window.addEventListener('resize', () => {
+    clearTimeout(_fitMaterialTimer);
+    _fitMaterialTimer = setTimeout(() => _fitMaterialBodies(document), 150);
+});
+
+const _spoolGroupRegistry = {};
+
+function _spoolGroupKey(s) {
+    return [s.name, s.material, s.vendor, s.color_name, String(s.color_hex || '').toLowerCase(), s.archived ? 'a' : ''].map(v => String(v || '').trim().toLowerCase()).join('|');
+}
+
+function _spoolGroupBadge(groupKey, members, rows) {
+    const extra = members.length - 1;
+    if (!extra) return '';
+    _spoolGroupRegistry[groupKey] = rows;
+    const tip = `${_t2('spoolman.identical_spools', '{{count}} bobines identiques', { count: members.length }).replace('{{count}}', members.length)} — ${_t2('spoolman.group_click', 'cliquer pour voir la liste')}`;
+    return `<button type="button" class="spool-dup-badge" data-spool-group="${escapeHtml(groupKey)}" title="${escapeHtml(tip)}">+${extra}</button>`;
+}
+
+function _openSpoolGroupPopup(groupKey) {
+    const rows = _spoolGroupRegistry[groupKey];
+    if (!rows || !rows.length) return;
+    document.getElementById('modal-spool-group')?.remove();
+    const modal = document.createElement('div');
+    modal.id = 'modal-spool-group';
+    modal.className = 'modal';
+    const total = rows.reduce((a, r) => a + (typeof r.grams === 'number' ? r.grams : 0), 0);
+    modal.innerHTML = `<div class="modal-content" style="width:min(520px, 94vw); max-width:none;">
+        <div class="modal-header"><h2><span class="spool-color-dot" style="background:${escapeHtml(rows[0].color)};display:inline-block;vertical-align:middle;margin-right:8px;"></span>${escapeHtml(rows[0].title)}</h2>
+            <button class="modal-close" onclick="closeModal('modal-spool-group')">×</button></div>
+        <div class="modal-body">
+            <p class="spool-group-sum">${escapeHtml(_t2('spoolman.identical_spools', '{{count}} bobines identiques', { count: rows.length }).replace('{{count}}', rows.length))} · ${Math.round(total)} g</p>
+            <div class="spool-group-list">${rows.map(r => `
+                <div class="spool-group-row">
+                    <div class="spool-group-main"><strong>${escapeHtml(r.weight)}</strong>${r.pct !== null ? ` <span class="spool-group-pct">${Math.round(r.pct)}%</span>` : ''}
+                        ${r.pct !== null ? `<div class="spool-progress-track"><div class="spool-progress-bar" style="width:${r.pct}%; background:${escapeHtml(r.color)};"></div></div>` : ''}
+                        ${r.extra ? `<div class="spool-group-extra">${escapeHtml(r.extra)}</div>` : ''}</div>
+                    ${r.id != null ? `<button class="btn btn-ghost btn-sm" title="${escapeHtml(_t2('actions.edit', 'Modifier'))}" onclick="closeModal('modal-spool-group'); openSpoolInventoryModal(${r.id})"><i class="fa-solid fa-pen"></i></button>
+                    <button class="btn btn-ghost btn-sm" style="color:var(--danger);" title="${escapeHtml(_t2('actions.delete', 'Supprimer'))}" onclick="_deleteSpoolFromGroup('${escapeJs(groupKey)}', ${r.id})"><i class="fa-solid fa-trash"></i></button>` : ''}
+                </div>`).join('')}</div>
+        </div></div>`;
+    document.body.appendChild(modal);
+    modal.addEventListener('click', (e) => { if (e.target === modal) closeModal('modal-spool-group'); });
+}
+
+async function _deleteSpoolFromGroup(groupKey, spoolId) {
+    document.getElementById('modal-spool-group')?.classList.add('hidden');
+    const done = await deleteManualSpoolFromInventory(spoolId);
+    const stillGrouped = Array.from(document.querySelectorAll('[data-spool-group]')).some(el => el.dataset.spoolGroup === groupKey);
+    if (stillGrouped) _openSpoolGroupPopup(groupKey);
+    else document.getElementById('modal-spool-group')?.remove();
+}
+window._deleteSpoolFromGroup = _deleteSpoolFromGroup;
+
+document.addEventListener('click', (ev) => {
+    const b = ev.target.closest?.('[data-spool-group]');
+    if (!b) return;
+    ev.stopPropagation();
+    _openSpoolGroupPopup(b.dataset.spoolGroup);
+}, true);
+
 function renderTigerTagGrid(spools) {
     const grid = document.getElementById('tigertag-grid');
     if (!grid) return;
     const groups = new Map();
     spools.forEach((s, idx) => {
-        const k = [s.name, s.material, s.vendor, s.color_name, String(s.color_hex || '').toLowerCase()].map(v => String(v || '').trim().toLowerCase()).join('|');
+        const k = _spoolGroupKey(s);
         if (!groups.has(k)) groups.set(k, []);
         groups.get(k).push({ s, idx });
     });
-    grid.innerHTML = Array.from(groups.values()).map((members) => {
+    grid.innerHTML = _materialSections(Array.from(groups.entries()).map(([gkey, members]) => {
         const usable = members.filter(m => typeof m.s.remaining_g === 'number' && m.s.remaining_g > 0);
         const { s, idx } = usable.length ? usable.reduce((a, b) => (b.s.remaining_g < a.s.remaining_g ? b : a)) : members[0];
-        const extra = members.length - 1;
-        const weights = members.map(m => typeof m.s.remaining_g === 'number' ? `${Math.round(m.s.remaining_g)} g` : '?').join(', ');
-        const badgeTip = extra ? `${_t2('spoolman.identical_spools', '{{count}} bobines identiques', { count: members.length }).replace('{{count}}', members.length)} (${weights})` : '';
+        const rowsTT = members.map(m => ({
+            id: null, title: m.s.name || 'TigerTag', color: m.s.color_hex || '#888888', grams: typeof m.s.remaining_g === 'number' ? m.s.remaining_g : null,
+            weight: typeof m.s.remaining_g === 'number' ? `${Math.round(m.s.remaining_g)} g` : '?',
+            pct: (typeof m.s.remaining_g === 'number' && m.s.capacity_g) ? Math.max(0, Math.min(100, m.s.remaining_g / m.s.capacity_g * 100)) : null, extra: ''
+        }));
+        const badgeHtml = _spoolGroupBadge('tt:' + gkey, members, rowsTT);
         const detail = _detailFromTigerTag(s, idx);
         _spoolDetailRegistry[detail.key] = detail;
         const color = s.color_hex || '#888888';
         const remaining = typeof s.remaining_g === 'number' ? s.remaining_g : null;
         const capacity = s.capacity_g || null;
         const pct = (remaining !== null && capacity) ? Math.max(0, Math.min(100, (remaining / capacity) * 100)) : null;
-        return `
+        return { material: s.material, html: `
             <div class="spool-card" data-detail-key="${detail.key}">
                 <div class="spool-card-header">
                     <span class="spool-color-dot" style="background:${escapeHtml(color)};"></span>
                     <div class="spool-title">
                         <span class="spool-name">${escapeHtml(s.name || 'TigerTag')}</span>
                     </div>
-                    ${extra ? `<span class="spool-dup-badge" title="${escapeHtml(badgeTip)}">+${extra}</span>` : ''}
+                    ${badgeHtml}
                 </div>
                 <div class="spool-card-body">
                     ${s.material ? `<span class="spool-material-tag">${escapeHtml(s.material)}</span>` : ''}
@@ -17304,8 +17560,9 @@ function renderTigerTagGrid(spools) {
                         </div>
                     ` : remaining !== null ? `<p class="spool-weight-row"><span>${Math.round(remaining)} ${I18N.t('units.g_remaining')}</span></p>` : ''}
                 </div>
-            </div>`;
-    }).join('');
+            </div>` };
+    }), 'tt');
+    _fitMaterialBodies(grid);
 }
 window.renderTigerTagGrid = renderTigerTagGrid;
 
@@ -20451,7 +20708,7 @@ async function loadDownloadHistory() {
     const empty = document.getElementById('download-history-empty');
     if (!sel || !empty) return;
     try {
-        const res = await fetch(`${API}/api/download-history`);
+        const res = await fetch(`${API}/api/download-history`, { cache: 'no-store' });
         if (!res.ok) return;
         const data = await res.json();
         if (!data.length) {
@@ -20491,7 +20748,37 @@ document.getElementById('download-history-select')?.addEventListener('change', (
     if (path) goToFileInLibrary(path, name);
 });
 
-window.goToFileInLibrary = function (filePath, fileName) {
+function _blinkFileCard(card) {
+    document.querySelectorAll('.file-card--blink').forEach(el => el.classList.remove('file-card--blink'));
+    card.classList.add('file-card--blink');
+    let timer = null;
+    const stop = () => {
+        card.classList.remove('file-card--blink');
+        card.removeEventListener('mousemove', onMove);
+        document.removeEventListener('click', onNav, true);
+        clearInterval(timer);
+    };
+    const t0 = Date.now();
+    const onMove = () => { if (Date.now() - t0 > 700) stop(); };
+    const onNav = (ev) => { if (ev.target.closest?.('.nav-btn, .sidebar')) stop(); };
+    card.addEventListener('mousemove', onMove);
+    document.addEventListener('click', onNav, true);
+    timer = setInterval(() => {
+        if (!card.isConnected || !document.getElementById('page-library')?.classList.contains('active')) stop();
+    }, 400);
+}
+
+function _resolveLibraryPath(filePath, fileName) {
+    const norm = (p) => String(p || '').replace(/\\/g, '/').toLowerCase();
+    const want = norm(filePath);
+    let hit = allFiles.find(f => f.path === filePath) || allFiles.find(f => norm(f.path) === want);
+    if (hit) return hit.path;
+    const base = want.split('/').pop() || norm(fileName);
+    const same = allFiles.filter(f => norm(f.path).split('/').pop() === base);
+    return same.length === 1 ? same[0].path : '';
+}
+
+window.goToFileInLibrary = async function (filePath, fileName, opts) {
 
     document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
     document.getElementById('page-library')?.classList.add('active');
@@ -20523,7 +20810,10 @@ if (typeof failedThumbFilterOnly !== 'undefined') failedThumbFilterOnly = false;
     renderFiles();
     updateSidebarCounts(filteredFiles);
 
-    const exists = allFiles.some(f => f.path === filePath);
+    if (window.StellioPaged?.active?.()) { try { await window.StellioPaged.toFull('afficher'); } catch (_) {} }
+    const resolved = _resolveLibraryPath(filePath, fileName);
+    const exists = !!resolved;
+    if (exists) filePath = resolved;
     if (!exists) {
         showToast(`${I18N.t('toast.file_not_found_library') || "Fichier introuvable dans la bibliothèque"}${fileName ? ' : ' + fileName : ''}`, 'warning');
         return;
@@ -20541,9 +20831,13 @@ if (typeof failedThumbFilterOnly !== 'undefined') failedThumbFilterOnly = false;
                 parent = parent.parentElement?.closest('.folder-section');
             }
             card.scrollIntoView({ behavior: 'auto', block: 'center' });
-            card.classList.add('file-card--highlight');
-            setTimeout(() => card.classList.remove('file-card--highlight'), 2600);
-        } else if (attempts < 30) {
+            if (opts && opts.blink) {
+                _blinkFileCard(card);
+            } else {
+                card.classList.add('file-card--highlight');
+                setTimeout(() => card.classList.remove('file-card--highlight'), 2600);
+            }
+        } else if (attempts < 100) {
             attempts++;
             setTimeout(tryHighlight, 100);
         }
@@ -27100,8 +27394,8 @@ window.copyRemoteUrl = function () {
 
 (function initInventoryCollapse() {
     const KEY = 'stellio_inv_collapsed';
-    const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (_) { return {}; } };
-    const write = (o) => { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (_) {} };
+    const read = () => ({});
+    const write = () => {};
     function setup() {
         const state = read();
         document.querySelectorAll('.inv-section').forEach(sec => {
@@ -27118,7 +27412,7 @@ window.copyRemoteUrl = function () {
                 const label = (typeof _t3 === 'function') ? _t3(collapsed ? 'inventory.expand' : 'inventory.collapse', collapsed ? 'Déplier' : 'Replier') : '';
                 btn.title = label; btn.setAttribute('aria-label', label);
             };
-            apply(!!state[key]);
+            apply(true);
             const toggle = () => {
                 const now = !sec.classList.contains('inv-collapsed');
                 apply(now);
@@ -27850,7 +28144,7 @@ function _acctCard(kind, p, it) {
         ? `${e(_t3('acct.by', 'par'))} ${it.creator_url ? `<a href="${e(it.creator_url)}" target="_blank" rel="noopener noreferrer">${e(it.creator)}</a>` : e(it.creator)}`
         : (kind === 'creations' ? e(_t3('acct.published_on', 'Publié sur {{platform}}', { platform: p.label })) : '');
     const action = it.in_library
-        ? `<button class="btn btn-primary btn-sm" data-acct-open="${e(it.file_path)}" data-acct-name="${e(it.file_name)}"><i class="fa-solid fa-folder-open"></i> ${e(_t3('acct.open', 'Ouvrir'))}</button>`
+        ? `<button class="btn btn-primary btn-sm" data-acct-open="${e(it.file_path)}" data-acct-name="${e(it.file_name)}"><i class="fa-solid fa-folder-open"></i> ${e(_t3('acct.open', 'Ouvrir'))}</button><button class="btn btn-ghost btn-sm" data-acct-reveal="${e(it.file_path)}" data-acct-name="${e(it.file_name)}" title="${e(_t3('acct.show_in_library', 'Afficher dans la bibliothèque'))}"><i class="fa-solid fa-location-crosshairs"></i> ${e(_t3('acct.show', 'Afficher'))}</button>`
         : `<button class="btn btn-primary btn-sm" data-acct-dl="${e(it.url)}"><i class="fa-solid fa-download"></i> ${e(_t3('acct.download', 'Télécharger'))}</button>`;
     const date = _acctDate(it.ts);
     return `<div class="acct-card">
@@ -27858,7 +28152,7 @@ function _acctCard(kind, p, it) {
         <div class="acct-in-body">
             <div class="acct-nm" title="${e(it.title)}">${e(it.title || '—')}</div>
             <div class="acct-cr">${who}</div>
-            <div class="acct-ac">${action}
+            <div class="acct-ac">${action}<span class="acct-break"></span>
                 <a class="btn btn-ghost btn-sm" href="${e(it.url)}" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-arrow-up-right-from-square"></i> <span class="acct-hide-sm">${e(_t3('acct.model_page', 'Page du modèle'))}</span></a>
             </div>
             <div class="acct-mt"><i class="fa-solid fa-heart"></i> ${it.likes || 0}${date ? ' · ' + e(date) : ''}</div>
@@ -28011,6 +28305,8 @@ document.addEventListener('click', async (ev) => {
     if (dl) { if (IS_VIEWER) { showToast(_readonlyToastText(), 'warning'); return; } await _acctDownloadUrls([dl.dataset.acctDl]); return; }
     const op = t.closest('[data-acct-open]');
     if (op) { open3DViewer(op.dataset.acctName, op.dataset.acctOpen, 1); return; }
+    const rv = t.closest('[data-acct-reveal]');
+    if (rv) { window.goToFileInLibrary(rv.dataset.acctReveal, rv.dataset.acctName, { blink: true }); return; }
     const sy = t.closest('[data-acct-sync]');
     if (sy) {
         sy.disabled = true;
@@ -29458,3 +29754,43 @@ window.StellioExt = (function () {
         wrapped.__cap = true; window.openFeedbackModal = wrapped;
     }
 })();
+
+
+function _collapseAllSections() {
+    try {
+        localStorage.removeItem(LIBRARY_FOLDERS_KEY);
+        localStorage.removeItem(_acctKey);
+        localStorage.removeItem('stellio_inv_collapsed');
+    } catch (_) {}
+    _materialExpanded.clear();
+    _historyExpandedDays.clear();
+    document.querySelectorAll('.inv-section:not(.inv-collapsed)').forEach(sec => {
+        sec.classList.add('inv-collapsed');
+        sec.querySelectorAll('.inv-toggle').forEach(b => b.setAttribute('aria-expanded', 'false'));
+    });
+    document.querySelectorAll('.spool-material-section:not(.collapsed)').forEach(sec => {
+        sec.classList.add('collapsed');
+        sec.querySelector('.spool-material-sep')?.setAttribute('aria-expanded', 'false');
+    });
+    document.querySelectorAll('.history-day:not(.collapsed)').forEach(day => {
+        day.classList.add('collapsed');
+        day.querySelector('.history-date-toggle')?.setAttribute('aria-expanded', 'false');
+    });
+    document.querySelectorAll('.account-card.open').forEach(card => {
+        card.classList.remove('open');
+        card.querySelector(':scope > .account-card-header')?.setAttribute('aria-expanded', 'false');
+    });
+    document.querySelectorAll('details[open]').forEach(d => { if (!d.closest('.modal')) d.open = false; });
+}
+window._collapseAllSections = _collapseAllSections;
+
+try {
+    localStorage.removeItem(LIBRARY_FOLDERS_KEY);
+    localStorage.removeItem('stellio_inv_collapsed');
+    localStorage.removeItem('stellio_acct_open');
+} catch (_) {}
+
+document.addEventListener('click', (ev) => {
+    const nav = ev.target.closest?.('.nav-btn');
+    if (nav && !nav.classList.contains('active')) _collapseAllSections();
+}, true);

@@ -31,9 +31,9 @@ def test_identical_tigertag_spools_are_grouped_with_plus_badge():
         pg.evaluate('() => loadTigerTagSpools()')
         time.sleep(1.5)
         rows = pg.evaluate("() => [...document.querySelectorAll('#tigertag-grid .spool-card')].map(c => [c.querySelector('.spool-name').textContent, (c.querySelector('.spool-dup-badge')||{}).textContent || '', (c.querySelector('.spool-dup-badge')||{}).title || '', c.querySelector('.spool-weight-row span').textContent])")
-        assert [r[3].split(' ')[0] for r in rows] == ['420', '500', '300']
-        assert [r[:2] for r in rows] == [['Noir', '+2'], ['Rouge', ''], ['Blanc', '+1']]
-        assert '980 g, 420 g, 1000 g' in rows[0][2]
+        assert [r[3].split(' ')[0] for r in rows] == ['420', '300', '500']
+        assert [r[:2] for r in rows] == [['Noir', '+2'], ['Blanc', '+1'], ['Rouge', '']]
+        assert '3' in rows[0][2] and ' g,' not in rows[0][2]
         assert not [l for l in env.logs if l.startswith('PAGEERROR')]
     finally:
         env.close()
