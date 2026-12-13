@@ -6,6 +6,8 @@ const TYPES = {
   question:    { prefix: '[Question]',    label: 'question' },
 };
 const LIMITS = { titleMin: 5, titleMax: 120, descMin: 10, descMax: 6000, shortField: 80 };
+const COMMENT = { max: 4000 };
+const AUTHOR_MARK = '<!-- stellio-author -->';
 const CODE = { maxBlocks: 3, maxTotal: 30000, maxName: 60 };
 const CODE_LANG = /^[a-z0-9+#._-]{0,20}$/i;
 const MEDIA = { maxImage: 8 * 1024 * 1024, maxVideo: 40 * 1024 * 1024, maxFiles: 5 };
@@ -283,7 +285,7 @@ async function closeIssue(request, env) {
   const base = `https://api.github.com/repos/${env.GITHUB_REPO}/issues/${number}`;
   await fetch(`${base}/comments`, {
     method: 'POST', headers: await GH_HEADERS(env),
-    body: JSON.stringify({ body: '_Demande fermée par son auteur depuis Stellio._' }),
+    body: JSON.stringify({ body: `${AUTHOR_MARK}\n_Demande fermée par son auteur depuis Stellio._` }),
   });
   const res = await fetch(base, {
     method: 'PATCH', headers: await GH_HEADERS(env),
@@ -291,6 +293,24 @@ async function closeIssue(request, env) {
   });
   if (!res.ok) return json({ error: 'github_error', status: res.status }, 502);
   return json({ ok: true });
+}
+
+async function commentIssue(request, env) {
+  let p;
+  try { p = await request.json(); } catch { return json({ error: 'invalid_json' }, 400); }
+  const number = Number.parseInt(p.number, 10);
+  if (!Number.isInteger(number) || number < 1 || !(await verifyManageToken(env, number, p.manage_token))) {
+    return json({ error: 'forbidden' }, 403);
+  }
+  const text = clean(p.body, COMMENT.max);
+  if (text.length < 1) return json({ error: 'comment_too_short' }, 400);
+  const res = await fetch(`https://api.github.com/repos/${env.GITHUB_REPO}/issues/${number}/comments`, {
+    method: 'POST', headers: await GH_HEADERS(env),
+    body: JSON.stringify({ body: `${AUTHOR_MARK}\n**Réponse de l'auteur de la demande** (envoyée depuis Stellio) :\n\n${defang(text)}` }),
+  });
+  if (res.status !== 201) { console.log('GitHub comment error', res.status, await res.text()); return json({ error: 'github_error', status: res.status }, 502); }
+  const c = await res.json();
+  return json({ ok: true, id: c.id, created_at: c.created_at }, 201);
 }
 
 const hexBytes = (h) => Uint8Array.from(h.match(/../g), (x) => parseInt(x, 16));
@@ -362,7 +382,7 @@ async function handle(request, env) {
 
     if ((request.method === 'GET' || request.method === 'HEAD') && path.startsWith('/m/')) return serveMedia(request, env, path.slice(3));
     if (request.method === 'GET' && path === '') {
-      return json({ ok: true, media: !!mediaBackend(env), storage: mediaBackend(env), max_image: MEDIA.maxImage, max_video: MEDIA.maxVideo, max_files: MEDIA.maxFiles, code: true, max_code_total: CODE.maxTotal, max_code_blocks: CODE.maxBlocks });
+      return json({ ok: true, media: !!mediaBackend(env), storage: mediaBackend(env), max_image: MEDIA.maxImage, max_video: MEDIA.maxVideo, max_files: MEDIA.maxFiles, comment: true, max_comment: COMMENT.max, code: true, max_code_total: CODE.maxTotal, max_code_blocks: CODE.maxBlocks });
     }
 
     if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
@@ -379,6 +399,7 @@ async function handle(request, env) {
 
     if (path === '/issue') return createIssue(request, env);
     if (path === '/issue/close') return closeIssue(request, env);
+    if (path === '/issue/comment') return commentIssue(request, env);
     return json({ error: 'not_found' }, 404);
   }
 }

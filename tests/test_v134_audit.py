@@ -175,10 +175,10 @@ LANGS = ['fr', 'en', 'de', 'es', 'pt', 'it', 'zh', 'ja']
 def test_changelog_134_in_all_languages_and_four_places():
     for f in ('changelog.json', os.path.join('languages', 'changelog.json')):
         d = json.load(open(os.path.join(ROOT, f), encoding='utf-8'))
-        assert d[1]['version'] == '1.3.4'
-        assert set(d[1]['items']) == set(LANGS)
+        assert d[2]['version'] == '1.3.4'
+        assert set(d[2]['items']) == set(LANGS)
         for lang in LANGS:
-            assert len(d[1]['items'][lang]) == 20, (f, lang)
+            assert len(d[2]['items'][lang]) == 20, (f, lang)
     rel = open(os.path.join(ROOT, 'docs', 'RELEASE.md'), encoding='utf-8').read()
     assert '## Stellio v1.3.4' in rel
     notes = open(os.path.join(ROOT, 'release-notes', 'notes.txt'), encoding='utf-8').read()
@@ -192,8 +192,8 @@ def test_release_notes_file_has_each_language_once_and_generator_uses_current_no
     markers = re.findall(r'^<!--\s*([a-z]{2})\s*-->\s*$', text, re.M)
     assert sorted(markers) == sorted(LANGS) and len(markers) == len(set(markers))
     sections = rn.parse(text)
-    assert 'Tableau de bord' in ' '.join(sections['fr']) and len(sections['fr']) == 11
-    assert all(len(sections[c]) == 11 for c in LANGS)
+    assert 'Suggestions' in ' '.join(sections['fr']) and len(sections["fr"]) == 5
+    assert all(len(sections[c]) == 5 for c in LANGS)
 
 
 def test_spool_duplicate_button_keys_and_logic():
@@ -238,7 +238,7 @@ def test_tigertag_diagnostic_summarises_raw_inventory(monkeypatch):
     monkeypatch.setattr(m, '_tigertag_fetch_inventory_raw', lambda uid: raw)
     d = m._tigertag_diagnostic(1)
     assert d['count_raw'] == 2 and d['count_after_twins'] == 1 and d['twins_dropped'] == 1
-    assert d['spools'][0]['extra']['twin_tag_uid'] == 'BB' and len(d['spools'][0]['extra']['note']) == 40
+    assert d['spools'][0]['extra']['twin_tag_uid'] == 'BB' and len(d['spools'][0]['extra']["note"]) == 40
     assert 'obj' not in d['spools'][0]['extra']
 
 
@@ -368,7 +368,7 @@ def test_install_script_installs_latest_tag_and_saves_local_changes(tmp_path):
     (origin / 'v.txt').write_text('main-dev')
     _git(origin, 'commit', '-qam', 'three')
     work = tmp_path / 'work'
-    script = 'info(){ echo "$1"; }\nwarn(){ echo "WARN $1"; }\nSTELLIO_REPO="%s"\nSTELLIO_REF=""\nSTELLIO_DIR="%s"\n' % (origin, work) + block
+    script = 'info(){ echo "$1"; }\nwarn(){ echo "WARN $1"; }\nerr(){ echo "ERR $1"; }\nok(){ echo "OK $1"; }\nbackup_before_update(){ GUARD_BACKUP=/nonexistent; }\nSTELLIO_REPO="%s"\nSTELLIO_REF=""\nSTELLIO_DIR="%s"\n' % (origin, work) + block
     r = subprocess.run(['bash', '-ec', script], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
     assert (work / 'v.txt').read_text() == '1.1' and 'v1.10.0' in r.stdout

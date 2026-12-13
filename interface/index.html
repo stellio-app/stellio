@@ -3549,7 +3549,7 @@
 					<button onclick="openAddPrinterModal()" class="btn btn-primary viewer-hide">
 						<i class="fa-solid fa-plus"></i> <span data-i18n="printers.add">Ajouter une imprimante</span>
 					</button>
-					<button onclick="openTimelapseModal()" class="btn btn-ghost" style="margin-left:8px;">
+					<button onclick="openTimelapseModal()" class="btn btn-ghost" data-host-plugin="timelapse" style="margin-left:8px;">
 						<i class="fa-solid fa-film"></i> <span data-i18n="timelapse.open_btn">Timelapses</span>
 					</button>
 					<button onclick="openEnergyModal()" class="btn btn-ghost" style="margin-left:8px;">
@@ -5227,7 +5227,7 @@
 						</select>
 						<small style="color:var(--text-muted);font-size:calc(11px * var(--fs, 1));" data-i18n="printers.default_slicer_hint">Les fichiers envoyés pour cette imprimante s'ouvrent dans ce slicer, avec les profils (réglages, filament) rattachés à l'imprimante.</small>
 					</div>
-					<div class="input-group" id="group-timelapse">
+					<div class="input-group" id="group-timelapse" data-host-plugin="timelapse">
 						<label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
 							<input type="checkbox" id="printer-timelapse" style="width:auto;margin:0;">
 							<span data-i18n="printers.timelapse_label">Timelapse automatique</span>

@@ -2086,6 +2086,31 @@ def setup_logging():
 
 app_logger = setup_logging()
 
+import update_guard as _update_guard
+
+
+def _update_guard_restart():
+    exe = os.environ.get('STELLIO_LAUNCHER_EXE')
+    try:
+        if getattr(sys, 'frozen', False) or exe:
+            subprocess.Popen([exe or sys.executable], close_fds=True)
+            os._exit(0)
+        os.execv(sys.executable, [sys.executable] + sys.argv)
+    except Exception as _ex:
+        app_logger.error(f"[UPDATE] Redémarrage après retour arrière impossible : {_ex}")
+
+
+try:
+    _ug_state = _update_guard.boot_check(DATA_DIR, 'inconnue', LOG_FILE)
+except Exception as _ug_ex:
+    _ug_state = 'none'
+    app_logger.warning(f"[UPDATE] Contrôle de démarrage impossible : {_ug_ex}")
+if _ug_state == 'rolled_back':
+    app_logger.error("[UPDATE] ⏪ La nouvelle version ne démarre pas : retour à la version précédente (voir update-failed.json)")
+    _update_guard_restart()
+elif _ug_state == 'counted':
+    app_logger.info("[UPDATE] Première vérification de la version fraîchement installée (retour arrière automatique si elle ne démarre pas)")
+
 try:
     import faulthandler
     _crash_trace_fh = open(os.path.join(DATA_DIR, 'crash_trace.log'), 'a', encoding='utf-8')
@@ -5960,7 +5985,7 @@ def _handle_payload_too_large(e):
 
 @app.errorhandler(500)
 def _handle_internal_error(e):
-    app_logger.error(f"[500] Erreur interne non gérée: {e}")
+    app_logger.error(f"[500] Erreur interne non gérée: {getattr(e, 'original_exception', None) or e}", exc_info=getattr(e, 'original_exception', None) is not None)
     return jsonify({"error": "Erreur interne du serveur"}), 500
 
 SUPPORTED_EXTENSIONS = {'.stl', '.3mf', '.obj', '.ply', '.amf', '.step', '.stp'}
@@ -8188,6 +8213,18 @@ def _thumb_inflight_mark(path, on):
 THUMB_ISOLATE = os.environ.get('STELLIO_THUMB_ISOLATE', '1').strip().lower() not in ('0', 'false', 'no')
 
 
+def _thumb_isolate_all_default():
+    flag = os.environ.get('STELLIO_THUMB_ISOLATE_ALL', '').strip().lower()
+    if flag in ('1', 'true', 'yes'):
+        return True
+    if flag in ('0', 'false', 'no'):
+        return False
+    return sys.platform.startswith('linux')
+
+
+THUMB_ISOLATE_ALL = _thumb_isolate_all_default()
+
+
 def _thumb_worker_cmd(src, out):
     if getattr(sys, 'frozen', False):
         return [sys.executable, '--stellio-thumb-worker', src, out]
@@ -8271,18 +8308,18 @@ def generate_thumbnail_pyrender(stl_path, thumb_path, resolution=(768, 768), tim
         if not holds_heavy:
             app_logger.warning(f"[MEMOIRE] Jeton « gros fichier » toujours occupé après {THUMB_HEAVY_WAIT_S}s : "
                                f"rendu lancé quand même ({os.path.basename(stl_path)})")
-        if THUMB_ISOLATE:
-            try:
-                isolated = _render_thumb_isolated(stl_path, thumb_path, timeout_s)
-            finally:
-                if holds_heavy:
-                    try:
-                        _thumb_heavy_sem.release()
-                    except ValueError:
-                        pass
-                    holds_heavy = False
-            if isolated is not None:
-                return isolated
+    if THUMB_ISOLATE and (heavy or THUMB_ISOLATE_ALL):
+        try:
+            isolated = _render_thumb_isolated(stl_path, thumb_path, timeout_s)
+        finally:
+            if holds_heavy:
+                try:
+                    _thumb_heavy_sem.release()
+                except ValueError:
+                    pass
+                holds_heavy = False
+        if isolated is not None:
+            return isolated
 
     result = {}
 
@@ -20964,6 +21001,7 @@ def _feedback_public(e):
         'new_replies': max(0, e.get('comments', 0) - e.get('seen_comments', 0)),
         'status_changed': status != e.get('seen_status'),
         'can_close': bool(e.get('manage_token')) and e.get('state') != 'closed',
+        'can_reply': bool(e.get('manage_token')),
     }
 
 
@@ -21020,7 +21058,7 @@ def api_feedback_config():
     return jsonify({'relay_configured': bool(_feedback_relay()), 'repo': _feedback_repo(),
                     'version': CURRENT_VERSION, 'media_enabled': bool(caps['media']),
                     'media_limits': {'image': caps['max_image'], 'video': caps['max_video'], 'files': caps['max_files']},
-                    'code_enabled': bool(caps['code']),
+                    'code_enabled': bool(caps['code']), 'reply_enabled': bool(caps['comment']),
                     'code_limits': {'total': caps['max_code_total'], 'blocks': caps['max_code_blocks']}}), 200
 
 
@@ -21043,6 +21081,7 @@ from modules.feedback import (
     api_feedback_close,
     api_feedback_detail,
     api_feedback_remove,
+    api_feedback_reply,
     api_feedback_requests,
     api_feedback_submit,
 )
@@ -21593,7 +21632,7 @@ from packaging import version
 
 GITHUB_REPO = "stellio-app/stellio"
 GITHUB_API_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
-CURRENT_VERSION = "1.3.5"
+CURRENT_VERSION = "1.3.6"
 
 CHANGELOG_FILE = os.path.join(BASE_DIR, 'languages', 'changelog.json')
 
@@ -21963,6 +22002,123 @@ def _find_real_content_dir(base_dir):
     return base_dir
 
 
+def _ps_quote(value):
+    return str(value).replace("'", "''")
+
+
+def _build_windows_relay_batch(log_path, exe_name, install_cmd, relaunch_line, guard_info, app_subdir, port, data_dir, from_version):
+    """Script relais Windows : sauvegarde déjà faite par Stellio ; ici on installe, on relance, on vérifie que Stellio répond
+    (http://127.0.0.1:port/api/ping) et, sinon, on restaure les fichiers et la base puis on écrit update-failed.json."""
+    lines = [
+        '@echo off',
+        'setlocal',
+        f'echo [Stellio Update] %date% %time% > "{log_path}"',
+        'ping -n 4 127.0.0.1 >nul',
+        f'taskkill /f /im "{exe_name}" >nul 2>&1',
+        'ping -n 3 127.0.0.1 >nul',
+        install_cmd,
+        'set INSTALL_RC=%errorlevel%',
+        f'echo [Stellio Update] Code de sortie : %INSTALL_RC% >> "{log_path}"',
+    ]
+    if guard_info:
+        files_dir = os.path.join(guard_info['backup_dir'], 'files')
+        failed_json = _update_guard.failed_path(data_dir)
+        pending_json = _update_guard.pending_path(data_dir)
+        db_backup = guard_info.get('db_backup') or ''
+        db_path = guard_info.get('db_path') or ''
+        to_version = guard_info.get('to_version', '')
+        health = (
+            "for($i=0;$i -lt 80;$i++){try{$r=Invoke-WebRequest -UseBasicParsing -TimeoutSec 3 "
+            f"-Uri 'http://127.0.0.1:{int(port)}/api/ping'; if($r.StatusCode -eq 200){{exit 0}}}}catch{{}}; Start-Sleep -Seconds 3}}; exit 1"
+        )
+        report = (
+            "$d=(Get-Content -Tail 20 -LiteralPath '" + _ps_quote(os.path.join(data_dir, 'stellio.log')) + "') -join [char]10; "
+            "@{time=(Get-Date -Format 'yyyy-MM-dd HH:mm:ss'); reason='health_failed'; detail=$d; "
+            f"from_version='{_ps_quote(from_version)}'; to_version='{_ps_quote(to_version)}'; restored=$true; source='windows'}} "
+            "| ConvertTo-Json | Set-Content -Encoding UTF8 -LiteralPath '" + _ps_quote(failed_json) + "'"
+        )
+        lines += [
+            'if not "%INSTALL_RC%"=="0" goto restore',
+            'ping -n 2 127.0.0.1 >nul',
+            relaunch_line,
+            f'powershell -NoProfile -ExecutionPolicy Bypass -Command "{health}"',
+            'if errorlevel 1 goto restore',
+            'goto done',
+            ':restore',
+            f'echo [Stellio Update] Echec : retour a la version precedente >> "{log_path}"',
+            f'taskkill /f /im "{exe_name}" >nul 2>&1',
+            'ping -n 3 127.0.0.1 >nul',
+            f'robocopy "{files_dir}" "{app_subdir}" /E /IS /IT /R:1 /W:1 /NFL /NDL /NJH /NJS >> "{log_path}" 2>&1',
+        ]
+        if db_backup and db_path:
+            lines += [
+                f'del /q "{db_path}-wal" "{db_path}-shm" >nul 2>&1',
+                f'copy /y "{db_backup}" "{db_path}" >> "{log_path}" 2>&1',
+            ]
+        lines += [
+            f'del /q "{pending_json}" >nul 2>&1',
+            f'powershell -NoProfile -ExecutionPolicy Bypass -Command "{report}"',
+            'ping -n 2 127.0.0.1 >nul',
+            relaunch_line,
+            ':done',
+        ]
+    else:
+        lines += ['ping -n 2 127.0.0.1 >nul', relaunch_line]
+    lines += ['endlocal', 'del "%~f0"']
+    return '\r\n'.join(lines) + '\r\n'
+
+
+def _unix_guard_prepare(data_dir, db_path, from_version, installer_path):
+    """Sauvegarde la base avant un remplacement d'application (macOS, AppImage). Renvoie (chemin_sauvegarde_ou_vide, version_visée)."""
+    to_version = _version_from_name(installer_path)
+    backup_dir = os.path.join(_update_guard.backups_root(data_dir), f"{time.strftime('%Y%m%d-%H%M%S')}-{from_version}-app")
+    try:
+        copy = _update_guard.backup_database(db_path, backup_dir)
+    except Exception as e:
+        app_logger.warning(f"[UPDATE] Sauvegarde de la base impossible : {e}")
+        copy = None
+    return (copy or ''), to_version
+
+
+def _sh_quote(value):
+    return "'" + str(value).replace("'", "'\\''") + "'"
+
+
+def _unix_guard_check_block(port, log_path, data_dir, db_path, db_backup, from_version, to_version, restore_lines, relaunch_line):
+    """Bloc bash : attend que Stellio réponde ; sinon exécute restore_lines, remet la base, écrit update-failed.json et relance."""
+    failed_json = _update_guard.failed_path(data_dir)
+    lines = [
+        'OK=0',
+        'for i in $(seq 1 80); do',
+        f'    if curl -fsS -m 3 -o /dev/null "http://127.0.0.1:{int(port)}/api/ping" 2>/dev/null; then OK=1; break; fi',
+        '    sleep 3',
+        'done',
+        'if [ "$OK" != "1" ]; then',
+        '    echo "Stellio ne repond pas : retour a la version precedente"',
+        *['    ' + ln for ln in restore_lines],
+    ]
+    if db_backup and db_path:
+        lines += [
+            f'    rm -f {_sh_quote(db_path + "-wal")} {_sh_quote(db_path + "-shm")}',
+            f'    cp -f {_sh_quote(db_backup)} {_sh_quote(db_path)} || true',
+        ]
+    lines += [
+        f'    DETAIL=$(tail -n 20 {_sh_quote(log_path)} 2>/dev/null | tr -d \'"\\\\\' | tr \'\\n\' \' \' | cut -c1-1500)',
+        f'    printf \'{{"time":"%s","reason":"health_failed","detail":"%s","from_version":"{from_version}","to_version":"{to_version}","restored":true,"source":"relay"}}\' "$(date \'+%Y-%m-%d %H:%M:%S\')" "$DETAIL" > {_sh_quote(failed_json)}',
+        '    ' + relaunch_line,
+        'fi',
+    ]
+    backup_folder = os.path.dirname(db_backup) if db_backup else ''
+    if backup_folder and os.path.dirname(os.path.abspath(backup_folder)) == os.path.abspath(_update_guard.backups_root(data_dir)):
+        lines += ['if [ "$OK" = "1" ]; then', f'    rm -rf {_sh_quote(backup_folder)}', 'fi']
+    return lines
+
+
+def _version_from_name(path):
+    found = re.search(r'(\d+\.\d+\.\d+)', os.path.basename(str(path or '')))
+    return found.group(1) if found else ''
+
+
 def install_update(installer_path):
     try:
         app_logger.info(f"[UPDATE] 🚀 Lancement de la mise à jour: {installer_path}")
@@ -21983,6 +22139,7 @@ def install_update(installer_path):
             batch_path = os.path.join(tempfile.gettempdir(), 'stellio_update_relay.bat')
             log_path = os.path.join(tempfile.gettempdir(), 'stellio_update_relay.log')
 
+            guard_info = None
             if ext == '.zip':
                 extract_dir = os.path.join(tempfile.gettempdir(), 'stellio-patch')
                 if os.path.exists(extract_dir):
@@ -22000,6 +22157,17 @@ def install_update(installer_path):
                 real_content_dir = _find_real_content_dir(extract_dir)
                 app_logger.info(f"[UPDATE] 📂 Répertoire source final: {real_content_dir}")
                 app_logger.info(f"[UPDATE]  Contenu final: {os.listdir(real_content_dir)[:15]}")
+
+                guard_info = None
+                try:
+                    guard_info = _update_guard.snapshot(app_subdir, real_content_dir, DATA_DIR, CURRENT_VERSION, _version_from_name(installer_path), DB_PATH)
+                    _update_guard.mark_pending(DATA_DIR, guard_info)
+                    app_logger.info(f"[UPDATE] 💾 Sauvegarde avant mise à jour : {guard_info['backup_dir']}")
+                except Exception as e:
+                    app_logger.error(f"[UPDATE] ❌ Sauvegarde impossible, mise à jour annulée : {e}")
+                    _update_guard.write_failure(DATA_DIR, 'copy_failed', f'Sauvegarde avant mise à jour impossible : {e}', CURRENT_VERSION, _version_from_name(installer_path), False, 'app')
+                    shutil.rmtree(extract_dir, ignore_errors=True)
+                    return False
 
                 install_cmd = (
                     f'xcopy /s /y /e /i /q "{real_content_dir}\\*" "{app_subdir}\\" '
@@ -22030,21 +22198,9 @@ def install_update(installer_path):
 
             relaunch_line = f'start /min "" "{app_exe}"' if app_exe else ''
 
-            batch_content = (
-                '@echo off\r\n'
-                'setlocal\r\n'
-                f'echo [Stellio Update] %date% %time% > "{log_path}"\r\n'
-                'ping -n 4 127.0.0.1 >nul\r\n'
-                f'taskkill /f /im "{exe_name}" >nul 2>&1\r\n'
-
-                'ping -n 3 127.0.0.1 >nul\r\n'
-                f'{install_cmd}\r\n'
-                f'echo [Stellio Update] Code de sortie : %errorlevel% >> "{log_path}"\r\n'
-
-                'ping -n 2 127.0.0.1 >nul\r\n'
-                f'{relaunch_line}\r\n'
-                'endlocal\r\n'
-                'del "%~f0"\r\n'
+            batch_content = _build_windows_relay_batch(
+                log_path, exe_name, install_cmd, relaunch_line,
+                guard_info, app_subdir, globals().get('SERVER_PORT', 5000), DATA_DIR, CURRENT_VERSION,
             )
 
             with open(batch_path, 'w', encoding='utf-8') as f:
@@ -22099,6 +22255,7 @@ def install_update(installer_path):
                 mount_point = os.path.join(tempfile.gettempdir(), 'stellio_update_mount')
                 relay_path = os.path.join(tempfile.gettempdir(), 'stellio_update_relay.sh')
                 log_path = os.path.join(tempfile.gettempdir(), 'stellio_update_relay.log')
+                db_backup, to_version = _unix_guard_prepare(DATA_DIR, DB_PATH, CURRENT_VERSION, installer_path)
 
                 relay_script = (
                     "#!/bin/bash\n"
@@ -22113,11 +22270,16 @@ def install_update(installer_path):
                     f'    hdiutil detach "{mount_point}" -quiet\n'
                     '    exit 1\n'
                     'fi\n'
-                    f'rm -rf "{app_bundle}"\n'
+                    f'rm -rf "{app_bundle}.bak"\n'
+                    f'mv "{app_bundle}" "{app_bundle}.bak"\n'
                     f'cp -R "$NEW_APP" "{app_bundle}"\n'
                     f'hdiutil detach "{mount_point}" -quiet\n'
                     f'xattr -dr com.apple.quarantine "{app_bundle}" 2>/dev/null || true\n'
                     f'open "{app_bundle}"\n'
+                    + '\n'.join(_unix_guard_check_block(
+                        globals().get('SERVER_PORT', 5000), LOG_FILE, DATA_DIR, DB_PATH, db_backup, CURRENT_VERSION, to_version,
+                        [f'rm -rf "{app_bundle}"', f'mv "{app_bundle}.bak" "{app_bundle}"'], f'open "{app_bundle}"')) + '\n'
+                    f'[ "$OK" = "1" ] && rm -rf "{app_bundle}.bak"\n'
                     'rm -f "$0"\n'
                 )
                 with open(relay_path, 'w', encoding='utf-8') as f:
@@ -22141,6 +22303,7 @@ def install_update(installer_path):
                     app_logger.error("[UPDATE] ❌ Impossible de localiser l'AppImage Stellio en cours d'exécution")
                     return False
                 target_path = os.path.realpath(target_path)
+                db_backup, to_version = _unix_guard_prepare(DATA_DIR, DB_PATH, CURRENT_VERSION, installer_path)
 
                 relay_path = os.path.join(tempfile.gettempdir(), 'stellio_update_relay.sh')
                 log_path = os.path.join(tempfile.gettempdir(), 'stellio_update_relay.log')
@@ -22152,8 +22315,13 @@ def install_update(installer_path):
                     'sleep 2\n'
                     f'cp "{installer_path}" "{target_path}.new"\n'
                     f'chmod +x "{target_path}.new"\n'
+                    f'cp -p "{target_path}" "{target_path}.bak"\n'
                     f'mv "{target_path}.new" "{target_path}"\n'
                     f'nohup "{target_path}" >/dev/null 2>&1 &\n'
+                    + '\n'.join(_unix_guard_check_block(
+                        globals().get('SERVER_PORT', 5000), LOG_FILE, DATA_DIR, DB_PATH, db_backup, CURRENT_VERSION, to_version,
+                        [f'pkill -f "{target_path}" || true', 'sleep 2', f'mv -f "{target_path}.bak" "{target_path}"'], f'nohup "{target_path}" >/dev/null 2>&1 &')) + '\n'
+                    f'[ "$OK" = "1" ] && rm -f "{target_path}.bak"\n'
                     'rm -f "$0"\n'
                 )
                 with open(relay_path, 'w', encoding='utf-8') as f:
@@ -22186,8 +22354,21 @@ def install_update(installer_path):
                 real_content_dir = _find_real_content_dir(extract_dir)
                 app_logger.info(f"[UPDATE] 📂 Copie de {real_content_dir} vers {app_dir}")
 
+                guard_ok = True
+                try:
+                    guard_info = _update_guard.snapshot(app_dir, real_content_dir, DATA_DIR, CURRENT_VERSION, _version_from_name(installer_path), DB_PATH)
+                    _update_guard.mark_pending(DATA_DIR, guard_info)
+                    app_logger.info(f"[UPDATE] 💾 Sauvegarde avant mise à jour : {guard_info['backup_dir']}")
+                except Exception as e:
+                    guard_ok = False
+                    app_logger.error(f"[UPDATE] ❌ Sauvegarde impossible, mise à jour annulée : {e}")
+                    _update_guard.write_failure(DATA_DIR, 'copy_failed', f'Sauvegarde avant mise à jour impossible : {e}', CURRENT_VERSION, _version_from_name(installer_path), False, 'app')
+                if not guard_ok:
+                    shutil.rmtree(extract_dir, ignore_errors=True)
+                    return False
 
                 copied, failed = 0, 0
+                failures = []
                 for root, dirs, files in os.walk(real_content_dir):
                     rel = os.path.relpath(root, real_content_dir)
                     dest_root = app_dir if rel == '.' else os.path.join(app_dir, rel)
@@ -22198,10 +22379,21 @@ def install_update(installer_path):
                             copied += 1
                         except Exception as e:
                             failed += 1
+                            failures.append(f'{fname} : {e}')
                             app_logger.warning(f"[UPDATE] ⚠️ Échec copie {fname}: {e}")
 
                 app_logger.info(f"[UPDATE] ✅ {copied} fichier(s) copié(s), {failed} échec(s)")
                 shutil.rmtree(extract_dir, ignore_errors=True)
+
+                if failed:
+                    _update_guard.rollback(DATA_DIR, 'copy_failed', '\n'.join(failures[:15]))
+                    app_logger.error("[UPDATE] ⏪ Copie incomplète : version précédente restaurée, mise à jour abandonnée")
+                    return False
+                syntax_errors = _update_guard.precheck_python(app_dir, guard_info.get('replaced', []) + guard_info.get('created', []))
+                if syntax_errors:
+                    _update_guard.rollback(DATA_DIR, 'syntax_error', '\n'.join(syntax_errors[:10]))
+                    app_logger.error("[UPDATE] ⏪ Code invalide dans la mise à jour : version précédente restaurée")
+                    return False
 
             elif ext in ('.exe', '.msi'):
                 app_logger.info("[UPDATE] ⚠️ Asset .exe/.msi ignoré (Linux/Pi attend un patch .zip)")
@@ -22365,6 +22557,22 @@ def api_install_update():
 
     threading.Thread(target=do_install, daemon=True).start()
     return jsonify({'success': True, 'message': 'Installation en cours'}), 200
+
+
+@app.route('/api/update/last-failure', methods=['GET'])
+@login_required
+def api_update_last_failure():
+    data = _update_guard.read_failure(DATA_DIR)
+    if not data:
+        return jsonify({'failed': False}), 200
+    return jsonify({'failed': True, **data}), 200
+
+
+@app.route('/api/update/last-failure/dismiss', methods=['POST'])
+@login_required
+def api_update_last_failure_dismiss():
+    _update_guard.dismiss_failure(DATA_DIR)
+    return jsonify({'success': True}), 200
 
 
 @app.route('/api/printers', methods=['GET'])
@@ -29442,6 +29650,10 @@ if __name__ in ('__main__', 'stellio_main'):
         except Exception:
             pass
     app_logger.info("[*] Démarrage Stellio...")
+    if _update_guard.pending_info(DATA_DIR):
+        _ug_timer = threading.Timer(_update_guard.GRACE_SECONDS, lambda: (_update_guard.confirm(DATA_DIR), app_logger.info("[UPDATE] ✅ Nouvelle version validée (stable depuis 3 minutes)")))
+        _ug_timer.daemon = True
+        _ug_timer.start()
 
     def ensure_ollama_running():
         try:

@@ -1467,6 +1467,7 @@ LIM
     cat > /usr/local/bin/update-stellio <<'UPD'
 #!/usr/bin/env bash
 # Met Stellio à jour (code source + dépendances) puis redémarre le service.
+chown -R stellio:stellio /home/stellio/stellio 2>/dev/null || true
 exec su - stellio -c 'bash ~/stellio/install-pi.sh'
 UPD
     chmod +x /usr/local/bin/update-stellio

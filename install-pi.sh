@@ -88,6 +88,122 @@ fi
 echo ""
 
 # ----------------------------------------------------------------------------
+# 1b. Garde-fou de mise à jour : sauvegarde avant, vérification après, retour arrière si ça ne démarre pas
+# ----------------------------------------------------------------------------
+UPDATING=false
+UPDATE_DONE=false
+ROLLED_BACK=false
+PREV_COMMIT=""
+PREV_VERSION=""
+NEW_VERSION=""
+GUARD_BACKUP=""
+STEP="préparation"
+
+wait_healthy() {
+    local i max=$(( ${1:-300} / 3 ))
+    for i in $(seq 1 "$max"); do
+        sleep 3
+        if sudo systemctl is-active --quiet "$SERVICE_NAME" \
+            && curl -fsS -m 3 -o /dev/null "http://127.0.0.1:${STELLIO_PORT}/api/ping" 2>/dev/null; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+extract_cause() {
+    local out
+    out=$(sudo journalctl -u "$SERVICE_NAME" -n 300 --no-pager -o cat 2>/dev/null \
+        | awk '/Traceback \(most recent call last\)/{buf=""} {buf=buf $0 "\n"} END{printf "%s", buf}' | tail -n 14)
+    if [ -z "$out" ] || ! echo "$out" | grep -qE 'Error|Exception'; then
+        out=$(sudo journalctl -u "$SERVICE_NAME" -n 300 --no-pager -o cat 2>/dev/null \
+            | grep -E 'Error|Exception|CRITICAL|Traceback|ModuleNotFound|ImportError' | tail -n 8)
+    fi
+    echo "$out"
+}
+
+write_failure_report() {
+    mkdir -p "$STELLIO_DATA_DIR"
+    python3 - "$STELLIO_DATA_DIR/update-failed.json" "$1" "$2" "$PREV_VERSION" "$NEW_VERSION" "$3" <<'PY' || true
+import json, sys, time
+path, reason, detail, old, new, restored = sys.argv[1:7]
+with open(path, 'w', encoding='utf-8') as fh:
+    json.dump({'time': time.strftime('%Y-%m-%d %H:%M:%S'), 'reason': reason, 'detail': detail[-3500:],
+               'from_version': old, 'to_version': new, 'restored': restored == 'yes', 'source': 'install-pi'},
+              fh, ensure_ascii=False, indent=2)
+PY
+}
+
+backup_before_update() {
+    GUARD_BACKUP="$STELLIO_DATA_DIR/update-backups/$(date +%Y%m%d-%H%M%S)-${PREV_VERSION:-precedente}-git"
+    mkdir -p "$GUARD_BACKUP"
+    printf '%s\n' "$PREV_COMMIT" > "$GUARD_BACKUP/commit.txt"
+    git show "$PREV_COMMIT:requirements.txt" > "$GUARD_BACKUP/requirements.txt" 2>/dev/null || true
+    if [ -f "$STELLIO_DATA_DIR/stellio.db" ]; then
+        python3 - "$STELLIO_DATA_DIR/stellio.db" "$GUARD_BACKUP/stellio.db" <<'PY'
+import sqlite3, sys
+src = sqlite3.connect(sys.argv[1], timeout=30)
+dst = sqlite3.connect(sys.argv[2])
+src.backup(dst)
+dst.close()
+src.close()
+PY
+    fi
+    ls -1dt "$STELLIO_DATA_DIR"/update-backups/*-git 2>/dev/null | tail -n +4 | xargs -r rm -rf
+}
+
+drop_backup_after_success() {
+    case "$GUARD_BACKUP" in
+        "$STELLIO_DATA_DIR"/update-backups/*-git) rm -rf "$GUARD_BACKUP" ;;
+    esac
+}
+
+rollback_update() {
+    local reason="$1" detail="$2" restored=yes
+    ROLLED_BACK=true
+    echo ""
+    err "La mise à jour a échoué : retour à la version précédente (${PREV_VERSION:-inconnue})..."
+    cd "$STELLIO_DIR" || true
+    sudo systemctl stop "$SERVICE_NAME" 2>/dev/null || true
+    if ! git reset --hard "$PREV_COMMIT" >/dev/null 2>&1; then restored=no; fi
+    if [ -s "$GUARD_BACKUP/requirements.txt" ] && [ -x "$STELLIO_DIR/venv/bin/pip" ]; then
+        "$STELLIO_DIR/venv/bin/pip" install -r "$GUARD_BACKUP/requirements.txt" --quiet >/dev/null 2>&1 || warn "Les dépendances Python précédentes n'ont pas pu être réinstallées."
+    fi
+    if [ -f "$GUARD_BACKUP/stellio.db" ]; then
+        if [ -f "$STELLIO_DATA_DIR/stellio.db" ]; then cp -f "$STELLIO_DATA_DIR/stellio.db" "$STELLIO_DATA_DIR/stellio.db.failed-$(date +%Y%m%d-%H%M%S)" 2>/dev/null || true; fi
+        rm -f "$STELLIO_DATA_DIR/stellio.db-wal" "$STELLIO_DATA_DIR/stellio.db-shm"
+        cp -f "$GUARD_BACKUP/stellio.db" "$STELLIO_DATA_DIR/stellio.db" || restored=no
+    fi
+    sudo systemctl start "$SERVICE_NAME" 2>/dev/null || true
+    if [ "$restored" = yes ] && ! wait_healthy 120; then
+        restored=no
+        detail="${detail}"$'\n'"(la version précédente ne répond pas non plus)"
+    fi
+    write_failure_report "$reason" "$detail" "$restored"
+    echo ""
+    if [ "$restored" = yes ]; then
+        warn "Version ${PREV_VERSION:-précédente} restaurée, vos données sont intactes (sauvegarde : $GUARD_BACKUP)."
+    else
+        err "Le retour arrière n'est pas complet. Sauvegarde : $GUARD_BACKUP"
+    fi
+    bold "Cause de l'échec :"
+    echo "${detail:-aucun détail disponible}" | sed 's/^/   /'
+    echo ""
+    if [ "$restored" = yes ]; then return 0; fi
+    return 1
+}
+
+guard_exit() {
+    local rc=$?
+    if [ "$rc" -ne 0 ] && [ "$UPDATING" = true ] && [ "$UPDATE_DONE" != true ] && [ "$ROLLED_BACK" != true ]; then
+        trap - EXIT
+        rollback_update "install_failed" "Le script s'est arrêté (code $rc) à l'étape : $STEP" || exit 4
+        exit 3
+    fi
+}
+trap guard_exit EXIT
+
+# ----------------------------------------------------------------------------
 # 2. Récupération / mise à jour du code source
 # ----------------------------------------------------------------------------
 resolve_ref() {
@@ -100,6 +216,26 @@ resolve_ref() {
 if [ -d "$STELLIO_DIR/.git" ]; then
     info "Dépôt existant détecté dans $STELLIO_DIR — mise à jour..."
     cd "$STELLIO_DIR"
+    foreign=$(find "$STELLIO_DIR" -not -user "$(id -un)" -print -quit 2>/dev/null || true)
+    if [ -n "$foreign" ]; then
+        warn "Des fichiers de $STELLIO_DIR n'appartiennent pas à $(id -un) (ex. : $foreign) — correction des droits..."
+        if ! sudo chown -R "$(id -un):$(id -gn)" "$STELLIO_DIR"; then
+            err "Impossible de corriger les droits. Lancez en root : chown -R $(id -un):$(id -gn) $STELLIO_DIR"
+            exit 1
+        fi
+    fi
+    STEP="récupération du code"
+    PREV_COMMIT=$(git rev-parse HEAD 2>/dev/null || true)
+    PREV_VERSION=$(sed -n 's/^CURRENT_VERSION = "\(.*\)"/\1/p' main.py 2>/dev/null | head -n 1)
+    if [ -n "$PREV_COMMIT" ]; then
+        info "Sauvegarde avant mise à jour (version ${PREV_VERSION:-inconnue} + base de données)..."
+        if ! backup_before_update; then
+            err "Sauvegarde impossible : mise à jour annulée, rien n'a été modifié."
+            exit 1
+        fi
+        UPDATING=true
+        ok "Sauvegarde : $GUARD_BACKUP"
+    fi
     git fetch --tags --force origin
     TARGET_REF=$(resolve_ref)
     if [ "$TARGET_REF" = "main" ]; then TARGET="origin/main"; else TARGET="$TARGET_REF"; fi
@@ -111,6 +247,7 @@ if [ -d "$STELLIO_DIR/.git" ]; then
     fi
     git reset --hard "$TARGET"
     git clean -fd
+    NEW_VERSION=$(sed -n 's/^CURRENT_VERSION = "\(.*\)"/\1/p' main.py 2>/dev/null | head -n 1)
     info "Version installée : $TARGET_REF"
 else
     info "Clonage du dépôt Stellio dans $STELLIO_DIR..."
@@ -126,6 +263,7 @@ echo ""
 # ----------------------------------------------------------------------------
 # 3. Environnement virtuel Python dédié
 # ----------------------------------------------------------------------------
+STEP="environnement Python"
 info "Préparation de l'environnement virtuel Python..."
 if [ ! -d "$STELLIO_DIR/venv" ]; then
     python3 -m venv "$STELLIO_DIR/venv"
@@ -155,6 +293,7 @@ echo ""
 # ----------------------------------------------------------------------------
 # 5. Service systemd
 # ----------------------------------------------------------------------------
+STEP="service systemd"
 info "Configuration du service systemd..."
 sudo tee "$SERVICE_FILE" > /dev/null <<EOF
 [Unit]
@@ -368,15 +507,31 @@ echo ""
 # ----------------------------------------------------------------------------
 # 6. Vérification
 # ----------------------------------------------------------------------------
-info "Vérification du démarrage (jusqu'à 30s, le premier lancement scanne les dépendances)..."
+STEP="vérification du démarrage"
 STARTED=false
-for _ in $(seq 1 15); do
-    sleep 2
-    if sudo systemctl is-active --quiet "$SERVICE_NAME"; then
+if [ "$UPDATING" = true ]; then
+    info "Vérification que la nouvelle version répond (jusqu'à 5 minutes)..."
+    if wait_healthy 300; then
         STARTED=true
-        break
+        UPDATE_DONE=true
+        drop_backup_after_success
+        info "La mise à jour a réussi : la sauvegarde temporaire a été supprimée."
+    else
+        CAUSE=$(extract_cause)
+        if [ -z "$CAUSE" ]; then CAUSE="Stellio ne répond pas sur le port ${STELLIO_PORT} après la mise à jour (aucune erreur dans les journaux)."; fi
+        if rollback_update "health_failed" "$CAUSE"; then exit 3; fi
+        exit 4
     fi
-done
+else
+    info "Vérification du démarrage (jusqu'à 30s, le premier lancement scanne les dépendances)..."
+    for _ in $(seq 1 15); do
+        sleep 2
+        if sudo systemctl is-active --quiet "$SERVICE_NAME"; then
+            STARTED=true
+            break
+        fi
+    done
+fi
 
 echo ""
 if [ "$STARTED" = true ]; then

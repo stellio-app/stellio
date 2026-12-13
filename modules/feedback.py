@@ -65,6 +65,8 @@ MEDIA_MAX_IMAGE = 8 * 1024 * 1024
 MEDIA_MAX_VIDEO = 40 * 1024 * 1024
 MEDIA_MAX_FILES = 5
 CODE_MAX_BLOCKS = 3
+COMMENT_MAX = 4000
+AUTHOR_MARK = '<!-- stellio-author -->'
 CODE_MAX_TOTAL = 30000
 CODE_MAX_NAME = 60
 _CODE_LANG = re.compile(r'^[A-Za-z0-9+#._-]{0,20}$')
@@ -97,7 +99,7 @@ def media_caps(force=False):
     injoignable donne media=False, et le formulaire n'affiche alors pas la zone de pièces jointes."""
     relay = _feedback_relay()
     off = {'media': False, 'max_image': MEDIA_MAX_IMAGE, 'max_video': MEDIA_MAX_VIDEO, 'max_files': MEDIA_MAX_FILES,
-           'code': False, 'max_code_total': CODE_MAX_TOTAL, 'max_code_blocks': CODE_MAX_BLOCKS}
+           'code': False, 'max_code_total': CODE_MAX_TOTAL, 'max_code_blocks': CODE_MAX_BLOCKS, 'comment': False}
     if not relay:
         return off
     c = _media_caps_cache
@@ -114,6 +116,8 @@ def media_caps(force=False):
                              'max_image': min(MEDIA_MAX_IMAGE, int(j.get('max_image') or MEDIA_MAX_IMAGE)),
                              'max_video': min(MEDIA_MAX_VIDEO, int(j.get('max_video') or MEDIA_MAX_VIDEO)),
                              'max_files': min(MEDIA_MAX_FILES, int(j.get('max_files') or MEDIA_MAX_FILES))})
+            if j.get('comment') is True:
+                caps['comment'] = True
             if j.get('code') is True:
                 caps.update({'code': True,
                              'max_code_total': min(CODE_MAX_TOTAL, int(j.get('max_code_total') or CODE_MAX_TOTAL)),
@@ -292,9 +296,15 @@ def api_feedback_detail(number):
         r2 = requests.get(base + '/comments?per_page=50', headers=_gh_headers(), timeout=10)
         if r2.status_code == 200:
             for c in r2.json():
+                cbody = c.get('body') or ''
+                mine = cbody.startswith(AUTHOR_MARK)
+                if mine:
+                    parts = cbody.split('\n', 3)
+                    cbody = parts[3] if len(parts) == 4 and parts[2] == '' else '\n'.join(parts[1:]).strip()
                 comments.append({'author': (c.get('user') or {}).get('login', ''),
-                                 'is_team': c.get('author_association') in ('OWNER', 'MEMBER', 'COLLABORATOR'),
-                                 'body': c.get('body') or '', 'created_at': c.get('created_at')})
+                                 'is_team': (not mine) and c.get('author_association') in ('OWNER', 'MEMBER', 'COLLABORATOR'),
+                                 'from_you': mine,
+                                 'body': cbody, 'created_at': c.get('created_at')})
     except Exception as ex:
         app_logger.debug(f"[FEEDBACK] Détail indisponible (#{number}) : {ex}")
     with _feedback_lock:
@@ -338,6 +348,48 @@ def api_feedback_close():
             return jsonify({'request': _feedback_public(e)}), 200
     return jsonify({"error": "not_found"}), 404
 
+def api_feedback_reply():
+    d = request.get_json(silent=True) or {}
+    number = d.get('number')
+    text = str(d.get('body') or '').strip()
+    if not text:
+        return jsonify({"error": "empty"}), 400
+    if len(text) > COMMENT_MAX:
+        return jsonify({"error": "too_long"}), 400
+    with _feedback_lock:
+        entries = _feedback_load()
+        e = _feedback_find(entries, number)
+        if not e or not e.get('manage_token'):
+            return jsonify({"error": "not_found"}), 404
+        token = e['manage_token']
+    relay = _feedback_relay()
+    if not relay:
+        return jsonify({"error": "relay_not_configured"}), 503
+    if not media_caps()['comment']:
+        return jsonify({"error": "reply_not_supported"}), 503
+    try:
+        res = requests.post(f"{relay}/issue/comment", json={'number': number, 'manage_token': token, 'body': text},
+                            timeout=20, headers={'User-Agent': f'Stellio-App/{CURRENT_VERSION}'})
+    except Exception as ex:
+        app_logger.warning(f"[FEEDBACK] Réponse impossible (#{number}) : {ex}")
+        return jsonify({"error": "relay_unreachable"}), 502
+    if res.status_code == 429:
+        return jsonify({"error": "too_fast"}), 429
+    if res.status_code != 201:
+        app_logger.warning(f"[FEEDBACK] Le relais a refusé la réponse ({res.status_code}) : {res.text[:200]}")
+        return jsonify({"error": "relay_error"}), 502
+    with _feedback_lock:
+        entries = _feedback_load()
+        e = _feedback_find(entries, number)
+        if e:
+            e['comments'] = e.get('comments', 0) + 1
+            e['seen_comments'] = e['comments']
+            e['etag'] = None
+            e['checked_at'] = 0
+            _feedback_save(entries)
+    return jsonify({"success": True}), 201
+
+
 def api_feedback_remove():
     number = (request.get_json(silent=True) or {}).get('number')
     with _feedback_lock:
@@ -352,6 +404,7 @@ _ROUTES = (
     ('/api/feedback/requests', ['GET'], 'api_feedback_requests', ('login_required', )),
     ('/api/feedback/request/<int:number>', ['GET'], 'api_feedback_detail', ('login_required', )),
     ('/api/feedback/close', ['POST'], 'api_feedback_close', ('login_required', )),
+    ('/api/feedback/reply', ['POST'], 'api_feedback_reply', ('login_required', )),
     ('/api/feedback/remove', ['POST'], 'api_feedback_remove', ('login_required', )),
 )
 

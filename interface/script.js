@@ -810,6 +810,43 @@ function showConfirmDialog(message, options = {}) {
     });
 }
 
+function showUpdateFailureNotice(d) {
+    if (document.getElementById('update-failure-overlay')) return;
+    const reason = ['copy_failed', 'syntax_error', 'boot_failed', 'health_failed', 'install_failed'].includes(d.reason) ? d.reason : 'unknown';
+    const t = (k, fb, p) => (I18N.t(k, p) && I18N.t(k, p) !== k) ? I18N.t(k, p) : fb;
+    const from = d.from_version || '';
+    const to = d.to_version || '';
+    const head = d.restored
+        ? t('update_fail.restored', 'Stellio est revenu à la version précédente ({{from}}). Vos données sont intactes.', { from })
+        : t('update_fail.not_restored', 'Le retour à la version précédente n\'est pas complet. Vos données ont été sauvegardées avant la mise à jour (dossier update-backups).', { from });
+    const reasonText = t('update_fail.r_' + reason, 'La mise à jour n\'a pas pu être terminée.');
+    const overlay = document.createElement('div');
+    overlay.id = 'update-failure-overlay';
+    overlay.style.cssText = 'position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.75); display: flex; align-items: center; justify-content: center; z-index: 100001; backdrop-filter: blur(5px);';
+    const popup = document.createElement('div');
+    popup.style.cssText = 'background: var(--bg-secondary); color: var(--text-primary); padding: 26px; border-radius: 14px; max-width: 560px; width: 92%; max-height: 88vh; overflow: auto; box-shadow: 0 12px 35px rgba(0,0,0,0.6); border: 1px solid var(--border);';
+    popup.innerHTML = `
+        <h3 style="margin:0 0 10px 0; font-size:calc(19px * var(--fs, 1)); font-weight:600;"><i class="fa-solid fa-rotate-left" style="color:var(--warning, #f0a020);"></i> ${escapeHtml(t('update_fail.title', 'La mise à jour a échoué'))}</h3>
+        <p style="margin:0 0 8px 0; line-height:1.5; font-size:calc(14px * var(--fs, 1));">${escapeHtml(head)}</p>
+        <p style="margin:0 0 8px 0; line-height:1.5; font-size:calc(14px * var(--fs, 1)); color:var(--text-muted);"><strong>${escapeHtml(t('update_fail.cause', 'Cause'))} :</strong> ${escapeHtml(reasonText)}${to ? ` (${escapeHtml(from)} → ${escapeHtml(to)})` : ''}</p>
+        ${d.detail ? `<pre class="fb-code-view" style="max-height:220px; margin:0 0 14px 0;">${escapeHtml(d.detail)}</pre>` : ''}
+        <div style="display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap;">
+            ${d.detail ? `<button type="button" class="btn btn-ghost" id="update-failure-copy"><i class="fa-solid fa-copy"></i> ${escapeHtml(t('update_fail.copy', 'Copier le détail'))}</button>` : ''}
+            <button type="button" class="btn btn-primary" id="update-failure-ok">${escapeHtml(t('update_fail.ok', 'J\'ai compris'))}</button>
+        </div>`;
+    overlay.appendChild(popup);
+    document.body.appendChild(overlay);
+    document.getElementById('update-failure-copy')?.addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(`${reasonText}\n${d.detail || ''}`); showToast(t('update_fail.copied', 'Détail copié'), 'success'); } catch (e) {}
+    });
+    document.getElementById('update-failure-ok').addEventListener('click', () => {
+        overlay.remove();
+        const csrf = (document.cookie.match(/(?:^|; )stellio_csrf=([^;]*)/) || [])[1] || '';
+        fetch(`${API}/api/update/last-failure/dismiss`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf }, body: '{}' }).catch(() => {});
+    });
+}
+window.showUpdateFailureNotice = showUpdateFailureNotice;
+
 function showBackupRestartPopup() {
     const overlay = document.createElement('div');
     overlay.style.cssText = `position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.75); display: flex; align-items: center; justify-content: center; z-index: 100000; backdrop-filter: blur(5px);`;
@@ -950,6 +987,7 @@ async function openFeedbackModal(tab = 'new') {
             _fbMedia.enabled = !!cfg.media_enabled;
             if (cfg.media_limits) _fbMedia.limits = cfg.media_limits;
             _fbCode.enabled = !!cfg.code_enabled;
+            _fbReply.enabled = !!cfg.reply_enabled;
             if (cfg.code_limits) _fbCode.limits = cfg.code_limits;
         }
     } catch (e) { }
@@ -975,6 +1013,7 @@ function _fbValidate() {
     return '';
 }
 
+const _fbReply = { enabled: false, drafts: {}, sending: false, max: 4000 };
 const _fbCode = { enabled: false, blocks: [], limits: { total: 30000, blocks: 3 }, viewing: -1 };
 function _fbCodeTotal() { return _fbCode.blocks.reduce((n, b) => n + b.content.length, 0); }
 function _fbCodeRender() {
@@ -1281,8 +1320,8 @@ async function openFeedbackDetail(number) {
         const d = await res.json();
         const r = d.request;
         const replies = (d.comments || []).map(c => `
-            <div class="fb-reply ${c.is_team ? 'team' : ''}">
-                <div class="fb-reply-head">${c.is_team ? `<span class="fb-team-badge">${escapeHtml(_fbT('feedback.team', 'Équipe'))}</span>` : ''}<strong>${escapeHtml(c.author)}</strong> · ${escapeHtml(_fbFmtDate(c.created_at))}</div>
+            <div class="fb-reply ${c.is_team ? 'team' : ''} ${c.from_you ? 'you' : ''}">
+                <div class="fb-reply-head">${c.is_team ? `<span class="fb-team-badge">${escapeHtml(_fbT('feedback.team', 'Équipe'))}</span>` : ''}${c.from_you ? `<span class="fb-you-badge">${escapeHtml(_fbT('feedback.you', 'Vous'))}</span>` : `<strong>${escapeHtml(c.author)}</strong>`} · ${escapeHtml(_fbFmtDate(c.created_at))}</div>
                 <div class="fb-reply-body">${escapeHtml(c.body)}</div>
             </div>`).join('');
         view.innerHTML = `
@@ -1292,17 +1331,74 @@ async function openFeedbackDetail(number) {
             ${d.body ? `<div class="fb-detail-body">${escapeHtml(d.body)}</div>` : ''}
             <div class="autobackup-title" style="margin-top:14px;">${escapeHtml(_fbT('feedback.replies', 'Réponses'))}</div>
             ${replies || `<p class="settings-hint">${escapeHtml(_fbT('feedback.no_replies', 'Pas encore de réponse.'))}</p>`}
+            ${r.can_reply && _fbReply.enabled ? `
+            <div class="fb-reply-form">
+                <textarea id="fb-reply-text" class="settings-select" maxlength="${_fbReply.max}" style="width:100%; max-width:none; min-height:90px; resize:vertical;" placeholder="${escapeHtml(_fbT('feedback.reply_ph', 'Votre réponse (Markdown accepté)'))}"></textarea>
+                <div id="fb-reply-error" class="fb-error hidden"></div>
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:6px;">
+                    <span class="fb-counter" id="fb-reply-count">0/${_fbReply.max}</span>
+                    <button type="button" class="btn btn-primary btn-sm" id="fb-reply-send"><i class="fa-solid fa-paper-plane"></i> ${escapeHtml(_fbT('feedback.reply_send', 'Répondre'))}</button>
+                </div>
+            </div>` : ''}
             <div class="fb-actions">
                 <button type="button" class="btn btn-ghost btn-sm" id="fb-open-gh"><i class="fa-brands fa-github"></i> ${escapeHtml(_fbT('feedback.open_on_github', 'Ouvrir sur GitHub'))}</button>
                 ${r.can_close ? `<button type="button" class="btn btn-ghost btn-sm" id="fb-close-req"><i class="fa-solid fa-circle-xmark"></i> ${escapeHtml(_fbT('feedback.close_request', 'Fermer ma demande'))}</button>` : ''}
                 <button type="button" class="btn btn-ghost btn-sm" id="fb-remove-req"><i class="fa-solid fa-trash"></i> ${escapeHtml(_fbT('feedback.remove', 'Retirer de la liste'))}</button>
             </div>`;
+        const rt = document.getElementById('fb-reply-text');
+        if (rt) {
+            rt.value = _fbReply.drafts[r.number] || '';
+            const upd = () => { _fbReply.drafts[r.number] = rt.value; document.getElementById('fb-reply-count').textContent = `${rt.value.length}/${_fbReply.max}`; };
+            rt.addEventListener('input', upd);
+            upd();
+            document.getElementById('fb-reply-send').addEventListener('click', () => sendFeedbackReply(r.number));
+        }
         document.getElementById('fb-open-gh').addEventListener('click', () => openFeedbackOnGithub(r.url));
         document.getElementById('fb-close-req')?.addEventListener('click', () => closeFeedbackRequest(r.number));
         document.getElementById('fb-remove-req').addEventListener('click', () => removeFeedbackRequest(r.number));
         loadFeedbackList(false);
     } catch (e) { closeFeedbackDetail(); }
 }
+
+async function sendFeedbackReply(number) {
+    if (_fbReply.sending) return;
+    const rt = document.getElementById('fb-reply-text');
+    const err = document.getElementById('fb-reply-error');
+    const show = (m) => { err.textContent = m || ''; err.classList.toggle('hidden', !m); };
+    const text = rt.value.trim();
+    if (!text) { show(_fbT('feedback.err_reply_empty', 'Écrivez votre réponse avant de l\'envoyer.')); return; }
+    show('');
+    _fbReply.sending = true;
+    const btn = document.getElementById('fb-reply-send');
+    const label = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> ${escapeHtml(_fbT('feedback.sending', 'Envoi en cours…'))}`;
+    try {
+        const res = await fetch(`${API}/api/feedback/reply`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ number, body: text })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.success) {
+            delete _fbReply.drafts[number];
+            showToast(_fbT('feedback.reply_sent', 'Réponse envoyée'), 'success');
+            _fbReply.sending = false;
+            await openFeedbackDetail(number);
+            return;
+        }
+        const map = {
+            too_fast: _fbT('feedback.rate_wait', 'Patientez quelques secondes avant d\'envoyer une autre demande.'),
+            too_long: _fbT('feedback.err_reply_long', 'Réponse trop longue : {{max}} caractères au maximum.', { max: _fbReply.max }),
+            reply_not_supported: _fbT('feedback.reply_off', 'Le relais ne gère pas encore les réponses. Utilisez « Ouvrir sur GitHub ».'),
+        };
+        show(map[data.error] || _fbT('feedback.err_reply_generic', 'Impossible d\'envoyer la réponse pour le moment. Réessayez plus tard ou répondez sur GitHub.'));
+    } catch (e) {
+        show(I18N.t('toast.connection_error') || 'Erreur de connexion');
+    } finally {
+        _fbReply.sending = false;
+        if (btn.isConnected) { btn.disabled = false; btn.innerHTML = label; }
+    }
+}
+window.sendFeedbackReply = sendFeedbackReply;
 
 async function closeFeedbackRequest(number) {
     const ok = await showConfirmDialog(_fbT('feedback.close_confirm', 'La demande n°{{n}} sera fermée sur GitHub. Vous ne pourrez plus la modifier depuis Stellio.', { n: number }), {
@@ -22484,6 +22580,7 @@ console.log(`[UpdateManager] Version actuelle: ${this.currentVersion}`);
 } catch (e) {
 console.warn('[UpdateManager] Impossible de récupérer la version');
 }
+await this.checkUpdateFailure();
 await this.checkAndShowChangelog();
 await this.checkForUpdates(true);
 if (!this._timerStarted) {
@@ -22495,6 +22592,15 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) this
 this._initRunning = false;
 }
 },
+async checkUpdateFailure() {
+try {
+const res = await fetch(`${API}/api/update/last-failure`);
+if (!res.ok) return;
+const d = await res.json();
+if (d && d.failed) showUpdateFailureNotice(d);
+} catch (e) {}
+},
+
 async checkAndShowChangelog() {
 if (!this._isAuthenticated()) return;
 try {

@@ -1,6 +1,6 @@
 # Stellio
 
-> Stellio (v1.3.5) est un gestionnaire de fichiers 3D et d'atelier d'impression 3D : bibliothèque de modèles (dossiers locaux, SMB, NFS), miniatures et visionneuse 3D, envoi vers les slicers et imprimantes, bobines et filaments, projets, devis et coûts, maintenance, tâches et plugins. Application de bureau (Windows, macOS, Linux) ou serveur (Raspberry Pi, VM, LXC, Docker). Licence AGPL v3. Dépôt : https://github.com/stellio-app/stellio
+> Stellio (v1.3.6) est un gestionnaire de fichiers 3D et d'atelier d'impression 3D : bibliothèque de modèles (dossiers locaux, SMB, NFS), miniatures et visionneuse 3D, envoi vers les slicers et imprimantes, bobines et filaments, projets, devis et coûts, maintenance, tâches et plugins. Application de bureau (Windows, macOS, Linux) ou serveur (Raspberry Pi, VM, LXC, Docker). Licence AGPL v3. Dépôt : https://github.com/stellio-app/stellio
 
 Notes pour un agent / LLM :
 - Cette page décrit l'état de la version 1.3.5. Pour retrouver une fonction ou une route, utiliser `docs/CODEMAP.md` : il est **généré** (`python tools/gen_codemap.py`) et contient les numéros de ligne exacts. Ne jamais le corriger à la main ; relancer le script après toute modification de code.

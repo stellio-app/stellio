@@ -1,3 +1,124 @@
+## Stellio v1.3.6
+<details>
+<summary><b>🇫🇷 Français</b></summary>
+
+✓ Suggestions & bugs : vous pouvez maintenant répondre depuis Stellio aux réponses de l'équipe sur vos demandes. Un champ « Répondre » apparaît dans le détail de la demande ; votre message est publié sur l'issue GitHub (repéré par le badge « Vous ») sans compte GitHub nécessaire. Nécessite le relais d'envoi à jour
+
+✓ Mise à jour LXC / Linux : si des fichiers du dossier de Stellio n'appartiennent pas à l'utilisateur « stellio » (par exemple après une manipulation en root), la mise à jour corrige maintenant les droits elle-même au lieu d'échouer avec des « Permission denied » et de laisser une installation à moitié mise à jour
+
+✓ Mises à jour sécurisées sur toutes les versions : avant de mettre à jour, Stellio sauvegarde les fichiers qu'il va remplacer et la base de données ; il vérifie ensuite que la nouvelle version démarre et répond. Si elle échoue (copie incomplète, code invalide, démarrages en boucle, plus de réponse), la version précédente et les données sont restaurées automatiquement et un message explique la cause. Si tout s'est bien passé, la sauvegarde est supprimée. Le script Linux / LXC fait de même et renvoie le code 3 quand il a dû revenir en arrière
+
+✓ Bouton Timelapse masqué quand le plugin Timelapse est inactif : plus de fenêtre « Erreur de connexion » inutile sur la page Imprimantes (l'option du formulaire d'imprimante est masquée aussi)
+
+✓ Linux / Raspberry Pi : les miniatures dont le rendu dépasse le délai ne peuvent plus figer le serveur à 100 % CPU. Tous les fichiers passent maintenant par le rendu isolé (un processus qu'on peut vraiment arrêter) au lieu d'un thread abandonné ; en cas d'échec la miniature est simplement abandonnée. Désactivable avec STELLIO_THUMB_ISOLATE_ALL=0
+
+</details>
+
+<details>
+<summary><b>🇬🇧 English</b></summary>
+
+✓ Suggestions & bugs: you can now reply from Stellio to the team's answers on your requests. A “Reply” field appears in the request details; your message is posted on the GitHub issue (marked with a “You” badge) with no GitHub account needed. Requires the up-to-date sending relay
+
+✓ LXC / Linux update: if files in Stellio's folder are not owned by the “stellio” user (for example after a manual operation as root), the update now fixes the permissions itself instead of failing with “Permission denied” errors and leaving a half-updated install
+
+✓ Safer updates on every version: before updating, Stellio backs up the files it will replace and the database; it then checks that the new version starts and answers. If it fails (incomplete copy, invalid code, boot loop, no response), the previous version and your data are restored automatically and a message explains the cause. When everything goes well, the backup is deleted. The Linux / LXC script does the same and returns exit code 3 when it had to roll back
+
+✓ Timelapse button hidden when the Timelapse plugin is inactive: no more useless “Connection error” window on the Printers page (the printer form option is hidden too)
+
+✓ Linux / Raspberry Pi: thumbnails whose rendering exceeds the time limit can no longer freeze the server at 100% CPU. Every file now goes through isolated rendering (a process that can really be stopped) instead of an abandoned thread; on failure the thumbnail is simply skipped. Can be disabled with STELLIO_THUMB_ISOLATE_ALL=0
+
+</details>
+
+<details>
+<summary><b>🇩🇪 Deutsch</b></summary>
+
+✓ Vorschläge & Bugs: Sie können jetzt direkt in Stellio auf die Antworten des Teams zu Ihren Anfragen antworten. In den Details der Anfrage erscheint ein Feld „Antworten“; Ihre Nachricht wird im GitHub-Issue veröffentlicht (mit dem Abzeichen „Sie“), ganz ohne GitHub-Konto. Erfordert das aktualisierte Sende-Relay
+
+✓ LXC-/Linux-Update: Gehören Dateien im Stellio-Ordner nicht dem Benutzer „stellio“ (z. B. nach einer manuellen Aktion als root), korrigiert das Update die Rechte jetzt selbst, statt mit „Permission denied“ zu scheitern und eine halb aktualisierte Installation zu hinterlassen
+
+✓ Sicherere Updates in allen Versionen: Vor dem Update sichert Stellio die zu ersetzenden Dateien und die Datenbank; danach prüft es, ob die neue Version startet und antwortet. Schlägt das fehl (unvollständiges Kopieren, ungültiger Code, Startschleife, keine Antwort), werden die vorherige Version und Ihre Daten automatisch wiederhergestellt und eine Meldung erklärt die Ursache. Läuft alles gut, wird die Sicherung gelöscht. Das Linux-/LXC-Skript verfährt genauso und gibt Exit-Code 3 zurück, wenn es zurückrollen musste
+
+✓ Timelapse-Schaltfläche ausgeblendet, wenn das Timelapse-Plugin inaktiv ist: kein unnötiges Fenster „Verbindungsfehler“ mehr auf der Druckerseite (die Option im Druckerformular wird ebenfalls ausgeblendet)
+
+✓ Linux / Raspberry Pi: Vorschaubilder, deren Rendering das Zeitlimit überschreitet, können den Server nicht mehr bei 100 % CPU einfrieren. Alle Dateien laufen nun über das isolierte Rendering (ein Prozess, der wirklich beendet werden kann) statt über einen verwaisten Thread; bei Fehlern wird das Vorschaubild einfach übersprungen. Abschaltbar mit STELLIO_THUMB_ISOLATE_ALL=0
+
+</details>
+
+<details>
+<summary><b>🇪🇸 Español</b></summary>
+
+✓ Sugerencias y errores: ahora puedes responder desde Stellio a las respuestas del equipo en tus solicitudes. Aparece un campo «Responder» en el detalle de la solicitud; tu mensaje se publica en la issue de GitHub (marcado con la insignia «Tú») sin necesidad de cuenta de GitHub. Requiere el relé de envío actualizado
+
+✓ Actualización LXC / Linux: si hay archivos de la carpeta de Stellio que no pertenecen al usuario «stellio» (por ejemplo tras una manipulación como root), la actualización corrige ahora los permisos por sí misma en lugar de fallar con «Permission denied» y dejar una instalación a medio actualizar
+
+✓ Actualizaciones más seguras en todas las versiones: antes de actualizar, Stellio guarda los archivos que va a reemplazar y la base de datos; después comprueba que la nueva versión arranca y responde. Si falla (copia incompleta, código inválido, arranques en bucle, sin respuesta), se restauran automáticamente la versión anterior y tus datos y un mensaje explica la causa. Si todo va bien, la copia de seguridad se elimina. El script Linux / LXC hace lo mismo y devuelve el código 3 cuando ha tenido que volver atrás
+
+✓ Botón Timelapse oculto cuando el plugin Timelapse está inactivo: se acabó la ventana inútil « Error de conexión » en la página de impresoras (la opción del formulario de impresora también se oculta)
+
+✓ Linux / Raspberry Pi: las miniaturas cuyo renderizado supera el tiempo límite ya no pueden bloquear el servidor al 100 % de CPU. Todos los archivos pasan ahora por el renderizado aislado (un proceso que sí se puede detener) en lugar de un hilo abandonado; si falla, la miniatura se omite. Se puede desactivar con STELLIO_THUMB_ISOLATE_ALL=0
+
+</details>
+
+<details>
+<summary><b>🇵🇹 Português</b></summary>
+
+✓ Sugestões e bugs: agora pode responder a partir do Stellio às respostas da equipe nos seus pedidos. Surge um campo «Responder» nos detalhes do pedido; a sua mensagem é publicada na issue do GitHub (marcada com o selo «Você») sem precisar de conta no GitHub. Requer o relé de envio atualizado
+
+✓ Atualização LXC / Linux: se arquivos da pasta do Stellio não pertencerem ao usuário «stellio» (por exemplo após uma manipulação como root), a atualização agora corrige as permissões sozinha em vez de falhar com «Permission denied» e deixar uma instalação meio atualizada
+
+✓ Atualizações mais seguras em todas as versões: antes de atualizar, o Stellio guarda os arquivos que vai substituir e a base de dados; depois verifica se a nova versão inicia e responde. Se falhar (cópia incompleta, código inválido, arranques em ciclo, sem resposta), a versão anterior e os seus dados são restaurados automaticamente e uma mensagem explica a causa. Se tudo correr bem, a cópia de segurança é apagada. O script Linux / LXC faz o mesmo e devolve o código 3 quando teve de voltar atrás
+
+✓ Botão Timelapse oculto quando o plugin Timelapse está inativo: acabou a janela inútil « Erro de ligação » na página de impressoras (a opção do formulário de impressora também fica oculta)
+
+✓ Linux / Raspberry Pi: as miniaturas cujo renderizado excede o tempo limite já não podem bloquear o servidor a 100 % de CPU. Todos os ficheiros passam agora pelo renderizado isolado (um processo que pode mesmo ser parado) em vez de uma thread abandonada; se falhar, a miniatura é simplesmente ignorada. Pode ser desativado com STELLIO_THUMB_ISOLATE_ALL=0
+
+</details>
+
+<details>
+<summary><b>🇮🇹 Italiano</b></summary>
+
+✓ Suggerimenti e bug: ora puoi rispondere da Stellio alle risposte del team sulle tue richieste. Nel dettaglio della richiesta compare un campo «Rispondi»; il tuo messaggio viene pubblicato sulla issue GitHub (con il badge «Tu») senza bisogno di un account GitHub. Richiede il relay di invio aggiornato
+
+✓ Aggiornamento LXC / Linux: se dei file della cartella di Stellio non appartengono all'utente «stellio» (ad esempio dopo un intervento come root), l'aggiornamento ora corregge da solo i permessi invece di fallire con «Permission denied» lasciando un'installazione aggiornata a metà
+
+✓ Aggiornamenti più sicuri su tutte le versioni: prima di aggiornare, Stellio salva i file che sostituirà e il database; poi verifica che la nuova versione si avvii e risponda. Se fallisce (copia incompleta, codice non valido, avvii in ciclo, nessuna risposta), la versione precedente e i tuoi dati vengono ripristinati automaticamente e un messaggio spiega la causa. Se tutto va bene, il backup viene eliminato. Lo script Linux / LXC fa lo stesso e restituisce il codice 3 quando ha dovuto tornare indietro
+
+✓ Pulsante Timelapse nascosto quando il plugin Timelapse è inattivo: niente più finestra inutile « Errore di connessione » nella pagina stampanti (anche l'opzione del modulo stampante è nascosta)
+
+✓ Linux / Raspberry Pi: le miniature il cui rendering supera il tempo limite non possono più bloccare il server al 100 % di CPU. Ora tutti i file passano dal rendering isolato (un processo che si può davvero terminare) invece di un thread abbandonato; in caso di errore la miniatura viene semplicemente saltata. Disattivabile con STELLIO_THUMB_ISOLATE_ALL=0
+
+</details>
+
+<details>
+<summary><b>🇨🇳 中文</b></summary>
+
+✓ 建议与错误：现在可以直接在 Stellio 中回复团队对你请求的答复。请求详情中会出现“回复”输入框；你的消息会发布到 GitHub issue 上（带有“你”的标记），无需 GitHub 账号。需要更新后的发送中继
+
+✓ LXC / Linux 更新：如果 Stellio 文件夹中的文件不属于“stellio”用户（例如以 root 手动操作之后），更新现在会自动修正权限，而不是因“Permission denied”失败并留下更新到一半的安装
+
+✓ 所有版本的更新更安全：更新前，Stellio 会备份将被替换的文件和数据库，然后检查新版本是否能启动并响应。若失败（复制不完整、代码无效、反复启动失败、无响应），会自动恢复上一个版本和你的数据，并用消息说明原因。一切顺利时，备份会被删除。Linux / LXC 脚本同样如此，并在回滚时返回退出代码 3
+
+✓ Timelapse 插件未启用时隐藏“延时摄影”按钮：打印机页面不再弹出无用的“连接错误”窗口（打印机表单中的相关选项也一并隐藏）
+
+✓ Linux / 树莓派：缩略图渲染超时后不再会让服务器 CPU 占用 100% 而卡死。现在所有文件都通过隔离渲染（可真正终止的独立进程）而不是被放弃的线程；失败时直接跳过该缩略图。可用 STELLIO_THUMB_ISOLATE_ALL=0 关闭
+
+</details>
+
+<details>
+<summary><b>🇯🇵 日本語</b></summary>
+
+✓ 提案とバグ：リクエストに対するチームの返信へ、Stellio から直接返信できるようになりました。リクエストの詳細に「返信」欄が表示され、メッセージは GitHub アカウント不要で issue に投稿されます（「あなた」バッジ付き）。更新された送信リレーが必要です
+
+✓ LXC / Linux の更新：Stellio フォルダ内のファイルが「stellio」ユーザーの所有でない場合（root で手動操作した後など）、「Permission denied」で失敗して中途半端に更新された状態になる代わりに、更新時に権限を自動修正します
+
+✓ すべてのバージョンでより安全なアップデート：更新前に、置き換えるファイルとデータベースをバックアップし、新しいバージョンが起動して応答することを確認します。失敗した場合（コピー不完全、無効なコード、起動の繰り返し失敗、応答なし）は、前のバージョンとデータを自動的に復元し、原因をメッセージで表示します。成功した場合はバックアップを削除します。Linux / LXC スクリプトも同様で、ロールバックした場合は終了コード 3 を返します
+
+✓ Timelapse プラグインが無効のときはタイムラプスのボタンを非表示にしました：プリンターページに不要な「接続エラー」ウィンドウが出なくなります（プリンターフォームの該当オプションも非表示）
+
+✓ Linux / Raspberry Pi：サムネイルの描画が制限時間を超えても、サーバーが CPU 100% で固まらなくなりました。すべてのファイルが、放棄されたスレッドではなく本当に停止できる分離プロセスで描画されます。失敗時はそのサムネイルをスキップします。STELLIO_THUMB_ISOLATE_ALL=0 で無効化できます
+
+</details>
+
 ## Stellio v1.3.5
 <details>
 <summary><b>🇫🇷 Français</b></summary>
