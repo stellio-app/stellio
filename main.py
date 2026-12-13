@@ -2086,7 +2086,42 @@ def setup_logging():
 
 app_logger = setup_logging()
 
-import update_guard as _update_guard
+try:
+    import update_guard as _update_guard
+except Exception as _ug_imp_ex:
+    app_logger.error(f"[UPDATE] Garde-fou de mise à jour indisponible ({_ug_imp_ex}) : démarrage sans protection")
+
+    class _UpdateGuardMissing:
+        def __getattr__(self, name):
+            def _fn(*a, **k):
+                raise RuntimeError("garde-fou de mise à jour indisponible (update_guard.py manquant)")
+            return _fn
+
+        def boot_check(self, *a, **k):
+            return 'none'
+
+        def read_failure(self, *a, **k):
+            return {}
+
+        def dismiss_failure(self, *a, **k):
+            return False
+
+        def confirm(self, *a, **k):
+            return False
+
+        def pending_info(self, *a, **k):
+            return None
+
+        def backups_root(self, data_dir):
+            return os.path.join(data_dir, 'update-backups')
+
+        def pending_path(self, data_dir):
+            return os.path.join(data_dir, 'update-pending.json')
+
+        def failed_path(self, data_dir):
+            return os.path.join(data_dir, 'update-failed.json')
+
+    _update_guard = _UpdateGuardMissing()
 
 
 def _update_guard_restart():
@@ -21991,7 +22026,7 @@ def check_for_updates(force=False):
         return None
 
 def _find_real_content_dir(base_dir):
-    real_files = {'main.py', 'interface', 'modules', 'index.html', 'script.js', 'style.css', 'check_deps.py'}
+    real_files = {'main.py', 'interface', 'modules', 'index.html', 'script.js', 'style.css', 'check_deps.py', 'update_guard.py'}
     for root, dirs, files in os.walk(base_dir):
         entries = set(files) | set(dirs)
         matches = real_files.intersection(entries)
