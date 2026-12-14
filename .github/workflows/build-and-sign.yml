@@ -255,7 +255,7 @@ jobs:
           "$hash  $zipName" | Out-File -Encoding ascii "$zipName.sha256"
 
       - name: Upload patch ZIP artifact
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: stellio-patch-zip
           path: |
@@ -295,7 +295,7 @@ jobs:
           "$hash  $zipName" | Out-File -Encoding ascii "$zipName.sha256"
 
       - name: Upload portable ZIP artifact
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: stellio-portable-zip
           path: |
@@ -321,7 +321,7 @@ jobs:
 
       - name: Upload unsigned installer artifact
         id: upload-unsigned
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: stellio-installer-unsigned
           path: output\Stellio-Setup-${{ needs.check-version.outputs.version }}.exe
@@ -589,7 +589,7 @@ jobs:
           shasum -a 256 "$DMG_NAME" > "$DMG_NAME.sha256"
 
       - name: Upload macOS installer artifact
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: stellio-macos-dmg-${{ matrix.arch }}
           path: |
@@ -818,7 +818,7 @@ jobs:
             > "Stellio-v${{ needs.check-version.outputs.version }}-x86_64.AppImage.sha256"
 
       - name: Upload Linux AppImage artifact
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: stellio-linux-appimage
           path: |
