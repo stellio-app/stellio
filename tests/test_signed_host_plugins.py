@@ -108,6 +108,7 @@ def test_signe_installe_liste_et_charge_puis_toute_modification_le_neutralise(en
     mf = {p: x for p, _d, x in ph.manifests()}['ext-demo']
     assert mf['_external'] is True
     assert not ph.is_enabled('ext-demo') and 'ext-demo' not in ph.migrate({}, None, str(tmp), True)
+    monkeypatch.setattr(ph, 'hot_load', lambda pid: False)
     ph.set_enabled('ext-demo', True)
     ns = {'app_logger': None, 'DATA_DIR': str(tmp)}
     assert 'ext-demo' in ph.load_enabled(ns) and ns['EXT_LOADED'] is True

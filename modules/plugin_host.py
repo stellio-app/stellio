@@ -276,7 +276,37 @@ def set_enabled(pid, value, data_dir=None):
     st = read_state(data_dir)
     st['enabled'][pid] = bool(value)
     write_state(st, data_dir)
+    if value and pid not in _LOADED:
+        hot_load(pid)
     return {'enabled': bool(value), 'restart_required': bool(value) != (pid in _LOADED)}
+
+
+def hot_load(pid):
+    """Charge un plugin qu'on vient d'activer sans redémarrer Stellio. Flask refuse d'ajouter des routes après la première requête :
+    on lève ce verrou le temps du chargement. Si quelque chose échoue, le plugin reste non chargé et le redémarrage reste proposé."""
+    if not _MAIN.get('app') or not _MAIN.get('get_db'):
+        return False
+    flask_app = _MAIN['app']
+    flag = getattr(flask_app, '_got_first_request', None)
+    try:
+        if flag is not None:
+            flask_app._got_first_request = False
+        load_enabled(_MAIN)
+        mods = _LOADED.get(pid) or []
+        for mod in mods:
+            fn = getattr(mod, 'autostart', None)
+            if callable(fn):
+                try:
+                    fn()
+                except Exception as e:
+                    _say('error', f"[PLUGINS] démarrage de « {pid} » : {e}")
+    except Exception as e:
+        _say('error', f"[PLUGINS] chargement à chaud de « {pid} » impossible : {e}")
+        return False
+    finally:
+        if flag is not None:
+            flask_app._got_first_request = flag
+    return pid in _LOADED
 
 
 def module(name):

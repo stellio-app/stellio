@@ -82,6 +82,14 @@ Plusieurs fonctions de Stellio sont livrées comme **plugins intégrés** (dossi
 * L'interface masque les menus et sections d'un plugin désactivé (attribut `data-host-plugin="<id>"`).
 
 
+## Plugin du catalogue : SVG to 3D (`svg-print`, 1.0.1)
+Plugin signé à code intégré (`host`, voir plus haut) publié dans `stellio-app/stellio-plugins` ; permissions `ui`, `api:read`, `api:write` ; module hôte `svg_print`, routes `/api/x/svg-print/…`.
+* Transforme un dessin SVG en **STL** ou **3MF** imprimable : extrusion, plaque avec relief (rectangle, ronde ou contour, trou de suspension facultatif) ou pochoir.
+* La pièce **garde la taille native du SVG** (limite 2000 mm) ; seule l'épaisseur se règle. Le **dossier de destination est obligatoire** (choisi parmi les sources) et le chemin complet du fichier créé est affiché à la fin.
+* Le texte doit être converti en chemins ; couleurs, dégradés et images intégrées sont ignorés.
+* **Bibliothèque SVG (Stellio ≥ 1.3.7)** : le bouton « Choisir dans la bibliothèque SVG » du plugin lit `GET /api/svg-library` et `GET /api/svg-library/content?path=`. Le menu Bibliothèque SVG de Stellio n'existe que si le plugin est **activé** et qu'au moins un SVG est trouvé dans les sources ; « Ouvrir dans SVG to 3D » transmet le fichier au plugin (`window.stellio.open`).
+* Installation : aucun redémarrage ; l'activation charge le plugin à chaud (un redémarrage n'est demandé que pour la mise à jour d'un plugin déjà chargé).
+
 ## Créer et publier un plugin (v1.2.4)
 1. `python tools/plugin_new.py new mon-plugin` (ou `--kind page`) — squelette avec README, licence MIT et workflow de release.
 2. Développez, puis `python tools/plugin_new.py pack mon-plugin` : manifeste contrôlé, archive `.zip` (≤ 2 Mo, ≤ 100 fichiers), SHA-256, entrée de catalogue.

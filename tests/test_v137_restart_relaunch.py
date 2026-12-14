@@ -1,0 +1,45 @@
+import sys
+
+import main
+
+
+def test_relance_desktop_exige_exe_existant(monkeypatch, tmp_path):
+    exe = tmp_path / 'Stellio.exe'
+    exe.write_text('x')
+    monkeypatch.delenv('INVOCATION_ID', raising=False)
+    monkeypatch.setattr(main.os.path, 'exists', lambda p: p == str(exe))
+    monkeypatch.setenv('STELLIO_LAUNCHER_EXE', str(exe))
+    assert main._desktop_relaunch_command() == str(exe)
+
+
+def test_relance_desktop_pas_sous_systemd(monkeypatch, tmp_path):
+    exe = tmp_path / 'Stellio'
+    exe.write_text('x')
+    monkeypatch.setenv('INVOCATION_ID', 'abc')
+    monkeypatch.setenv('STELLIO_LAUNCHER_EXE', str(exe))
+    assert main._desktop_relaunch_command() is None
+
+
+def test_relance_sources_non_gelees_sans_lanceur(monkeypatch):
+    monkeypatch.delenv('INVOCATION_ID', raising=False)
+    monkeypatch.delenv('STELLIO_LAUNCHER_EXE', raising=False)
+    monkeypatch.delenv('APPIMAGE', raising=False)
+    monkeypatch.setattr(main.os.path, 'exists', lambda p: False)
+    monkeypatch.setattr(sys, 'frozen', False, raising=False)
+    assert main._desktop_relaunch_command() is None
+
+
+def test_spawn_unix_nettoie_env_pyinstaller(monkeypatch):
+    seen = {}
+
+    class P:
+        def __init__(self, *a, **k):
+            seen['a'] = a
+            seen['k'] = k
+
+    monkeypatch.setattr(main.subprocess, 'Popen', P)
+    monkeypatch.setattr(main.os, 'name', 'posix')
+    monkeypatch.setenv('_MEIPASS2', '/tmp/x')
+    assert main._spawn_delayed_relaunch('/opt/Stellio') is True
+    assert '_MEIPASS2' not in seen['k']['env']
+    assert seen['a'][0][-1] == '/opt/Stellio'

@@ -89,6 +89,7 @@ def test_dossiers_et_imprimantes_detectes(tmp_path):
 
 def test_activation_prend_effet_au_redemarrage(tmp_path, monkeypatch):
     monkeypatch.setattr(ph, '_LOADED', {})
+    monkeypatch.setattr(ph, 'hot_load', lambda pid: False)
     r = ph.set_enabled('obico', True, str(tmp_path))
     assert r == {'enabled': True, 'restart_required': True}
     with pytest.raises(KeyError):

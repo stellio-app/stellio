@@ -10193,7 +10193,7 @@ def api_add_sources_from_drop():
     paths = data.get('paths') or []
     user_id = session['user_id']
 
-    DROPPABLE_FILE_EXTS = SUPPORTED_EXTENSIONS | IN_MEMORY_ARCHIVE_EXTS | {'.rar', '.step', '.stp', '.amf', '.ply'}
+    DROPPABLE_FILE_EXTS = SUPPORTED_EXTENSIONS | IN_MEMORY_ARCHIVE_EXTS | {'.rar', '.step', '.stp', '.amf', '.ply', '.svg'}
 
     added, skipped = [], []
     conn = get_db()
@@ -12730,8 +12730,10 @@ def scan_local_folder(folder_path):
     extensions_archive = {'.rar', '.tar.gz', '.tgz', '.zip', '.7z'}
 
     for root, dirs, filenames in os.walk(folder_path):
-        dirs[:] = [d for d in dirs if d != PLATE_SPLIT_DIRNAME]
+        dirs[:] = [d for d in dirs if d != PLATE_SPLIT_DIRNAME and not d.startswith(('.', '@')) and d.lower() not in ('#recycle', '#snapshot')]
         for filename in filenames:
+            if filename.startswith('.'):
+                continue
             ext = os.path.splitext(filename)[1].lower()
             file_path = os.path.join(root, filename)
 
@@ -13038,6 +13040,8 @@ def _do_background_scan(sources_list, user_id, blocking=False):
                         unreachable_sources.append(source['name'])
                         continue
                 elif source['type'] == 'file':
+                    if str(source['path']).lower().endswith('.svg'):
+                        continue
                     if not os.path.exists(source['path']):
                         app_logger.warning(f"[SCAN] Fichier source \"{source['name']}\" introuvable — ignoré pour ce scan")
                         unreachable_sources.append(source['name'])
@@ -17250,7 +17254,7 @@ def api_pick_file():
         result = webview.windows[0].create_file_dialog(
             _wv_dialog(webview, 'OPEN'),
             allow_multiple=True,
-            file_types=('Fichiers 3D (*.stl;*.3mf;*.obj;*.step;*.stp;*.ply;*.amf)', 'STL (*.stl)', '3MF (*.3mf)', 'OBJ (*.obj)', 'STEP (*.step;*.stp)', 'PLY (*.ply)', 'AMF (*.amf)', 'Tous les fichiers (*.*)')
+            file_types=('Fichiers 3D (*.stl;*.3mf;*.obj;*.step;*.stp;*.ply;*.amf;*.svg)', 'SVG (*.svg)', 'STL (*.stl)', '3MF (*.3mf)', 'OBJ (*.obj)', 'STEP (*.step;*.stp)', 'PLY (*.ply)', 'AMF (*.amf)', 'Tous les fichiers (*.*)')
         )
         files = result if result else []
 
@@ -21667,7 +21671,7 @@ from packaging import version
 
 GITHUB_REPO = "stellio-app/stellio"
 GITHUB_API_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
-CURRENT_VERSION = "1.3.6"
+CURRENT_VERSION = "1.3.7"
 
 CHANGELOG_FILE = os.path.join(BASE_DIR, 'languages', 'changelog.json')
 
@@ -23375,6 +23379,20 @@ def _resolve_printer_camera(printer, pid, host_url=''):
                         "name": "FlashForge Camera"
                     })
 
+        elif ptype == 'elegoo_cc2':
+            cam_cfg = printer.get('config', {}) or {}
+            custom = str(cam_cfg.get('camera_url') or '').strip()
+            if custom.startswith(('http://', 'https://')):
+                cc2_url = custom
+            else:
+                cc2_url = f"http://{ip}:8080/?action=stream"
+            camera_info.update({
+                "available": True,
+                "stream_url": cc2_url,
+                "snapshot_url": None,
+                "name": "Elegoo Camera"
+            })
+
         elif ptype in ('elegoo_sdcp', 'chitu_sdcp'):
             conn = _ensure_elegoo_sdcp_connection(printer)
             if conn:
@@ -24065,6 +24083,31 @@ def _cleanup_before_exit():
 
 _app_window = None
 
+
+def _desktop_relaunch_command():
+    if os.environ.get('INVOCATION_ID') or os.path.exists('/.dockerenv'):
+        return None
+    exe = os.environ.get('STELLIO_LAUNCHER_EXE') or os.environ.get('APPIMAGE')
+    if not exe and getattr(sys, 'frozen', False):
+        exe = sys.executable
+    return exe if exe and os.path.exists(exe) else None
+
+
+def _spawn_delayed_relaunch(exe):
+    env = {k: v for k, v in os.environ.items() if not k.startswith(('_MEI', '_PYI'))}
+    try:
+        if os.name == 'nt':
+            flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0) | getattr(subprocess, 'DETACHED_PROCESS', 0)
+            subprocess.Popen(f'cmd /c ping -n 4 127.0.0.1 >nul & start "" "{exe}"', shell=True, close_fds=True, creationflags=flags, env=env)
+        else:
+            subprocess.Popen(['sh', '-c', 'sleep 3; exec "$0"', exe], close_fds=True, start_new_session=True, env=env,
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return True
+    except Exception as _ex:
+        app_logger.error(f"[APP] Relance impossible : {_ex}")
+        return False
+
+
 @app.route('/api/app/quit', methods=['POST'])
 @login_required
 def api_quit_app():
@@ -24076,6 +24119,9 @@ def api_quit_app():
         _cleanup_before_exit()
         if want_restart:
             app_logger.warning("[APP] 🔁 Redémarrage demandé (ex: activation du mode debug)")
+            _rl = _desktop_relaunch_command()
+            if _rl and _spawn_delayed_relaunch(_rl):
+                os._exit(0)
             os._exit(1)
         else:
             app_logger.info("[APP] 🛑 Fermeture demandée par l'utilisateur")
@@ -29615,6 +29661,8 @@ from modules import print_gcode_archive
 print_gcode_archive.init(globals())
 from modules import plugins
 plugins.init(globals())
+from modules import svg_library
+svg_library.init(globals())
 from modules import model_lighten
 model_lighten.init(globals())
 from modules import shape_search

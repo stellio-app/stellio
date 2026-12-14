@@ -163,6 +163,7 @@
 - 📁 直接下载到您配置的来源
 - 🆕 **新版本检测**：Stellio 每天检查已下载的模型（Printables、MakerWorld、Thingiverse）是否有更新
 - 🛒 **实用链接**：商店、厂商、3D模型网站和资源，按可折叠分组展示
+- 🧲 **浏览器扩展“发送到 Stellio”** : 浏览器扩展可将您正在浏览的页面（Printables、MakerWorld、Thingiverse 等）直接发送到 Stellio，无需复制粘贴链接。 下载：[Chrome](https://chromewebstore.google.com/detail/envoyer-vers-stellio/pccnmjpmlheokckanhmpkmdlangcfnfl) · [Edge](https://microsoftedge.microsoft.com/addons/detail/cngnabepmcgamldiccmakoflidiigncm) · [Firefox](https://addons.mozilla.org/fr/firefox/addon/stellio-app/)。不支持 Safari。
 
 ### 🧩 高级工具
 - 🧩 **内置插件 (1.1.7)**：BigPrint、树脂打印机、USB 打印机、延时摄影、文件工具（转换 / 合并 3MF）、打印板工作室、推送通知、Webhook、每周摘要、MQTT 和 Obico 现为随 Stellio 一同发布的插件，仅在启用时加载（插件标签页）。从 1.1.6 升级无感：您已在使用的功能会自动启用，设置保持不变；全新安装则保持精简。 另外内置：**共享与同步**、**Spoolman**、每个 AI 提供商一个插件加 **AI 助手**，以及 **Stellio Pro**（客户、报价、发票、订单、会计、电价、排程、物料需求、零件库存）——仅在启用时才添加各自的页面和按钮。自 1.1.8 起，外部插件会在**安装前接受审计**，目录和插件可使用 **Ed25519 签名**，在 **Linux** 上内核会限制其文件和网络（Windows 和 macOS 上权限仍为声明式）。
@@ -180,6 +181,8 @@
 - 🖌️ **耗材盘颜色传给切片软件**：发送时，所选耗材盘的颜色和材料会应用到 OrcaSlicer、Bambu Studio 或 PrusaSlicer 加载的耗材配置（需要已导入并关联到打印机的耗材配置；批量发送时仅当所有耗材盘相同才应用颜色）。
 - 🔧 **网格修复**（trimesh + pymeshfix），提供**修复前后对比**（水密性、三角面数、顶点数、大小）
 - 🔄 **格式转换器**（STL ↔ 3MF ↔ OBJ）
+- 🖋️ **SVG 库（1.3.7）**：安装并启用 **SVG to 3D** 插件后，来源（文件夹、网络共享、单个文件）中的 `.svg` 文件会出现在**独立的 SVG 库**中——不会与 3D 模型混在一起——仅在至少有一个 SVG 时显示。预览网格、搜索、按文件夹 / 标签 / 收藏筛选、标签、重命名、删除（移到回收站）以及**在 SVG to 3D 中打开**。
+- 🧩 **SVG to 3D 插件**（目录，`svg-print`）：将 SVG 图形转换为可打印的 STL 或 3MF（拉伸、带浮雕的底板、镂空模板）。零件保持 SVG 的尺寸，只需选择厚度和目标文件夹，并可直接从 SVG 库中选取 SVG。
 - 📏 **BigPrint（工具）**：将模型放大到等身大小（如 1.8 米）；自动切成适合打印平台的部件、掏空、添加销钉并编号，提供分解式 3D 预览和耗材/成本估算；把 STL 部件、3MF 项目和报告保存到本地或网络文件夹。基于开源引擎 [bigprint](https://github.com/PooterTF/bigprint)（AGPL-3.0）。
 - 📅 **生产计划**（**打印**菜单）：每台打印机的预计完成日期、可用产能与需求负载对比、过载和预计延误提醒、按时交付率。
 - 🧬 **打印可追溯性**（**打印**菜单）：每次打印关联到确切的模型版本和切片配置，并给出每个模型的最佳组合。

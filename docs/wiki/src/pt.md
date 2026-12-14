@@ -473,6 +473,13 @@ Agrupe vários ficheiros para um mesmo objeto.
 
 {{img:projects}}
 
+## Biblioteca SVG
+- Os ficheiros SVG (`.svg`) das suas fontes (pastas, partilhas de rede, ficheiros adicionados um a um por arrastar e largar) são listados numa **biblioteca SVG à parte**, nunca misturados com os seus modelos 3D.
+- A entrada **Biblioteca SVG** (grupo Biblioteca do menu) só aparece se o plugin **SVG to 3D** estiver instalado e ativado **e** existir pelo menos um SVG.
+- Grelha de pré-visualizações com pesquisa e filtros por pasta, etiqueta e favoritos. Cada cartão oferece **Abrir no SVG to 3D**, favorito, etiquetas, mudar o nome e eliminar (para a reciclagem do Stellio).
+- As etiquetas e os favoritos são os mesmos dos modelos 3D.
+- No plugin SVG to 3D, **Escolher na biblioteca SVG** carrega um ficheiro diretamente.
+
 ## Visualizador 3D e ferramentas
 - **Visualizador 3D** (Three.js, funciona offline), navegação entre placas.
 - **Disposição automática** na mesa (rectpack, ou silhueta real com shapely).
@@ -628,6 +635,15 @@ Transfira modelos diretamente para as suas fontes a partir de várias plataforma
 - **Nova versão**: todos os dias, o Stellio verifica se os modelos transferidos (Printables, MakerWorld, Thingiverse) foram atualizados.
 - **Os meus gostos / As minhas criações**: as contas ligadas são testadas em cada arranque do ambiente de secretária (a cada 24 h no servidor).
 - **Ligações úteis**: lojas, fabricantes, sites de modelos e recursos, em secções recolhíveis.
+
+## Extensão de navegador «Enviar para o Stellio»
+
+Uma extensão de navegador envia a página que está a ver (Printables, MakerWorld, Thingiverse…) diretamente para o Stellio, sem copiar e colar a ligação.
+
+- Transferência: [Chrome](https://chromewebstore.google.com/detail/envoyer-vers-stellio/pccnmjpmlheokckanhmpkmdlangcfnfl) · [Edge](https://microsoftedge.microsoft.com/addons/detail/cngnabepmcgamldiccmakoflidiigncm) · [Firefox](https://addons.mozilla.org/fr/firefox/addon/stellio-app/). O Safari não é suportado.
+- Um clique no ícone: o endereço do separador ativo chega à **caixa de entrada** do seu Stellio; a janela **Transferir** mostra as ligações recebidas e clica em **Utilizar**. A extensão não transfere nada por si própria.
+- Configuração: no Stellio crie um token de acesso com permissão de **escrita** (Definições › Tokens de acesso) e introduza nas definições da extensão o endereço do Stellio e o token. O token fica no navegador e só é enviado para esse endereço.
+- Atalho: janela **Transferir** › **Instalar a extensão do navegador** prepara tudo.
 
 @@@ AI | Inteligência artificial
 # Inteligência artificial
@@ -990,6 +1006,10 @@ Cada plugin tem um distintivo: **Oficial** se estiver alojado no repositório `s
 4. Preencha a configuração, se necessário, ative-o e clique em **Teste** para o acionar com um evento de teste. O registo de execuções mostra a saída e os erros.
 
 Também pode instalar um arquivo `.zip` local (plugin em desenvolvimento) ou mudar a fonte do catálogo para o URL de outro catálogo.
+
+## Plugins do catálogo
+
+- **SVG to 3D** (`svg-print`): transforma um desenho SVG num STL ou 3MF imprimível — extrusão, placa com relevo (placa retangular, redonda ou de contorno, furo de suspensão opcional) ou estêncil. A peça mantém o tamanho do SVG; só escolhe a espessura e depois a pasta de destino entre as suas fontes. O texto tem de ser convertido primeiro em caminhos; cores, gradientes e imagens incorporadas são ignorados. Com o Stellio 1.3.7 ou posterior, os ficheiros escolhem-se na biblioteca SVG.
 
 ## Criar um plugin
 ### 1. Estrutura

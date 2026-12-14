@@ -7649,6 +7649,7 @@ try {
 const res = await fetch(`${API}/api/sources`);
 if (!res.ok) throw new Error(I18N.t('toast.connection_error'));
 renderSources(await res.json());
+window.StellioSuite?.refreshSvgLibNav?.();
 } catch (err) {
 console.error('[loadSources]', err);
 document.getElementById('sources-list').innerHTML = `<div class="empty-state small"><p>${I18N.t('toast.connection_error')}</p></div>`;
@@ -9267,6 +9268,18 @@ function renderChunk(size) {
         startPendingThumbPolling();
     }
 }
+const _baseChunk = chunkSize;
+window._libRenderEnsure = (path) => {
+    if (_seq !== _renderFilesSeq) return false;
+    const target = filesToRender.findIndex(it => it.type === 'file' ? it.f.path === path
+        : it.type === 'folder-block' && (it.files.some(f => f.path === path) || (it.children || []).some(c => c.files.some(f => f.path === path))));
+    if (target < 0) return false;
+    if (idx > target) return true;
+    document.getElementById('files-more-sentinel')?.remove();
+    renderChunk(target - idx + 1);
+    chunkSize = _baseChunk;
+    return idx > target;
+};
 renderChunk();
 }
 
@@ -20915,6 +20928,7 @@ if (typeof failedThumbFilterOnly !== 'undefined') failedThumbFilterOnly = false;
         return;
     }
 
+    try { window._libRenderEnsure?.(filePath); } catch (_) {}
     let attempts = 0;
     const tryHighlight = () => {
         const card = document.querySelector(`.file-card[data-path="${CSS.escape(filePath)}"]`);

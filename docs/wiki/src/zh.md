@@ -473,6 +473,13 @@ BigPrint（**工具**菜单）可将模型放大到所需尺寸——1.8 米甚�
 
 {{img:projects}}
 
+## SVG 库
+- 来源（文件夹、网络共享、通过拖放逐个添加的文件）中的 SVG 文件（`.svg`）会列在**独立的 SVG 库**中，不会与 3D 模型混在一起。
+- 只有在 **SVG to 3D** 插件已安装并启用、**且**至少有一个 SVG 时，菜单“库”组中才会出现 **SVG 库** 入口。
+- 预览网格，支持搜索以及按文件夹、标签和收藏筛选。每张卡片提供**在 SVG to 3D 中打开**、收藏、标签、重命名和删除（移到 Stellio 回收站）。
+- 标签和收藏与 3D 模型相同。
+- 在 SVG to 3D 插件中，**从 SVG 库选择**可直接载入文件。
+
 ## 3D 查看器与工具
 - **3D 查看器**（Three.js，可离线使用），支持在各盘之间切换。
 - **自动排版**（rectpack，或使用 shapely 的真实轮廓）。
@@ -628,6 +635,15 @@ STL 加载到内存后约占其大小的 12 倍。超过阈值（256 MB；电脑
 - **新版本**：Stellio 每天检查已下载的模型（Printables、MakerWorld、Thingiverse）是否有更新。
 - **我的点赞 / 我的作品**：桌面版每次启动时测试已连接的账户（服务器版每 24 小时一次）。
 - **实用链接**：商店、制造商、模型网站和资源，以可折叠的分区呈现。
+
+## 浏览器扩展“发送到 Stellio”
+
+浏览器扩展可将您正在浏览的页面（Printables、MakerWorld、Thingiverse 等）直接发送到 Stellio，无需复制粘贴链接。
+
+- 下载：[Chrome](https://chromewebstore.google.com/detail/envoyer-vers-stellio/pccnmjpmlheokckanhmpkmdlangcfnfl) · [Edge](https://microsoftedge.microsoft.com/addons/detail/cngnabepmcgamldiccmakoflidiigncm) · [Firefox](https://addons.mozilla.org/fr/firefox/addon/stellio-app/)。不支持 Safari。
+- 点击图标：当前标签页的地址会进入您 Stellio 的**收件箱**；**下载**窗口列出收到的链接，点击**使用**即可。扩展本身不会下载任何内容。
+- 设置：在 Stellio 中创建具有**写入**权限的访问令牌（设置 › 访问令牌），然后在扩展设置中填入 Stellio 地址和令牌。令牌保存在浏览器中，只会发送到该地址。
+- 快捷方式：**下载**窗口 › **安装浏览器扩展**会为您准备好一切。
 
 @@@ AI | 人工智能
 # 人工智能
@@ -990,6 +1006,10 @@ pct exec <CTID> -- journalctl -u stellio -f    # 日志
 4. 如有需要，填写其配置，启用后点击 **测试**，用测试事件触发它。运行日志会显示输出和错误。
 
 您也可以安装本地 `.zip` 压缩包（开发中的插件），或把目录来源改为其他目录的 URL。
+
+## 目录插件
+
+- **SVG to 3D**（`svg-print`）：将 SVG 图形转换为可打印的 STL 或 3MF——拉伸、带浮雕的底板（矩形、圆形或轮廓底板，可选挂孔）或镂空模板。零件保持 SVG 的尺寸；只需选择厚度，再从来源中选择目标文件夹。文字须先转为路径；颜色、渐变和嵌入图片会被忽略。Stellio 1.3.7 及更高版本可从 SVG 库中选择文件。
 
 ## 创建插件
 ### 1. 结构

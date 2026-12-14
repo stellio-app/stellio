@@ -50,11 +50,12 @@ def test_buttons_moved_out_of_toolbar():
     html = open('interface/index.html', encoding='utf-8').read()
     js = open('interface/script.js', encoding='utf-8').read()
     cats = {m.group(1): m.group(2) for m in re.finditer(r'<button[^>]*data-suite-tab="(\w+)"[^>]*data-cat="(\w+)"', html)}
-    assert cats == {'organize': 'library', 'collections': 'library', 'bigprintproj': 'library', 'diff': 'library', 'similar': 'library', 'licenses': 'library', 'part': 'library', 'compat': 'print', 'check': 'print', 'gcode': 'track', 'needs': 'filament',
+    assert cats == {'svglib': 'library', 'organize': 'library', 'collections': 'library', 'bigprintproj': 'library', 'diff': 'library', 'similar': 'library', 'licenses': 'library', 'part': 'library', 'compat': 'print', 'check': 'print', 'gcode': 'track', 'needs': 'filament',
                     'plate': 'tools', 'sync': 'tools', 'fab': 'tools', 'jobs': 'admin', 'db': 'admin', 'admin': 'admin'}, cats
     assert 'data-rail="admin"' in html and "'admin'" in js and 'id="suite-btn"' not in html and 'id="assistant-btn"' not in html
     for tab in cats:
-        assert f'data-nav-id="suite-{tab}"' in html
+        if tab != 'svglib':
+            assert f'data-nav-id="suite-{tab}"' in html
     i = js.index('function renderSmartCollections')
     body = js[i:i + 2500]
     assert 'window.aiEnabled' in body and 'el.innerHTML = ai + chips' in body

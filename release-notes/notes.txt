@@ -1,87 +1,120 @@
 <!--fr-->
-✓ Suggestions & bugs : vous pouvez maintenant répondre depuis Stellio aux réponses de l'équipe sur vos demandes. Un champ « Répondre » apparaît dans le détail de la demande ; votre message est publié sur l'issue GitHub (repéré par le badge « Vous ») sans compte GitHub nécessaire. Nécessite le relais d'envoi à jour
+✓ Bibliothèque : le bouton « Afficher » (Mes likes, tableau de bord, historiques…) retrouve maintenant n'importe quel fichier, même quand il se trouve loin dans une grosse bibliothèque. Avant, seuls les ~1000 premiers fichiers affichés étaient trouvés ; les autres ouvraient la bibliothèque sans montrer le fichier
 
-✓ Mise à jour LXC / Linux : si des fichiers du dossier de Stellio n'appartiennent pas à l'utilisateur « stellio » (par exemple après une manipulation en root), la mise à jour corrige maintenant les droits elle-même au lieu d'échouer avec des « Permission denied » et de laisser une installation à moitié mise à jour
+✓ Elegoo Centauri Carbon 2 : la caméra s'affiche enfin (flux MJPEG de l'imprimante, port 8080) dans la page Imprimantes et le tableau de bord, au lieu de rester noire. Une adresse de caméra personnalisée reste possible
 
-✓ Mises à jour sécurisées sur toutes les versions : avant de mettre à jour, Stellio sauvegarde les fichiers qu'il va remplacer et la base de données ; il vérifie ensuite que la nouvelle version démarre et répond. Si elle échoue (copie incomplète, code invalide, démarrages en boucle, plus de réponse), la version précédente et les données sont restaurées automatiquement et un message explique la cause. Si tout s'est bien passé, la sauvegarde est supprimée. Le script Linux / LXC fait de même et renvoie le code 3 quand il a dû revenir en arrière
+✓ Plugins : plus de double redémarrage. L'installation d'un nouveau plugin ne redémarre plus Stellio, et son activation le charge tout de suite. Un redémarrage n'est demandé que pour mettre à jour un plugin déjà chargé
 
-✓ Bouton Timelapse masqué quand le plugin Timelapse est inactif : plus de fenêtre « Erreur de connexion » inutile sur la page Imprimantes (l'option du formulaire d'imprimante est masquée aussi)
+✓ Plugins : le bouton « Catalogue » reste tout en haut du menu Plugins et reste visible quand on fait défiler la liste, même avec un ordre de menu personnalisé
 
-✓ Linux / Raspberry Pi : les miniatures dont le rendu dépasse le délai ne peuvent plus figer le serveur à 100 % CPU. Tous les fichiers passent maintenant par le rendu isolé (un processus qu'on peut vraiment arrêter) au lieu d'un thread abandonné ; en cas d'échec la miniature est simplement abandonnée. Désactivable avec STELLIO_THUMB_ISOLATE_ALL=0
+✓ Bibliothèque (NAS, Linux) : l'analyse d'un dossier ignore maintenant les fichiers macOS ._*, les dossiers cachés et les dossiers système de Synology (@eaDir, #recycle, #snapshot). Fini les faux modèles, les erreurs de chargement répétées et les doublons venant de la corbeille (merci à Xavier06fr pour le diagnostic)
+
+✓ Bibliothèque SVG : Stellio reconnaît maintenant les fichiers .svg des sources (dossiers, partages réseau, fichiers ajoutés un par un) dans une bibliothèque à part, sans les mélanger aux modèles 3D. Elle n'apparaît dans le menu que si le plugin SVG to 3D est installé et activé et qu'il y a au moins un SVG. Grille d'aperçus avec recherche, filtre par dossier et étiquette, favoris, étiquettes, renommage, suppression (corbeille) et bouton « Ouvrir dans SVG to 3D »
+
+✓ SVG to 3D 1.0.1 : bouton « Choisir dans la bibliothèque SVG » dans le plugin, et ouverture directe d'un SVG depuis la bibliothèque SVG
 
 <!--en-->
-✓ Suggestions & bugs: you can now reply from Stellio to the team's answers on your requests. A “Reply” field appears in the request details; your message is posted on the GitHub issue (marked with a “You” badge) with no GitHub account needed. Requires the up-to-date sending relay
+✓ Library: the “Show” button (My likes, dashboard, histories…) now finds any file, even one far down a large library. Before, only the first ~1000 displayed files were found; the others opened the library without showing the file
 
-✓ LXC / Linux update: if files in Stellio's folder are not owned by the “stellio” user (for example after a manual operation as root), the update now fixes the permissions itself instead of failing with “Permission denied” errors and leaving a half-updated install
+✓ Elegoo Centauri Carbon 2: the camera now shows up (the printer's MJPEG stream on port 8080) on the Printers page and dashboard instead of staying black. A custom camera address is still possible
 
-✓ Safer updates on every version: before updating, Stellio backs up the files it will replace and the database; it then checks that the new version starts and answers. If it fails (incomplete copy, invalid code, boot loop, no response), the previous version and your data are restored automatically and a message explains the cause. When everything goes well, the backup is deleted. The Linux / LXC script does the same and returns exit code 3 when it had to roll back
+✓ Plugins: no more double restart. Installing a new plugin no longer restarts Stellio, and enabling it loads it right away. A restart is only requested to update a plugin that is already loaded
 
-✓ Timelapse button hidden when the Timelapse plugin is inactive: no more useless “Connection error” window on the Printers page (the printer form option is hidden too)
+✓ Plugins: the “Catalogue” button stays at the very top of the Plugins menu and remains visible while scrolling the list, even with a custom menu order
 
-✓ Linux / Raspberry Pi: thumbnails whose rendering exceeds the time limit can no longer freeze the server at 100% CPU. Every file now goes through isolated rendering (a process that can really be stopped) instead of an abandoned thread; on failure the thumbnail is simply skipped. Can be disabled with STELLIO_THUMB_ISOLATE_ALL=0
+✓ Library (NAS, Linux): folder scanning now ignores macOS ._* files, hidden folders and Synology system folders (@eaDir, #recycle, #snapshot). No more fake models, repeated load errors or duplicates from the recycle bin (thanks to Xavier06fr for the diagnosis)
+
+✓ SVG library: Stellio now recognizes the .svg files of your sources (folders, network shares, single files) in a separate library, never mixed with 3D models. It only shows in the menu when the SVG to 3D plugin is installed and enabled and there is at least one SVG. Preview grid with search, folder and tag filters, favorites, tags, rename, delete (trash) and an “Open in SVG to 3D” button
+
+✓ SVG to 3D 1.0.1: “Choose from the SVG library” button in the plugin, and direct opening of an SVG from the SVG library
 
 <!--de-->
-✓ Vorschläge & Bugs: Sie können jetzt direkt in Stellio auf die Antworten des Teams zu Ihren Anfragen antworten. In den Details der Anfrage erscheint ein Feld „Antworten“; Ihre Nachricht wird im GitHub-Issue veröffentlicht (mit dem Abzeichen „Sie“), ganz ohne GitHub-Konto. Erfordert das aktualisierte Sende-Relay
+✓ Bibliothek: Die Schaltfläche „Anzeigen“ (Meine Likes, Dashboard, Verläufe …) findet jetzt jede Datei, auch weit hinten in einer großen Bibliothek. Zuvor wurden nur die ersten ~1000 angezeigten Dateien gefunden; bei den übrigen öffnete sich die Bibliothek, ohne die Datei zu zeigen
 
-✓ LXC-/Linux-Update: Gehören Dateien im Stellio-Ordner nicht dem Benutzer „stellio“ (z. B. nach einer manuellen Aktion als root), korrigiert das Update die Rechte jetzt selbst, statt mit „Permission denied“ zu scheitern und eine halb aktualisierte Installation zu hinterlassen
+✓ Elegoo Centauri Carbon 2: Die Kamera wird jetzt angezeigt (MJPEG-Stream des Druckers auf Port 8080) – auf der Druckerseite und im Dashboard statt schwarz zu bleiben. Eine eigene Kameraadresse bleibt möglich
 
-✓ Sicherere Updates in allen Versionen: Vor dem Update sichert Stellio die zu ersetzenden Dateien und die Datenbank; danach prüft es, ob die neue Version startet und antwortet. Schlägt das fehl (unvollständiges Kopieren, ungültiger Code, Startschleife, keine Antwort), werden die vorherige Version und Ihre Daten automatisch wiederhergestellt und eine Meldung erklärt die Ursache. Läuft alles gut, wird die Sicherung gelöscht. Das Linux-/LXC-Skript verfährt genauso und gibt Exit-Code 3 zurück, wenn es zurückrollen musste
+✓ Plugins: kein doppelter Neustart mehr. Beim Installieren eines neuen Plugins wird Stellio nicht mehr neu gestartet, und beim Aktivieren wird es sofort geladen. Ein Neustart wird nur noch für die Aktualisierung eines bereits geladenen Plugins verlangt
 
-✓ Timelapse-Schaltfläche ausgeblendet, wenn das Timelapse-Plugin inaktiv ist: kein unnötiges Fenster „Verbindungsfehler“ mehr auf der Druckerseite (die Option im Druckerformular wird ebenfalls ausgeblendet)
+✓ Plugins: Die Schaltfläche „Katalog“ bleibt ganz oben im Plugins-Menü und beim Scrollen der Liste sichtbar, auch mit eigener Menüreihenfolge
 
-✓ Linux / Raspberry Pi: Vorschaubilder, deren Rendering das Zeitlimit überschreitet, können den Server nicht mehr bei 100 % CPU einfrieren. Alle Dateien laufen nun über das isolierte Rendering (ein Prozess, der wirklich beendet werden kann) statt über einen verwaisten Thread; bei Fehlern wird das Vorschaubild einfach übersprungen. Abschaltbar mit STELLIO_THUMB_ISOLATE_ALL=0
+✓ Bibliothek (NAS, Linux): Das Scannen von Ordnern ignoriert jetzt macOS-Dateien ._*, versteckte Ordner und Synology-Systemordner (@eaDir, #recycle, #snapshot). Keine falschen Modelle, wiederholten Ladefehler oder Duplikate aus dem Papierkorb mehr (danke an Xavier06fr für die Diagnose)
+
+✓ SVG-Bibliothek: Stellio erkennt jetzt die .svg-Dateien Ihrer Quellen (Ordner, Netzwerkfreigaben, einzelne Dateien) in einer eigenen Bibliothek, getrennt von den 3D-Modellen. Sie erscheint im Menü nur, wenn das Plugin SVG to 3D installiert und aktiviert ist und mindestens eine SVG vorhanden ist. Vorschau-Raster mit Suche, Ordner- und Tag-Filter, Favoriten, Tags, Umbenennen, Löschen (Papierkorb) und der Schaltfläche „In SVG to 3D öffnen“
+
+✓ SVG to 3D 1.0.1: Schaltfläche „Aus der SVG-Bibliothek wählen“ im Plugin und direktes Öffnen einer SVG aus der SVG-Bibliothek
 
 <!--es-->
-✓ Sugerencias y errores: ahora puedes responder desde Stellio a las respuestas del equipo en tus solicitudes. Aparece un campo «Responder» en el detalle de la solicitud; tu mensaje se publica en la issue de GitHub (marcado con la insignia «Tú») sin necesidad de cuenta de GitHub. Requiere el relé de envío actualizado
+✓ Biblioteca: el botón « Mostrar » (Mis likes, panel, historiales…) ahora encuentra cualquier archivo, incluso lejos en una biblioteca grande. Antes solo se encontraban los ~1000 primeros archivos mostrados; los demás abrían la biblioteca sin mostrar el archivo
 
-✓ Actualización LXC / Linux: si hay archivos de la carpeta de Stellio que no pertenecen al usuario «stellio» (por ejemplo tras una manipulación como root), la actualización corrige ahora los permisos por sí misma en lugar de fallar con «Permission denied» y dejar una instalación a medio actualizar
+✓ Elegoo Centauri Carbon 2: la cámara por fin se muestra (flujo MJPEG de la impresora, puerto 8080) en la página de impresoras y en el panel, en lugar de quedarse negra. Sigue siendo posible una dirección de cámara personalizada
 
-✓ Actualizaciones más seguras en todas las versiones: antes de actualizar, Stellio guarda los archivos que va a reemplazar y la base de datos; después comprueba que la nueva versión arranca y responde. Si falla (copia incompleta, código inválido, arranques en bucle, sin respuesta), se restauran automáticamente la versión anterior y tus datos y un mensaje explica la causa. Si todo va bien, la copia de seguridad se elimina. El script Linux / LXC hace lo mismo y devuelve el código 3 cuando ha tenido que volver atrás
+✓ Plugins: se acabó el doble reinicio. Instalar un plugin nuevo ya no reinicia Stellio y al activarlo se carga de inmediato. Solo se pide reiniciar para actualizar un plugin que ya está cargado
 
-✓ Botón Timelapse oculto cuando el plugin Timelapse está inactivo: se acabó la ventana inútil « Error de conexión » en la página de impresoras (la opción del formulario de impresora también se oculta)
+✓ Plugins: el botón « Catálogo » se queda arriba del todo en el menú Plugins y sigue visible al desplazar la lista, incluso con un orden de menú personalizado
 
-✓ Linux / Raspberry Pi: las miniaturas cuyo renderizado supera el tiempo límite ya no pueden bloquear el servidor al 100 % de CPU. Todos los archivos pasan ahora por el renderizado aislado (un proceso que sí se puede detener) en lugar de un hilo abandonado; si falla, la miniatura se omite. Se puede desactivar con STELLIO_THUMB_ISOLATE_ALL=0
+✓ Biblioteca (NAS, Linux): el análisis de carpetas ahora ignora los archivos ._* de macOS, las carpetas ocultas y las carpetas del sistema de Synology (@eaDir, #recycle, #snapshot). Se acabaron los modelos falsos, los errores de carga repetidos y los duplicados de la papelera (gracias a Xavier06fr por el diagnóstico)
+
+✓ Biblioteca SVG: Stellio reconoce ahora los archivos .svg de sus fuentes (carpetas, recursos de red, archivos sueltos) en una biblioteca aparte, sin mezclarlos con los modelos 3D. Solo aparece en el menú si el plugin SVG to 3D está instalado y activado y hay al menos un SVG. Cuadrícula de vistas previas con búsqueda, filtros por carpeta y etiqueta, favoritos, etiquetas, renombrar, eliminar (papelera) y botón « Abrir en SVG to 3D »
+
+✓ SVG to 3D 1.0.1: botón « Elegir en la biblioteca SVG » en el plugin y apertura directa de un SVG desde la biblioteca SVG
 
 <!--pt-->
-✓ Sugestões e bugs: agora pode responder a partir do Stellio às respostas da equipe nos seus pedidos. Surge um campo «Responder» nos detalhes do pedido; a sua mensagem é publicada na issue do GitHub (marcada com o selo «Você») sem precisar de conta no GitHub. Requer o relé de envio atualizado
+✓ Biblioteca: o botão « Mostrar » (Meus likes, painel, históricos…) agora encontra qualquer ficheiro, mesmo muito abaixo numa biblioteca grande. Antes só os ~1000 primeiros ficheiros apresentados eram encontrados; os outros abriam a biblioteca sem mostrar o ficheiro
 
-✓ Atualização LXC / Linux: se arquivos da pasta do Stellio não pertencerem ao usuário «stellio» (por exemplo após uma manipulação como root), a atualização agora corrige as permissões sozinha em vez de falhar com «Permission denied» e deixar uma instalação meio atualizada
+✓ Elegoo Centauri Carbon 2: a câmara passa finalmente a aparecer (fluxo MJPEG da impressora, porta 8080) na página de impressoras e no painel, em vez de ficar preta. Continua possível um endereço de câmara personalizado
 
-✓ Atualizações mais seguras em todas as versões: antes de atualizar, o Stellio guarda os arquivos que vai substituir e a base de dados; depois verifica se a nova versão inicia e responde. Se falhar (cópia incompleta, código inválido, arranques em ciclo, sem resposta), a versão anterior e os seus dados são restaurados automaticamente e uma mensagem explica a causa. Se tudo correr bem, a cópia de segurança é apagada. O script Linux / LXC faz o mesmo e devolve o código 3 quando teve de voltar atrás
+✓ Plugins: acabou o reinício duplo. Instalar um plugin novo já não reinicia o Stellio e, ao ativá-lo, ele é carregado de imediato. Só é pedido um reinício para atualizar um plugin que já está carregado
 
-✓ Botão Timelapse oculto quando o plugin Timelapse está inativo: acabou a janela inútil « Erro de ligação » na página de impressoras (a opção do formulário de impressora também fica oculta)
+✓ Plugins: o botão « Catálogo » fica no topo do menu Plugins e permanece visível ao percorrer a lista, mesmo com uma ordem de menu personalizada
 
-✓ Linux / Raspberry Pi: as miniaturas cujo renderizado excede o tempo limite já não podem bloquear o servidor a 100 % de CPU. Todos os ficheiros passam agora pelo renderizado isolado (um processo que pode mesmo ser parado) em vez de uma thread abandonada; se falhar, a miniatura é simplesmente ignorada. Pode ser desativado com STELLIO_THUMB_ISOLATE_ALL=0
+✓ Biblioteca (NAS, Linux): a análise de pastas agora ignora os ficheiros ._* do macOS, as pastas ocultas e as pastas de sistema da Synology (@eaDir, #recycle, #snapshot). Chega de modelos falsos, erros de carregamento repetidos e duplicados vindos da reciclagem (obrigado a Xavier06fr pelo diagnóstico)
+
+✓ Biblioteca SVG: o Stellio reconhece agora os ficheiros .svg das suas fontes (pastas, partilhas de rede, ficheiros avulso) numa biblioteca à parte, sem os misturar com os modelos 3D. Só aparece no menu se o plugin SVG to 3D estiver instalado e ativado e houver pelo menos um SVG. Grelha de pré-visualizações com pesquisa, filtros por pasta e etiqueta, favoritos, etiquetas, mudar o nome, eliminar (reciclagem) e botão « Abrir no SVG to 3D »
+
+✓ SVG to 3D 1.0.1: botão « Escolher na biblioteca SVG » no plugin e abertura direta de um SVG a partir da biblioteca SVG
 
 <!--it-->
-✓ Suggerimenti e bug: ora puoi rispondere da Stellio alle risposte del team sulle tue richieste. Nel dettaglio della richiesta compare un campo «Rispondi»; il tuo messaggio viene pubblicato sulla issue GitHub (con il badge «Tu») senza bisogno di un account GitHub. Richiede il relay di invio aggiornato
+✓ Libreria: il pulsante « Mostra » (Miei like, dashboard, cronologie…) ora trova qualsiasi file, anche molto in basso in una libreria grande. Prima venivano trovati solo i primi ~1000 file mostrati; gli altri aprivano la libreria senza mostrare il file
 
-✓ Aggiornamento LXC / Linux: se dei file della cartella di Stellio non appartengono all'utente «stellio» (ad esempio dopo un intervento come root), l'aggiornamento ora corregge da solo i permessi invece di fallire con «Permission denied» lasciando un'installazione aggiornata a metà
+✓ Elegoo Centauri Carbon 2: la camera ora viene mostrata (flusso MJPEG della stampante, porta 8080) nella pagina stampanti e nella dashboard invece di restare nera. Resta possibile un indirizzo camera personalizzato
 
-✓ Aggiornamenti più sicuri su tutte le versioni: prima di aggiornare, Stellio salva i file che sostituirà e il database; poi verifica che la nuova versione si avvii e risponda. Se fallisce (copia incompleta, codice non valido, avvii in ciclo, nessuna risposta), la versione precedente e i tuoi dati vengono ripristinati automaticamente e un messaggio spiega la causa. Se tutto va bene, il backup viene eliminato. Lo script Linux / LXC fa lo stesso e restituisce il codice 3 quando ha dovuto tornare indietro
+✓ Plugin: niente più doppio riavvio. L'installazione di un nuovo plugin non riavvia più Stellio e l'attivazione lo carica subito. Il riavvio viene richiesto solo per aggiornare un plugin già caricato
 
-✓ Pulsante Timelapse nascosto quando il plugin Timelapse è inattivo: niente più finestra inutile « Errore di connessione » nella pagina stampanti (anche l'opzione del modulo stampante è nascosta)
+✓ Plugin: il pulsante « Catalogo » resta in cima al menu Plugin e rimane visibile scorrendo l'elenco, anche con un ordine del menu personalizzato
 
-✓ Linux / Raspberry Pi: le miniature il cui rendering supera il tempo limite non possono più bloccare il server al 100 % di CPU. Ora tutti i file passano dal rendering isolato (un processo che si può davvero terminare) invece di un thread abbandonato; in caso di errore la miniatura viene semplicemente saltata. Disattivabile con STELLIO_THUMB_ISOLATE_ALL=0
+✓ Libreria (NAS, Linux): la scansione delle cartelle ora ignora i file ._* di macOS, le cartelle nascoste e le cartelle di sistema Synology (@eaDir, #recycle, #snapshot). Basta falsi modelli, errori di caricamento ripetuti e duplicati dal cestino (grazie a Xavier06fr per la diagnosi)
+
+✓ Libreria SVG: Stellio riconosce ora i file .svg delle fonti (cartelle, condivisioni di rete, file singoli) in una libreria separata, senza mescolarli ai modelli 3D. Compare nel menu solo se il plugin SVG to 3D è installato e attivo e c'è almeno un SVG. Griglia di anteprime con ricerca, filtri per cartella ed etichetta, preferiti, etichette, rinomina, eliminazione (cestino) e pulsante « Apri in SVG to 3D »
+
+✓ SVG to 3D 1.0.1: pulsante « Scegli dalla libreria SVG » nel plugin e apertura diretta di un SVG dalla libreria SVG
 
 <!--zh-->
-✓ 建议与错误：现在可以直接在 Stellio 中回复团队对你请求的答复。请求详情中会出现“回复”输入框；你的消息会发布到 GitHub issue 上（带有“你”的标记），无需 GitHub 账号。需要更新后的发送中继
+✓ 资料库：“显示”按钮（我的点赞、仪表板、历史记录等）现在可以找到任何文件，即使它位于大型资料库的很靠后位置。此前只能找到最先显示的约 1000 个文件，其余文件只会打开资料库而不显示该文件
 
-✓ LXC / Linux 更新：如果 Stellio 文件夹中的文件不属于“stellio”用户（例如以 root 手动操作之后），更新现在会自动修正权限，而不是因“Permission denied”失败并留下更新到一半的安装
+✓ Elegoo Centauri Carbon 2：摄像头现在可以在打印机页面和仪表板中显示（打印机 8080 端口的 MJPEG 视频流），不再一片漆黑。仍可使用自定义摄像头地址
 
-✓ 所有版本的更新更安全：更新前，Stellio 会备份将被替换的文件和数据库，然后检查新版本是否能启动并响应。若失败（复制不完整、代码无效、反复启动失败、无响应），会自动恢复上一个版本和你的数据，并用消息说明原因。一切顺利时，备份会被删除。Linux / LXC 脚本同样如此，并在回滚时返回退出代码 3
+✓ 插件：不再需要重启两次。安装新插件不再重启 Stellio，启用后立即加载。只有更新已加载的插件时才会要求重启
 
-✓ Timelapse 插件未启用时隐藏“延时摄影”按钮：打印机页面不再弹出无用的“连接错误”窗口（打印机表单中的相关选项也一并隐藏）
+✓ 插件：「目录」按钮固定在插件菜单最上方，滚动列表时也始终可见，即使自定义了菜单顺序
 
-✓ Linux / 树莓派：缩略图渲染超时后不再会让服务器 CPU 占用 100% 而卡死。现在所有文件都通过隔离渲染（可真正终止的独立进程）而不是被放弃的线程；失败时直接跳过该缩略图。可用 STELLIO_THUMB_ISOLATE_ALL=0 关闭
+✓ 资料库（NAS、Linux）：扫描文件夹时现在会忽略 macOS 的 ._* 文件、隐藏文件夹和群晖系统文件夹（@eaDir、#recycle、#snapshot）。不再出现虚假模型、重复的加载错误和回收站造成的重复项（感谢 Xavier06fr 的诊断）
+
+✓ SVG 库：Stellio 现在会在独立的库中识别来源（文件夹、网络共享、单个文件）里的 .svg 文件，不与 3D 模型混在一起。只有在已安装并启用 SVG to 3D 插件且至少有一个 SVG 时，菜单中才会显示。提供预览网格、搜索、文件夹和标签筛选、收藏、标签、重命名、删除（回收站）以及“在 SVG to 3D 中打开”按钮
+
+✓ SVG to 3D 1.0.1：插件新增“从 SVG 库选择”按钮，并可直接从 SVG 库打开 SVG
 
 <!--ja-->
-✓ 提案とバグ：リクエストに対するチームの返信へ、Stellio から直接返信できるようになりました。リクエストの詳細に「返信」欄が表示され、メッセージは GitHub アカウント不要で issue に投稿されます（「あなた」バッジ付き）。更新された送信リレーが必要です
+✓ ライブラリ：「表示」ボタン（いいね、ダッシュボード、履歴など）が、大きなライブラリの奥にあるファイルも見つけられるようになりました。以前は最初に表示される約 1000 件しか見つからず、それ以外はライブラリが開くだけでファイルが表示されませんでした
 
-✓ LXC / Linux の更新：Stellio フォルダ内のファイルが「stellio」ユーザーの所有でない場合（root で手動操作した後など）、「Permission denied」で失敗して中途半端に更新された状態になる代わりに、更新時に権限を自動修正します
+✓ Elegoo Centauri Carbon 2：プリンターページとダッシュボードでカメラが表示されるようになりました（プリンターのポート 8080 の MJPEG ストリーム）。黒いままにはなりません。カスタムのカメラ URL も引き続き使えます
 
-✓ すべてのバージョンでより安全なアップデート：更新前に、置き換えるファイルとデータベースをバックアップし、新しいバージョンが起動して応答することを確認します。失敗した場合（コピー不完全、無効なコード、起動の繰り返し失敗、応答なし）は、前のバージョンとデータを自動的に復元し、原因をメッセージで表示します。成功した場合はバックアップを削除します。Linux / LXC スクリプトも同様で、ロールバックした場合は終了コード 3 を返します
+✓ プラグイン：再起動が2回必要だった問題を解消しました。新しいプラグインのインストールで Stellio は再起動せず、有効にするとすぐに読み込まれます。再起動が必要なのは、読み込み済みプラグインの更新時だけです
 
-✓ Timelapse プラグインが無効のときはタイムラプスのボタンを非表示にしました：プリンターページに不要な「接続エラー」ウィンドウが出なくなります（プリンターフォームの該当オプションも非表示）
+✓ プラグイン：「カタログ」ボタンはプラグインメニューの最上部に固定され、一覧をスクロールしても表示されたままです（メニューの並び順をカスタマイズしていても同様）
 
-✓ Linux / Raspberry Pi：サムネイルの描画が制限時間を超えても、サーバーが CPU 100% で固まらなくなりました。すべてのファイルが、放棄されたスレッドではなく本当に停止できる分離プロセスで描画されます。失敗時はそのサムネイルをスキップします。STELLIO_THUMB_ISOLATE_ALL=0 で無効化できます
+✓ ライブラリ（NAS、Linux）：フォルダのスキャンで、macOS の ._* ファイル、隠しフォルダ、Synology のシステムフォルダ（@eaDir、#recycle、#snapshot）を無視するようにしました。偽のモデル、繰り返しの読み込みエラー、ゴミ箱による重複がなくなります（診断してくれた Xavier06fr さんに感謝）
+
+✓ SVG ライブラリ：ソース（フォルダ、ネットワーク共有、個別ファイル）にある .svg ファイルを、3D モデルとは別のライブラリとして認識するようになりました。SVG to 3D プラグインがインストール・有効化されていて、SVG が1つ以上あるときだけメニューに表示されます。プレビューグリッド、検索、フォルダ・タグの絞り込み、お気に入り、タグ、名前変更、削除（ゴミ箱）、「SVG to 3D で開く」ボタンに対応
+
+✓ SVG to 3D 1.0.1：プラグインに「SVG ライブラリから選択」ボタンを追加し、SVG ライブラリから直接開けるようにしました
+

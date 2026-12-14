@@ -473,6 +473,13 @@ Group several files for a single object.
 
 {{img:projects}}
 
+## SVG library
+- SVG files (`.svg`) found in your sources (folders, network shares, single files added by drag and drop) are listed in a **separate SVG library**, never mixed with your 3D models.
+- The **SVG library** entry (Library group of the menu) only appears when the **SVG to 3D** plugin is installed and enabled **and** at least one SVG exists.
+- Preview grid with search and filters by folder, tag and favorites. Each card offers **Open in SVG to 3D**, favorite, tags, rename and delete (to the Stellio trash).
+- Tags and favorites are the same as for 3D models.
+- In the SVG to 3D plugin, **Choose from the SVG library** loads a file directly.
+
 ## 3D viewer and tools
 - **3D viewer** (Three.js, works offline), plate navigation.
 - **Automatic bed nesting** (rectpack, or real silhouette with shapely).
@@ -628,6 +635,15 @@ Download models straight into your sources from several platforms:
 - **New version**: every day, Stellio checks whether downloaded models (Printables, MakerWorld, Thingiverse) have been updated.
 - **My likes / My creations**: connected accounts are tested at each desktop launch (every 24 h on server).
 - **Useful links**: shops, manufacturers, model sites and resources, in collapsible sections.
+
+## Browser extension "Send to Stellio"
+
+A browser extension sends the page you are viewing (Printables, MakerWorld, Thingiverse…) straight to Stellio, without copy-pasting the link.
+
+- Download: [Chrome](https://chromewebstore.google.com/detail/envoyer-vers-stellio/pccnmjpmlheokckanhmpkmdlangcfnfl) · [Edge](https://microsoftedge.microsoft.com/addons/detail/cngnabepmcgamldiccmakoflidiigncm) · [Firefox](https://addons.mozilla.org/fr/firefox/addon/stellio-app/). Safari is not supported.
+- Click the icon: the address of the active tab lands in the **inbox** of your Stellio; the **Download** window lists the received links and you click **Use**. The extension downloads nothing by itself.
+- Setup: in Stellio create an access token with **write** permission (Settings › Access tokens), then in the extension's settings enter your Stellio address and the token. The token stays in the browser and is only sent to that address.
+- Shortcut: **Download** window › **Install the browser extension** prepares everything for you.
 
 @@@ AI | Artificial intelligence
 # Artificial intelligence
@@ -990,6 +1006,10 @@ Each plugin carries a badge: **Official** if it is hosted on the `stellio-app/st
 4. Fill in its configuration if needed, enable it, then click **Test** to trigger it with a test event. The run log shows the output and any errors.
 
 You can also install a local `.zip` archive (a plugin under development) or point the catalog source to another catalog URL.
+
+## Catalog plugins
+
+- **SVG to 3D** (`svg-print`): turns an SVG drawing into a printable STL or 3MF — extrusion, plate with relief (rectangle, round or outline plate, optional hanging hole) or stencil. The part keeps the size of the SVG; you only choose the thickness, then pick the destination folder among your sources. Text must be converted to paths first; colors, gradients and embedded images are ignored. With Stellio 1.3.7 or later, files can be picked from the SVG library.
 
 ## Creating a plugin
 ### 1. Structure

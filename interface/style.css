@@ -10816,6 +10816,9 @@ body:has(.accord-section.accord-popup) .modal:not(#modal-confirm) { z-index: 910
 @media all {
     .sidebar[data-cat="plugins"] .nav-btn[data-cat]:not([data-cat="plugins"]) { display: none !important; }
     .plugin-nav-list { display: contents; }
+    .sidebar[data-cat="plugins"] #plugins-btn { order: -1; position: sticky; top: 0; z-index: 3; background: var(--bg-secondary); }
+    .sidebar[data-cat="plugins"] #plugins-btn:hover { background: color-mix(in srgb, var(--accent, #4f8cff) 10%, var(--bg-secondary)); }
+    .sidebar[data-cat="plugins"] #plugins-btn.active { background: color-mix(in srgb, var(--accent, #4f8cff) 16%, var(--bg-secondary)); }
 }
 #page-plugin-view { padding: 0; }
 #page-plugin-view .pv-frame { display: block; width: 100%; height: calc(100vh - var(--topbar-h, var(--header-height)) - 50px); border: 0; background: transparent; color-scheme: normal; }
@@ -11262,3 +11265,20 @@ details.su-fold > summary h4 { flex: 1; min-width: 0; }
 .fb-reply.you { border-left: 3px solid var(--accent); }
 .fb-you-badge { display: inline-block; padding: 1px 7px; margin-right: 6px; border-radius: 999px; background: var(--accent); color: #fff; font-size: calc(10.5px * var(--fs, 1)); font-weight: 600; }
 .fb-reply-form { margin-top: 12px; }
+
+.svgl-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.svgl-bar .svgl-q { flex: 1 1 220px; min-width: 0; }
+.svgl-bar select { flex: 0 1 220px; min-width: 0; max-width: 100%; }
+.svgl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+.svgl-card { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-secondary); }
+.svgl-thumb { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; border-radius: calc(var(--radius) - 2px); background: #f3f4f6; padding: 8px; overflow: hidden; }
+.svgl-thumb img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+.svgl-name { font-weight: 600; font-size: calc(13px * var(--fs, 1)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.svgl-sub { color: var(--text-muted); font-size: calc(11px * var(--fs, 1)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.svgl-tags { display: flex; flex-wrap: wrap; gap: 4px; min-height: 4px; }
+.svgl-tags input, .svgl-name input { width: 100%; box-sizing: border-box; }
+.svgl-chip { font-size: calc(11px * var(--fs, 1)); padding: 1px 8px; border-radius: 999px; border: 1px solid var(--tc); color: var(--text-primary); background: color-mix(in srgb, var(--tc) 18%, transparent); }
+.svgl-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: auto; }
+.svgl-actions .btn-primary { flex: 1 1 100%; justify-content: center; }
+.svgl-on { color: var(--warning, #f0a020); }
+.svgl-more { display: flex; justify-content: center; margin-top: 14px; }

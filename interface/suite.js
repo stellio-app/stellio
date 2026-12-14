@@ -20,7 +20,7 @@ function table(rows, cols) {
         `<tr>${cols.map(c => cell(c[2] ? c[2](r[c[0]], r) : r[c[0]])).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 const note = (box, msg, bad) => { const p = box.querySelector('.suite-msg') || box.insertAdjacentElement('afterbegin', Object.assign(document.createElement('p'), { className: 'suite-msg settings-hint' })); p.textContent = msg; p.style.whiteSpace = 'pre-line'; p.style.color = bad ? 'var(--danger, #e5484d)' : ''; };
-const offerRestart = (box, pl) => { if (!(pl && pl.host)) return; note(box, '✓ ' + tr('restart_after_install', 'Plugin installé : redémarrez Stellio pour le charger (ou pour appliquer la mise à jour).')); setTimeout(() => { const b = document.getElementById('su-restart'); if (b) b.click(); }, 300); };
+const offerRestart = (box, pl) => { if (!(pl && pl.restart_required)) return; note(box, '✓ ' + tr('restart_after_install', 'Plugin installé : redémarrez Stellio pour le charger (ou pour appliquer la mise à jour).')); setTimeout(() => { const b = document.getElementById('su-restart'); if (b) b.click(); }, 300); };
 const prog = (box, msg) => { const wk = box.querySelector('.su-work-auto span'); if (!wk) return note(box, msg); const m = String(msg || '').trim().replace(/^[a-z_]+\s*/i, ''); wk.textContent = tr('working', 'Calcul en cours…') + (m ? ' ' + m : ''); };
 const field = (id, label, ph, cls) => `<label class="suite-field${cls ? ' ' + cls : ''}"><span>${esc(label)}</span><input type="text" id="${id}" class="settings-select" placeholder="${esc(ph || '')}" autocomplete="off"></label>`;
 const btn = (id, label, cls) => `<button type="button" id="${id}" class="btn ${cls || 'btn-primary'} btn-sm">${esc(label)}</button>`;
@@ -643,7 +643,7 @@ TABS.plugins = { fb: 'Plugins', icon: 'puzzle-piece', async render(box) {
     const instHtml = (d) => `<summary><h4><i class="fa-solid fa-puzzle-piece"></i> ${esc(tr('installed_title', 'Plugins installés'))} <span class="su-chip">${d.plugins.length}</span></h4></summary>` +
         (d.plugins.length ? `<div class="su-plugins su-aligned" style="--su-rows:5">${d.plugins.map(p => item(p,
             `<button type="button" class="btn btn-ghost btn-sm" data-pl="${p.enabled ? 'off' : 'on'}" data-id="${esc(p.id)}" data-perms="${esc((p.permissions || []).join(','))}">${esc(p.enabled ? tr('disable', 'Désactiver') : tr('enable', 'Activer'))}</button>` +
-            `<button type="button" class="btn btn-ghost btn-sm" data-pl="test" data-id="${esc(p.id)}">${esc(tr('test', 'Essai'))}</button>${p.origin === 'official' ? pluginDocsBtn(p.id) : ''}<button type="button" class="btn btn-ghost btn-sm su-danger" data-pl="del" data-id="${esc(p.id)}">${esc(tr('delete', 'Supprimer'))}</button>`,
+            `<button type="button" class="btn btn-ghost btn-sm" data-pl="test" data-id="${esc(p.id)}">${esc(tr('test', 'Essai'))}</button>${p.origin === 'official' ? pluginDocsBtn(p.id) : (p.homepage ? `<a class="btn btn-ghost btn-sm su-docs-btn" href="${esc(p.homepage)}" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-book"></i> ${esc(tr('docs', 'Docs'))}</a>` : '')}<button type="button" class="btn btn-ghost btn-sm su-danger" data-pl="del" data-id="${esc(p.id)}">${esc(tr('delete', 'Supprimer'))}</button>`,
             `<span class="su-chip ${p.enabled ? 'su-chip-ok' : 'su-chip-muted'}">${esc(p.enabled ? tr('active', 'Actif') : tr('inactive', 'Inactif'))}</span>${p.restart_required ? `<span class="su-chip su-chip-warn">${esc(tr('restart_needed', 'Redémarrage requis'))}</span>` : ''}${p.security ? sigChip(p.security.signature) + auditChip(p.security.audit) : ''}`)).join('')}</div>` : `<p class="settings-hint">${esc(tr('no_plugin', 'Aucun plugin installé.'))}</p>`) +
         ((d.trusted_keys || []).length ? '' : `<p class="settings-hint"><i class="fa-solid fa-circle-info"></i> ${esc(tr('keys_none', "Aucune clé de confiance configurée : les téléchargements ne sont protégés que par l'empreinte SHA-256 du catalogue."))}</p>`);
     const builtHtml = (d) => { const b = d.builtin || []; return `<summary><h4><i class="fa-solid fa-cubes"></i> ${esc(tr('builtin_title', 'Plugins intégrés'))} <span class="su-chip">${b.filter(x => x.enabled).length}/${b.length}</span></h4></summary>` +
@@ -783,7 +783,7 @@ TABS.plugins = { fb: 'Plugins', icon: 'puzzle-piece', async render(box) {
         }
         const c = e.target.closest('[data-cat]'); if (c) {
             const label = c.innerHTML; c.disabled = true; c.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> ' + esc(tr('installing', 'Installation…'));
-            try { const r = await installFlow((x) => api('/api/plugins/catalog/install', Object.assign({ id: c.dataset.cat }, custom ? { url: custom } : {}, x))); await reloadInstalled(); await loadStore(); note(box, '✓ ' + (r.note || tr('installed_ok', 'Plugin installé'))); flash(box, c.dataset.cat); refreshPluginNav(); offerRestart(box, r.plugin); } catch (x) { c.disabled = false; c.innerHTML = label; note(box, x.message, true); }
+            try { const r = await installFlow((x) => api('/api/plugins/catalog/install', Object.assign({ id: c.dataset.cat }, custom ? { url: custom } : {}, x))); await reloadInstalled(); await loadStore(); note(box, '✓ ' + (r.note || tr('installed_ok', 'Plugin installé'))); flash(box, c.dataset.cat); refreshPluginNav(); offerRestart(box, r); } catch (x) { c.disabled = false; c.innerHTML = label; note(box, x.message, true); }
         }
     };
     wire(box, 'su-plup', async () => {
@@ -806,14 +806,14 @@ TABS.plugins = { fb: 'Plugins', icon: 'puzzle-piece', async render(box) {
                     if (!r.ok) { const e = new Error(jj.error || r.status); e.data = jj; throw e; }
                     return jj;
                 }, { unsigned: true });
-                done.push((j.plugin && j.plugin.name) || f.name); last = j; if (j.plugin && j.plugin.host) needRestart = true;
+                done.push((j.plugin && j.plugin.name) || f.name); last = j; if (j.restart_required) needRestart = true;
             } catch (e) { failed.push(f.name + ' : ' + (e.message || e)); }
         }
         await reloadInstalled(); loadStore(); refreshPluginNav();
         if (last && last.plugin) flash(box, last.plugin.id);
         if (failed.length) note(box, (done.length ? '✓ ' + done.join(', ') + '\n' : '') + '✗ ' + failed.join('\n'), true);
         else note(box, '✓ ' + (done.length > 1 ? done.length + ' ' + tr('plugins_installed', 'plugins installés') + ' : ' + done.join(', ') : ((last && last.note) || tr('installed_ok', 'Plugin installé'))));
-        if (needRestart) offerRestart(box, { host: true });
+        if (needRestart) offerRestart(box, { restart_required: true });
     });
     wire(box, 'su-plcuse', async () => { custom = plSource = val('su-plcu'); try { localStorage.setItem('stellio-plugins-source', custom); } catch (e) { } await TABS.plugins.render(box); });
     wire(box, 'su-plcdef', async () => { plSource = ''; try { localStorage.removeItem('stellio-plugins-source'); } catch (e) { } await TABS.plugins.render(box); });
@@ -1114,6 +1114,133 @@ TABS.part = { fb: 'Fiche pièce', icon: 'cube', async render(box) {
         wire(box, 'su-pnsave', async () => { await api('/api/model-notes', { path: pnPath, body: $('su-pn').value }, 'PUT'); note(box, '✓ ' + tr('part_notes_saved', 'Note enregistrée')); });
     });
 } };
+const SVGL = { files: [], q: '', folder: '', tag: '', fav: false, shown: 120, tags: [], poll: 0, navPoll: 0, open: null };
+const svglName = (p) => String(p || '').split('/').pop();
+const svglKey = (f) => f.source + (f.folder ? ' / ' + f.folder : '');
+async function refreshSvgLibNav() {
+    const btn = $('nav-svglib-btn'); if (!btn) return;
+    try { if (typeof IS_VIEWER !== 'undefined' && IS_VIEWER && !window.STELLIO_DEMO) return; } catch (e) { return; }
+    let d; try { d = await api('/api/svg-library/status'); } catch (e) { return; }
+    btn.style.display = d.available ? '' : 'none';
+    clearTimeout(SVGL.navPoll);
+    if (d.scanning) SVGL.navPoll = setTimeout(refreshSvgLibNav, 2500);
+    if (!d.available && !d.scanning && btn.classList.contains('active')) document.querySelector('.nav-btn[data-page="library"]')?.click();
+}
+function svglFiltered() {
+    const q = SVGL.q.trim().toLowerCase();
+    return SVGL.files.filter(f => (!SVGL.folder || svglKey(f) === SVGL.folder) && (!SVGL.fav || f.favorite) && (!SVGL.tag || (f.tags || []).some(t => t.name === SVGL.tag))
+        && (!q || (f.name + ' ' + svglKey(f)).toLowerCase().includes(q)));
+}
+function svglCard(f) {
+    const chips = (f.tags || []).map(t => `<span class="svgl-chip" style="--tc:${esc(t.color || '#4ea1d3')}">${esc(t.name)}</span>`).join('');
+    return `<div class="svgl-card" data-path="${esc(f.path)}"><div class="svgl-thumb"><img loading="lazy" decoding="async" alt="${esc(f.name)}" src="${API}/api/svg-library/raw?path=${encodeURIComponent(f.path)}&v=${f.mtime}"></div>` +
+        `<div class="svgl-name" title="${esc(f.name)}">${esc(f.name)}</div><div class="svgl-sub" title="${esc(svglKey(f))}">${esc(svglKey(f))}</div><div class="svgl-tags">${chips}</div>` +
+        `<div class="svgl-actions"><button type="button" class="btn btn-primary btn-sm" data-a="open" title="${esc(tr('svg_open', 'Ouvrir dans SVG to 3D'))}"><i class="fa-solid fa-vector-square"></i> <span>${esc(tr('svg_open', 'Ouvrir dans SVG to 3D'))}</span></button>` +
+        `<button type="button" class="btn btn-ghost btn-sm${f.favorite ? ' svgl-on' : ''}" data-a="fav" title="${esc(tr(f.favorite ? 'svg_fav_remove' : 'svg_fav_add', f.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'))}"><i class="fa-${f.favorite ? 'solid' : 'regular'} fa-star"></i></button>` +
+        `<button type="button" class="btn btn-ghost btn-sm" data-a="tag" title="${esc(tr('svg_tags_edit', 'Étiquettes'))}"><i class="fa-solid fa-tag"></i></button>` +
+        `<button type="button" class="btn btn-ghost btn-sm" data-a="rename" title="${esc(tr('svg_rename', 'Renommer'))}"><i class="fa-solid fa-pen"></i></button>` +
+        `<button type="button" class="btn btn-ghost btn-sm" data-a="del" title="${esc(tr('svg_delete', 'Supprimer'))}"><i class="fa-solid fa-trash"></i></button></div></div>`;
+}
+function svglPaint() {
+    const grid = $('svgl-grid'); if (!grid) return;
+    const list = svglFiltered(), part = list.slice(0, SVGL.shown);
+    grid.innerHTML = part.map(svglCard).join('');
+    $('svgl-count').textContent = list.length + ' ' + tr('svg_count', 'SVG');
+    const more = $('svgl-more');
+    more.innerHTML = list.length > part.length ? `<button type="button" class="btn btn-ghost btn-sm" id="svgl-more-btn">${esc(tr('svg_more', 'Afficher plus'))} (${list.length - part.length})</button>` : '';
+    const mb = $('svgl-more-btn'); if (mb) mb.onclick = () => { SVGL.shown += 120; svglPaint(); };
+    $('svgl-empty').textContent = list.length ? '' : (SVGL.files.length ? tr('svg_none_match', 'Aucun SVG ne correspond.') : tr('svg_empty', 'Aucun SVG trouvé dans vos sources.'));
+}
+async function svglOpenInPlugin(f) {
+    SVGL.open = { path: f.path, name: f.name };
+    PV.open = SVGL.open;
+    let b = document.querySelector('[data-plugin-ui="svg-print"]');
+    if (!b) { await refreshPluginNav(); b = document.querySelector('[data-plugin-ui="svg-print"]'); }
+    if (b) b.click();
+}
+function svglEditName(card, f) {
+    const nm = card.querySelector('.svgl-name'); if (!nm || nm.querySelector('input')) return;
+    const base = f.name.replace(/\.svg$/i, '');
+    nm.innerHTML = `<input type="text" class="settings-select svgl-input" maxlength="150" value="${esc(base)}">`;
+    const inp = nm.querySelector('input'); inp.focus(); inp.select();
+    let done = false;
+    const finish = async (save) => {
+        if (done) return; done = true;
+        const v = inp.value.trim();
+        if (!save || !v || v === base) { svglPaint(); return; }
+        try {
+            const r = await api('/api/files/rename', { file_path: f.path, new_name: v.toLowerCase().endsWith('.svg') ? v : v + '.svg' });
+            f.path = r.new_path || f.path; f.name = svglName(f.path); f.mtime = Math.floor(Date.now() / 1000);
+            api('/api/svg-library/refresh', {}).catch(() => { });
+            svglPaint(); note($('svgl-root'), '✓ ' + tr('svg_renamed', 'Renommé'));
+        } catch (e) { svglPaint(); note($('svgl-root'), e.message, true); }
+    };
+    inp.onkeydown = (e) => { if (e.key === 'Enter') finish(true); else if (e.key === 'Escape') finish(false); };
+    inp.onblur = () => finish(true);
+}
+function svglEditTags(card, f) {
+    const box = card.querySelector('.svgl-tags'); if (!box || box.querySelector('input')) return;
+    const id = 'svgl-dl-' + Math.random().toString(36).slice(2, 7);
+    box.innerHTML = `<input type="text" class="settings-select svgl-input" list="${id}" maxlength="200" placeholder="${esc(tr('svg_tags_ph', 'étiquettes séparées par des virgules'))}" value="${esc((f.tags || []).map(t => t.name).join(', '))}"><datalist id="${id}">${SVGL.tags.map(t => `<option value="${esc(t.name)}">`).join('')}</datalist>`;
+    const inp = box.querySelector('input'); inp.focus();
+    let done = false;
+    const finish = async (save) => {
+        if (done) return; done = true;
+        if (!save) { svglPaint(); return; }
+        const names = [...new Set(inp.value.split(',').map(x => x.trim()).filter(Boolean))];
+        try {
+            await api('/api/files/tags', { path: f.path, tags: names });
+            const known = new Map(SVGL.tags.map(t => [t.name, t.color]));
+            f.tags = names.map(n => ({ name: n, color: known.get(n) || '#4ea1d3' }));
+            api('/api/tags').then(t => { SVGL.tags = t; }).catch(() => { });
+            svglPaint();
+        } catch (e) { svglPaint(); note($('svgl-root'), e.message, true); }
+    };
+    inp.onkeydown = (e) => { if (e.key === 'Enter') finish(true); else if (e.key === 'Escape') finish(false); };
+    inp.onblur = () => finish(true);
+}
+TABS.svglib = { fb: 'Bibliothèque SVG', icon: 'vector-square', plain: true, async render(box) {
+    clearTimeout(SVGL.poll);
+    const [d, tg] = await Promise.all([api('/api/svg-library'), api('/api/tags').catch(() => [])]);
+    SVGL.files = d.files || []; SVGL.tags = Array.isArray(tg) ? tg : []; SVGL.shown = 120;
+    const folders = [...new Set(SVGL.files.map(svglKey))].sort((a, b) => a.localeCompare(b));
+    const used = new Set(SVGL.files.flatMap(f => (f.tags || []).map(t => t.name)));
+    box.id = 'svgl-root';
+    box.innerHTML = `<div class="svgl-bar"><input type="search" id="svgl-q" class="settings-select svgl-q" placeholder="${esc(tr('svg_search', 'Rechercher un SVG…'))}" autocomplete="off" value="${esc(SVGL.q)}">` +
+        `<select id="svgl-folder" class="settings-select"><option value="">${esc(tr('svg_all_folders', 'Tous les dossiers'))}</option>${folders.map(x => `<option value="${esc(x)}"${x === SVGL.folder ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>` +
+        (used.size ? `<select id="svgl-tag" class="settings-select"><option value="">${esc(tr('svg_all_tags', 'Toutes les étiquettes'))}</option>${[...used].sort().map(x => `<option value="${esc(x)}"${x === SVGL.tag ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>` : '') +
+        `<button type="button" class="btn btn-ghost btn-sm${SVGL.fav ? ' svgl-on' : ''}" id="svgl-fav"><i class="fa-${SVGL.fav ? 'solid' : 'regular'} fa-star"></i> ${esc(tr('svg_favs', 'Favoris'))}</button>` +
+        `<button type="button" class="btn btn-ghost btn-sm" id="svgl-refresh"><i class="fa-solid fa-rotate"></i> ${esc(tr('svg_refresh', 'Actualiser'))}</button><span id="svgl-count" class="settings-hint"></span></div>` +
+        (d.scanning ? `<p class="settings-hint"><i class="fa-solid fa-spinner fa-spin"></i> ${esc(tr('svg_scanning', 'Analyse des dossiers en cours…'))}</p>` : '') +
+        `<p id="svgl-empty" class="settings-hint"></p><div id="svgl-grid" class="svgl-grid"></div><div id="svgl-more" class="svgl-more"></div>`;
+    $('svgl-q').oninput = (e) => { SVGL.q = e.target.value; SVGL.shown = 120; svglPaint(); };
+    $('svgl-folder').onchange = (e) => { SVGL.folder = e.target.value; SVGL.shown = 120; svglPaint(); };
+    if ($('svgl-tag')) $('svgl-tag').onchange = (e) => { SVGL.tag = e.target.value; SVGL.shown = 120; svglPaint(); };
+    $('svgl-fav').onclick = () => { SVGL.fav = !SVGL.fav; TABS.svglib.render(box); };
+    $('svgl-refresh').onclick = async () => { await api('/api/svg-library/refresh', {}).catch(() => { }); setTimeout(() => TABS.svglib.render(box), 400); };
+    $('svgl-grid').onclick = async (e) => {
+        const b = e.target.closest('[data-a]'), card = e.target.closest('.svgl-card'); if (!b || !card) return;
+        const f = SVGL.files.find(x => x.path === card.dataset.path); if (!f) return;
+        const a = b.dataset.a;
+        if (a === 'open') return svglOpenInPlugin(f);
+        if (a === 'rename') return svglEditName(card, f);
+        if (a === 'tag') return svglEditTags(card, f);
+        try {
+            if (a === 'fav') { const r = await api('/api/favorites', { path: f.path }); f.favorite = !!r.favorited; svglPaint(); return; }
+            if (a === 'del') {
+                const ok = await ask(tr('svg_delete_q', 'Mettre « {name} » à la corbeille ?').replace('{name}', f.name), { title: tr('svg_delete', 'Supprimer'), danger: true, icon: 'fa-trash', confirmLabel: tr('svg_delete', 'Supprimer') });
+                if (!ok) return;
+                await api('/api/files/delete', { file_path: f.path });
+                SVGL.files = SVGL.files.filter(x => x !== f);
+                api('/api/svg-library/refresh', {}).catch(() => { });
+                svglPaint(); note(box, '✓ ' + tr('svg_deleted', 'Déplacé vers la corbeille'));
+                refreshSvgLibNav();
+            }
+        } catch (x) { note(box, x.message, true); }
+    };
+    svglPaint();
+    if (d.scanning) SVGL.poll = setTimeout(() => { if ($('svgl-root') === box && box.isConnected) TABS.svglib.render(box).catch(() => { }); }, 2500);
+} };
 TABS.check = { fb: 'Vérif. impression', icon: 'clipboard-check', async render(box) {
     let printers = []; try { printers = await api('/api/printers'); } catch (e) { printers = []; }
     const bed = (p) => { const c = p.config || {}; return [Number(c.bed_x), Number(c.bed_y), Number(c.bed_z)]; };
@@ -1273,8 +1400,8 @@ const PV_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsaf
 const PV_CLIENT = "(function(){var n=0,w={};var S=window.stellio={theme:{},lang:'fr',ready:false,api:function(p,as,o){return new Promise(function(ok,ko){var i=++n;w[i]={ok:ok,ko:ko};parent.postMessage({type:'stellio.api',id:i,path:p,as:as||'json',method:(o&&o.method)||'GET',body:(o&&o.body)},'*');});}};" +
     "function th(t){var r=document.documentElement.style;for(var k in t)r.setProperty('--st-'+k,t[k]);}" +
     "window.addEventListener('message',function(e){var d=e.data||{};if(d.type==='stellio.reply'&&w[d.id]){var f=w[d.id];delete w[d.id];if(d.ok)f.ok(d.data);else f.ko(new Error(d.error||('HTTP '+d.status)));}" +
-    "else if(d.type==='stellio.init'){S.theme=d.theme||{};S.lang=d.lang||'fr';S.ready=true;th(S.theme);document.dispatchEvent(new Event('stellio-ready'));}});})();";
-const PV = { id: '', plugin: null, loaded: 0 };
+    "else if(d.type==='stellio.init'){S.theme=d.theme||{};S.lang=d.lang||'fr';S.open=d.open||null;S.ready=true;th(S.theme);document.dispatchEvent(new Event('stellio-ready'));}});})();";
+const PV = { id: '', plugin: null, loaded: 0, open: null };
 const PV_VARS = { bg: '--bg-primary', panel: '--bg-secondary', card: '--bg-card', hover: '--bg-hover', text: '--text-primary', muted: '--text-secondary', border: '--border', accent: '--accent', success: '--success', warning: '--warning', danger: '--danger' };
 function pvTheme() {
     const cs = getComputedStyle(document.documentElement), t = {};
@@ -1363,6 +1490,7 @@ document.addEventListener('click', async (e) => {
 async function openPluginView(id) {
     const p = (PV.list || []).find(x => x.id === id); if (!p) return;
     PV.id = id; PV.plugin = p;
+    const openArg = PV.open || null; PV.open = null;
     const msg = $('pv-msg'), fr = $('pv-frame'); if (!fr) return;
     msg.hidden = true; fr.hidden = false; fr.srcdoc = '';
     try {
@@ -1370,7 +1498,7 @@ async function openPluginView(id) {
         if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || ('HTTP ' + r.status)); }
         const html = await r.text();
         const my = ++PV.loaded;
-        fr.onload = () => { if (my === PV.loaded) pvPost({ type: 'stellio.init', theme: pvTheme(), lang: (window.I18N && I18N.lang) || 'fr' }); };
+        fr.onload = () => { if (my === PV.loaded) pvPost({ type: 'stellio.init', theme: pvTheme(), lang: (window.I18N && I18N.lang) || 'fr', open: openArg }); };
         fr.srcdoc = `<!doctype html><meta http-equiv="Content-Security-Policy" content="${PV_CSP}"><script>${PV_CLIENT}<\/script>` + html;
     } catch (e) { fr.hidden = true; msg.hidden = false; msg.textContent = `${tr('pv_error', 'Impossible d\'afficher ce plugin')} : ${e.message || e}`; }
 }
@@ -1423,10 +1551,11 @@ async function applyHostFeatures() {
     finally { document.documentElement.dataset.hpReady = '1'; }
 }
 applyHostFeatures();
+refreshSvgLibNav();
 window.addEventListener('focus', () => applyHostFeatures());
-setInterval(() => { if (!document.hidden) applyHostFeatures(); }, 60000);
+setInterval(() => { if (!document.hidden) { applyHostFeatures(); refreshSvgLibNav(); } }, 60000);
 try { const c = JSON.parse(localStorage.getItem(PNAV_KEY) || '[]'); if (Array.isArray(c) && c.length) paintPluginNav(c.filter(p => p && p.id && p.ui)); } catch (e) { }
 [0, 1500, 5000].forEach(ms => setTimeout(refreshPluginNav, ms));
 function registerTab(k, def) { if (k && def && typeof def.render === 'function') { TABS[k] = def; window.StellioSuite.tabs = Object.keys(TABS); } }
-window.StellioSuite = { registerTab, _tabs: TABS, _applyHostFeatures: applyHostFeatures, _refreshPluginNav: refreshPluginNav, refreshBigPrintNav, _openPluginView: openPluginView, _pvTheme: pvTheme, _pct: pct, open, onShow, onShowPlugins, _soon: SOON, tabs: Object.keys(TABS), _h: H, _pager: pagerHtml, _cloudView: cloudView, _plateEditor: plateEditor };
+window.StellioSuite = { refreshSvgLibNav, registerTab, _tabs: TABS, _applyHostFeatures: applyHostFeatures, _refreshPluginNav: refreshPluginNav, refreshBigPrintNav, _openPluginView: openPluginView, _pvTheme: pvTheme, _pct: pct, open, onShow, onShowPlugins, _soon: SOON, tabs: Object.keys(TABS), _h: H, _pager: pagerHtml, _cloudView: cloudView, _plateEditor: plateEditor };
 })();

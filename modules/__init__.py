@@ -44,6 +44,7 @@ ALL = (
     'session_manager',
     'print_gcode_archive',
     'plugins',
+    'svg_library',
     'shape_search',
     'model_lighten',
     'model_diff',

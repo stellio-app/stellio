@@ -1,3 +1,156 @@
+## Stellio v1.3.7
+<details>
+<summary><b>🇫🇷 Français</b></summary>
+
+✓ Bibliothèque : le bouton « Afficher » (Mes likes, tableau de bord, historiques…) retrouve maintenant n'importe quel fichier, même quand il se trouve loin dans une grosse bibliothèque. Avant, seuls les ~1000 premiers fichiers affichés étaient trouvés ; les autres ouvraient la bibliothèque sans montrer le fichier
+
+✓ Elegoo Centauri Carbon 2 : la caméra s'affiche enfin (flux MJPEG de l'imprimante, port 8080) dans la page Imprimantes et le tableau de bord, au lieu de rester noire. Une adresse de caméra personnalisée reste possible
+
+✓ Plugins : plus de double redémarrage. L'installation d'un nouveau plugin ne redémarre plus Stellio, et son activation le charge tout de suite. Un redémarrage n'est demandé que pour mettre à jour un plugin déjà chargé
+
+✓ Plugins : le bouton « Catalogue » reste tout en haut du menu Plugins et reste visible quand on fait défiler la liste, même avec un ordre de menu personnalisé
+
+✓ Bibliothèque (NAS, Linux) : l'analyse d'un dossier ignore maintenant les fichiers macOS ._*, les dossiers cachés et les dossiers système de Synology (@eaDir, #recycle, #snapshot). Fini les faux modèles, les erreurs de chargement répétées et les doublons venant de la corbeille (merci à Xavier06fr pour le diagnostic)
+
+✓ Bibliothèque SVG : Stellio reconnaît maintenant les fichiers .svg des sources (dossiers, partages réseau, fichiers ajoutés un par un) dans une bibliothèque à part, sans les mélanger aux modèles 3D. Elle n'apparaît dans le menu que si le plugin SVG to 3D est installé et activé et qu'il y a au moins un SVG. Grille d'aperçus avec recherche, filtre par dossier et étiquette, favoris, étiquettes, renommage, suppression (corbeille) et bouton « Ouvrir dans SVG to 3D »
+
+✓ SVG to 3D 1.0.1 : bouton « Choisir dans la bibliothèque SVG » dans le plugin, et ouverture directe d'un SVG depuis la bibliothèque SVG
+
+</details>
+
+<details>
+<summary><b>🇬🇧 English</b></summary>
+
+✓ Library: the “Show” button (My likes, dashboard, histories…) now finds any file, even one far down a large library. Before, only the first ~1000 displayed files were found; the others opened the library without showing the file
+
+✓ Elegoo Centauri Carbon 2: the camera now shows up (the printer's MJPEG stream on port 8080) on the Printers page and dashboard instead of staying black. A custom camera address is still possible
+
+✓ Plugins: no more double restart. Installing a new plugin no longer restarts Stellio, and enabling it loads it right away. A restart is only requested to update a plugin that is already loaded
+
+✓ Plugins: the “Catalogue” button stays at the very top of the Plugins menu and remains visible while scrolling the list, even with a custom menu order
+
+✓ Library (NAS, Linux): folder scanning now ignores macOS ._* files, hidden folders and Synology system folders (@eaDir, #recycle, #snapshot). No more fake models, repeated load errors or duplicates from the recycle bin (thanks to Xavier06fr for the diagnosis)
+
+✓ SVG library: Stellio now recognizes the .svg files of your sources (folders, network shares, single files) in a separate library, never mixed with 3D models. It only shows in the menu when the SVG to 3D plugin is installed and enabled and there is at least one SVG. Preview grid with search, folder and tag filters, favorites, tags, rename, delete (trash) and an “Open in SVG to 3D” button
+
+✓ SVG to 3D 1.0.1: “Choose from the SVG library” button in the plugin, and direct opening of an SVG from the SVG library
+
+</details>
+
+<details>
+<summary><b>🇩🇪 Deutsch</b></summary>
+
+✓ Bibliothek: Die Schaltfläche „Anzeigen“ (Meine Likes, Dashboard, Verläufe …) findet jetzt jede Datei, auch weit hinten in einer großen Bibliothek. Zuvor wurden nur die ersten ~1000 angezeigten Dateien gefunden; bei den übrigen öffnete sich die Bibliothek, ohne die Datei zu zeigen
+
+✓ Elegoo Centauri Carbon 2: Die Kamera wird jetzt angezeigt (MJPEG-Stream des Druckers auf Port 8080) – auf der Druckerseite und im Dashboard statt schwarz zu bleiben. Eine eigene Kameraadresse bleibt möglich
+
+✓ Plugins: kein doppelter Neustart mehr. Beim Installieren eines neuen Plugins wird Stellio nicht mehr neu gestartet, und beim Aktivieren wird es sofort geladen. Ein Neustart wird nur noch für die Aktualisierung eines bereits geladenen Plugins verlangt
+
+✓ Plugins: Die Schaltfläche „Katalog“ bleibt ganz oben im Plugins-Menü und beim Scrollen der Liste sichtbar, auch mit eigener Menüreihenfolge
+
+✓ Bibliothek (NAS, Linux): Das Scannen von Ordnern ignoriert jetzt macOS-Dateien ._*, versteckte Ordner und Synology-Systemordner (@eaDir, #recycle, #snapshot). Keine falschen Modelle, wiederholten Ladefehler oder Duplikate aus dem Papierkorb mehr (danke an Xavier06fr für die Diagnose)
+
+✓ SVG-Bibliothek: Stellio erkennt jetzt die .svg-Dateien Ihrer Quellen (Ordner, Netzwerkfreigaben, einzelne Dateien) in einer eigenen Bibliothek, getrennt von den 3D-Modellen. Sie erscheint im Menü nur, wenn das Plugin SVG to 3D installiert und aktiviert ist und mindestens eine SVG vorhanden ist. Vorschau-Raster mit Suche, Ordner- und Tag-Filter, Favoriten, Tags, Umbenennen, Löschen (Papierkorb) und der Schaltfläche „In SVG to 3D öffnen“
+
+✓ SVG to 3D 1.0.1: Schaltfläche „Aus der SVG-Bibliothek wählen“ im Plugin und direktes Öffnen einer SVG aus der SVG-Bibliothek
+
+</details>
+
+<details>
+<summary><b>🇪🇸 Español</b></summary>
+
+✓ Biblioteca: el botón « Mostrar » (Mis likes, panel, historiales…) ahora encuentra cualquier archivo, incluso lejos en una biblioteca grande. Antes solo se encontraban los ~1000 primeros archivos mostrados; los demás abrían la biblioteca sin mostrar el archivo
+
+✓ Elegoo Centauri Carbon 2: la cámara por fin se muestra (flujo MJPEG de la impresora, puerto 8080) en la página de impresoras y en el panel, en lugar de quedarse negra. Sigue siendo posible una dirección de cámara personalizada
+
+✓ Plugins: se acabó el doble reinicio. Instalar un plugin nuevo ya no reinicia Stellio y al activarlo se carga de inmediato. Solo se pide reiniciar para actualizar un plugin que ya está cargado
+
+✓ Plugins: el botón « Catálogo » se queda arriba del todo en el menú Plugins y sigue visible al desplazar la lista, incluso con un orden de menú personalizado
+
+✓ Biblioteca (NAS, Linux): el análisis de carpetas ahora ignora los archivos ._* de macOS, las carpetas ocultas y las carpetas del sistema de Synology (@eaDir, #recycle, #snapshot). Se acabaron los modelos falsos, los errores de carga repetidos y los duplicados de la papelera (gracias a Xavier06fr por el diagnóstico)
+
+✓ Biblioteca SVG: Stellio reconoce ahora los archivos .svg de sus fuentes (carpetas, recursos de red, archivos sueltos) en una biblioteca aparte, sin mezclarlos con los modelos 3D. Solo aparece en el menú si el plugin SVG to 3D está instalado y activado y hay al menos un SVG. Cuadrícula de vistas previas con búsqueda, filtros por carpeta y etiqueta, favoritos, etiquetas, renombrar, eliminar (papelera) y botón « Abrir en SVG to 3D »
+
+✓ SVG to 3D 1.0.1: botón « Elegir en la biblioteca SVG » en el plugin y apertura directa de un SVG desde la biblioteca SVG
+
+</details>
+
+<details>
+<summary><b>🇵🇹 Português</b></summary>
+
+✓ Biblioteca: o botão « Mostrar » (Meus likes, painel, históricos…) agora encontra qualquer ficheiro, mesmo muito abaixo numa biblioteca grande. Antes só os ~1000 primeiros ficheiros apresentados eram encontrados; os outros abriam a biblioteca sem mostrar o ficheiro
+
+✓ Elegoo Centauri Carbon 2: a câmara passa finalmente a aparecer (fluxo MJPEG da impressora, porta 8080) na página de impressoras e no painel, em vez de ficar preta. Continua possível um endereço de câmara personalizado
+
+✓ Plugins: acabou o reinício duplo. Instalar um plugin novo já não reinicia o Stellio e, ao ativá-lo, ele é carregado de imediato. Só é pedido um reinício para atualizar um plugin que já está carregado
+
+✓ Plugins: o botão « Catálogo » fica no topo do menu Plugins e permanece visível ao percorrer a lista, mesmo com uma ordem de menu personalizada
+
+✓ Biblioteca (NAS, Linux): a análise de pastas agora ignora os ficheiros ._* do macOS, as pastas ocultas e as pastas de sistema da Synology (@eaDir, #recycle, #snapshot). Chega de modelos falsos, erros de carregamento repetidos e duplicados vindos da reciclagem (obrigado a Xavier06fr pelo diagnóstico)
+
+✓ Biblioteca SVG: o Stellio reconhece agora os ficheiros .svg das suas fontes (pastas, partilhas de rede, ficheiros avulso) numa biblioteca à parte, sem os misturar com os modelos 3D. Só aparece no menu se o plugin SVG to 3D estiver instalado e ativado e houver pelo menos um SVG. Grelha de pré-visualizações com pesquisa, filtros por pasta e etiqueta, favoritos, etiquetas, mudar o nome, eliminar (reciclagem) e botão « Abrir no SVG to 3D »
+
+✓ SVG to 3D 1.0.1: botão « Escolher na biblioteca SVG » no plugin e abertura direta de um SVG a partir da biblioteca SVG
+
+</details>
+
+<details>
+<summary><b>🇮🇹 Italiano</b></summary>
+
+✓ Libreria: il pulsante « Mostra » (Miei like, dashboard, cronologie…) ora trova qualsiasi file, anche molto in basso in una libreria grande. Prima venivano trovati solo i primi ~1000 file mostrati; gli altri aprivano la libreria senza mostrare il file
+
+✓ Elegoo Centauri Carbon 2: la camera ora viene mostrata (flusso MJPEG della stampante, porta 8080) nella pagina stampanti e nella dashboard invece di restare nera. Resta possibile un indirizzo camera personalizzato
+
+✓ Plugin: niente più doppio riavvio. L'installazione di un nuovo plugin non riavvia più Stellio e l'attivazione lo carica subito. Il riavvio viene richiesto solo per aggiornare un plugin già caricato
+
+✓ Plugin: il pulsante « Catalogo » resta in cima al menu Plugin e rimane visibile scorrendo l'elenco, anche con un ordine del menu personalizzato
+
+✓ Libreria (NAS, Linux): la scansione delle cartelle ora ignora i file ._* di macOS, le cartelle nascoste e le cartelle di sistema Synology (@eaDir, #recycle, #snapshot). Basta falsi modelli, errori di caricamento ripetuti e duplicati dal cestino (grazie a Xavier06fr per la diagnosi)
+
+✓ Libreria SVG: Stellio riconosce ora i file .svg delle fonti (cartelle, condivisioni di rete, file singoli) in una libreria separata, senza mescolarli ai modelli 3D. Compare nel menu solo se il plugin SVG to 3D è installato e attivo e c'è almeno un SVG. Griglia di anteprime con ricerca, filtri per cartella ed etichetta, preferiti, etichette, rinomina, eliminazione (cestino) e pulsante « Apri in SVG to 3D »
+
+✓ SVG to 3D 1.0.1: pulsante « Scegli dalla libreria SVG » nel plugin e apertura diretta di un SVG dalla libreria SVG
+
+</details>
+
+<details>
+<summary><b>🇨🇳 中文</b></summary>
+
+✓ 资料库：“显示”按钮（我的点赞、仪表板、历史记录等）现在可以找到任何文件，即使它位于大型资料库的很靠后位置。此前只能找到最先显示的约 1000 个文件，其余文件只会打开资料库而不显示该文件
+
+✓ Elegoo Centauri Carbon 2：摄像头现在可以在打印机页面和仪表板中显示（打印机 8080 端口的 MJPEG 视频流），不再一片漆黑。仍可使用自定义摄像头地址
+
+✓ 插件：不再需要重启两次。安装新插件不再重启 Stellio，启用后立即加载。只有更新已加载的插件时才会要求重启
+
+✓ 插件：「目录」按钮固定在插件菜单最上方，滚动列表时也始终可见，即使自定义了菜单顺序
+
+✓ 资料库（NAS、Linux）：扫描文件夹时现在会忽略 macOS 的 ._* 文件、隐藏文件夹和群晖系统文件夹（@eaDir、#recycle、#snapshot）。不再出现虚假模型、重复的加载错误和回收站造成的重复项（感谢 Xavier06fr 的诊断）
+
+✓ SVG 库：Stellio 现在会在独立的库中识别来源（文件夹、网络共享、单个文件）里的 .svg 文件，不与 3D 模型混在一起。只有在已安装并启用 SVG to 3D 插件且至少有一个 SVG 时，菜单中才会显示。提供预览网格、搜索、文件夹和标签筛选、收藏、标签、重命名、删除（回收站）以及“在 SVG to 3D 中打开”按钮
+
+✓ SVG to 3D 1.0.1：插件新增“从 SVG 库选择”按钮，并可直接从 SVG 库打开 SVG
+
+</details>
+
+<details>
+<summary><b>🇯🇵 日本語</b></summary>
+
+✓ ライブラリ：「表示」ボタン（いいね、ダッシュボード、履歴など）が、大きなライブラリの奥にあるファイルも見つけられるようになりました。以前は最初に表示される約 1000 件しか見つからず、それ以外はライブラリが開くだけでファイルが表示されませんでした
+
+✓ Elegoo Centauri Carbon 2：プリンターページとダッシュボードでカメラが表示されるようになりました（プリンターのポート 8080 の MJPEG ストリーム）。黒いままにはなりません。カスタムのカメラ URL も引き続き使えます
+
+✓ プラグイン：再起動が2回必要だった問題を解消しました。新しいプラグインのインストールで Stellio は再起動せず、有効にするとすぐに読み込まれます。再起動が必要なのは、読み込み済みプラグインの更新時だけです
+
+✓ プラグイン：「カタログ」ボタンはプラグインメニューの最上部に固定され、一覧をスクロールしても表示されたままです（メニューの並び順をカスタマイズしていても同様）
+
+✓ ライブラリ（NAS、Linux）：フォルダのスキャンで、macOS の ._* ファイル、隠しフォルダ、Synology のシステムフォルダ（@eaDir、#recycle、#snapshot）を無視するようにしました。偽のモデル、繰り返しの読み込みエラー、ゴミ箱による重複がなくなります（診断してくれた Xavier06fr さんに感謝）
+
+✓ SVG ライブラリ：ソース（フォルダ、ネットワーク共有、個別ファイル）にある .svg ファイルを、3D モデルとは別のライブラリとして認識するようになりました。SVG to 3D プラグインがインストール・有効化されていて、SVG が1つ以上あるときだけメニューに表示されます。プレビューグリッド、検索、フォルダ・タグの絞り込み、お気に入り、タグ、名前変更、削除（ゴミ箱）、「SVG to 3D で開く」ボタンに対応
+
+✓ SVG to 3D 1.0.1：プラグインに「SVG ライブラリから選択」ボタンを追加し、SVG ライブラリから直接開けるようにしました
+
+</details>
+
 ## Stellio v1.3.6
 <details>
 <summary><b>🇫🇷 Français</b></summary>

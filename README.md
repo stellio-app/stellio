@@ -62,7 +62,7 @@
 
 ## 🎯 Overview
 
-**Stellio** is a modern desktop application that centralizes your entire 3D library (STL, 3MF, OBJ, STEP, PLY, AMF), automates repetitive tasks, and integrates seamlessly with your 3D printing workflow.
+**Stellio** is a modern desktop application that centralizes your entire 3D library (STL, 3MF, OBJ, STEP, PLY, AMF, plus SVG drawings with the SVG to 3D plugin), automates repetitive tasks, and integrates seamlessly with your 3D printing workflow.
 
 Whether you're a beginner maker or an experienced printer owner running multiple machines, Stellio saves you precious time thanks to **local AI** (Ollama), **smart printer management**, and an **interface built for productivity**.
 
@@ -165,6 +165,7 @@ Whether you're a beginner maker or an experienced printer owner running multiple
 - 📁 Direct download to your configured sources
 - 🆕 **New version detection**: Stellio checks every day whether the models you downloaded (Printables, MakerWorld, Thingiverse) have been updated
 - 🛒 **Useful links**: shops, printer manufacturers, 3D model sites and resources grouped in collapsible sections
+- 🧲 **Browser extension "Send to Stellio"**: A browser extension sends the page you are viewing (Printables, MakerWorld, Thingiverse…) straight to Stellio, without copy-pasting the link. Download: [Chrome](https://chromewebstore.google.com/detail/envoyer-vers-stellio/pccnmjpmlheokckanhmpkmdlangcfnfl) · [Edge](https://microsoftedge.microsoft.com/addons/detail/cngnabepmcgamldiccmakoflidiigncm) · [Firefox](https://addons.mozilla.org/fr/firefox/addon/stellio-app/). Safari is not supported.
 
 ### 🧩 Advanced tools
 - 🧩 **Built-in plugins (1.1.7)**: BigPrint, resin printers, USB printers, timelapse, file tools (convert / merge 3MF), plate studio, push notifications, webhooks, weekly digest, MQTT and Obico are now plugins shipped with Stellio and loaded only when enabled (Plugins tab). Upgrading from 1.1.6 is invisible: whatever you already use is enabled automatically with its settings intact; a fresh install starts lean. Also built-in: **Sharing & sync**, **Spoolman**, one plugin per AI provider plus the **AI assistant**, and **Stellio Pro** (clients, quotes, invoices, orders, accounting export, energy tariff, production planning, material needs, parts stock) — each adds its own pages and buttons only when enabled. From 1.1.8, external plugins are **audited before installation**, the catalog and plugins can be **Ed25519-signed**, and on **Linux** the kernel restricts their files and network (on Windows and macOS permissions stay declarative).
@@ -182,6 +183,8 @@ Whether you're a beginner maker or an experienced printer owner running multiple
 - 🖌️ **Spool colour sent to the slicer**: when sending, the colour and material of the chosen spool are applied to the filament profile loaded in OrcaSlicer, Bambu Studio or PrusaSlicer (an imported filament profile linked to the printer is required; in a batch send, the colour is applied only if all spools are identical).
 - 🔧 **Mesh repair** (trimesh + pymeshfix) with a **before/after comparison** (watertightness, triangles, vertices, size)
 - 🔄 **Format converter** (STL ↔ 3MF ↔ OBJ)
+- 🖋️ **SVG library (1.3.7)**: with the **SVG to 3D** plugin installed and enabled, the `.svg` files of your sources (folders, network shares, single files) appear in a **separate SVG library** — never mixed with your 3D models — shown only when at least one SVG exists. Preview grid, search, folder / tag / favorites filters, tags, rename, delete (to the trash) and **Open in SVG to 3D**.
+- 🧩 **SVG to 3D plugin** (catalog, `svg-print`): turns an SVG drawing into a printable STL or 3MF (extrusion, plate with relief, stencil). The part keeps the size of the SVG, you only choose the thickness and the destination folder, and you can pick the SVG straight from the SVG library.
 - 📏 **BigPrint (Tools)**: scale a model to life size (e.g. 1.8 m); it is cut into pieces that fit your bed, hollowed, fitted with dowel pins and numbered, with an exploded 3D preview and filament/cost estimate; saves STL pieces, a 3MF project and a report to a local or network folder. Built on the open-source [bigprint](https://github.com/PooterTF/bigprint) engine (AGPL-3.0).
 - 📅 **Production planning** (**Printing** menu): estimated end date per printer, available capacity versus requested load, overload and foreseeable-delay alerts, on-time delivery rate.
 - 🧬 **Print traceability** (**Printing** menu): every print linked to the exact model version and slicer profile, best combination per model.

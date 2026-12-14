@@ -61,3 +61,14 @@ Exemple (Claude Desktop, `claude_desktop_config.json`) :
 ```
 
 **Jeton recommandé (1.2.7).** Créez dans Réglages › API un jeton en **lecture seule** (droit `read`) limité aux ressources utiles (portée : `files`, `printers`, `tasks`, `materials`, `history`, `projects`). Pour l'écriture, il faut à la fois `STELLIO_MCP_WRITE=1` et un jeton avec le droit `write` : un jeton en lecture seule reçoit un refus que le serveur explique à l'assistant (jeton invalide ou révoqué, lecture seule, ressource hors portée). Si un jeton fuit, révoquez-le dans la même page.
+
+## Routes internes de la bibliothèque SVG (1.3.7)
+Hors API publique `/api/v1` (session de l'application, pas de jeton) ; réponse `403 svg_plugin_missing` si le plugin **SVG to 3D** n'est pas activé.
+| Méthode | Route | Rôle |
+|---|---|---|
+| GET | `/api/svg-library/status` | `available` (au moins un SVG), `plugin`, `count`, `scanning` |
+| GET | `/api/svg-library` | liste des SVG des sources, avec favori et étiquettes |
+| POST | `/api/svg-library/refresh` | relance l'analyse des sources |
+| GET | `/api/svg-library/raw?path=` | le SVG en `image/svg+xml` (CSP stricte, `sandbox`) ; chemins indexés uniquement |
+| GET | `/api/svg-library/content?path=` | `{name, path, size, svg}` (6 Mo maximum) |
+Favoris, étiquettes, renommage et suppression réutilisent `/api/favorites`, `/api/files/tags`, `/api/files/rename` et `/api/files/delete`.

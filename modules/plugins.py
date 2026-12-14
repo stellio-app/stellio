@@ -133,8 +133,10 @@ def validate_manifest(m, allow_host=False):
     rawd = m.get('description')
     d18 = {k: str(v)[:300] for k, v in rawd.items() if k in LANGS and isinstance(v, str) and v.strip()} if isinstance(rawd, dict) else {}
     desc = (d18.get('en') or d18.get('fr') or next(iter(d18.values()), '')) if isinstance(rawd, dict) else str(rawd or '')[:300]
+    hp = str(m.get('homepage') or '').strip()
+    hp = hp if re.match(r'^https://[\w.-]+(/[\w./~%+-]*)?$', hp) and len(hp) <= 200 else ''
     return {'id': pid, 'name': name, 'version': str(m.get('version') or '0')[:20], 'description': desc, **({'description_i18n': d18} if d18 else {}),
-            'author': str(m.get('author') or '')[:60], 'entry': entry, 'events': list(dict.fromkeys(events)), 'permissions': list(dict.fromkeys(perms)), 'api': API_VERSION, **({'host': host} if host else {}), **({'ui': ui} if ui else {})}, None
+            'author': str(m.get('author') or '')[:60], 'entry': entry, 'events': list(dict.fromkeys(events)), 'permissions': list(dict.fromkeys(perms)), 'api': API_VERSION, **({'host': host} if host else {}), **({'ui': ui} if ui else {}), **({'homepage': hp} if hp else {})}, None
 
 
 def safe_extract(zip_bytes, dest):
@@ -654,6 +656,14 @@ def _after_install(res):
     return res
 
 
+def _install_needs_restart(res):
+    m = res['manifest']
+    if not m.get('host') or res['action'] == 'installed':
+        return False
+    from modules import plugin_host
+    return plugin_host.loaded(m['id'])
+
+
 def _owner_only():
     if session.get('role') == 'viewer' and not _demo_ok():
         return jsonify({'error': 'Réservé au compte propriétaire.', 'code': 'viewer_forbidden'}), 403
@@ -713,7 +723,7 @@ def api_plugins_install():
     except ValueError as e:
         return jsonify({'error': str(e)}), 409 if 'plus ancienne' in str(e) else 400
     return jsonify({'ok': True, 'plugin': res['manifest'], 'action': res['action'], 'previous_version': res['previous_version'],
-                    'added_permissions': res['added_permissions'], 'reack_required': res['reack_required'], 'note': res['note'], 'security': res['security']})
+                    'added_permissions': res['added_permissions'], 'reack_required': res['reack_required'], 'note': res['note'], 'security': res['security'], 'restart_required': _install_needs_restart(res)})
 
 
 _SIG_RETRY_DELAY = 1.5
@@ -907,7 +917,7 @@ def api_plugins_catalog_install():
     except (ValueError, TypeError) as e:
         return jsonify({'error': str(e)}), 400
     return jsonify({'ok': True, 'plugin': res['manifest'], 'action': res['action'], 'previous_version': res['previous_version'],
-                    'added_permissions': res['added_permissions'], 'reack_required': res['reack_required'], 'note': res['note'], 'security': res['security']})
+                    'added_permissions': res['added_permissions'], 'reack_required': res['reack_required'], 'note': res['note'], 'security': res['security'], 'restart_required': _install_needs_restart(res)})
 
 
 _catalog_cache = {}

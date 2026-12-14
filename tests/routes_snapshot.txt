@@ -147,6 +147,7 @@ GET /api/files/gcode-estimate
 GET /api/files/gcodes
 GET /api/files/license-info
 GET /api/files/origin
+GET /api/files/print-columns
 GET /api/files/split-plates/<job_id>
 GET /api/files/summary
 GET /api/fs/browse
@@ -286,6 +287,10 @@ GET /api/spoolman/spools
 GET /api/stats
 GET /api/status-links
 GET /api/suggestions
+GET /api/svg-library
+GET /api/svg-library/content
+GET /api/svg-library/raw
+GET /api/svg-library/status
 GET /api/sync/pairs
 GET /api/system/modules
 GET /api/tags
@@ -307,6 +312,7 @@ GET /api/trace/overview
 GET /api/trash
 GET /api/trash/items
 GET /api/update/check
+GET /api/update/last-failure
 GET /api/update/version
 GET /api/v1/docs
 GET /api/v1/openapi.json
@@ -428,6 +434,7 @@ POST /api/federation/settings
 POST /api/feedback/close
 POST /api/feedback/media
 POST /api/feedback/remove
+POST /api/feedback/reply
 POST /api/feedback/submit
 POST /api/filament/drying
 POST /api/filament/manual
@@ -618,6 +625,7 @@ POST /api/sources
 POST /api/sources/drop
 POST /api/spoolman/discover/decline
 POST /api/status-links
+POST /api/svg-library/refresh
 POST /api/sync/pairs
 POST /api/sync/pairs/<int:pid>/apply
 POST /api/sync/pairs/<int:pid>/plan
@@ -642,6 +650,7 @@ POST /api/trash/restore
 POST /api/ui/activity
 POST /api/update/download
 POST /api/update/install
+POST /api/update/last-failure/dismiss
 POST /api/versions/delete
 POST /api/versions/restore
 POST /api/versions/save
