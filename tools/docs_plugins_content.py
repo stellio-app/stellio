@@ -656,4 +656,15 @@ PLUGINS = {
     notes=["Plugin signé à code intégré (Stellio 1.2.0 ou plus). Permissions « ui », « api:read » et « api:write », aucun réseau. Licence GNU AGPL v3."],
     related=['catalogue-paint-stock', 'plate-studio'],
 ),
+
+'svg-print': dict(
+    cat='catalogue', kind='catalogue', icon='fa-vector-square', catalog_id='svg-print', name_override='SVG to 3D',
+    where="Plugins (barre de gauche) › SVG to 3D",
+    summary='Transforme un dessin SVG en pièce imprimable : extrusion, plaque avec relief ou pochoir (STL / 3MF).',
+    intro=["Transforme un dessin SVG en pièce 3D imprimable. S'ouvre depuis le menu **Plugins** de la barre de gauche."],
+    sections=[('Fonctions', ['Trois types de pièce : extrusion (logos, lettres, formes), plaque + relief (plaque rectangulaire, ronde ou en contour, trou de suspension facultatif pour porte-clés) et pochoir (dessin découpé dans la plaque)', "La pièce garde la taille du SVG : vous ne choisissez que l'épaisseur", 'Miroir (tampon), traits convertis en formes, fond blanc ignoré, simplification et détail minimal', 'Aperçu 2D en direct avec la taille finale', 'Enregistre un fichier STL ou 3MF dans un dossier de votre bibliothèque : le dossier est à choisir (liste ou bouton Parcourir), et un nouveau dossier peut être créé depuis le plugin', "Le texte, les dégradés, les couleurs et les images intégrées du SVG ne sont pas convertis (convertissez d'abord le texte en chemins)", 'Image vers SVG : déposez une image PNG, JPG, WebP, BMP ou GIF, Stellio la vectorise localement (seuil automatique ou manuel, inversion, lissage, suppression des taches, largeur finale) avec aperçu en direct ; aucun réseau', "Porte-clés et fond : un anneau (diamètre extérieur et trou réglables) se place où l'on veut, au clic sur l'aperçu ou avec les boutons Haut / Bas / Gauche / Droite ; il se fond dans la pièce et son trou traverse tout. En extrusion, un fond d'épaisseur choisie peut être ajouté sous le dessin", 'Avec Stellio 1.3.7 ou plus, les SVG se choisissent dans la bibliothèque SVG (bouton « Choisir dans la bibliothèque SVG » ou « Ouvrir dans SVG to 3D » sur une carte de la bibliothèque)'])],
+    steps=['Plugins › Catalogue › SVG to 3D › Installer, puis activez-le.', 'Ouvrez-le depuis le menu Plugins.', "Choisissez un SVG, le type de pièce et l'épaisseur, puis enregistrez le STL ou le 3MF dans un dossier de votre bibliothèque."],
+    notes=['Permissions `ui`, `api:read` et `api:write`, aucun accès réseau Licence : GNU AGPL v3.'],
+    related=['catalogue-paint-stock', 'catalogue-hollow-drain'],
+),
 }

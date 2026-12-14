@@ -292,7 +292,7 @@ def _owner_guard():
     g = _edition_guard()
     if g:
         return g
-    if session.get('role') == 'viewer' and not _demo_ok():
+    if session.get('role') == 'viewer':
         return jsonify({'error': 'Réservé au compte propriétaire.', 'code': 'viewer_forbidden'}), 403
     return None
 
@@ -483,17 +483,6 @@ def api_sync_plan(pid):
 
 def api_sync_apply(pid):
     return _go(pid, True)
-
-
-_DEMO_COMPUTE = ('/api/plate/arrange', '/api/organize/preview', '/api/model-diff')
-
-
-def _demo_ok():
-    """Démo publique (lecture seule, `IS_DEMO` posé par la surcouche de démo) : consultation (GET) et calculs sans écriture."""
-    try:
-        return bool(_MAIN.get('IS_DEMO')) and (request.method in ('GET', 'HEAD') or request.path in _DEMO_COMPUTE)
-    except Exception:
-        return False
 
 
 _ROUTES = (

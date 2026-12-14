@@ -1,0 +1,33 @@
+name: security
+
+on:
+  pull_request:
+    paths: [requirements.txt, constraints.txt, '.github/workflows/security.yml']
+  push:
+    branches: [main]
+    paths: [requirements.txt, constraints.txt, '.github/workflows/security.yml']
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dependencies:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Forme de constraints.txt
+        run: |
+          pip install packaging
+          python tools/gen_constraints.py --check
+      - name: Les versions figees s'installent
+        run: pip install --dry-run -r requirements.txt -c constraints.txt
+      - name: Audit des vulnerabilites connues (pip-audit)
+        run: |
+          pip install pip-audit
+          pip-audit -r constraints.txt --no-deps --disable-pip --progress-spinner off

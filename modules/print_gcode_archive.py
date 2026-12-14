@@ -173,11 +173,6 @@ def api_gcode_delete(hid):
     return jsonify({'ok': True})
 
 
-def _demo_ok():
-    """Démo : aucun accès au G-code (réglages et chemins privés) — la fonction existe pour que la règle soit explicite et testable."""
-    return False
-
-
 _ROUTES = (
     ('/api/print-history/<int:hid>/gcode', ['POST'], 'api_gcode_store', ('login_required', )),
     ('/api/print-history/<int:hid>/gcode', ['GET'], 'api_gcode_info', ('login_required', )),

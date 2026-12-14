@@ -2488,6 +2488,22 @@
                                 </div>
                             </div>
                         </div>
+                        <div class="accord-section viewer-hide" id="accounts-settings-section" style="display:none;">
+                            <div class="accord-header" onclick="toggleAccord(this)">
+                                <span><i class="fa-solid fa-users"></i> <span data-i18n="accounts.title">Comptes</span></span>
+                                <i class="fa-solid fa-chevron-down accord-arrow"></i>
+                            </div>
+                            <div class="accord-body">
+                                <p class="settings-hint" data-i18n="accounts.hint">Réservé au compte propriétaire. Chaque compte a sa propre bibliothèque, ses imprimantes et ses réglages. Créer un compte active automatiquement le plugin Administration. À sa première connexion, la personne devra remplacer le mot de passe provisoire ; son code de récupération sera lui aussi remplacé.</p>
+                                <div id="accounts-list" style="display:flex; flex-direction:column; gap:8px; margin-top:10px;"></div>
+                                <div style="display:flex; gap:8px; margin-top:12px; flex-wrap:wrap;">
+                                    <input type="text" id="account-new-username" class="settings-select" style="flex:1; min-width:120px;" maxlength="60" autocomplete="off" data-i18n-placeholder="accounts.username_ph" placeholder="Nom du compte">
+                                    <input type="password" id="account-new-password" class="settings-select" style="flex:1; min-width:120px;" autocomplete="new-password" data-i18n-placeholder="accounts.password_ph" placeholder="Mot de passe (10 car. min.)">
+                                    <button type="button" class="btn btn-primary btn-sm" onclick="createAccount()"><i class="fa-solid fa-user-plus"></i> <span data-i18n="accounts.create">Ajouter le compte</span></button>
+                                </div>
+                                <div id="account-recovery-box" class="settings-hint" style="display:none; margin-top:12px; padding:10px 12px; border:1px solid var(--border); border-radius:var(--radius);"></div>
+                            </div>
+                        </div>
                         <div class="accord-section viewer-hide">
                             <div class="accord-header" onclick="toggleAccord(this)">
                                 <span><i class="fa-solid fa-user-lock"></i> <span data-i18n="guests.title">Comptes invités</span></span>

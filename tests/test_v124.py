@@ -212,8 +212,8 @@ def test_federation_keys_in_all_languages():
 def test_changelog_1_2_4_has_8_languages():
     for p in ('changelog.json', 'languages/changelog.json'):
         d = json.load(open(os.path.join(ROOT, p), encoding='utf-8'))
-        assert d[13]['version'] == '1.2.4' and set(d[11]['items']) == set(LANGS)
-        assert all(len(v) == 4 for v in d[13]['items'].values())
+        assert d[14]['version'] == '1.2.4' and set(d[12]['items']) == set(LANGS)
+        assert all(len(v) == 4 for v in d[14]['items'].values())
 
 
 def test_wiki_documents_publishing_and_federation():
@@ -229,7 +229,7 @@ def test_page_and_link_exist():
 
 def test_routes_registered_in_main():
     src = open(os.path.join(ROOT, 'main.py'), encoding='utf-8').read()
-    assert 'federation.init(globals())' in src and 'CURRENT_VERSION = "1.3.7"' in src
+    assert 'federation.init(globals())' in src and 'CURRENT_VERSION = "1.3.8"' in src
 
 
 def test_official_key_built_in_and_fresh_asset(monkeypatch):

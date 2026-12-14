@@ -232,7 +232,7 @@ def build(out_dir):
             '<h3 align="center">The ultimate 3D file manager for makers and 3D printer owners</h3>\n\n'
             '<p align="center">Library · printers · spools · costs · AI, all local.</p>\n\n'
             '### 👇 Choose your language\n\n| Language | Start here |\n|---|---|\n' + rows
-            + f'\n\n**[📖 Documentation](https://stellio-app.com/docs/)** · **[⬇️ Download](https://github.com/{REPO}/releases)** · **[▶ Online demo](https://demo.stellio-app.com)**'
+            + f'\n\n**[📖 Documentation](https://stellio-app.com/docs/)** · **[⬇️ Download](https://github.com/{REPO}/releases)**'
               f' · **[🌐 stellio-app.com](https://stellio-app.com)** · **[💬 Discord](https://discord.gg/ySxpHvS6bd)**\n')
     open(os.path.join(out_dir, 'Home.md'), 'w', encoding='utf-8', newline='\n').write(home)
     side = ('### 🌍 Stellio\n\n' + '\n'.join(f'- {fl} [{nm}]({c}-Home)' for c, nm, fl in LANGS)

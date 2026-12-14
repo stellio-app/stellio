@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://demo.stellio-app.com"><b>▶ オンラインデモを試す（読み取り専用）</b></a> &nbsp;·&nbsp; <a href="https://stellio-app.com/docs/"><b>📖 ドキュメント</b></a>
+  <a href="https://stellio-app.com/docs/"><b>📖 ドキュメント</b></a>
 </p>
 
 <p align="center">
@@ -357,6 +357,7 @@ docker compose up -d --build    # git pull 後に更新
 
 Stellioは以下を自動検出します：
 - ✅ OrcaSlicer
+- ✅ Snapmaker Orca
 - ✅ Bambu Studio
 - ✅ PrusaSlicer / SuperSlicer
 - ✅ Ultimaker Cura
@@ -386,7 +387,7 @@ Stellioは以下を自動検出します：
 | **Creality** | K1 / K2 シリーズ · Ender-3 V3 · Hi | WebSocket：監視、CFS、UDP自動検出 |
 | **Elegoo** | Centauri Carbon 1 / 2 · レジン Saturn / Mars シリーズ | SDCP（WebSocket）：監視、UDP自動検出 |
 | **FlashForge** | Adventurer 5M / 5M Pro · AD5X | 独自API：監視、UDP自動検出 |
-| **Klipper / Moonraker** | Klipper が動作するすべての機種（Voron など） | HTTP：監視、アップロード、カメラ、正確な印刷時間 |
+| **Klipper / Moonraker** | Klipper が動作するすべての機種（Voron, Snapmaker U1 など） | HTTP：監視、アップロード、カメラ、正確な印刷時間 |
 | **OctoPrint** | OctoPrint で制御するすべてのプリンター | HTTP：監視、アップロード、カメラ |
 | **Duet / RepRapFirmware** | Duet 2/3 ボード全般 | HTTP：監視、アップロード |
 | **Repetier-Server** | Repetier-Server 管理のプリンター全般 | HTTP：監視、アップロード |

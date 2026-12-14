@@ -37,7 +37,7 @@ stellio/
 ├── tests/                   Tests pytest
 ├── tools/                   split_module.py, range.py, smoke_boot.py, stellio_manager.bat (lancement de test sous Windows)
 ├── release-notes/           notes.txt (texte de la release, remplacé à chaque version)
-├── docs/                    ARCHITECTURE.md, DEMO.md, captures d'écran
+├── docs/                    ARCHITECTURE.md, captures d'écran
 ├── i18n/                    scripts de traduction
 ├── apk/  relay/             application Android compagnon, relais
 ├── install-pi.sh            installation Raspberry Pi / Linux (adresse publiée, voir ci-dessous)

@@ -321,7 +321,7 @@ def build(out_dir, base):
 <header class="nav">
 <button class="btn burger" id="bg" aria-label="{html.escape(ui["menu"])}">☰</button>
 <a class="brand" href="{base}{lang}/Home/"><img src="https://stellio-app.com/assets/logo-nom-stellio.png" alt="Stellio" onerror="this.outerHTML='&lt;b&gt;Stellio&lt;/b&gt;'"><span class="ver">v{html.escape(ver)}</span></a>
-<nav class="links"><a href="{base}{lang}/Home/">{html.escape(ui["docs"])}</a><a href="{base}{lang}/{P.INDEX}/">{html.escape(P.PART[lang][1])}</a><a href="https://stellio-app.com" target="_blank" rel="noopener">{html.escape(ui["site"])}</a><a href="https://demo.stellio-app.com" target="_blank" rel="noopener">{html.escape(ui["demo"])}</a></nav>
+<nav class="links"><a href="{base}{lang}/Home/">{html.escape(ui["docs"])}</a><a href="{base}{lang}/{P.INDEX}/">{html.escape(P.PART[lang][1])}</a><a href="https://stellio-app.com" target="_blank" rel="noopener">{html.escape(ui["site"])}</a></nav>
 <span class="sp"></span>
 <button class="btn sbtn" id="sb" type="button">🔍 <span>{html.escape(ui["search"])}</span><kbd>Ctrl K</kbd></button>
 <select class="btn" id="lg" aria-label="Language">{langsel}</select>

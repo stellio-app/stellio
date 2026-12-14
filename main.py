@@ -3441,6 +3441,8 @@ def migrate_users_recovery_code():
             c.execute("ALTER TABLE users ADD COLUMN security_question_custom TEXT")
         if 'security_answer_hash' not in columns:
             c.execute("ALTER TABLE users ADD COLUMN security_answer_hash TEXT")
+        if 'must_change_password' not in columns:
+            c.execute("ALTER TABLE users ADD COLUMN must_change_password INTEGER DEFAULT 0")
         conn.commit()
     except Exception as e:
         app_logger.info(f"[ERROR] migrate_users_recovery_code: {e}")
@@ -5824,6 +5826,8 @@ def _desktop_only_cookie(response):
 def _csrf_protect():
     if 'user_id' not in session:
         return
+    if request.path == '/api/csp-report':
+        return
     if not session.get('csrf_token'):
         session['csrf_token'] = secrets.token_hex(32)
     if request.method in ('POST', 'PUT', 'DELETE', 'PATCH'):
@@ -5844,7 +5848,6 @@ _VIEWER_WRITE_WHITELIST = {
     ('POST', '/api/ollama/semantic-search'),
     ('POST', '/api/ollama/explain-orientation'),
     ('POST', '/api/nesting/arrange'),
-    ('POST', '/api/demo/enter'),
     ('POST', '/api/plate/arrange'),
     ('POST', '/api/plate/check'),
     ('POST', '/api/organize/preview'),
@@ -6012,7 +6015,41 @@ def _set_security_headers(response):
         "base-uri 'self'; "
         "frame-ancestors 'self'"
     )
+    if os.environ.get('STELLIO_CSP_REPORT_ONLY', '').strip().lower() in ('1', 'true', 'yes', 'on'):
+        response.headers.setdefault('Content-Security-Policy-Report-Only', _CSP_REPORT_ONLY_POLICY)
     return response
+
+
+_CSP_REPORT_ONLY_POLICY = (
+    "default-src 'self'; "
+    "script-src 'self' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com; "
+    "style-src 'self' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com https://fonts.googleapis.com; "
+    "font-src 'self' https://fonts.gstatic.com; "
+    "img-src 'self' data: blob:; "
+    "connect-src 'self' ws: wss:; "
+    "media-src 'self' blob:; "
+    "object-src 'none'; "
+    "base-uri 'self'; "
+    "frame-ancestors 'self'; "
+    "report-uri /api/csp-report"
+)
+_csp_report_state = {'minute': 0, 'count': 0}
+_csp_report_lock = threading.Lock()
+
+
+@app.route('/api/csp-report', methods=['POST'])
+@login_required
+def api_csp_report():
+    now_min = int(time.time() // 60)
+    with _csp_report_lock:
+        if _csp_report_state['minute'] != now_min:
+            _csp_report_state['minute'], _csp_report_state['count'] = now_min, 0
+        _csp_report_state['count'] += 1
+        over = _csp_report_state['count'] > 30
+    if not over:
+        raw = request.get_data(cache=False, as_text=True)[:600].replace('\n', ' ').replace('\r', ' ')
+        app_logger.info(f"[CSP-REPORT] {raw}")
+    return '', 204
 
 @app.errorhandler(413)
 def _handle_payload_too_large(e):
@@ -6389,6 +6426,9 @@ def _assert_safe_member_path(member_name, target_dir):
 
 ARCHIVE_MAX_FILES = 100_000
 ARCHIVE_MAX_TOTAL_BYTES = 20 * 1024 ** 3
+ARCHIVE_MAX_FILE_BYTES = 8 * 1024 ** 3
+ARCHIVE_MAX_RATIO = 2000
+ARCHIVE_RATIO_MIN_BYTES = 256 * 1024 ** 2
 
 def _assert_archive_limits(count, total_bytes):
     if count > ARCHIVE_MAX_FILES:
@@ -6396,9 +6436,17 @@ def _assert_archive_limits(count, total_bytes):
     if total_bytes > ARCHIVE_MAX_TOTAL_BYTES:
         raise UnsafeArchiveError(f"Archive refusée : {round(total_bytes / 1024 ** 3, 1)} Go une fois décompressée (maximum {ARCHIVE_MAX_TOTAL_BYTES // 1024 ** 3} Go)")
 
+def _assert_member_sizes(sizes):
+    for name, size, packed in sizes:
+        if size > ARCHIVE_MAX_FILE_BYTES:
+            raise UnsafeArchiveError(f"Archive refusée : « {name} » dépasse {ARCHIVE_MAX_FILE_BYTES // 1024 ** 3} Go décompressé")
+        if packed and size >= ARCHIVE_RATIO_MIN_BYTES and size / packed > ARCHIVE_MAX_RATIO:
+            raise UnsafeArchiveError(f"Archive refusée : taux de compression suspect pour « {name} » (bombe de décompression ?)")
+
 def safe_extract_zip(zf, target_dir):
     infos = zf.infolist()
     _assert_archive_limits(len(infos), sum(i.file_size for i in infos))
+    _assert_member_sizes([(i.filename, i.file_size, i.compress_size) for i in infos])
     for name in zf.namelist():
         _assert_safe_member_path(name, target_dir)
     zf.extractall(target_dir)  # nosec B202 - chemins validés ci-dessus
@@ -6407,8 +6455,11 @@ def safe_extract_tar(tar_ref, target_dir):
     real_target = os.path.realpath(target_dir)
     members = tar_ref.getmembers()
     _assert_archive_limits(len(members), sum(max(m.size, 0) for m in members))
+    _assert_member_sizes([(m.name, max(m.size, 0), 0) for m in members])
     for member in members:
         _assert_safe_member_path(member.name, target_dir)
+        if member.isfifo() or member.ischr() or member.isblk() or member.isdev():
+            raise UnsafeArchiveError(f"Entrée spéciale d'archive refusée (périphérique ou FIFO): {member.name}")
         if member.issym() or member.islnk():
             link_dest = os.path.realpath(os.path.join(target_dir, os.path.dirname(member.name), member.linkname))
             if link_dest != real_target and not link_dest.startswith(real_target + os.sep):
@@ -6976,7 +7027,8 @@ def process_generation_queue():
                     task = metadata_generation_queue.get(timeout=1)
                     file_path = task.get('path')
                     app_logger.info(f"[ANALYZING] {os.path.basename(file_path)}")
-                    analyze_3d_file(file_path)
+                    if not _unc_host_unavailable(file_path):
+                        analyze_3d_file(file_path)
                     metadata_generation_queue.task_done()
                     time.sleep(0.2)
                     continue
@@ -9022,6 +9074,8 @@ def analyze_3d_file_stored(path, full=False):
         return meta
     if failed:
         return None
+    if _unc_host_unavailable(path):
+        return None
     meta = analyze_3d_file(path, fast=not full)
     analysis_db_put(path, meta)
     return meta
@@ -9245,6 +9299,38 @@ def _analyze_huge_stl(file_path):
         'is_manifold': True, 'needs_repair': False, 'is_empty': False, 'integrity_checked': False,
         'estimate_source': 'geometric', 'streamed': True,
     }
+
+
+def _unc_host_unavailable(file_path):
+    p = str(file_path or '')
+    if not (p.startswith('//') or p.startswith('\\\\')) or is_virtual_archive_path(p):
+        return False
+    if _smb_host_is_paused(p):
+        return True
+    try:
+        smbclient.stat(p.replace('\\', '/'), connection_timeout=8, **(_smb_kwargs_for_any_path(p) or {}))
+        return False
+    except Exception as e:
+        _smb_host_mark_down(p, e)
+        return not (isinstance(e, FileNotFoundError) or getattr(e, 'errno', None) == 2)
+
+
+def _smb_kwargs_for_any_path(unc_path):
+    try:
+        conn = get_db()
+        try:
+            rows = conn.execute("SELECT path, config FROM sources WHERE type='smb'").fetchall()
+        finally:
+            conn.close()
+        norm = unc_path.replace('\\', '/').rstrip('/').lower()
+        for r in rows:
+            base = (r['path'] or '').replace('\\', '/').rstrip('/').lower()
+            if base and (norm == base or norm.startswith(base + '/')):
+                cfg = json.loads(r['config'] or '{}')
+                return {k: cfg[k] for k in ('username', 'password') if cfg.get(k)}
+    except Exception:
+        pass
+    return None
 
 
 def analyze_3d_file(file_path, fast=False):
@@ -9631,7 +9717,7 @@ def api_first_launch():
     return jsonify({"first_launch": is_first_launch(), "server_edition": IS_SERVER_EDITION,
                     "system_lang": None if IS_SERVER_EDITION else _system_ui_lang()})
 
-MIN_PASSWORD_LENGTH = 8
+MIN_PASSWORD_LENGTH = 10
 LOGIN_IP_MAX_ATTEMPTS = 20
 _login_attempts = {}
 _login_attempts_lock = threading.Lock()
@@ -9684,6 +9770,14 @@ def _clear_attempts(bucket, key):
 
 @app.route('/api/auth/register', methods=['POST'])
 def api_register():
+    if IS_SERVER_EDITION and os.environ.get('STELLIO_ALLOW_REGISTRATION', '').strip().lower() not in ('1', 'true', 'yes', 'on'):
+        _rc = get_db()
+        try:
+            _has_users = _rc.execute("SELECT 1 FROM users WHERE COALESCE(role, 'user') != 'viewer' LIMIT 1").fetchone()
+        finally:
+            _rc.close()
+        if _has_users:
+            return jsonify({"error": "Les inscriptions sont fermées sur ce serveur (STELLIO_ALLOW_REGISTRATION=1 pour les rouvrir).", "code": "registration_closed"}), 403
     data = request.json
     username = str(data.get('username') or '').strip()
     password = data.get('password', '')
@@ -9744,7 +9838,7 @@ def api_login():
         return jsonify({"error": f"Trop de tentatives échouées. Réessayez dans {wait_seconds} secondes."}), 429
 
     conn = get_db()
-    user = conn.execute("SELECT id, username, password_hash, role, owner_id FROM users WHERE username = ?", (username,)).fetchone()
+    user = conn.execute("SELECT id, username, password_hash, role, owner_id, COALESCE(must_change_password, 0) AS must_change_password FROM users WHERE username = ?", (username,)).fetchone()
 
     if user and verify_pw_strong(password, user['password_hash']):
         if _is_legacy_hash(user['password_hash']):
@@ -9767,8 +9861,11 @@ def api_login():
         session['role'] = role
         if role == 'viewer':
             session['viewer_id'] = user['id']
+        must_change = bool(user['must_change_password']) and role != 'viewer'
+        if must_change:
+            session['must_change'] = True
         login_log.log_event('login_ok', user['username'], effective_id)
-        return jsonify({"message": "Connecté", "user": {"id": effective_id, "username": user['username'], "role": role}})
+        return jsonify({"message": "Connecté", "user": {"id": effective_id, "username": user['username'], "role": role, **({"must_change_password": True} if must_change else {})}})
     conn.close()
     _record_failed_attempt('login', username)
     _record_ip_failure('login')
@@ -9785,8 +9882,112 @@ def api_logout():
 @app.route('/api/auth/me', methods=['GET'])
 def api_me():
     if 'user_id' in session:
-        return jsonify({"user": {"id": session['user_id'], "username": session['username'], "role": session.get('role', 'user')}})
+        return jsonify({"user": {"id": session['user_id'], "username": session['username'], "role": session.get('role', 'user'), **({"must_change_password": True} if session.get('must_change') else {})}})
     return jsonify({"error": "non authentifié"}), 401
+
+
+_FIRST_LOGIN_ALLOWED = ('/api/auth/first-login', '/api/auth/logout', '/api/auth/me', '/api/ping')
+
+
+@app.before_request
+def _first_login_guard():
+    if not session.get('must_change') or 'user_id' not in session:
+        return
+    if not request.path.startswith('/api/') or request.path in _FIRST_LOGIN_ALLOWED:
+        return
+    return jsonify({"error": "Choisissez d'abord un nouveau mot de passe.", "code": "password_change_required"}), 403
+
+
+@app.route('/api/auth/first-login', methods=['POST'])
+@login_required
+def api_first_login():
+    if not session.get('must_change'):
+        return jsonify({"error": "Aucun changement obligatoire", "code": "not_required"}), 400
+    new_password = (request.get_json(silent=True) or {}).get('new_password') or ''
+    if not isinstance(new_password, str) or len(new_password) < MIN_PASSWORD_LENGTH:
+        return jsonify({"error": f"Mot de passe trop court ({MIN_PASSWORD_LENGTH} caractères minimum)"}), 400
+    conn = get_db()
+    try:
+        row = conn.execute("SELECT password_hash FROM users WHERE id = ? AND COALESCE(must_change_password, 0) = 1", (session['user_id'],)).fetchone()
+        if not row:
+            session.pop('must_change', None)
+            return jsonify({"error": "Aucun changement obligatoire", "code": "not_required"}), 400
+        if verify_pw_strong(new_password, row['password_hash']):
+            return jsonify({"error": "Le nouveau mot de passe doit être différent de l'ancien", "code": "same_password"}), 400
+        recovery_code = generate_recovery_code()
+        conn.execute("UPDATE users SET password_hash = ?, recovery_code_hash = ?, must_change_password = 0 WHERE id = ?",
+                     (hash_pw_strong(new_password), hash_pw(recovery_code), session['user_id']))
+        conn.commit()
+    finally:
+        conn.close()
+    session.pop('must_change', None)
+    app_logger.info(f"[ACCOUNTS] Premier changement de mot de passe effectué (compte {session.get('username')})")
+    return jsonify({"success": True, "recovery_code": recovery_code}), 200
+
+def _first_account_id(conn):
+    row = conn.execute("SELECT MIN(id) FROM users WHERE COALESCE(role, 'user') != 'viewer'").fetchone()
+    return row[0] if row else None
+
+
+def _is_account_owner(conn):
+    if session.get('role') == 'viewer' or 'user_id' not in session:
+        return False
+    first = _first_account_id(conn)
+    return first is not None and session.get('user_id') == first
+
+
+@app.route('/api/auth/accounts', methods=['GET'])
+@login_required
+def api_accounts_list():
+    conn = get_db()
+    try:
+        if not _is_account_owner(conn):
+            return jsonify({"error": "Réservé au compte propriétaire", "code": "owner_only", "is_owner": False}), 403
+        rows = conn.execute(
+            "SELECT id, username, created_at FROM users WHERE COALESCE(role, 'user') != 'viewer' ORDER BY id"
+        ).fetchall()
+    finally:
+        conn.close()
+    first = rows[0]['id'] if rows else None
+    return jsonify({"is_owner": True, "accounts": [dict(r, owner=(r['id'] == first)) for r in rows]}), 200
+
+
+@app.route('/api/auth/accounts', methods=['POST'])
+@login_required
+def api_accounts_create():
+    data = request.get_json(silent=True) or {}
+    username = str(data.get('username') or '').strip()[:60]
+    password = data.get('password') or ''
+    conn = get_db()
+    try:
+        if not _is_account_owner(conn):
+            return jsonify({"error": "Réservé au compte propriétaire", "code": "owner_only"}), 403
+        if not username or not isinstance(password, str) or not password:
+            return jsonify({"error": "Nom et mot de passe requis"}), 400
+        if len(password) < MIN_PASSWORD_LENGTH:
+            return jsonify({"error": f"Mot de passe trop court ({MIN_PASSWORD_LENGTH} caractères minimum)"}), 400
+        recovery_code = generate_recovery_code()
+        try:
+            conn.execute(
+                "INSERT INTO users (username, password_hash, recovery_code_hash, must_change_password) VALUES (?, ?, ?, 1)",
+                (username, hash_pw_strong(password), hash_pw(recovery_code))
+            )
+            conn.commit()
+            new_id = conn.execute("SELECT id FROM users WHERE username = ?", (username,)).fetchone()['id']
+        except sqlite3.IntegrityError:
+            return jsonify({"error": "Nom d'utilisateur déjà utilisé"}), 409
+    finally:
+        conn.close()
+    admin_enabled = False
+    try:
+        from modules import plugin_host as _ph
+        _ph.set_enabled('administration', True)
+        admin_enabled = _ph.is_enabled('administration')
+    except Exception as _ex:
+        app_logger.warning(f"[ACCOUNTS] Activation du plugin Administration impossible : {type(_ex).__name__}: {_ex}")
+    app_logger.info(f"[ACCOUNTS] Compte « {username} » créé par le propriétaire (plugin Administration actif : {admin_enabled})")
+    return jsonify({"success": True, "id": new_id, "recovery_code": recovery_code, "administration_enabled": admin_enabled}), 201
+
 
 @app.route('/api/auth/guests', methods=['GET'])
 @login_required
@@ -13196,6 +13397,7 @@ def _do_background_scan(sources_list, user_id, blocking=False):
             if missing_count:
                 _thumb_session_note_start(missing_count)
 
+        _last_unreachable_sources[:] = list(dict.fromkeys(unreachable_sources))
         app_logger.info(f"[SCAN] ✅ Terminé : {len(all_files)} fichiers"
                          + (f" — sources ignorées: {', '.join(unreachable_sources)}" if unreachable_sources else ""))
 
@@ -13203,6 +13405,9 @@ def _do_background_scan(sources_list, user_id, blocking=False):
         app_logger.info(f"[SCAN] Erreur critique: {e}")
     finally:
         _background_scan_running.release()
+
+
+_last_unreachable_sources = []
 
 
 def _auto_scan_scheduler():
@@ -13802,7 +14007,7 @@ def api_invalidate_cache_route():
 @app.route('/api/scan/status', methods=['GET'])
 @login_required
 def api_scan_status():
-    return jsonify({"running": _background_scan_running.locked()})
+    return jsonify({"running": _background_scan_running.locked(), "unavailable_sources": list(_last_unreachable_sources)})
 
 
 @app.route('/api/scan/delta', methods=['GET'])
@@ -13822,7 +14027,8 @@ def scan_delta():
             "status": status,
             "found": found,
             "total_scanned": total_scanned,
-            "new_files": batch
+            "new_files": batch,
+            "unavailable_sources": list(_last_unreachable_sources)
         })
 
 
@@ -14063,7 +14269,10 @@ def _get_all_source_paths(user_id):
         return [], []
 
 def _is_path_within_sources(file_path, user_id):
-    if not file_path:
+    if not file_path or not isinstance(file_path, str) or '\0' in file_path:
+        return False
+    if file_path.replace('\\', '/').startswith('//') and '..' in file_path.replace('\\', '/').split('/'):
+        app_logger.warning(f"[SECURITY] Rejet '{file_path}' — segment '..' dans un chemin réseau")
         return False
 
     def _normalize_path(p):
@@ -14095,12 +14304,15 @@ def _is_path_within_sources(file_path, user_id):
         if norm_f == norm_file:
             return True
 
-    norm_file_cmp = norm_file.rstrip('/').lower()
+    _ci = is_smb_file or os.name == 'nt' or sys.platform == 'darwin'
+    norm_file_cmp = norm_file.rstrip('/')
+    norm_file_cmp = norm_file_cmp.lower() if _ci else norm_file_cmp
 
     for folder in folders:
         norm_folder = _normalize_path(folder)
         is_smb_folder = norm_folder.startswith('//')
-        norm_folder_cmp = norm_folder.rstrip('/').lower()
+        norm_folder_cmp = norm_folder.rstrip('/')
+        norm_folder_cmp = norm_folder_cmp.lower() if _ci else norm_folder_cmp
 
         if is_smb_file != is_smb_folder:
             continue
@@ -21671,7 +21883,7 @@ from packaging import version
 
 GITHUB_REPO = "stellio-app/stellio"
 GITHUB_API_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
-CURRENT_VERSION = "1.3.7"
+CURRENT_VERSION = "1.3.8"
 
 CHANGELOG_FILE = os.path.join(BASE_DIR, 'languages', 'changelog.json')
 
@@ -22457,10 +22669,56 @@ def install_update(installer_path):
         traceback.print_exc()
         return False
 
+UPDATE_MAX_BYTES = 1536 * 1024 * 1024
+_UPDATE_URL_HOSTS = ('github.com', 'objects.githubusercontent.com', 'github-releases.githubusercontent.com', 'release-assets.githubusercontent.com')
+_update_downloads = {}
+_update_downloads_lock = threading.Lock()
+
+
+def _update_private_dir():
+    d = os.path.join(DATA_DIR, 'updates')
+    os.makedirs(d, exist_ok=True)
+    try:
+        os.chmod(d, 0o700)
+    except OSError:
+        pass
+    return d
+
+
+def _update_url_allowed(url):
+    try:
+        u = urlparse(str(url))
+    except Exception:
+        return False
+    return u.scheme == 'https' and (u.hostname or '').lower() in _UPDATE_URL_HOSTS and not u.username and not u.password
+
+
+def _update_forbidden():
+    if session.get('role') == 'viewer':
+        return jsonify({'error': 'Réservé au propriétaire du compte', 'code': 'viewer_forbidden'}), 403
+    if IS_SERVER_EDITION:
+        conn = get_db()
+        try:
+            first = conn.execute("SELECT MIN(id) FROM users WHERE COALESCE(role, 'user') != 'viewer'").fetchone()[0]
+        finally:
+            conn.close()
+        if first is None or session.get('user_id') != first:
+            return jsonify({'error': "Seul le compte propriétaire du serveur peut mettre Stellio à jour.", 'code': 'update_owner_only'}), 403
+    return None
+
+
+def _update_file_sha256(path):
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for chunk in iter(lambda: f.read(1 << 20), b''):
+            h.update(chunk)
+    return h.hexdigest()
+
+
 def download_update(download_url, progress_callback=None, expected_sha256=None):
     try:
         app_logger.info(f"[UPDATE] ⬇️ Téléchargement depuis: {download_url}")
-        temp_dir = tempfile.gettempdir()
+        temp_dir = _update_private_dir()
         url_path = download_url.split("?")[0]
         _default_ext = '.exe' if sys.platform == 'win32' else ('.dmg' if sys.platform == 'darwin' else '.appimage')
         ext = os.path.splitext(url_path)[1] or _default_ext
@@ -22472,6 +22730,9 @@ def download_update(download_url, progress_callback=None, expected_sha256=None):
         response.raise_for_status()
 
         total_size = int(response.headers.get('content-length', 0))
+        if total_size > UPDATE_MAX_BYTES:
+            app_logger.error(f"[UPDATE] ❌ Fichier annoncé trop volumineux ({total_size} octets) — téléchargement refusé")
+            return None
         downloaded = 0
         hasher = hashlib.sha256()
 
@@ -22481,6 +22742,8 @@ def download_update(download_url, progress_callback=None, expected_sha256=None):
                     f.write(chunk)
                     hasher.update(chunk)
                     downloaded += len(chunk)
+                    if downloaded > UPDATE_MAX_BYTES:
+                        raise ValueError("taille maximale d'une mise à jour dépassée")
                     if progress_callback and total_size > 0:
                         progress = (downloaded / total_size) * 100
                         progress_callback(progress, downloaded, total_size)
@@ -22560,20 +22823,23 @@ def api_get_version():
 @app.route('/api/update/download', methods=['POST'])
 @login_required
 def api_download_update():
-    data = request.json
-    download_url = data.get('download_url')
-    if not download_url:
-        return jsonify({'error': 'URL manquante'}), 400
-
-    expected_sha256 = None
+    denied = _update_forbidden()
+    if denied:
+        return denied
     current_update = check_for_updates(force=True)
-    if current_update and current_update.get('download_url') == download_url:
-        expected_sha256 = current_update.get('expected_sha256')
-    else:
-        app_logger.warning(f"[UPDATE] URL de téléchargement non reconnue comme asset de release courant: {download_url}")
+    download_url = (current_update or {}).get('download_url')
+    if not download_url:
+        return jsonify({'error': 'Aucune mise à jour disponible', 'code': 'no_update'}), 404
+    if not _update_url_allowed(download_url):
+        app_logger.error(f"[UPDATE] ❌ Adresse de téléchargement refusée (hôte non autorisé): {download_url}")
+        return jsonify({'error': 'Adresse de mise à jour refusée', 'code': 'update_url_refused'}), 400
+    expected_sha256 = current_update.get('expected_sha256')
 
     installer_path = download_update(download_url, expected_sha256=expected_sha256)
     if installer_path:
+        real = os.path.realpath(installer_path)
+        with _update_downloads_lock:
+            _update_downloads[real] = {'sha256': _update_file_sha256(real), 'user_id': session.get('user_id'), 'ts': time.time()}
         return jsonify({
             'success': True,
             'installer_path': installer_path,
@@ -22585,14 +22851,27 @@ def api_download_update():
 @app.route('/api/update/install', methods=['POST'])
 @login_required
 def api_install_update():
-    data = request.json
+    denied = _update_forbidden()
+    if denied:
+        return denied
+    data = request.get_json(silent=True) or {}
     installer_path = data.get('installer_path')
-    if not installer_path or not os.path.exists(installer_path):
+    if not isinstance(installer_path, str) or not installer_path or '\0' in installer_path:
         return jsonify({'error': 'Installateur introuvable'}), 404
+    real = os.path.realpath(installer_path)
+    with _update_downloads_lock:
+        entry = _update_downloads.get(real)
+    if not entry or entry['user_id'] != session.get('user_id') or time.time() - entry['ts'] > 6 * 3600 \
+            or os.path.dirname(real) != os.path.realpath(_update_private_dir()) or not os.path.isfile(real):
+        app_logger.warning(f"[SECURITY] Installation refusée : fichier non téléchargé par le gestionnaire de mises à jour ({installer_path})")
+        return jsonify({'error': 'Installateur introuvable', 'code': 'installer_unknown'}), 404
+    if _update_file_sha256(real) != entry['sha256']:
+        app_logger.error("[SECURITY] Installation refusée : le fichier téléchargé a été modifié")
+        return jsonify({'error': "Le fichier téléchargé a été modifié", 'code': 'installer_modified'}), 409
 
     def do_install():
         time.sleep(1)
-        install_update(installer_path)
+        install_update(real)
 
     threading.Thread(target=do_install, daemon=True).start()
     return jsonify({'success': True, 'message': 'Installation en cours'}), 200

@@ -6,7 +6,7 @@
 
 🔒 **100% 本地运行** · 🆓 **免费开源**（AGPL v3） · 🌍 **8 种语言** · 🖥️ Windows、macOS、Linux、Raspberry Pi、Proxmox · 📱 Android
 
-**[⬇️ 下载 Stellio](https://github.com/stellio-app/stellio/releases)** · **[▶ 试用在线演示](https://demo.stellio-app.com)** · **[💬 加入 Discord](https://discord.gg/ySxpHvS6bd)**
+**[⬇️ 下载 Stellio](https://github.com/stellio-app/stellio/releases)** · **[💬 加入 Discord](https://discord.gg/ySxpHvS6bd)**
 
 ## ✨ 您会爱上它的理由
 
@@ -53,7 +53,7 @@
 
 ## 实用链接
 
-- 🌐 网站：[stellio-app.com](https://stellio-app.com) · ▶ [在线演示（只读）](https://demo.stellio-app.com)
+- 🌐 网站：[stellio-app.com](https://stellio-app.com)
 - 📦 [下载（Releases）](https://github.com/stellio-app/stellio/releases)
 - 🐛 [报告问题](https://github.com/stellio-app/stellio/issues) · 💡 [提出想法](https://github.com/stellio-app/stellio/discussions) · 💬 [Discord](https://discord.gg/ySxpHvS6bd)
 - 📜 许可证 **AGPL v3**
@@ -526,7 +526,7 @@ STL 加载到内存后约占其大小的 12 倍。超过阈值（256 MB；电脑
 | **Anycubic Photon** | 较早的 Wi-Fi 机型：Mono X、Mono X 6K、Mono SQ（不含 M5s / M7） | TCP 6000 文本命令：仅状态和当前文件 |
 | **Formlabs** | Form 3 / 3L / 4 | 官方 Web API（client_id:client_secret）：状态、进度、层数；通过 PreForm 发送 |
 | **FlashForge** | Adventurer 5M/5M Pro、AD5X | 专有 API |
-| **Klipper / Moonraker** | 任何运行 Klipper 的机器（Voron 等） | HTTP：监控、上传、摄像头、精确小时数 |
+| **Klipper / Moonraker** | 任何运行 Klipper 的机器（Voron, Snapmaker U1 等） | HTTP：监控、上传、摄像头、精确小时数 |
 | **OctoPrint** | 任何由 OctoPrint 控制的打印机 | HTTP |
 | **Duet / RepRapFirmware** | Duet 2/3，独立模式或搭配 SBC (DSF) | HTTP：状态、上传文件、温度 |
 | **Repetier-Server** | 任何由 Repetier-Server 管理的打印机 | HTTP：状态、上传文件、温度（不支持通过 USB 串口连接的 Marlin） |
@@ -865,6 +865,7 @@ pct exec <CTID> -- journalctl -u stellio -f    # 日志
 检查的干预记录：`journalctl -t stellio-watchdog`。已有容器通过 `update-stellio` 即可获得以上全部内容。
 
 ## 服务器版特性
+- 👥 **账户**：所有者账户（最先创建的账户）可在**设置 › 账户**中添加账户，即使已有账户后注册就会关闭。每个账户都有自己的库、打印机和设置；恢复码只显示一次。创建账户会自动启用**管理**插件。
 - ☁️ 可选的**在线 AI**（参见 [人工智能](zh-AI)）。
 - 📥 **切片配置**：Stellio 看不到您电脑上的切片软件，也不会连接切片软件云（Orca Cloud、Bambu Cloud 等）。请导出您的配置（OrcaSlicer：文件 → 导出 → 导出预设包），然后在 *设置 → 我的切片配置* 中导入，或使用**受监视的配置文件夹**（Syncthing、网络共享、scp 等）。
 - 🐯 **TigerTag**：使用邮箱和密码官方登录；使用 Google 账户？请先在 TigerTag 应用中通过“忘记密码”设置密码。备用方案：把 TigerTag Studio 数据文件夹复制到服务器。
@@ -891,6 +892,8 @@ pct exec <CTID> -- journalctl -u stellio -f    # 日志
 | `STELLIO_PORT` | 端口（默认 5000） |
 | `STELLIO_SERVER_URL` | 服务器公开地址 |
 | `STELLIO_DATA_DIR` | 数据文件夹 |
+| `STELLIO_ALLOW_REGISTRATION` | 在服务器版已有账户后允许新的注册（默认关闭） |
+| `STELLIO_CSP_REPORT_ONLY` | 将不含 `unsafe-inline` 的严格 CSP 会阻止的内容记入日志；实际生效的策略不变 |
 | `STELLIO_ALLOWED_SOURCE_TYPES` | 允许的来源类型（`folder,smb,nfs`） |
 | `STELLIO_START_MINIMIZED` | 启动时最小化 |
 | `STELLIO_NO_AUTO_INSTALL` | 禁用模块自动安装 |

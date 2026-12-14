@@ -22,8 +22,8 @@ Q = {'security_question_key': 'custom', 'security_question_custom': 'Question ?'
 
 def test_register_refuses_short_passwords(stellio_app):
     c = stellio_app.test_client()
-    r = c.post('/api/auth/register', json=dict(Q, username='court', password='1234567'))
-    assert r.status_code == 400 and '8' in r.get_json()['error']
+    r = c.post('/api/auth/register', json=dict(Q, username='court', password='123456789'))
+    assert r.status_code == 400 and '10' in r.get_json()['error']
 
 
 def test_login_is_limited_per_ip_across_usernames(stellio_app):

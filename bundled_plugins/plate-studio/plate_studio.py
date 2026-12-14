@@ -515,19 +515,8 @@ def export_3mf(entries, plate_index):
     return buf.getvalue()
 
 
-_DEMO_COMPUTE = ('/api/plate/arrange', '/api/plate/check')
-
-
-def _demo_ok():
-    """Démo publique (`IS_DEMO`) : le calcul de disposition est permis, jamais l'export (pas de récupération de fichiers)."""
-    try:
-        return bool(_MAIN.get('IS_DEMO')) and request.path in _DEMO_COMPUTE
-    except Exception:
-        return False
-
-
 def _owner_ok():
-    return session.get('role') != 'viewer' or _demo_ok()
+    return session.get('role') != 'viewer'
 
 
 def _src_id(i):
@@ -698,7 +687,7 @@ def api_plate_rotate():
 
 
 def api_plate_export():
-    if not _owner_ok() or _demo_ok():
+    if not _owner_ok():
         return jsonify({'error': 'Accès refusé.'}), 403
     data = request.get_json(silent=True) or {}
     try:

@@ -215,7 +215,7 @@ def api_compat_specs_get():
 
 
 def api_compat_specs_set(pid):
-    if session.get('role') == 'viewer' and not _demo_ok():
+    if session.get('role') == 'viewer':
         return jsonify({'error': 'Réservé au compte propriétaire.', 'code': 'viewer_forbidden'}), 403
     specs, err = normalize_specs(request.get_json(silent=True) or {})
     if err:
@@ -238,17 +238,6 @@ def api_compat_specs_set(pid):
         return jsonify({'ok': True, 'specs': specs})
     finally:
         conn.close()
-
-
-_DEMO_COMPUTE = ('/api/plate/arrange', '/api/organize/preview', '/api/model-diff')
-
-
-def _demo_ok():
-    """Démo publique (lecture seule, `IS_DEMO` posé par la surcouche de démo) : consultation (GET) et calculs sans écriture."""
-    try:
-        return bool(_MAIN.get('IS_DEMO')) and (request.method in ('GET', 'HEAD') or request.path in _DEMO_COMPUTE)
-    except Exception:
-        return False
 
 
 _ROUTES = (

@@ -7,6 +7,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.environ.setdefault('STELLIO_ENABLE_PLUGINS', 'all')
 os.environ.setdefault('STELLIO_THUMB_ISOLATE', '0')
 os.environ.setdefault('STELLIO_PLUGIN_NO_BUILTIN_KEY', '1')
+os.environ.setdefault('STELLIO_ALLOW_REGISTRATION', '1')
 MAIN = os.path.join(ROOT, 'main.py')
 
 

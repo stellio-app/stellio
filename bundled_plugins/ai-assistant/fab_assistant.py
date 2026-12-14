@@ -386,7 +386,7 @@ def ask(conn, uid, question, ai_choose=None, model_names=()):
 
 
 def _no_viewer():
-    if session.get('role') == 'viewer' and not _demo_ok():
+    if session.get('role') == 'viewer':
         return jsonify({'error': 'Réservé au compte propriétaire.', 'code': 'viewer_forbidden'}), 403
     return None
 
@@ -452,17 +452,6 @@ def api_fab_apply():
         return jsonify({'ok': True})
     finally:
         conn.close()
-
-
-_DEMO_COMPUTE = ('/api/plate/arrange', '/api/organize/preview', '/api/model-diff')
-
-
-def _demo_ok():
-    """Démo publique (lecture seule, `IS_DEMO` posé par la surcouche de démo) : consultation (GET) et calculs sans écriture."""
-    try:
-        return bool(_MAIN.get('IS_DEMO')) and (request.method in ('GET', 'HEAD') or request.path in _DEMO_COMPUTE)
-    except Exception:
-        return False
 
 
 _ROUTES = (

@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://demo.stellio-app.com"><b>▶ Live-Demo ausprobieren (nur Lesen)</b></a> &nbsp;·&nbsp; <a href="https://stellio-app.com/docs/"><b>📖 Dokumentation</b></a>
+  <a href="https://stellio-app.com/docs/"><b>📖 Dokumentation</b></a>
 </p>
 
 <p align="center">
@@ -358,6 +358,7 @@ docker compose up -d --build    # nach einem git pull aktualisieren
 
 Stellio erkennt automatisch:
 - ✅ OrcaSlicer
+- ✅ Snapmaker Orca
 - ✅ Bambu Studio
 - ✅ PrusaSlicer / SuperSlicer
 - ✅ Ultimaker Cura
@@ -387,7 +388,7 @@ Stellio erkennt automatisch:
 | **Creality** | K1- / K2-Serie · Ender-3 V3 · Hi | WebSocket: Überwachung, CFS, UDP-Erkennung |
 | **Elegoo** | Centauri Carbon 1 und 2 · Resin-Serien Saturn / Mars | SDCP über WebSocket: Überwachung, UDP-Erkennung |
 | **FlashForge** | Adventurer 5M / 5M Pro · AD5X | Proprietäre API: Überwachung, UDP-Erkennung |
-| **Klipper / Moonraker** | Jede Maschine mit Klipper (Voron…) | HTTP: Überwachung, Upload, Kamera, exakte Druckstunden |
+| **Klipper / Moonraker** | Jede Maschine mit Klipper (Voron, Snapmaker U1…) | HTTP: Überwachung, Upload, Kamera, exakte Druckstunden |
 | **OctoPrint** | Jeder über OctoPrint gesteuerte Drucker | HTTP: Überwachung, Upload, Kamera |
 | **Duet / RepRapFirmware** | Jedes Duet-2/3-Board | HTTP: Überwachung, Upload |
 | **Repetier-Server** | Jeder von Repetier-Server verwaltete Drucker | HTTP: Überwachung, Upload |

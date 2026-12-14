@@ -6,7 +6,7 @@
 
 🔒 **100 % local** · 🆓 **Gratuit et open source** (AGPL v3) · 🌍 **8 langues** · 🖥️ Windows, macOS, Linux, Raspberry Pi, Proxmox · 📱 Android
 
-**[⬇️ Télécharger Stellio](https://github.com/stellio-app/stellio/releases)** · **[▶ Essayer la démo en ligne](https://demo.stellio-app.com)** · **[💬 Rejoindre le Discord](https://discord.gg/ySxpHvS6bd)**
+**[⬇️ Télécharger Stellio](https://github.com/stellio-app/stellio/releases)** · **[💬 Rejoindre le Discord](https://discord.gg/ySxpHvS6bd)**
 
 ## ✨ Pourquoi vous allez l'adorer
 
@@ -53,7 +53,7 @@
 
 ## Liens utiles
 
-- 🌐 Site : [stellio-app.com](https://stellio-app.com) · ▶ [démo en ligne (lecture seule)](https://demo.stellio-app.com)
+- 🌐 Site : [stellio-app.com](https://stellio-app.com)
 - 📦 [Téléchargements (Releases)](https://github.com/stellio-app/stellio/releases)
 - 🐛 [Signaler un bug](https://github.com/stellio-app/stellio/issues) · 💡 [Proposer une idée](https://github.com/stellio-app/stellio/discussions) · 💬 [Discord](https://discord.gg/ySxpHvS6bd)
 - 📜 Licence **AGPL v3**
@@ -526,7 +526,7 @@ Sur l'accueil, le widget **Caméras** affiche jusqu'à **4 caméras** (une par i
 | **Anycubic Photon** | Anciens Wi-Fi : Mono X, Mono X 6K, Mono SQ (pas les M5s / M7) | Commandes texte TCP 6000 : état et fichier en cours seulement |
 | **Formlabs** | Form 3 / 3L / 4 | API web officielle (client_id:client_secret) : suivi, progression, couches ; l'envoi se fait avec PreForm |
 | **FlashForge** | Adventurer 5M/5M Pro, AD5X | API propriétaire |
-| **Klipper / Moonraker** | Toute machine Klipper (Voron…) | HTTP : suivi, envoi, caméra, heures exactes |
+| **Klipper / Moonraker** | Toute machine Klipper (Voron, Snapmaker U1…) | HTTP : suivi, envoi, caméra, heures exactes |
 | **OctoPrint** | Toute imprimante pilotée par OctoPrint | HTTP |
 | **Duet / RepRapFirmware** | Duet 2/3, standalone ou avec SBC (DSF) | HTTP : suivi, envoi de fichiers, températures |
 | **Repetier-Server** | Toute imprimante gérée par Repetier-Server | HTTP : suivi, envoi de fichiers, températures (Marlin en USB-série non géré) |
@@ -865,6 +865,7 @@ pct exec <CTID> -- journalctl -u stellio -f    # logs
 Interventions de la surveillance : `journalctl -t stellio-watchdog`. Les conteneurs existants reçoivent tout cela avec `update-stellio`.
 
 ## Spécificités de l'édition serveur
+- 👥 **Comptes** : le compte propriétaire (le premier créé) ajoute des comptes depuis **Réglages › Comptes**, même si les inscriptions sont fermées dès qu'un compte existe. Chaque compte a sa propre bibliothèque, ses imprimantes et ses réglages ; le code de récupération n'est affiché qu'une fois. Créer un compte active automatiquement le plugin **Administration**.
 - ☁️ **IA en ligne** facultative (voir [Intelligence artificielle](fr-AI)).
 - 📥 **Profils de slicer** : Stellio ne voit pas les slicers de votre PC et ne se connecte pas aux clouds (Orca Cloud, Bambu Cloud…). Exportez vos profils (OrcaSlicer : Fichier → Exporter → Exporter le lot de préréglages) puis importez-les dans *Réglages → Mes profils de slicer*, ou utilisez un **dossier de profils surveillé** (Syncthing, partage réseau, scp…).
 - 🐯 **TigerTag** : connexion officielle par e-mail et mot de passe ; compte Google ? définissez d'abord un mot de passe via « Mot de passe oublié » dans l'app TigerTag. Repli : copier le dossier de données de TigerTag Studio sur le serveur.
@@ -891,6 +892,8 @@ Le reste des outils (plateau, vérification d'impression, archives G-code…) fo
 | `STELLIO_PORT` | Port (défaut 5000) |
 | `STELLIO_SERVER_URL` | Adresse publique du serveur |
 | `STELLIO_DATA_DIR` | Dossier de données |
+| `STELLIO_ALLOW_REGISTRATION` | Autorise de nouvelles inscriptions sur l'édition serveur une fois un compte créé (fermées par défaut) |
+| `STELLIO_CSP_REPORT_ONLY` | Journalise ce qu'une CSP stricte sans `unsafe-inline` bloquerait ; la politique appliquée ne change pas |
 | `STELLIO_ALLOWED_SOURCE_TYPES` | Types de sources autorisés (`folder,smb,nfs`) |
 | `STELLIO_START_MINIMIZED` | Démarrer réduit |
 | `STELLIO_NO_AUTO_INSTALL` | Désactive l'installation automatique de modules |

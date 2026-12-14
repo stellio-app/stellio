@@ -6,7 +6,7 @@
 
 🔒 **100 % lokal** · 🆓 **Kostenlos und Open Source** (AGPL v3) · 🌍 **8 Sprachen** · 🖥️ Windows, macOS, Linux, Raspberry Pi, Proxmox · 📱 Android
 
-**[⬇️ Stellio herunterladen](https://github.com/stellio-app/stellio/releases)** · **[▶ Online-Demo ausprobieren](https://demo.stellio-app.com)** · **[💬 Dem Discord beitreten](https://discord.gg/ySxpHvS6bd)**
+**[⬇️ Stellio herunterladen](https://github.com/stellio-app/stellio/releases)** · **[💬 Dem Discord beitreten](https://discord.gg/ySxpHvS6bd)**
 
 ## ✨ Warum Sie es lieben werden
 
@@ -53,7 +53,7 @@
 
 ## Nützliche Links
 
-- 🌐 Website: [stellio-app.com](https://stellio-app.com) · ▶ [Online-Demo (nur Lesen)](https://demo.stellio-app.com)
+- 🌐 Website: [stellio-app.com](https://stellio-app.com)
 - 📦 [Downloads (Releases)](https://github.com/stellio-app/stellio/releases)
 - 🐛 [Fehler melden](https://github.com/stellio-app/stellio/issues) · 💡 [Idee vorschlagen](https://github.com/stellio-app/stellio/discussions) · 💬 [Discord](https://discord.gg/ySxpHvS6bd)
 - 📜 Lizenz **AGPL v3**
@@ -526,7 +526,7 @@ Auf der Startseite zeigt das Widget **Kameras** bis zu **4 Kameras** (eine pro l
 | **Anycubic Photon** | Ältere WLAN-Modelle: Mono X, Mono X 6K, Mono SQ (nicht M5s / M7) | TCP-6000-Textbefehle: nur Status und aktuelle Datei |
 | **Formlabs** | Form 3 / 3L / 4 | Offizielle Web-API (client_id:client_secret): Status, Fortschritt, Schichten; Senden mit PreForm |
 | **FlashForge** | Adventurer 5M/5M Pro, AD5X | Proprietäre API |
-| **Klipper / Moonraker** | Jede Klipper-Maschine (Voron …) | HTTP: Überwachung, Upload, Kamera, genaue Stunden |
+| **Klipper / Moonraker** | Jede Klipper-Maschine (Voron, Snapmaker U1 …) | HTTP: Überwachung, Upload, Kamera, genaue Stunden |
 | **OctoPrint** | Jeder über OctoPrint gesteuerte Drucker | HTTP |
 | **Duet / RepRapFirmware** | Duet 2/3, Standalone oder SBC (DSF) | HTTP: Status, Dateiversand, Temperaturen |
 | **Repetier-Server** | Jeder von Repetier-Server verwaltete Drucker | HTTP: Status, Dateiversand, Temperaturen (Marlin über USB-Seriell wird nicht unterstützt) |
@@ -865,6 +865,7 @@ pct exec <CTID> -- journalctl -u stellio -f    # Logs
 Eingriffe der Prüfung: `journalctl -t stellio-watchdog`. Bestehende Container erhalten all das mit `update-stellio`.
 
 ## Besonderheiten der Server-Edition
+- 👥 **Konten**: Das Besitzerkonto (das zuerst erstellte) fügt Konten unter **Einstellungen › Konten** hinzu, auch wenn die Registrierung geschlossen ist, sobald ein Konto existiert. Jedes Konto hat seine eigene Bibliothek, Drucker und Einstellungen; der Wiederherstellungscode wird nur einmal angezeigt. Beim Anlegen eines Kontos wird das Plugin **Administration** automatisch aktiviert.
 - ☁️ Optionale **Online-KI** (siehe [Künstliche Intelligenz](de-AI)).
 - 📥 **Slicer-Profile**: Stellio sieht die Slicer auf Ihrem PC nicht und verbindet sich nicht mit Slicer-Clouds (Orca Cloud, Bambu Cloud …). Exportieren Sie Ihre Profile (OrcaSlicer: Datei → Exportieren → Preset-Bundle exportieren) und importieren Sie sie unter *Einstellungen → Meine Slicer-Profile*, oder nutzen Sie einen **überwachten Profilordner** (Syncthing, Netzwerkfreigabe, scp …).
 - 🐯 **TigerTag**: offizielle Anmeldung mit E-Mail und Passwort; Google-Konto? Legen Sie zuerst über „Passwort vergessen" in der TigerTag-App ein Passwort fest. Ersatz: den Datenordner von TigerTag Studio auf den Server kopieren.
@@ -891,6 +892,8 @@ Der Rest der Werkzeuge (Platte, Druckprüfung, G-Code-Archive …) funktioniert 
 | `STELLIO_PORT` | Port (Standard 5000) |
 | `STELLIO_SERVER_URL` | Öffentliche Adresse des Servers |
 | `STELLIO_DATA_DIR` | Datenordner |
+| `STELLIO_ALLOW_REGISTRATION` | Erlaubt neue Registrierungen in der Server-Edition, sobald ein Konto existiert (standardmäßig geschlossen) |
+| `STELLIO_CSP_REPORT_ONLY` | Protokolliert, was eine strenge CSP ohne `unsafe-inline` blockieren würde; die angewandte Richtlinie bleibt unverändert |
 | `STELLIO_ALLOWED_SOURCE_TYPES` | Erlaubte Quellentypen (`folder,smb,nfs`) |
 | `STELLIO_START_MINIMIZED` | Minimiert starten |
 | `STELLIO_NO_AUTO_INSTALL` | Deaktiviert die automatische Modulinstallation |

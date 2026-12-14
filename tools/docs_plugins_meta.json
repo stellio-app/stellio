@@ -255,6 +255,13 @@
   },
   "version": "1.0.0"
  },
+ "svg-print": {
+  "names": {
+   "en": "SVG to 3D",
+   "fr": "SVG to 3D"
+  },
+  "version": "1.0.2"
+ },
  "timelapse": {
   "names": {
    "de": "Zeitraffer",

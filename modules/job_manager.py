@@ -252,7 +252,7 @@ def api_job_get(job_id):
 
 
 def _action(job_id, what):
-    if session.get('role') == 'viewer' and not _demo_ok():
+    if session.get('role') == 'viewer':
         return jsonify({'error': 'Réservé au compte propriétaire.', 'code': 'viewer_forbidden'}), 403
     ok = getattr(MANAGER, what)(job_id, _owner())
     return (jsonify({'ok': True}) if ok else (jsonify({'error': 'Tâche introuvable ou déjà terminée.'}), 404))
@@ -268,17 +268,6 @@ def api_job_pause(job_id):
 
 def api_job_resume(job_id):
     return _action(job_id, 'resume')
-
-
-_DEMO_COMPUTE = ('/api/plate/arrange', '/api/organize/preview', '/api/model-diff')
-
-
-def _demo_ok():
-    """Démo publique (lecture seule, `IS_DEMO` posé par la surcouche de démo) : consultation (GET) et calculs sans écriture."""
-    try:
-        return bool(_MAIN.get('IS_DEMO')) and (request.method in ('GET', 'HEAD') or request.path in _DEMO_COMPUTE)
-    except Exception:
-        return False
 
 
 _ROUTES = (

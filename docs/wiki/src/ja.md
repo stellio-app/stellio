@@ -6,7 +6,7 @@
 
 🔒 **100% ローカル** · 🆓 **無料でオープンソース**（AGPL v3） · 🌍 **8 言語** · 🖥️ Windows、macOS、Linux、Raspberry Pi、Proxmox · 📱 Android
 
-**[⬇️ Stellio をダウンロード](https://github.com/stellio-app/stellio/releases)** · **[▶ オンラインデモを試す](https://demo.stellio-app.com)** · **[💬 Discord に参加](https://discord.gg/ySxpHvS6bd)**
+**[⬇️ Stellio をダウンロード](https://github.com/stellio-app/stellio/releases)** · **[💬 Discord に参加](https://discord.gg/ySxpHvS6bd)**
 
 ## ✨ きっと気に入る理由
 
@@ -53,7 +53,7 @@
 
 ## 便利なリンク
 
-- 🌐 サイト：[stellio-app.com](https://stellio-app.com) · ▶ [オンラインデモ（閲覧専用）](https://demo.stellio-app.com)
+- 🌐 サイト：[stellio-app.com](https://stellio-app.com)
 - 📦 [ダウンロード（Releases）](https://github.com/stellio-app/stellio/releases)
 - 🐛 [不具合を報告](https://github.com/stellio-app/stellio/issues) · 💡 [アイデアを提案](https://github.com/stellio-app/stellio/discussions) · 💬 [Discord](https://discord.gg/ySxpHvS6bd)
 - 📜 ライセンス **AGPL v3**
@@ -526,7 +526,7 @@ STL は読み込むとメモリ上でサイズの約 12 倍を占めます。し
 | **Anycubic Photon** | 旧型 Wi-Fi 機種：Mono X、Mono X 6K、Mono SQ（M5s / M7 は対象外） | TCP 6000 のテキストコマンド：状態と現在のファイルのみ |
 | **Formlabs** | Form 3 / 3L / 4 | 公式 Web API（client_id:client_secret）：状態、進捗、レイヤー。送信は PreForm で行います |
 | **FlashForge** | Adventurer 5M/5M Pro、AD5X | 独自 API |
-| **Klipper / Moonraker** | Klipper を搭載した任意の機器（Voron など） | HTTP：監視、アップロード、カメラ、正確な稼働時間 |
+| **Klipper / Moonraker** | Klipper を搭載した任意の機器（Voron, Snapmaker U1 など） | HTTP：監視、アップロード、カメラ、正確な稼働時間 |
 | **OctoPrint** | OctoPrint で制御される任意のプリンター | HTTP |
 | **Duet / RepRapFirmware** | Duet 2/3（スタンドアロンまたは SBC / DSF） | HTTP：状態、ファイル送信、温度 |
 | **Repetier-Server** | Repetier-Server が管理する任意のプリンター | HTTP：状態、ファイル送信、温度（USB シリアル接続の Marlin は非対応） |
@@ -865,6 +865,7 @@ pct exec <CTID> -- journalctl -u stellio -f    # ログ
 チェックの介入記録：`journalctl -t stellio-watchdog`。既存のコンテナは `update-stellio` ですべてを受け取れます。
 
 ## サーバー版の特徴
+- 👥 **アカウント**：所有者アカウント（最初に作成したアカウント）は、アカウントが存在すると新規登録が閉じられても、**設定 › アカウント**からアカウントを追加できます。各アカウントには専用のライブラリ、プリンター、設定があり、リカバリーコードは一度だけ表示されます。アカウントを作成すると**管理**プラグインが自動的に有効になります。
 - ☁️ 任意の**オンライン AI**（[人工知能](ja-AI) を参照）。
 - 📥 **スライサープロファイル**：Stellio は PC 上のスライサーを見ることができず、スライサーのクラウド（Orca Cloud、Bambu Cloud など）にも接続しません。プロファイルをエクスポートし（OrcaSlicer：ファイル → エクスポート → プリセットバンドルをエクスポート）、*設定 → マイスライサープロファイル* でインポートするか、**監視対象のプロファイルフォルダー**（Syncthing、ネットワーク共有、scp など）を使ってください。
 - 🐯 **TigerTag**：メールとパスワードによる公式サインイン。Google アカウントの場合は、まず TigerTag アプリの「パスワードを忘れた場合」でパスワードを設定してください。代替手段：TigerTag Studio のデータフォルダーをサーバーにコピー。
@@ -891,6 +892,8 @@ pct exec <CTID> -- journalctl -u stellio -f    # ログ
 | `STELLIO_PORT` | ポート（既定 5000） |
 | `STELLIO_SERVER_URL` | サーバーの公開アドレス |
 | `STELLIO_DATA_DIR` | データフォルダー |
+| `STELLIO_ALLOW_REGISTRATION` | サーバー版でアカウント作成後も新規登録を許可します（既定では閉鎖） |
+| `STELLIO_CSP_REPORT_ONLY` | `unsafe-inline` なしの厳格な CSP がブロックする内容をログに記録します。適用中のポリシーは変わりません |
 | `STELLIO_ALLOWED_SOURCE_TYPES` | 許可するソースの種類（`folder,smb,nfs`） |
 | `STELLIO_START_MINIMIZED` | 最小化して起動 |
 | `STELLIO_NO_AUTO_INSTALL` | モジュールの自動インストールを無効化 |

@@ -14,7 +14,7 @@ PUBLIC_ROUTES = {
 NEEDS_NETWORK = {'/api/ollama/models'}
 DANGEROUS = {'/api/app/quit', '/api/update/install', '/api/update/download', '/api/restart'}
 
-USER = {'username': 'testeur', 'password': 'abcd1234', 'security_question_key': 'custom',
+USER = {'username': 'testeur', 'password': 'abcd1234ef', 'security_question_key': 'custom',
         'security_question_custom': 'Question ?', 'security_answer': 'reponse'}
 
 

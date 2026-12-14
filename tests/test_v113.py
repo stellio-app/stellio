@@ -126,7 +126,7 @@ def test_repetier_helpers():
 
 def test_v113_wiring_backend():
     main = (ROOT / 'main.py').read_text(encoding='utf-8')
-    assert 'CURRENT_VERSION = "1.3.7"' in main and "@app.route('/v113.js')" in main
+    assert 'CURRENT_VERSION = "1.3.8"' in main and "@app.route('/v113.js')" in main
     assert "('klipper','octoprint','prusalink','duet','repetier')" in main.replace(' ', '')
     for m in ('model_versions', 'printers_extra', 'failure_stats', 'collections_sets'):
         assert f'{m}.init(globals())' in main
@@ -176,11 +176,11 @@ def _csrf(c):
 @pytest.fixture(scope='module')
 def v113_client(stellio_app, tmp_path_factory):
     c = stellio_app.test_client()
-    user = {'username': 'v113user', 'password': 'abcd1234', 'security_question_key': 'custom',
+    user = {'username': 'v113user', 'password': 'abcd1234ef', 'security_question_key': 'custom',
             'security_question_custom': 'Quel est le nom de mon premier test ?', 'security_answer': 'reponse'}
     r = c.post('/api/auth/register', json=user)
     if r.status_code != 200:
-        r = c.post('/api/auth/login', json={'username': 'testeur', 'password': 'abcd1234'})
+        r = c.post('/api/auth/login', json={'username': 'testeur', 'password': 'abcd1234ef'})
     assert r.status_code == 200, r.get_data()
     folder = tmp_path_factory.mktemp('v113src')
     (folder / 'a.stl').write_bytes(b'solid a\nendsolid a\n')

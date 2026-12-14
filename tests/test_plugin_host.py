@@ -140,7 +140,7 @@ ns = conftest.boot_main(data_dir=sys.argv[2], skip_on_error=False)
 mode = sys.argv[1]
 if mode == 'seed':
     c = ns['app'].test_client()
-    r = c.post('/api/auth/register', json={'username': 'romain', 'password': 'abcd1234', 'security_question_key': 'custom',
+    r = c.post('/api/auth/register', json={'username': 'romain', 'password': 'abcd1234ef', 'security_question_key': 'custom',
                'security_question_custom': 'Quel est le nom de mon premier test ?', 'security_answer': 'reponse'})
     assert r.status_code == 200, r.get_data()
     s = ns['load_settings']() or {}

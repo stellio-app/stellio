@@ -40,7 +40,7 @@ def test_app_loads_logs_in_and_opens_pages(server):
         page.goto(server)
         page.wait_for_selector('#register-form, #login-username', timeout=20000)
         page.evaluate("""() => fetch('/api/auth/register', {method:'POST', headers:{'Content-Type':'application/json'},
-            body: JSON.stringify({username:'e2e', password:'e2e-pass', security_question_key:'custom', security_question_custom:'q', security_answer:'a'})})""")
+            body: JSON.stringify({username:'e2e', password:'e2e-pass-12', security_question_key:'custom', security_question_custom:'q', security_answer:'a'})})""")
         page.reload()
         page.wait_for_selector('#page-dashboard.active', state='attached', timeout=30000)
         page.wait_for_timeout(2000)

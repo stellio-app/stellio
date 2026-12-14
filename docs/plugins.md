@@ -10,6 +10,8 @@ Une archive `.zip` (2 Mo max, 100 fichiers max) contenant `plugin.json` et un sc
   "entry": "main.py", "events": ["print.failed"], "permissions": ["events", "api:read"] }
 ```
 
+Champ facultatif `homepage` (1.3.8) : adresse **https** d'une page de documentation ; la carte du plugin installé affiche alors un bouton « Docs » (adresse refusée si elle n'est pas en https).
+
 Le script reçoit l'évènement en JSON sur son entrée standard. Aide : `sdk/python/stellio_sdk.py` (`plugin_event()`, `plugin_config()`, `from_env()`). Exemple prêt à zipper : `sdk/examples/hello-plugin/`.
 
 ## Permissions
@@ -82,10 +84,12 @@ Plusieurs fonctions de Stellio sont livrées comme **plugins intégrés** (dossi
 * L'interface masque les menus et sections d'un plugin désactivé (attribut `data-host-plugin="<id>"`).
 
 
-## Plugin du catalogue : SVG to 3D (`svg-print`, 1.0.1)
+## Plugin du catalogue : SVG to 3D (`svg-print`, 1.0.2)
 Plugin signé à code intégré (`host`, voir plus haut) publié dans `stellio-app/stellio-plugins` ; permissions `ui`, `api:read`, `api:write` ; module hôte `svg_print`, routes `/api/x/svg-print/…`.
 * Transforme un dessin SVG en **STL** ou **3MF** imprimable : extrusion, plaque avec relief (rectangle, ronde ou contour, trou de suspension facultatif) ou pochoir.
 * La pièce **garde la taille native du SVG** (limite 2000 mm) ; seule l'épaisseur se règle. Le **dossier de destination est obligatoire** (choisi parmi les sources) et le chemin complet du fichier créé est affiché à la fin.
+* **Image vers SVG, porte-clés et fond (1.0.2)** : une image PNG, JPG, WebP, BMP ou GIF déposée dans le plugin est vectorisée localement (`POST /api/x/svg-print/trace` : `image` en base64, `threshold` 0 = automatique d'Otsu, `invert`, `smooth`, `min_speck`, `width_mm`) ; le SVG obtenu suit ensuite le même chemin que n'importe quel SVG. Pas de réseau, 12 Mo et 1400 px de côté maximum.
+* **Porte-clés et fond (1.0.2)** : `ring` (+ `ring_od`, `ring_id`, `ring_x`, `ring_y` en mm depuis le coin haut-gauche de la pièce, Y vers le bas) ajoute un anneau fondu dans la pièce dont le trou traverse tout ; `backing_mm` ajoute en mode extrusion un fond de l'épaisseur voulue (la pièce est alors générée comme « plaque + relief »).
 * Le texte doit être converti en chemins ; couleurs, dégradés et images intégrées sont ignorés.
 * **Bibliothèque SVG (Stellio ≥ 1.3.7)** : le bouton « Choisir dans la bibliothèque SVG » du plugin lit `GET /api/svg-library` et `GET /api/svg-library/content?path=`. Le menu Bibliothèque SVG de Stellio n'existe que si le plugin est **activé** et qu'au moins un SVG est trouvé dans les sources ; « Ouvrir dans SVG to 3D » transmet le fichier au plugin (`window.stellio.open`).
 * Installation : aucun redémarrage ; l'activation charge le plugin à chaud (un redémarrage n'est demandé que pour la mise à jour d'un plugin déjà chargé).

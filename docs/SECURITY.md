@@ -13,7 +13,6 @@
 - **Rôles** (admin / gestionnaire / opérateur / utilisateur simple / invité) et permissions par imprimante, projet, dossier · Roles and fine-grained permissions
 - **Journal d'audit** : adresse IP et acteur masqués pour les invités · Audit log hides IP and actor from guests
 - **Archive G-code** et **plateau** : réservés au propriétaire (le démo n'y accède pas) · Owner-only
-- **Démo publique** : lecture seule, aucun fichier récupérable · Read-only public demo
 
 ## Mettre Stellio derrière HTTPS (édition serveur) / Serving Stellio over HTTPS
 Ne publiez jamais Stellio en HTTP simple sur Internet. / Never expose plain HTTP to the Internet.
@@ -42,3 +41,18 @@ Open a private report: **Security → Report a vulnerability** on the GitHub rep
 - **Secrets enregistrés** : chiffrement AES-256-GCM (authentifié, nonce aléatoire par valeur, format `v2:`) ; l'ancien format AES-CFB reste lisible et est converti au démarrage après une copie de la base (`stellio.db.avant-gcm`) · Stored secrets: authenticated AES-256-GCM; legacy AES-CFB still readable and converted at startup after a database copy
 - **Mots de passe** : scrypt (N=2^15, r=8, p=2) ; les anciens hash PBKDF2 et SHA-256 sont acceptés puis remplacés à la prochaine connexion · Passwords: scrypt; legacy hashes accepted then replaced at next sign-in
 - **Limites connues / Known limits** : CSP avec `unsafe-inline` ; cookie `Secure` selon `STELLIO_COOKIE_SECURE` ; clé de chiffrement stockée dans le dossier de données (`encryption.key`) · CSP allows `unsafe-inline`; `Secure` cookie depends on `STELLIO_COOKIE_SECURE`; encryption key lives in the data folder
+
+## Ajouts 1.3.8 / Added in 1.3.8
+- **Chemins** : un chemin réseau (SMB) contenant `..`, un chemin avec octet nul et, sous Linux, une casse différente de celle de la source sont refusés ; les liens symboliques sortant d'une source l'étaient déjà (tests : `tests/test_v138_path_confinement.py`) · Network paths with `..`, null bytes and (on Linux) a different letter case are refused; symlinks leaving a source already were
+- **CSP à l'essai** : `STELLIO_CSP_REPORT_ONLY=1` ajoute un en-tête `Content-Security-Policy-Report-Only` sans `unsafe-inline` ni `connect-src` ouvert ; les rapports arrivent sur `/api/csp-report` (session requise, 30 lignes de journal par minute au plus). La politique appliquée ne change pas · Opt-in report-only CSP; the enforced policy is unchanged
+- **Dépendances** : `constraints.txt` (versions exactes, Python 3.11) ; `pip install -r requirements.txt -c constraints.txt` ; workflow `security` (forme du fichier, installation à blanc, `pip-audit`, chaque lundi) ; Dependabot ; workflow `sbom` (CycloneDX joint à la release) · Pinned versions, weekly CVE audit, SBOM. Les empreintes (hashes) ne sont pas incluses : un verrouillage par hash demande un fichier par plateforme · Hashes are not included (one lock file per platform would be needed)
+- **Pas encore fait / Not done yet** : signature de `SHA256SUMS.txt` (Linux), retrait de `unsafe-inline` (la CSP appliquée l'autorise toujours), tests de concurrence et de charge automatisés, course entre validation et utilisation (TOCTOU) sur les opérations de fichiers
+
+## Ajouts 1.3.8 (suite) / Added in 1.3.8 (continued) (suite à un audit externe, vérifié dans le code)
+- **Mise à jour** : `/api/update/download` et `/api/update/install` sont réservées au compte propriétaire sur l'édition serveur (le premier compte non invité) ; l'adresse vient de la release GitHub lue par le serveur (hôtes `github.com` / `githubusercontent.com`, https), jamais du client ; le fichier est stocké dans `DATA_DIR/updates` (0700), plafonné à 1,5 Go ; l'installation n'accepte qu'un fichier téléchargé par ce gestionnaire, par le même compte, et revérifie son SHA-256 juste avant · Update routes: owner-only on the server edition, server-chosen URL, private download folder, size cap, install only of the manager's own download with SHA-256 re-check
+- **Inscriptions** : sur l'édition serveur, `POST /api/auth/register` répond 403 `registration_closed` dès qu'un compte non invité existe ; `STELLIO_ALLOW_REGISTRATION=1` les rouvre · Sign-ups closed once an account exists on the server edition
+- **Archives** : 8 Go maximum par fichier décompressé, taux de compression maximal 2000 (au-delà de 256 Mo), entrées TAR périphérique/FIFO refusées · Per-file cap, compression-ratio cap, special TAR entries refused
+- **Comptes créés par le propriétaire** : `must_change_password=1` ; tant que le mot de passe provisoire n'est pas remplacé (`POST /api/auth/first-login`, 10 caractères min., différent du provisoire), toute autre route `/api/` répond 403 `password_change_required` ; un nouveau code de récupération est généré · Accounts created by the owner must replace the temporary password and recovery code at first sign-in
+- **Mots de passe** : minimum 10 caractères pour les nouveaux mots de passe · Minimum 10 characters for new passwords
+- **Toujours à faire / Still to do** : signature Ed25519 des mises à jour (nécessite votre clé de signature), SHA-256 obligatoire (la release ne le publie pas toujours : sans empreinte, seule l'origine HTTPS GitHub protège), révocation des sessions après changement de mot de passe (à vérifier), isolation des plugins sous Windows/macOS
+

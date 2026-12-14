@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://demo.stellio-app.com"><b>▶ 在线试用演示（只读）</b></a> &nbsp;·&nbsp; <a href="https://stellio-app.com/docs/"><b>📖 文档</b></a>
+  <a href="https://stellio-app.com/docs/"><b>📖 文档</b></a>
 </p>
 
 <p align="center">
@@ -357,6 +357,7 @@ docker compose up -d --build    # git pull 之后更新
 
 Stellio 可自动检测：
 - ✅ OrcaSlicer
+- ✅ Snapmaker Orca
 - ✅ Bambu Studio
 - ✅ PrusaSlicer / SuperSlicer
 - ✅ Ultimaker Cura
@@ -386,7 +387,7 @@ Stellio 可自动检测：
 | **Creality** | K1 / K2 系列 · Ender-3 V3 · Hi | WebSocket：监控、CFS、UDP 自动发现 |
 | **Elegoo** | Centauri Carbon 1 和 2 · 光固化 Saturn / Mars 系列 | SDCP（WebSocket）：监控、UDP 自动发现 |
 | **FlashForge** | Adventurer 5M / 5M Pro · AD5X | 专有 API：监控、UDP 自动发现 |
-| **Klipper / Moonraker** | 任何运行 Klipper 的机器（Voron 等） | HTTP：监控、上传、摄像头、精确打印时长 |
+| **Klipper / Moonraker** | 任何运行 Klipper 的机器（Voron, Snapmaker U1 等） | HTTP：监控、上传、摄像头、精确打印时长 |
 | **OctoPrint** | 任何由 OctoPrint 控制的打印机 | HTTP：监控、上传、摄像头 |
 | **Duet / RepRapFirmware** | 任何 Duet 2/3 主板 | HTTP：监控、上传 |
 | **Repetier-Server** | 任何由 Repetier-Server 管理的打印机 | HTTP：监控、上传 |

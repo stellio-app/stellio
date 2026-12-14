@@ -6,7 +6,7 @@
 
 🔒 **100 % local** · 🆓 **Gratis y de código abierto** (AGPL v3) · 🌍 **8 idiomas** · 🖥️ Windows, macOS, Linux, Raspberry Pi, Proxmox · 📱 Android
 
-**[⬇️ Descargar Stellio](https://github.com/stellio-app/stellio/releases)** · **[▶ Probar la demo en línea](https://demo.stellio-app.com)** · **[💬 Unirse al Discord](https://discord.gg/ySxpHvS6bd)**
+**[⬇️ Descargar Stellio](https://github.com/stellio-app/stellio/releases)** · **[💬 Unirse al Discord](https://discord.gg/ySxpHvS6bd)**
 
 ## ✨ Por qué te va a encantar
 
@@ -53,7 +53,7 @@
 
 ## Enlaces útiles
 
-- 🌐 Sitio web: [stellio-app.com](https://stellio-app.com) · ▶ [demo en línea (solo lectura)](https://demo.stellio-app.com)
+- 🌐 Sitio web: [stellio-app.com](https://stellio-app.com)
 - 📦 [Descargas (Releases)](https://github.com/stellio-app/stellio/releases)
 - 🐛 [Informar de un error](https://github.com/stellio-app/stellio/issues) · 💡 [Proponer una idea](https://github.com/stellio-app/stellio/discussions) · 💬 [Discord](https://discord.gg/ySxpHvS6bd)
 - 📜 Licencia **AGPL v3**
@@ -526,7 +526,7 @@ En el inicio, el widget **Cámaras** muestra hasta **4 cámaras** (una por impre
 | **Anycubic Photon** | Modelos Wi-Fi antiguos: Mono X, Mono X 6K, Mono SQ (no las M5s / M7) | Comandos de texto TCP 6000: solo estado y archivo actual |
 | **Formlabs** | Form 3 / 3L / 4 | API web oficial (client_id:client_secret): estado, progreso, capas; el envío se hace con PreForm |
 | **FlashForge** | Adventurer 5M/5M Pro, AD5X | API propietaria |
-| **Klipper / Moonraker** | Cualquier máquina Klipper (Voron…) | HTTP: seguimiento, envío, cámara, horas exactas |
+| **Klipper / Moonraker** | Cualquier máquina Klipper (Voron, Snapmaker U1…) | HTTP: seguimiento, envío, cámara, horas exactas |
 | **OctoPrint** | Cualquier impresora controlada por OctoPrint | HTTP |
 | **Duet / RepRapFirmware** | Duet 2/3, standalone o con SBC (DSF) | HTTP: seguimiento, envío de archivos, temperaturas |
 | **Repetier-Server** | Cualquier impresora gestionada por Repetier-Server | HTTP: seguimiento, envío de archivos, temperaturas (Marlin por USB serie no está admitido) |
@@ -865,6 +865,7 @@ pct exec <CTID> -- journalctl -u stellio -f    # registros
 Intervenciones de la vigilancia: `journalctl -t stellio-watchdog`. Los contenedores existentes reciben todo esto con `update-stellio`.
 
 ## Particularidades de la edición servidor
+- 👥 **Cuentas**: la cuenta propietaria (la primera creada) añade cuentas desde **Ajustes › Cuentas**, aunque las inscripciones se cierran en cuanto existe una cuenta. Cada cuenta tiene su propia biblioteca, impresoras y ajustes; el código de recuperación se muestra una sola vez. Crear una cuenta activa automáticamente el plugin **Administración**.
 - ☁️ **IA en línea** opcional (ver [Inteligencia artificial](es-AI)).
 - 📥 **Perfiles de slicer**: Stellio no ve los slicers de su PC y no se conecta a las nubes de los slicers (Orca Cloud, Bambu Cloud…). Exporte sus perfiles (OrcaSlicer: Archivo → Exportar → Exportar paquete de preajustes) e impórtelos en *Ajustes → Mis perfiles de slicer*, o use una **carpeta de perfiles vigilada** (Syncthing, recurso de red, scp…).
 - 🐯 **TigerTag**: inicio de sesión oficial con correo y contraseña; ¿cuenta de Google? Primero defina una contraseña con «Olvidé mi contraseña» en la app TigerTag. Alternativa: copiar la carpeta de datos de TigerTag Studio al servidor.
@@ -891,6 +892,8 @@ El resto de las herramientas (bandeja, verificación de impresión, archivos G-c
 | `STELLIO_PORT` | Puerto (por defecto 5000) |
 | `STELLIO_SERVER_URL` | Dirección pública del servidor |
 | `STELLIO_DATA_DIR` | Carpeta de datos |
+| `STELLIO_ALLOW_REGISTRATION` | Permite nuevas inscripciones en la edición servidor una vez creada una cuenta (cerradas por defecto) |
+| `STELLIO_CSP_REPORT_ONLY` | Registra lo que bloquearía una CSP estricta sin `unsafe-inline`; la política aplicada no cambia |
 | `STELLIO_ALLOWED_SOURCE_TYPES` | Tipos de fuente permitidos (`folder,smb,nfs`) |
 | `STELLIO_START_MINIMIZED` | Iniciar minimizado |
 | `STELLIO_NO_AUTO_INSTALL` | Desactiva la instalación automática de módulos |

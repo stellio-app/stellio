@@ -6,7 +6,7 @@
 
 🔒 **100% local** · 🆓 **Free and open source** (AGPL v3) · 🌍 **8 languages** · 🖥️ Windows, macOS, Linux, Raspberry Pi, Proxmox · 📱 Android
 
-**[⬇️ Download Stellio](https://github.com/stellio-app/stellio/releases)** · **[▶ Try the online demo](https://demo.stellio-app.com)** · **[💬 Join the Discord](https://discord.gg/ySxpHvS6bd)**
+**[⬇️ Download Stellio](https://github.com/stellio-app/stellio/releases)** · **[💬 Join the Discord](https://discord.gg/ySxpHvS6bd)**
 
 ## ✨ Why you will love it
 
@@ -53,7 +53,7 @@
 
 ## Useful links
 
-- 🌐 Website: [stellio-app.com](https://stellio-app.com) · ▶ [online demo (read-only)](https://demo.stellio-app.com)
+- 🌐 Website: [stellio-app.com](https://stellio-app.com)
 - 📦 [Downloads (Releases)](https://github.com/stellio-app/stellio/releases)
 - 🐛 [Report a bug](https://github.com/stellio-app/stellio/issues) · 💡 [Suggest an idea](https://github.com/stellio-app/stellio/discussions) · 💬 [Discord](https://discord.gg/ySxpHvS6bd)
 - 📜 **AGPL v3** licence
@@ -526,7 +526,7 @@ On the home page, the **Cameras** widget shows up to **4 cameras** (one per runn
 | **Anycubic Photon** | Older Wi-Fi models: Mono X, Mono X 6K, Mono SQ (not the M5s / M7) | TCP 6000 text commands: state and current file only |
 | **Formlabs** | Form 3 / 3L / 4 | Official web API (client_id:client_secret): status, progress, layers; sending is done with PreForm |
 | **FlashForge** | Adventurer 5M/5M Pro, AD5X | Proprietary API |
-| **Klipper / Moonraker** | Any Klipper machine (Voron…) | HTTP: monitoring, upload, camera, exact hours |
+| **Klipper / Moonraker** | Any Klipper machine (Voron, Snapmaker U1…) | HTTP: monitoring, upload, camera, exact hours |
 | **OctoPrint** | Any printer driven by OctoPrint | HTTP |
 | **Duet / RepRapFirmware** | Duet 2/3, standalone or SBC (DSF) | HTTP: status, file upload, temperatures |
 | **Repetier-Server** | Any printer managed by Repetier-Server | HTTP: status, file upload, temperatures (Marlin over USB serial is not supported) |
@@ -865,6 +865,7 @@ pct exec <CTID> -- journalctl -u stellio -f    # logs
 Watchdog interventions: `journalctl -t stellio-watchdog`. Existing containers get all of this with `update-stellio`.
 
 ## Server edition specifics
+- 👥 **Accounts**: the owner account (the first one created) adds accounts from **Settings › Accounts**, even though sign-ups are closed once an account exists. Each account has its own library, printers and settings; the recovery code is shown once. Creating an account automatically enables the **Administration** plugin.
 - ☁️ Optional **online AI** (see [Artificial intelligence](en-AI)).
 - 📥 **Slicer profiles**: Stellio cannot see the slicers on your PC and does not connect to slicer clouds (Orca Cloud, Bambu Cloud…). Export your profiles (OrcaSlicer: File → Export → Export Preset Bundle), then import them in *Settings → My slicer profiles*, or use a **watched profiles folder** (Syncthing, network share, scp…).
 - 🐯 **TigerTag**: official sign-in with email and password; Google account? First set a password with "Forgot password" in the TigerTag app. Fallback: copy the TigerTag Studio data folder to the server.
@@ -891,6 +892,8 @@ The rest of the tools (plate, print check, G-code archives…) work identically 
 | `STELLIO_PORT` | Port (default 5000) |
 | `STELLIO_SERVER_URL` | Public address of the server |
 | `STELLIO_DATA_DIR` | Data folder |
+| `STELLIO_ALLOW_REGISTRATION` | Allows new sign-ups on the server edition once an account exists (closed by default) |
+| `STELLIO_CSP_REPORT_ONLY` | Reports (to the log) what a strict CSP without `unsafe-inline` would block; the enforced policy is unchanged |
 | `STELLIO_ALLOWED_SOURCE_TYPES` | Allowed source types (`folder,smb,nfs`) |
 | `STELLIO_START_MINIMIZED` | Start minimized |
 | `STELLIO_NO_AUTO_INSTALL` | Disables automatic module installation |

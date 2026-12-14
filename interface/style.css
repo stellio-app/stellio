@@ -9147,12 +9147,6 @@ body.commercial-off .commercial-only { display: none !important; }
 #modal-filters .modal-body > :nth-child(8) #manage-tags-modal-btn { margin: 0 0 0 auto !important; width: auto; }
 .repair-tools .integrity-panel { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; }
 
-#demo-banner { position: fixed; top: 0; left: 0; right: 0; z-index: 900;
-    display: flex; align-items: center; justify-content: center; gap: 10px; padding: 6px 12px; font-size: calc(13px * var(--fs, 1)); background: var(--accent); color: #fff; text-align: center; }
-#demo-banner a { color: #fff; font-weight: 600; text-decoration: underline; white-space: nowrap; }
-body.has-demo-banner { padding-top: var(--demo-banner-h, 32px); box-sizing: border-box; }
-body.has-demo-banner .app-screen,
-body.has-demo-banner .auth-screen { height: calc(100vh - var(--demo-banner-h, 32px)); height: calc(100dvh - var(--demo-banner-h, 32px)); height: calc(var(--app-height, 100dvh) - var(--demo-banner-h, 32px)); }
 
 
 @media (max-width: 860px) {
@@ -9338,10 +9332,6 @@ html.has-bg-image .dashboard-widget, html.has-bg-image .file-card, html.has-bg-i
 .acct-ac a.btn { text-decoration: none; } .acct-cr a { text-decoration: none; } .acct-cr a:hover { text-decoration: underline; }
 
 
-body.is-demo #dashboard-widget-mqtt,
-body.is-demo #dashboard-widget-update,
-body.is-demo #dashboard-widget-instances,
-body.is-demo #dashboard-widget-backups { display: none !important; }
 
 html.text-large  { --fs: 1.2; }
 html.text-xlarge { --fs: 1.4; }
@@ -9970,10 +9960,6 @@ a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible
     body:has(.modal:not(.hidden)) #bottom-stack > .viewer-banner { display: none !important; }
 }
 
-@media (max-width: 860px) {
-    body.has-demo-banner .sidebar { top: var(--demo-banner-h, 32px); height: calc(100vh - var(--demo-banner-h, 32px)); height: calc(100dvh - var(--demo-banner-h, 32px)); }
-    body.has-demo-banner .sidebar-overlay { top: var(--demo-banner-h, 32px); }
-}
 
 .v13-overlay{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px}
 .v13-modal{background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border);border-radius:var(--radius-lg,12px);width:560px;max-width:100%;max-height:88vh;display:flex;flex-direction:column;box-shadow:var(--shadow)}

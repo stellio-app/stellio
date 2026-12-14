@@ -313,9 +313,7 @@ let _activityPingOn = false;
 })();
 let _lastUserGestureAt = 0;
 ['pointerdown', 'keydown', 'touchstart'].forEach(ev => window.addEventListener(ev, () => { _lastUserGestureAt = Date.now(); }, { passive: true, capture: true }));
-const _readonlyToastText = () => window.STELLIO_DEMO
-    ? _t3('demo.readonly_toast', 'Démo : lecture seule')
-    : _t3('viewer.readonly_toast', 'Compte invité : lecture seule');
+const _readonlyToastText = () => _t3('viewer.readonly_toast', 'Compte invité : lecture seule');
 const _nativeFetch = window.fetch.bind(window);
 window.fetch = function (input, init = {}) {
     const url = typeof input === 'string' ? input : (input?.url || '');
@@ -3117,41 +3115,15 @@ function showAutoLoginConfirm(user) {
     yesBtn?.focus();
 }
 
-function showDemoBanner() {
-    document.body.classList.add('is-demo');
-    if (document.getElementById('demo-banner')) return;
-    const b = document.createElement('div');
-    b.id = 'demo-banner';
-    b.innerHTML = '<i class="fa-solid fa-flask"></i> <span data-i18n="demo.banner">' + _t3('demo.banner', 'Démo publique en lecture seule : explorez librement, rien ne peut être modifié.') + '</span> <a href="https://github.com/stellio-app/stellio" target="_blank" rel="noopener" data-i18n="demo.get">' + _t3('demo.get', 'Obtenir Stellio') + '</a>';
-    document.body.prepend(b);
-    document.body.classList.add('has-demo-banner');
-    const syncBannerH = () => document.documentElement.style.setProperty('--demo-banner-h', `${b.offsetHeight || 32}px`);
-    syncBannerH();
-    window.addEventListener('resize', syncBannerH);
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(syncBannerH);
-}
 async function checkAuth(preFetchedFirstLaunch = null) {
 try {
-
-try {
-    const flDemo = preFetchedFirstLaunch ? await preFetchedFirstLaunch : null;
-    if (flDemo && flDemo.demo) {
-        const r = await fetch(`${API}/api/demo/enter`, { method: 'POST', credentials: 'same-origin' });
-        if (r.ok) {
-            const d = await r.json();
-            window.STELLIO_DEMO = true;
-            showApp(d.user);
-            showDemoBanner();
-            return;
-        }
-    }
-} catch (e) { console.warn('[demo] entrée impossible', e); }
 
 try {
     const meRes = await fetch(`${API}/api/auth/me`, { credentials: 'same-origin', cache: 'no-store' });
     if (meRes.ok) {
         const me = await meRes.json();
         if (me && me.user && me.user.username) {
+            if (me.user.must_change_password) { showFirstLoginChange(me.user); return; }
             if (_isSessionConfirmed(me.user.username)) showApp(me.user);
             else showAutoLoginConfirm(me.user);
             return;
@@ -3219,7 +3191,7 @@ if (!IS_VIEWER) checkSlicerDefaultDiscovery();
 if (!IS_VIEWER) checkWhatsNew();
 if (window.UpdateManager) window.UpdateManager.onAppShown();
 refreshTrashBadge();
-if (!IS_VIEWER || window.STELLIO_DEMO) refreshAcctModelsNav();
+if (!IS_VIEWER) refreshAcctModelsNav();
 if (!IS_VIEWER) checkMissedBackupOnStartup();
 if (!IS_VIEWER) checkFeedbackUpdatesOnStartup();
 if (!IS_VIEWER) checkModulesOnStartup();
@@ -3261,7 +3233,6 @@ startAutoFileMonitor();
 startThumbFailureMonitor();
 }
 async function checkWhatsNew() {
-    if (window.STELLIO_DEMO) return;
     try {
         const res = await fetch(`${API}/api/changelog/latest`);
         if (!res.ok) return;
@@ -6732,7 +6703,6 @@ async function _loadDashboardRecentFiles() {
 }
 
 function showToast(message, type = 'info') {
-if (window.STELLIO_DEMO && message === 'Compte invité : lecture seule') message = _readonlyToastText();
 const translated = I18N.has(`toast.${message}`) ? I18N.t(`toast.${message}`) : message;
 const container = document.getElementById('toast-container');
 if (!container) return;
@@ -7852,6 +7822,14 @@ const tagParams = activeTagFilters.size > 0 ? `?tags=${encodeURIComponent([...ac
     document.getElementById('files-grid').innerHTML = `<div class="empty-state"><i class="fa-solid fa-triangle-exclamation"></i><p>${I18N.t('toast.connection_error')}</p><button onclick="loadFiles()" class="btn btn-primary" style="margin-top:10px;"><i class="fa-solid fa-rotate-right"></i> ${I18N.t('toast.refreshing')}</button></div>`;
 }
 }
+let _warnedSources = '';
+function warnUnavailableSources(list) {
+    const names = Array.isArray(list) ? list.filter(Boolean) : [];
+    const key = names.join('|');
+    if (key === _warnedSources) return;
+    _warnedSources = key;
+    names.forEach(n => showToast(I18N.t('toast.source_unavailable', { name: n }), 'warning'));
+}
 async function pollScanProgress() {
 if (scanPollingInterval) {
 clearInterval(scanPollingInterval);
@@ -7872,6 +7850,7 @@ scanPollingInterval = setInterval(async () => {
             return;
         }
         const data = await res.json();
+        warnUnavailableSources(data.unavailable_sources);
 
         if (data.status === 'done' || data.status === 'idle') {
              noChangeCount++;
@@ -15826,7 +15805,7 @@ function applyRoleUI(user) {
     window.IS_VIEWER = IS_VIEWER;
     document.body.classList.toggle('role-viewer', IS_VIEWER);
     let banner = document.getElementById('viewer-banner');
-    if (IS_VIEWER && !window.STELLIO_DEMO) {
+    if (IS_VIEWER) {
         if (!banner) {
             banner = document.createElement('div');
             banner.id = 'viewer-banner';
@@ -16299,7 +16278,7 @@ async function loadGuests() {
         list.querySelectorAll('[data-guest-key]').forEach(b => b.addEventListener('click', async () => {
             const input = list.querySelector(`[data-guest-pw="${b.dataset.guestKey}"]`);
             if (input.classList.contains('hidden')) { input.classList.remove('hidden'); input.focus(); return; }
-            if (input.value.length < 8) { showToast(_t3('guests.password_short', 'Mot de passe trop court (4 caractères minimum)'), 'error'); return; }
+            if (input.value.length < 10) { showToast(_t3('guests.password_short', 'Mot de passe trop court (4 caractères minimum)'), 'error'); return; }
             const r = await fetch(`${API}/api/auth/guests/${b.dataset.guestKey}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: input.value }) });
             const data = await r.json().catch(() => ({}));
             if (r.ok) { showToast(_t3('guests.password_changed', 'Mot de passe modifié'), 'success'); input.value = ''; input.classList.add('hidden'); }
@@ -16313,6 +16292,47 @@ async function loadGuests() {
         }));
     } catch (e) { }
 }
+
+async function loadAccounts() {
+    const sec = document.getElementById('accounts-settings-section');
+    const list = document.getElementById('accounts-list');
+    if (!sec || !list || IS_VIEWER) return;
+    try {
+        const res = await fetch(`${API}/api/auth/accounts`);
+        if (!res.ok) { sec.style.display = 'none'; return; }
+        const accounts = (await res.json()).accounts || [];
+        sec.style.display = '';
+        list.innerHTML = accounts.map(a => `
+            <div class="spool-extra-row">
+                <div style="min-width:0;"><i class="fa-solid ${a.owner ? 'fa-crown' : 'fa-user'}" style="color:var(--text-muted);"></i> <strong>${escapeHtml(a.username)}</strong>${a.owner ? ` <span class="settings-hint">${escapeHtml(_t3('accounts.owner', 'propriétaire'))}</span>` : ''}</div>
+            </div>`).join('');
+    } catch (e) { sec.style.display = 'none'; }
+}
+
+async function createAccount() {
+    const u = document.getElementById('account-new-username');
+    const p = document.getElementById('account-new-password');
+    const box = document.getElementById('account-recovery-box');
+    if (!u || !p) return;
+    const username = u.value.trim();
+    if (!username || !p.value) { showToast(_t3('accounts.fields_required', 'Nom et mot de passe requis'), 'error'); return; }
+    if (p.value.length < 10) { showToast(_t3('toast.password_short', 'Mot de passe trop court (10 caractères minimum)'), 'error'); return; }
+    try {
+        const res = await fetch(`${API}/api/auth/accounts`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password: p.value }) });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { showToast(data.error || _t3('toast.error', 'Erreur'), 'error'); return; }
+        u.value = ''; p.value = '';
+        showToast(_t3('accounts.created', 'Compte créé'), 'success');
+        if (box && data.recovery_code) {
+            box.style.display = '';
+            box.innerHTML = `<div>${escapeHtml(_t3('accounts.recovery', 'Code de récupération provisoire (remplacé par un nouveau code à la première connexion) :'))}</div><div style="margin-top:6px;"><code style="user-select:all;">${escapeHtml(data.recovery_code)}</code></div>` +
+                (data.administration_enabled ? `<div style="margin-top:6px;">${escapeHtml(_t3('accounts.admin_on', 'Le plugin Administration est activé.'))}</div>` : '');
+        }
+        loadAccounts();
+        try { await window.StellioSuite?._applyHostFeatures?.(); } catch (e) { }
+    } catch (e) { showToast(_t3('toast.connection_error', 'Erreur de connexion'), 'error'); }
+}
+window.createAccount = createAccount;
 
 async function createGuest() {
     const u = document.getElementById('guest-new-username');
@@ -17833,7 +17853,7 @@ const security_question_key = document.getElementById('reg-security-question').v
 const security_question_custom = document.getElementById('reg-security-question-custom').value.trim();
 const security_answer = document.getElementById('reg-security-answer').value;
 if (password !== confirm) { showToast(I18N.t('toast.password_mismatch'), 'error'); return; }
-if (password.length < 8) { showToast(I18N.t('toast.password_short'), 'error'); return; }
+if (password.length < 10) { showToast(I18N.t('toast.password_short'), 'error'); return; }
 if (security_question_key === 'custom' && !security_question_custom) { showToast(I18N.t('toast.security_question_required'), 'error'); return; }
 if (!security_answer.trim()) { showToast(I18N.t('toast.security_answer_required'), 'error'); return; }
 try {
@@ -17854,6 +17874,7 @@ document.getElementById('login-form')?.addEventListener('submit', async (e) => {
     try {
         const res = await fetch(`${API}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password, remember }) });
         const data = await res.json();
+        if (res.ok && data.user && data.user.must_change_password) { showFirstLoginChange(data.user); return; }
         if (res.ok) {
             if (remember) {
                 try { localStorage.setItem(REMEMBER_LOGIN_KEY, JSON.stringify({ username, password: _b64encodeUtf8(password) })); } catch (err) {}
@@ -17910,7 +17931,7 @@ document.getElementById('forgot-form')?.addEventListener('submit', async (e) => 
     const password = document.getElementById('forgot-new-password').value;
     const confirm = document.getElementById('forgot-new-password-confirm').value;
     if (password !== confirm) { showToast(I18N.t('toast.password_mismatch'), 'error'); return; }
-    if (password.length < 8) { showToast(I18N.t('toast.password_short'), 'error'); return; }
+    if (password.length < 10) { showToast(I18N.t('toast.password_short'), 'error'); return; }
     const btn = e.target.querySelector('button[type="submit"]');
     const originalText = btn.innerHTML;
     btn.disabled = true;
@@ -18091,7 +18112,7 @@ document.querySelectorAll('.nav-btn').forEach(btn => {
         if (page === 'library') loadFiles();
         if (page === 'printers') loadPrinters(); else stopAllPrinterCardCameras();
         if (page !== 'dashboard') _stopDashboardCameras();
-        if (page === 'settings') { loadSources(); loadRemoteInstances(); loadGuests(); loadPushSettings(); loadMqttSettings(); loadSmtpSettings(); loadWorkshopSettings(); balanceSettingsColumns(); }
+        if (page === 'settings') { loadSources(); loadRemoteInstances(); loadGuests(); loadAccounts(); loadPushSettings(); loadMqttSettings(); loadSmtpSettings(); loadWorkshopSettings(); balanceSettingsColumns(); }
         else stopDiagnosticConsolePoll();
         if (page === 'spoolman') loadSpoolmanPage();
         if (page === 'resin') window.StellioV113?.onResin();
@@ -22527,7 +22548,7 @@ window.manualCheckUpdate = async function () {
     if (icon) icon.className = 'fa-solid fa-spinner fa-spin';
 
     try {
-        if (IS_VIEWER || window.STELLIO_DEMO) {
+        if (IS_VIEWER) {
             const vr = await fetch(`${API}/api/update/version`);
             const vd = vr.ok ? await vr.json() : {};
             showToast(I18N.t('toast.up_to_date', { version: vd.version || '' }), 'info');
@@ -22575,11 +22596,10 @@ const a = document.getElementById('auth-screen');
 return !!a && a.classList.contains('hidden');
 },
 onAppShown() {
-if (window.STELLIO_DEMO || (typeof IS_VIEWER !== 'undefined' && IS_VIEWER)) return;
+if (typeof IS_VIEWER !== 'undefined' && IS_VIEWER) return;
 this.init();
 },
 async init() {
-if (window.STELLIO_DEMO) return;
 if (!this._isAuthenticated() || this._initRunning) return;
 this._initRunning = true;
 try {
@@ -23320,7 +23340,6 @@ window.loadTrashModal = loadTrashModal;
 async function _loadDashboardChangelog() {
     const body = document.getElementById('dashboard-changelog-body');
     if (!body) return;
-    if (window.STELLIO_DEMO) { const w = document.getElementById('dashboard-widget-changelog'); if (w) w.style.display = 'none'; return; }
     try {
         const res = await fetch(`${API}/api/changelog/recent?limit=3&lang=${encodeURIComponent(I18N.lang)}`, { cache: 'no-store' });
         if (!res.ok) throw new Error(res.status);
@@ -28220,7 +28239,7 @@ function _acctSaveCollapsed(o) { try { localStorage.setItem(_acctKey, JSON.strin
 function _acctResetOpen(kind) { const st = _acctCollapsedState(); let ch = false; Object.keys(st).forEach(k => { if (k.startsWith(kind + ':')) { delete st[k]; ch = true; } }); if (ch) _acctSaveCollapsed(st); }
 
 async function refreshAcctModelsNav(force) {
-    if (typeof IS_VIEWER !== 'undefined' && IS_VIEWER && !window.STELLIO_DEMO) return null;
+    if (typeof IS_VIEWER !== 'undefined' && IS_VIEWER) return null;
     try {
         const res = await fetch(`${API}/api/account-models/overview${force ? '?force=1' : ''}`);
         if (!res.ok) return null;

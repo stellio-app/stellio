@@ -262,7 +262,7 @@ def _version_file(conn, uid, path, token):
 
 
 def api_model_diff():
-    if session.get('role') == 'viewer' and not _demo_ok():
+    if session.get('role') == 'viewer':
         return jsonify({'error': 'Réservé au compte propriétaire.', 'code': 'viewer_forbidden'}), 403
     d = request.get_json(silent=True) or {}
     path = str(d.get('path') or '').strip()
@@ -299,17 +299,6 @@ def api_model_diff():
         return diff_files(fa, fb, align, tol, progress=ctx.progress)
     job = submit(f"Diff 3D : {os.path.basename(path)}", work, owner=uid, kind='model_diff')
     return jsonify({'job_id': job.id}), 202
-
-
-_DEMO_COMPUTE = ('/api/plate/arrange', '/api/organize/preview', '/api/model-diff')
-
-
-def _demo_ok():
-    """Démo publique (lecture seule, `IS_DEMO` posé par la surcouche de démo) : consultation (GET) et calculs sans écriture."""
-    try:
-        return bool(_MAIN.get('IS_DEMO')) and (request.method in ('GET', 'HEAD') or request.path in _DEMO_COMPUTE)
-    except Exception:
-        return False
 
 
 _ROUTES = (

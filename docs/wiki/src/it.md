@@ -6,7 +6,7 @@
 
 🔒 **100 % locale** · 🆓 **Gratuito e open source** (AGPL v3) · 🌍 **8 lingue** · 🖥️ Windows, macOS, Linux, Raspberry Pi, Proxmox · 📱 Android
 
-**[⬇️ Scarica Stellio](https://github.com/stellio-app/stellio/releases)** · **[▶ Prova la demo online](https://demo.stellio-app.com)** · **[💬 Entra nel Discord](https://discord.gg/ySxpHvS6bd)**
+**[⬇️ Scarica Stellio](https://github.com/stellio-app/stellio/releases)** · **[💬 Entra nel Discord](https://discord.gg/ySxpHvS6bd)**
 
 ## ✨ Perché ti piacerà
 
@@ -53,7 +53,7 @@
 
 ## Link utili
 
-- 🌐 Sito: [stellio-app.com](https://stellio-app.com) · ▶ [demo online (sola lettura)](https://demo.stellio-app.com)
+- 🌐 Sito: [stellio-app.com](https://stellio-app.com)
 - 📦 [Download (Releases)](https://github.com/stellio-app/stellio/releases)
 - 🐛 [Segnala un bug](https://github.com/stellio-app/stellio/issues) · 💡 [Proponi un'idea](https://github.com/stellio-app/stellio/discussions) · 💬 [Discord](https://discord.gg/ySxpHvS6bd)
 - 📜 Licenza **AGPL v3**
@@ -526,7 +526,7 @@ Nella home, il widget **Telecamere** mostra fino a **4 telecamere** (una per sta
 | **Anycubic Photon** | Modelli Wi-Fi meno recenti: Mono X, Mono X 6K, Mono SQ (non le M5s / M7) | Comandi di testo TCP 6000: solo stato e file corrente |
 | **Formlabs** | Form 3 / 3L / 4 | API web ufficiale (client_id:client_secret): stato, avanzamento, strati; l'invio si fa con PreForm |
 | **FlashForge** | Adventurer 5M/5M Pro, AD5X | API proprietaria |
-| **Klipper / Moonraker** | Qualsiasi macchina Klipper (Voron…) | HTTP: monitoraggio, invio, camera, ore esatte |
+| **Klipper / Moonraker** | Qualsiasi macchina Klipper (Voron, Snapmaker U1…) | HTTP: monitoraggio, invio, camera, ore esatte |
 | **OctoPrint** | Qualsiasi stampante controllata da OctoPrint | HTTP |
 | **Duet / RepRapFirmware** | Duet 2/3, standalone o con SBC (DSF) | HTTP: monitoraggio, invio file, temperature |
 | **Repetier-Server** | Qualsiasi stampante gestita da Repetier-Server | HTTP: monitoraggio, invio file, temperature (Marlin via USB seriale non supportato) |
@@ -865,6 +865,7 @@ pct exec <CTID> -- journalctl -u stellio -f    # log
 Interventi della sorveglianza: `journalctl -t stellio-watchdog`. I container esistenti ricevono tutto questo con `update-stellio`.
 
 ## Particolarità dell'edizione server
+- 👥 **Account**: l'account proprietario (il primo creato) aggiunge account da **Impostazioni › Account**, anche se le registrazioni si chiudono appena esiste un account. Ogni account ha la propria libreria, stampanti e impostazioni; il codice di recupero viene mostrato una sola volta. Creare un account attiva automaticamente il plugin **Amministrazione**.
 - ☁️ **IA online** facoltativa (vedi [Intelligenza artificiale](it-AI)).
 - 📥 **Profili slicer**: Stellio non vede gli slicer sul tuo PC e non si collega ai cloud degli slicer (Orca Cloud, Bambu Cloud…). Esporta i tuoi profili (OrcaSlicer: File → Esporta → Esporta pacchetto preset) e importali in *Impostazioni → I miei profili slicer*, oppure usa una **cartella di profili sorvegliata** (Syncthing, condivisione di rete, scp…).
 - 🐯 **TigerTag**: accesso ufficiale con e-mail e password; account Google? Imposta prima una password con «Password dimenticata» nell'app TigerTag. Alternativa: copiare la cartella dati di TigerTag Studio sul server.
@@ -891,6 +892,8 @@ Il resto degli strumenti (piatto, verifica di stampa, archivi G-code…) funzion
 | `STELLIO_PORT` | Porta (predefinita 5000) |
 | `STELLIO_SERVER_URL` | Indirizzo pubblico del server |
 | `STELLIO_DATA_DIR` | Cartella dei dati |
+| `STELLIO_ALLOW_REGISTRATION` | Consente nuove registrazioni nell'edizione server dopo la creazione di un account (chiuse per impostazione predefinita) |
+| `STELLIO_CSP_REPORT_ONLY` | Registra ciò che una CSP rigorosa senza `unsafe-inline` bloccherebbe; la politica applicata non cambia |
 | `STELLIO_ALLOWED_SOURCE_TYPES` | Tipi di fonte consentiti (`folder,smb,nfs`) |
 | `STELLIO_START_MINIMIZED` | Avvia ridotto a icona |
 | `STELLIO_NO_AUTO_INSTALL` | Disattiva l'installazione automatica dei moduli |

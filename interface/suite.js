@@ -1119,7 +1119,7 @@ const svglName = (p) => String(p || '').split('/').pop();
 const svglKey = (f) => f.source + (f.folder ? ' / ' + f.folder : '');
 async function refreshSvgLibNav() {
     const btn = $('nav-svglib-btn'); if (!btn) return;
-    try { if (typeof IS_VIEWER !== 'undefined' && IS_VIEWER && !window.STELLIO_DEMO) return; } catch (e) { return; }
+    try { if (typeof IS_VIEWER !== 'undefined' && IS_VIEWER) return; } catch (e) { return; }
     let d; try { d = await api('/api/svg-library/status'); } catch (e) { return; }
     btn.style.display = d.available ? '' : 'none';
     clearTimeout(SVGL.navPoll);
@@ -1372,7 +1372,7 @@ let pendingTab = '';
 function onShow() {
     let root = $('suite-root');
     if (!root) { root = Object.assign(document.createElement('div'), { id: 'suite-root' }); document.body.appendChild(root); }
-    try { if (typeof IS_VIEWER !== 'undefined' && IS_VIEWER && !window.STELLIO_DEMO) { root.innerHTML = `<p class="settings-hint">${esc(tr('owner_only', 'Réservé au propriétaire.'))}</p>`; return; } } catch (e) { return; }
+    try { if (typeof IS_VIEWER !== 'undefined' && IS_VIEWER) { root.innerHTML = `<p class="settings-hint">${esc(tr('owner_only', 'Réservé au propriétaire.'))}</p>`; return; } } catch (e) { return; }
     if (!root.querySelector('#su-body')) build(root);
     const nb = document.querySelector('.nav-btn.active[data-suite-tab]');
     if (pendingTab) { current = pendingTab; pendingTab = ''; } else if (nb) current = nb.dataset.suiteTab;
@@ -1382,7 +1382,7 @@ function onShowPlugins() {
     plOpen.clear();
     let root = $('plugins-root');
     if (!root) { root = Object.assign(document.createElement('div'), { id: 'plugins-root', className: 'suite-body bp-card' }); document.body.appendChild(root); }
-    try { if (typeof IS_VIEWER !== 'undefined' && IS_VIEWER && !window.STELLIO_DEMO) { root.innerHTML = `<p class="settings-hint">${esc(tr('owner_only', 'Réservé au propriétaire.'))}</p>`; return; } } catch (e) { return; }
+    try { if (typeof IS_VIEWER !== 'undefined' && IS_VIEWER) { root.innerHTML = `<p class="settings-hint">${esc(tr('owner_only', 'Réservé au propriétaire.'))}</p>`; return; } } catch (e) { return; }
     root.classList.add('suite-body', 'bp-card');
     const box = Object.assign(document.createElement('div'), { className: 'su-pane' }); box.innerHTML = '<p class="settings-hint">…</p>'; root.innerHTML = ''; root.appendChild(box);
     return TABS.plugins.render(box).catch((e) => { box.innerHTML = `<p class="settings-hint">${esc(e.message || tr('unavailable', 'Indisponible.'))}</p>`; });
@@ -1510,7 +1510,7 @@ function paintPluginNav(items) {
     wirePluginNav(box);
 }
 async function refreshPluginNav() {
-    try { if (typeof IS_VIEWER !== 'undefined' && IS_VIEWER && !window.STELLIO_DEMO) return; } catch (e) { return; }
+    try { if (typeof IS_VIEWER !== 'undefined' && IS_VIEWER) return; } catch (e) { return; }
     const box = $('plugin-nav-list'); if (!box) return;
     if (!box.children.length) box.innerHTML = `<div class="plugin-nav-sub su-wait-s" data-cat="plugins"><i class="fa-solid fa-spinner fa-spin"></i> ${esc(tr('loading', 'Chargement…'))}</div>`;
     let d; try { const r = await fetch(`${API}/api/plugins`, { credentials: 'same-origin' }); if (!r.ok) { if (box.querySelector('.su-wait-s')) box.innerHTML = ''; return; } d = await r.json(); } catch (e) { if (box.querySelector('.su-wait-s')) box.innerHTML = ''; return; }

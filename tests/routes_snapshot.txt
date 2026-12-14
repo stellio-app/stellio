@@ -67,6 +67,7 @@ GET /api/app-config
 GET /api/assistant/queries
 GET /api/audit
 GET /api/audit/export.csv
+GET /api/auth/accounts
 GET /api/auth/first-launch
 GET /api/auth/guests
 GET /api/auth/log
@@ -376,6 +377,8 @@ POST /api/app/quit
 POST /api/app/save-cache
 POST /api/archive/extract-entry
 POST /api/assistant/ask
+POST /api/auth/accounts
+POST /api/auth/first-login
 POST /api/auth/guests
 POST /api/auth/login
 POST /api/auth/logout
@@ -418,6 +421,7 @@ POST /api/community/<pack_id>/report
 POST /api/community/import
 POST /api/community/publish
 POST /api/community/remote
+POST /api/csp-report
 POST /api/debug/enable
 POST /api/digest/send-now
 POST /api/digest/settings

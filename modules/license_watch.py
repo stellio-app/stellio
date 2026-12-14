@@ -91,7 +91,7 @@ def api_licenses_expiring():
 
 
 def api_license_expiry_set():
-    if session.get('role') == 'viewer' and not _demo_ok():
+    if session.get('role') == 'viewer':
         return jsonify({'error': 'Réservé au compte propriétaire.', 'code': 'viewer_forbidden'}), 403
     data = request.get_json(silent=True) or {}
     path = str(data.get('path') or '').replace('\\', '/').strip()
@@ -170,17 +170,6 @@ def _loop():
             except Exception:
                 pass
         time.sleep(6 * 3600)
-
-
-_DEMO_COMPUTE = ('/api/plate/arrange', '/api/organize/preview', '/api/model-diff')
-
-
-def _demo_ok():
-    """Démo publique (lecture seule, `IS_DEMO` posé par la surcouche de démo) : consultation (GET) et calculs sans écriture."""
-    try:
-        return bool(_MAIN.get('IS_DEMO')) and (request.method in ('GET', 'HEAD') or request.path in _DEMO_COMPUTE)
-    except Exception:
-        return False
 
 
 _ROUTES = (

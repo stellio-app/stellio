@@ -1,120 +1,231 @@
 <!--fr-->
-✓ Bibliothèque : le bouton « Afficher » (Mes likes, tableau de bord, historiques…) retrouve maintenant n'importe quel fichier, même quand il se trouve loin dans une grosse bibliothèque. Avant, seuls les ~1000 premiers fichiers affichés étaient trouvés ; les autres ouvraient la bibliothèque sans montrer le fichier
+✓ Sécurité (important pour les serveurs) : la mise à jour est verrouillée. Seul le compte propriétaire du serveur peut la lancer, l'adresse de téléchargement est choisie par Stellio (jamais par le navigateur), le fichier est gardé dans un dossier privé, limité en taille, et son empreinte est revérifiée juste avant l'installation. Un compte ordinaire ne peut plus faire installer un fichier de son choix
 
-✓ Elegoo Centauri Carbon 2 : la caméra s'affiche enfin (flux MJPEG de l'imprimante, port 8080) dans la page Imprimantes et le tableau de bord, au lieu de rester noire. Une adresse de caméra personnalisée reste possible
+✓ Sécurité : sur l'édition serveur, les inscriptions sont fermées dès qu'un compte existe. Pour accepter de nouvelles inscriptions, démarrez Stellio avec STELLIO_ALLOW_REGISTRATION=1. Les comptes existants et les invités ne changent pas ; rien ne change sur l'application de bureau
 
-✓ Plugins : plus de double redémarrage. L'installation d'un nouveau plugin ne redémarre plus Stellio, et son activation le charge tout de suite. Un redémarrage n'est demandé que pour mettre à jour un plugin déjà chargé
+✓ Sécurité : extraction d'archives durcie. Un fichier de plus de 8 Go décompressé, un taux de compression anormal (bombe de décompression) et les entrées spéciales d'un TAR (périphériques, FIFO) sont maintenant refusés
 
-✓ Plugins : le bouton « Catalogue » reste tout en haut du menu Plugins et reste visible quand on fait défiler la liste, même avec un ordre de menu personnalisé
+✓ Sécurité : les nouveaux mots de passe doivent contenir au moins 10 caractères (8 avant). Les mots de passe existants continuent de fonctionner
 
-✓ Bibliothèque (NAS, Linux) : l'analyse d'un dossier ignore maintenant les fichiers macOS ._*, les dossiers cachés et les dossiers système de Synology (@eaDir, #recycle, #snapshot). Fini les faux modèles, les erreurs de chargement répétées et les doublons venant de la corbeille (merci à Xavier06fr pour le diagnostic)
+✓ Comptes : le compte propriétaire (le premier créé) dispose d'une section « Comptes » dans les Réglages pour ajouter des comptes, même quand les inscriptions sont fermées sur l'édition serveur. Chaque compte a sa propre bibliothèque, ses imprimantes et ses réglages ; un code de récupération est affiché une seule fois. Créer un compte active automatiquement le plugin Administration. À sa première connexion, la personne doit choisir un nouveau mot de passe, et un nouveau code de récupération lui est donné
 
-✓ Bibliothèque SVG : Stellio reconnaît maintenant les fichiers .svg des sources (dossiers, partages réseau, fichiers ajoutés un par un) dans une bibliothèque à part, sans les mélanger aux modèles 3D. Elle n'apparaît dans le menu que si le plugin SVG to 3D est installé et activé et qu'il y a au moins un SVG. Grille d'aperçus avec recherche, filtre par dossier et étiquette, favoris, étiquettes, renommage, suppression (corbeille) et bouton « Ouvrir dans SVG to 3D »
+✓ Sécurité : les chemins sont vérifiés plus strictement. Un chemin réseau contenant « .. », un chemin avec un caractère nul, ou (sous Linux) une casse différente de celle de la source sont maintenant refusés. Les liens symboliques sortant d'une source l'étaient déjà
 
-✓ SVG to 3D 1.0.1 : bouton « Choisir dans la bibliothèque SVG » dans le plugin, et ouverture directe d'un SVG depuis la bibliothèque SVG
+✓ Sécurité : une politique CSP stricte peut être testée sans rien casser. Avec la variable STELLIO_CSP_REPORT_ONLY=1, le navigateur signale (dans le journal, 30 par minute au plus) ce que bloquerait une politique sans « unsafe-inline » ; la politique actuelle ne change pas
+
+✓ Dépendances : nouveau fichier constraints.txt (versions exactes testées avec Python 3.11), audit des vulnérabilités (pip-audit) chaque semaine, mises à jour proposées par Dependabot et inventaire SBOM CycloneDX joint à chaque release
+
+✓ Redémarrage : le bouton « Redémarrer Stellio » relance maintenant vraiment l'application sur Windows, macOS et AppImage au lieu de la fermer simplement. Sur serveur (systemd, Docker), rien ne change
+
+✓ Plugins : un plugin peut déclarer une page de documentation (champ « homepage » du plugin.json) ; la carte du plugin installé affiche alors un bouton « Docs », même s'il n'est pas officiel (SVG to 3D)
+
+✓ Réseau : si une source réseau est indisponible (NAS éteint, ordinateur portable hors de chez vous), Stellio ne bloque plus : l'analyse de fond saute ses fichiers, le serveur est mis en pause, et un avertissement « La source « nom » est indisponible » s'affiche
+
+✓ README : Snapmaker Orca ajouté aux slicers pris en charge et Snapmaker U1 aux imprimantes Klipper
+
+✓ Documentation : la page du plugin SVG to 3D est ajoutée à la documentation des plugins du catalogue (8 langues)
+
+✓ Plugin SVG to 3D 1.0.2 : conversion d'une image (PNG, JPG, WebP, BMP, GIF) en SVG avec aperçu en direct ; porte-clés : anneau placé où l'on veut (au clic sur l'aperçu ou par boutons) ; fond d'épaisseur réglable sous le dessin
 
 <!--en-->
-✓ Library: the “Show” button (My likes, dashboard, histories…) now finds any file, even one far down a large library. Before, only the first ~1000 displayed files were found; the others opened the library without showing the file
+✓ Security (important for servers): updating is locked down. Only the server's owner account can start it, the download address is chosen by Stellio (never by the browser), the file is kept in a private folder, size-limited, and its checksum is re-verified right before installation. A regular account can no longer have a file of its choice installed
 
-✓ Elegoo Centauri Carbon 2: the camera now shows up (the printer's MJPEG stream on port 8080) on the Printers page and dashboard instead of staying black. A custom camera address is still possible
+✓ Security: on the server edition, sign-ups are closed as soon as an account exists. To accept new sign-ups, start Stellio with STELLIO_ALLOW_REGISTRATION=1. Existing accounts and guests are unchanged; nothing changes on the desktop app
 
-✓ Plugins: no more double restart. Installing a new plugin no longer restarts Stellio, and enabling it loads it right away. A restart is only requested to update a plugin that is already loaded
+✓ Security: archive extraction hardened. A file over 8 GB uncompressed, an abnormal compression ratio (decompression bomb) and special TAR entries (devices, FIFOs) are now refused
 
-✓ Plugins: the “Catalogue” button stays at the very top of the Plugins menu and remains visible while scrolling the list, even with a custom menu order
+✓ Security: new passwords must be at least 10 characters (8 before). Existing passwords keep working
 
-✓ Library (NAS, Linux): folder scanning now ignores macOS ._* files, hidden folders and Synology system folders (@eaDir, #recycle, #snapshot). No more fake models, repeated load errors or duplicates from the recycle bin (thanks to Xavier06fr for the diagnosis)
+✓ Accounts: the owner account (the first one created) gets an “Accounts” section in Settings to add accounts, even when sign-ups are closed on the server edition. Each account has its own library, printers and settings; a recovery code is shown once. Creating an account automatically enables the Administration plugin. At first sign-in the person must choose a new password and is given a new recovery code
 
-✓ SVG library: Stellio now recognizes the .svg files of your sources (folders, network shares, single files) in a separate library, never mixed with 3D models. It only shows in the menu when the SVG to 3D plugin is installed and enabled and there is at least one SVG. Preview grid with search, folder and tag filters, favorites, tags, rename, delete (trash) and an “Open in SVG to 3D” button
+✓ Security: paths are checked more strictly. A network path containing “..”, a path with a null character or (on Linux) a different letter case than the source is now refused. Symbolic links leaving a source were already refused
 
-✓ SVG to 3D 1.0.1: “Choose from the SVG library” button in the plugin, and direct opening of an SVG from the SVG library
+✓ Security: a strict CSP can now be tried without breaking anything. With STELLIO_CSP_REPORT_ONLY=1 the browser reports (to the log, at most 30 per minute) what a policy without “unsafe-inline” would block; the current policy is unchanged
+
+✓ Dependencies: new constraints.txt file (exact versions tested with Python 3.11), weekly vulnerability audit (pip-audit), Dependabot update proposals and a CycloneDX SBOM attached to every release
+
+✓ Restart: the “Restart Stellio” button now really relaunches the app on Windows, macOS and AppImage instead of just closing it. Nothing changes on servers (systemd, Docker)
+
+✓ Plugins: a plugin can declare a documentation page (“homepage” field of plugin.json); the installed plugin's card then shows a “Docs” button, even if it is not official (SVG to 3D)
+
+✓ Network: when a network source is unavailable (NAS off, laptop away from home), Stellio no longer stalls: background analysis skips its files, the server is paused, and a “The source “name” is unavailable” warning is shown
+
+✓ README: Snapmaker Orca added to the supported slicers and Snapmaker U1 to the Klipper printers
+
+✓ Documentation: the SVG to 3D plugin page is added to the catalogue plugins documentation (8 languages)
+
+✓ SVG to 3D plugin 1.0.2: convert an image (PNG, JPG, WebP, BMP, GIF) to SVG with a live preview; keychains: a ring placed wherever you want (click on the preview or use the buttons); a backing of adjustable thickness under the drawing
 
 <!--de-->
-✓ Bibliothek: Die Schaltfläche „Anzeigen“ (Meine Likes, Dashboard, Verläufe …) findet jetzt jede Datei, auch weit hinten in einer großen Bibliothek. Zuvor wurden nur die ersten ~1000 angezeigten Dateien gefunden; bei den übrigen öffnete sich die Bibliothek, ohne die Datei zu zeigen
+✓ Sicherheit (wichtig für Server): Das Update ist abgesichert. Nur das Besitzerkonto des Servers kann es starten, die Download-Adresse wählt Stellio (nie der Browser), die Datei liegt in einem privaten Ordner, ist in der Größe begrenzt und ihre Prüfsumme wird direkt vor der Installation erneut geprüft. Ein normales Konto kann keine beliebige Datei mehr installieren lassen
 
-✓ Elegoo Centauri Carbon 2: Die Kamera wird jetzt angezeigt (MJPEG-Stream des Druckers auf Port 8080) – auf der Druckerseite und im Dashboard statt schwarz zu bleiben. Eine eigene Kameraadresse bleibt möglich
+✓ Sicherheit: In der Server-Edition sind Registrierungen geschlossen, sobald ein Konto existiert. Um neue Registrierungen zuzulassen, starten Sie Stellio mit STELLIO_ALLOW_REGISTRATION=1. Bestehende Konten und Gäste bleiben unverändert; in der Desktop-App ändert sich nichts
 
-✓ Plugins: kein doppelter Neustart mehr. Beim Installieren eines neuen Plugins wird Stellio nicht mehr neu gestartet, und beim Aktivieren wird es sofort geladen. Ein Neustart wird nur noch für die Aktualisierung eines bereits geladenen Plugins verlangt
+✓ Sicherheit: Archiv-Extraktion gehärtet. Eine Datei über 8 GB entpackt, ein auffälliges Kompressionsverhältnis (Dekompressionsbombe) und spezielle TAR-Einträge (Geräte, FIFOs) werden jetzt abgelehnt
 
-✓ Plugins: Die Schaltfläche „Katalog“ bleibt ganz oben im Plugins-Menü und beim Scrollen der Liste sichtbar, auch mit eigener Menüreihenfolge
+✓ Sicherheit: Neue Passwörter müssen mindestens 10 Zeichen lang sein (vorher 8). Bestehende Passwörter funktionieren weiter
 
-✓ Bibliothek (NAS, Linux): Das Scannen von Ordnern ignoriert jetzt macOS-Dateien ._*, versteckte Ordner und Synology-Systemordner (@eaDir, #recycle, #snapshot). Keine falschen Modelle, wiederholten Ladefehler oder Duplikate aus dem Papierkorb mehr (danke an Xavier06fr für die Diagnose)
+✓ Konten: Das Besitzerkonto (das zuerst erstellte) erhält in den Einstellungen einen Abschnitt „Konten“, um Konten hinzuzufügen – auch wenn die Registrierung in der Server-Edition geschlossen ist. Jedes Konto hat seine eigene Bibliothek, Drucker und Einstellungen; ein Wiederherstellungscode wird einmalig angezeigt. Beim Anlegen eines Kontos wird das Plugin Administration automatisch aktiviert. Bei der ersten Anmeldung muss die Person ein neues Passwort wählen und erhält einen neuen Wiederherstellungscode
 
-✓ SVG-Bibliothek: Stellio erkennt jetzt die .svg-Dateien Ihrer Quellen (Ordner, Netzwerkfreigaben, einzelne Dateien) in einer eigenen Bibliothek, getrennt von den 3D-Modellen. Sie erscheint im Menü nur, wenn das Plugin SVG to 3D installiert und aktiviert ist und mindestens eine SVG vorhanden ist. Vorschau-Raster mit Suche, Ordner- und Tag-Filter, Favoriten, Tags, Umbenennen, Löschen (Papierkorb) und der Schaltfläche „In SVG to 3D öffnen“
+✓ Sicherheit: Pfade werden strenger geprüft. Ein Netzwerkpfad mit „..“, ein Pfad mit Nullzeichen oder (unter Linux) eine andere Groß-/Kleinschreibung als die Quelle werden jetzt abgelehnt. Symbolische Links aus einer Quelle heraus wurden bereits abgelehnt
 
-✓ SVG to 3D 1.0.1: Schaltfläche „Aus der SVG-Bibliothek wählen“ im Plugin und direktes Öffnen einer SVG aus der SVG-Bibliothek
+✓ Sicherheit: Eine strenge CSP lässt sich jetzt gefahrlos testen. Mit STELLIO_CSP_REPORT_ONLY=1 meldet der Browser (ins Protokoll, höchstens 30 pro Minute), was eine Richtlinie ohne „unsafe-inline“ blockieren würde; die aktuelle Richtlinie bleibt unverändert
+
+✓ Abhängigkeiten: neue Datei constraints.txt (exakte, mit Python 3.11 getestete Versionen), wöchentliche Schwachstellenprüfung (pip-audit), Update-Vorschläge von Dependabot und eine CycloneDX-SBOM an jeder Release
+
+✓ Neustart: Die Schaltfläche „Stellio neu starten“ startet die App unter Windows, macOS und AppImage jetzt wirklich neu, statt sie nur zu schließen. Auf Servern (systemd, Docker) ändert sich nichts
+
+✓ Plugins: Ein Plugin kann eine Dokumentationsseite angeben (Feld „homepage“ in plugin.json); die Karte des installierten Plugins zeigt dann eine Schaltfläche „Docs“, auch wenn es nicht offiziell ist (SVG to 3D)
+
+✓ Netzwerk: Ist eine Netzwerkquelle nicht verfügbar (NAS aus, Laptop nicht zu Hause), blockiert Stellio nicht mehr: Die Hintergrundanalyse überspringt ihre Dateien, der Server wird pausiert und eine Warnung „Die Quelle „Name“ ist nicht verfügbar“ erscheint
+
+✓ README: Snapmaker Orca zu den unterstützten Slicern und Snapmaker U1 zu den Klipper-Druckern hinzugefügt
+
+✓ Dokumentation: Die Seite des Plugins SVG to 3D wurde zur Dokumentation der Katalog-Plugins hinzugefügt (8 Sprachen)
+
+✓ Plugin SVG to 3D 1.0.2: Umwandlung eines Bildes (PNG, JPG, WebP, BMP, GIF) in SVG mit Live-Vorschau; Schlüsselanhänger: Ring an beliebiger Stelle (per Klick auf die Vorschau oder mit Schaltflächen); Unterlage mit einstellbarer Dicke unter der Zeichnung
 
 <!--es-->
-✓ Biblioteca: el botón « Mostrar » (Mis likes, panel, historiales…) ahora encuentra cualquier archivo, incluso lejos en una biblioteca grande. Antes solo se encontraban los ~1000 primeros archivos mostrados; los demás abrían la biblioteca sin mostrar el archivo
+✓ Seguridad (importante para servidores): la actualización queda protegida. Solo la cuenta propietaria del servidor puede iniciarla, la dirección de descarga la elige Stellio (nunca el navegador), el archivo se guarda en una carpeta privada, con tamaño limitado, y su huella se vuelve a verificar justo antes de instalar. Una cuenta normal ya no puede hacer instalar un archivo a su elección
 
-✓ Elegoo Centauri Carbon 2: la cámara por fin se muestra (flujo MJPEG de la impresora, puerto 8080) en la página de impresoras y en el panel, en lugar de quedarse negra. Sigue siendo posible una dirección de cámara personalizada
+✓ Seguridad: en la edición servidor, las inscripciones se cierran en cuanto existe una cuenta. Para aceptar nuevas inscripciones, inicie Stellio con STELLIO_ALLOW_REGISTRATION=1. Las cuentas existentes y los invitados no cambian; la aplicación de escritorio no cambia
 
-✓ Plugins: se acabó el doble reinicio. Instalar un plugin nuevo ya no reinicia Stellio y al activarlo se carga de inmediato. Solo se pide reiniciar para actualizar un plugin que ya está cargado
+✓ Seguridad: extracción de archivos reforzada. Se rechazan ahora un archivo de más de 8 GB descomprimido, una tasa de compresión anómala (bomba de descompresión) y las entradas especiales de TAR (dispositivos, FIFO)
 
-✓ Plugins: el botón « Catálogo » se queda arriba del todo en el menú Plugins y sigue visible al desplazar la lista, incluso con un orden de menú personalizado
+✓ Seguridad: las contraseñas nuevas deben tener al menos 10 caracteres (antes 8). Las contraseñas existentes siguen funcionando
 
-✓ Biblioteca (NAS, Linux): el análisis de carpetas ahora ignora los archivos ._* de macOS, las carpetas ocultas y las carpetas del sistema de Synology (@eaDir, #recycle, #snapshot). Se acabaron los modelos falsos, los errores de carga repetidos y los duplicados de la papelera (gracias a Xavier06fr por el diagnóstico)
+✓ Cuentas: la cuenta propietaria (la primera creada) dispone de una sección «Cuentas» en Ajustes para añadir cuentas, incluso cuando las inscripciones están cerradas en la edición servidor. Cada cuenta tiene su propia biblioteca, impresoras y ajustes; se muestra una sola vez un código de recuperación. Crear una cuenta activa automáticamente el plugin Administración. En su primer inicio de sesión, la persona debe elegir una nueva contraseña y recibe un nuevo código de recuperación
 
-✓ Biblioteca SVG: Stellio reconoce ahora los archivos .svg de sus fuentes (carpetas, recursos de red, archivos sueltos) en una biblioteca aparte, sin mezclarlos con los modelos 3D. Solo aparece en el menú si el plugin SVG to 3D está instalado y activado y hay al menos un SVG. Cuadrícula de vistas previas con búsqueda, filtros por carpeta y etiqueta, favoritos, etiquetas, renombrar, eliminar (papelera) y botón « Abrir en SVG to 3D »
+✓ Seguridad: las rutas se comprueban con más rigor. Ahora se rechaza una ruta de red que contenga «..», una ruta con carácter nulo o (en Linux) una combinación de mayúsculas y minúsculas distinta de la de la fuente. Los enlaces simbólicos que salían de una fuente ya se rechazaban
 
-✓ SVG to 3D 1.0.1: botón « Elegir en la biblioteca SVG » en el plugin y apertura directa de un SVG desde la biblioteca SVG
+✓ Seguridad: ya se puede probar una CSP estricta sin romper nada. Con STELLIO_CSP_REPORT_ONLY=1 el navegador informa (en el registro, 30 por minuto como máximo) de lo que bloquearía una política sin «unsafe-inline»; la política actual no cambia
+
+✓ Dependencias: nuevo archivo constraints.txt (versiones exactas probadas con Python 3.11), auditoría semanal de vulnerabilidades (pip-audit), propuestas de actualización de Dependabot y una SBOM CycloneDX adjunta a cada versión
+
+✓ Reinicio: el botón «Reiniciar Stellio» ahora relanza de verdad la aplicación en Windows, macOS y AppImage en lugar de cerrarla sin más. En servidores (systemd, Docker) no cambia nada
+
+✓ Plugins: un plugin puede declarar una página de documentación (campo «homepage» de plugin.json); la tarjeta del plugin instalado muestra entonces un botón «Docs», aunque no sea oficial (SVG to 3D)
+
+✓ Red: si una fuente de red no está disponible (NAS apagado, portátil fuera de casa), Stellio ya no se bloquea: el análisis en segundo plano omite sus archivos, el servidor se pausa y se muestra el aviso «La fuente «nombre» no está disponible»
+
+✓ README: Snapmaker Orca añadido a los slicers compatibles y Snapmaker U1 a las impresoras Klipper
+
+✓ Documentación: la página del plugin SVG to 3D se añade a la documentación de los plugins del catálogo (8 idiomas)
+
+✓ Plugin SVG to 3D 1.0.2: conversión de una imagen (PNG, JPG, WebP, BMP, GIF) a SVG con vista previa en directo; llaveros: anilla colocada donde se quiera (con un clic en la vista previa o con botones); base de grosor ajustable bajo el dibujo
 
 <!--pt-->
-✓ Biblioteca: o botão « Mostrar » (Meus likes, painel, históricos…) agora encontra qualquer ficheiro, mesmo muito abaixo numa biblioteca grande. Antes só os ~1000 primeiros ficheiros apresentados eram encontrados; os outros abriam a biblioteca sem mostrar o ficheiro
+✓ Segurança (importante para servidores): a atualização fica protegida. Só a conta proprietária do servidor a pode iniciar, o endereço de transferência é escolhido pelo Stellio (nunca pelo navegador), o ficheiro fica numa pasta privada, com tamanho limitado, e a sua impressão digital é verificada de novo mesmo antes da instalação. Uma conta normal já não pode mandar instalar um ficheiro à sua escolha
 
-✓ Elegoo Centauri Carbon 2: a câmara passa finalmente a aparecer (fluxo MJPEG da impressora, porta 8080) na página de impressoras e no painel, em vez de ficar preta. Continua possível um endereço de câmara personalizado
+✓ Segurança: na edição servidor, as inscrições fecham assim que existe uma conta. Para aceitar novas inscrições, inicie o Stellio com STELLIO_ALLOW_REGISTRATION=1. As contas existentes e os convidados não mudam; a aplicação de ambiente de trabalho não muda
 
-✓ Plugins: acabou o reinício duplo. Instalar um plugin novo já não reinicia o Stellio e, ao ativá-lo, ele é carregado de imediato. Só é pedido um reinício para atualizar um plugin que já está carregado
+✓ Segurança: extração de arquivos reforçada. Passam a ser recusados um ficheiro com mais de 8 GB descomprimido, uma taxa de compressão anormal (bomba de descompressão) e as entradas especiais de TAR (dispositivos, FIFO)
 
-✓ Plugins: o botão « Catálogo » fica no topo do menu Plugins e permanece visível ao percorrer a lista, mesmo com uma ordem de menu personalizada
+✓ Segurança: as novas palavras-passe devem ter pelo menos 10 carateres (antes 8). As palavras-passe existentes continuam a funcionar
 
-✓ Biblioteca (NAS, Linux): a análise de pastas agora ignora os ficheiros ._* do macOS, as pastas ocultas e as pastas de sistema da Synology (@eaDir, #recycle, #snapshot). Chega de modelos falsos, erros de carregamento repetidos e duplicados vindos da reciclagem (obrigado a Xavier06fr pelo diagnóstico)
+✓ Contas: a conta proprietária (a primeira criada) tem uma secção «Contas» nas Definições para adicionar contas, mesmo quando as inscrições estão fechadas na edição servidor. Cada conta tem a sua própria biblioteca, impressoras e definições; é mostrado uma só vez um código de recuperação. Criar uma conta ativa automaticamente o plugin Administração. No primeiro início de sessão, a pessoa tem de escolher uma nova palavra-passe e recebe um novo código de recuperação
 
-✓ Biblioteca SVG: o Stellio reconhece agora os ficheiros .svg das suas fontes (pastas, partilhas de rede, ficheiros avulso) numa biblioteca à parte, sem os misturar com os modelos 3D. Só aparece no menu se o plugin SVG to 3D estiver instalado e ativado e houver pelo menos um SVG. Grelha de pré-visualizações com pesquisa, filtros por pasta e etiqueta, favoritos, etiquetas, mudar o nome, eliminar (reciclagem) e botão « Abrir no SVG to 3D »
+✓ Segurança: os caminhos são verificados com mais rigor. Um caminho de rede com «..», um caminho com caráter nulo ou (em Linux) uma capitalização diferente da da fonte são agora recusados. As ligações simbólicas que saíam de uma fonte já eram recusadas
 
-✓ SVG to 3D 1.0.1: botão « Escolher na biblioteca SVG » no plugin e abertura direta de um SVG a partir da biblioteca SVG
+✓ Segurança: já é possível testar uma CSP estrita sem estragar nada. Com STELLIO_CSP_REPORT_ONLY=1, o navegador comunica (no registo, no máximo 30 por minuto) o que uma política sem «unsafe-inline» bloquearia; a política atual não muda
+
+✓ Dependências: novo ficheiro constraints.txt (versões exatas testadas com Python 3.11), auditoria semanal de vulnerabilidades (pip-audit), propostas de atualização do Dependabot e uma SBOM CycloneDX anexada a cada versão
+
+✓ Reinício: o botão «Reiniciar o Stellio» relança agora mesmo a aplicação em Windows, macOS e AppImage, em vez de a fechar. Nos servidores (systemd, Docker) nada muda
+
+✓ Plugins: um plugin pode declarar uma página de documentação (campo «homepage» do plugin.json); o cartão do plugin instalado mostra então um botão «Docs», mesmo que não seja oficial (SVG to 3D)
+
+✓ Rede: se uma fonte de rede não estiver disponível (NAS desligado, portátil fora de casa), o Stellio já não bloqueia: a análise em segundo plano ignora os seus ficheiros, o servidor é posto em pausa e é mostrado o aviso «A fonte «nome» não está disponível»
+
+✓ README: Snapmaker Orca adicionado aos slicers suportados e Snapmaker U1 às impressoras Klipper
+
+✓ Documentação: a página do plugin SVG to 3D foi adicionada à documentação dos plugins do catálogo (8 idiomas)
+
+✓ Plugin SVG to 3D 1.0.2: conversão de uma imagem (PNG, JPG, WebP, BMP, GIF) em SVG com pré-visualização em direto; porta-chaves: argola colocada onde quiser (com um clique na pré-visualização ou com botões); base de espessura ajustável sob o desenho
 
 <!--it-->
-✓ Libreria: il pulsante « Mostra » (Miei like, dashboard, cronologie…) ora trova qualsiasi file, anche molto in basso in una libreria grande. Prima venivano trovati solo i primi ~1000 file mostrati; gli altri aprivano la libreria senza mostrare il file
+✓ Sicurezza (importante per i server): l'aggiornamento è protetto. Solo l'account proprietario del server può avviarlo, l'indirizzo di download è scelto da Stellio (mai dal browser), il file è conservato in una cartella privata, con dimensione limitata, e la sua impronta viene ricontrollata subito prima dell'installazione. Un account normale non può più far installare un file a sua scelta
 
-✓ Elegoo Centauri Carbon 2: la camera ora viene mostrata (flusso MJPEG della stampante, porta 8080) nella pagina stampanti e nella dashboard invece di restare nera. Resta possibile un indirizzo camera personalizzato
+✓ Sicurezza: nell'edizione server le registrazioni si chiudono appena esiste un account. Per accettare nuove registrazioni, avvia Stellio con STELLIO_ALLOW_REGISTRATION=1. Gli account esistenti e gli ospiti non cambiano; l'app desktop non cambia
 
-✓ Plugin: niente più doppio riavvio. L'installazione di un nuovo plugin non riavvia più Stellio e l'attivazione lo carica subito. Il riavvio viene richiesto solo per aggiornare un plugin già caricato
+✓ Sicurezza: estrazione degli archivi rafforzata. Vengono ora rifiutati un file di oltre 8 GB decompresso, un rapporto di compressione anomalo (bomba di decompressione) e le voci speciali TAR (dispositivi, FIFO)
 
-✓ Plugin: il pulsante « Catalogo » resta in cima al menu Plugin e rimane visibile scorrendo l'elenco, anche con un ordine del menu personalizzato
+✓ Sicurezza: le nuove password devono avere almeno 10 caratteri (prima 8). Le password esistenti continuano a funzionare
 
-✓ Libreria (NAS, Linux): la scansione delle cartelle ora ignora i file ._* di macOS, le cartelle nascoste e le cartelle di sistema Synology (@eaDir, #recycle, #snapshot). Basta falsi modelli, errori di caricamento ripetuti e duplicati dal cestino (grazie a Xavier06fr per la diagnosi)
+✓ Account: l'account proprietario (il primo creato) dispone di una sezione «Account» nelle Impostazioni per aggiungere account, anche quando le registrazioni sono chiuse nell'edizione server. Ogni account ha la propria libreria, stampanti e impostazioni; un codice di recupero viene mostrato una sola volta. Creare un account attiva automaticamente il plugin Amministrazione. Al primo accesso la persona deve scegliere una nuova password e riceve un nuovo codice di recupero
 
-✓ Libreria SVG: Stellio riconosce ora i file .svg delle fonti (cartelle, condivisioni di rete, file singoli) in una libreria separata, senza mescolarli ai modelli 3D. Compare nel menu solo se il plugin SVG to 3D è installato e attivo e c'è almeno un SVG. Griglia di anteprime con ricerca, filtri per cartella ed etichetta, preferiti, etichette, rinomina, eliminazione (cestino) e pulsante « Apri in SVG to 3D »
+✓ Sicurezza: i percorsi sono verificati più rigorosamente. Un percorso di rete con «..», un percorso con carattere nullo o (su Linux) maiuscole/minuscole diverse da quelle della fonte vengono ora rifiutati. I collegamenti simbolici che uscivano da una fonte erano già rifiutati
 
-✓ SVG to 3D 1.0.1: pulsante « Scegli dalla libreria SVG » nel plugin e apertura diretta di un SVG dalla libreria SVG
+✓ Sicurezza: ora si può provare una CSP rigorosa senza rompere nulla. Con STELLIO_CSP_REPORT_ONLY=1 il browser segnala (nel registro, al massimo 30 al minuto) ciò che una politica senza «unsafe-inline» bloccherebbe; la politica attuale non cambia
+
+✓ Dipendenze: nuovo file constraints.txt (versioni esatte testate con Python 3.11), audit settimanale delle vulnerabilità (pip-audit), proposte di aggiornamento di Dependabot e una SBOM CycloneDX allegata a ogni release
+
+✓ Riavvio: il pulsante «Riavvia Stellio» ora riavvia davvero l'app su Windows, macOS e AppImage invece di chiuderla soltanto. Sui server (systemd, Docker) non cambia nulla
+
+✓ Plugin: un plugin può dichiarare una pagina di documentazione (campo «homepage» di plugin.json); la scheda del plugin installato mostra allora un pulsante «Docs», anche se non è ufficiale (SVG to 3D)
+
+✓ Rete: se una sorgente di rete non è disponibile (NAS spento, portatile fuori casa), Stellio non si blocca più: l'analisi in background salta i suoi file, il server viene messo in pausa e compare l'avviso «La sorgente «nome» non è disponibile»
+
+✓ README: Snapmaker Orca aggiunto agli slicer supportati e Snapmaker U1 alle stampanti Klipper
+
+✓ Documentazione: la pagina del plugin SVG to 3D è aggiunta alla documentazione dei plugin del catalogo (8 lingue)
+
+✓ Plugin SVG to 3D 1.0.2: conversione di un'immagine (PNG, JPG, WebP, BMP, GIF) in SVG con anteprima dal vivo; portachiavi: anello posizionato dove si vuole (con un clic sull'anteprima o con i pulsanti); fondo di spessore regolabile sotto il disegno
 
 <!--zh-->
-✓ 资料库：“显示”按钮（我的点赞、仪表板、历史记录等）现在可以找到任何文件，即使它位于大型资料库的很靠后位置。此前只能找到最先显示的约 1000 个文件，其余文件只会打开资料库而不显示该文件
+✓ 安全（对服务器很重要）：更新已被锁定。只有服务器的所有者账户才能启动更新，下载地址由 Stellio 选择（绝不由浏览器提供），文件保存在私有文件夹中并限制大小，安装前会再次校验其哈希值。普通账户不能再让服务器安装任意文件
 
-✓ Elegoo Centauri Carbon 2：摄像头现在可以在打印机页面和仪表板中显示（打印机 8080 端口的 MJPEG 视频流），不再一片漆黑。仍可使用自定义摄像头地址
+✓ 安全：在服务器版中，只要已有账户，注册即关闭。若要接受新的注册，请使用 STELLIO_ALLOW_REGISTRATION=1 启动 Stellio。现有账户和访客不受影响；桌面应用没有变化
 
-✓ 插件：不再需要重启两次。安装新插件不再重启 Stellio，启用后立即加载。只有更新已加载的插件时才会要求重启
+✓ 安全：加强了压缩包解压。解压后超过 8 GB 的文件、异常的压缩比（解压炸弹）以及 TAR 的特殊条目（设备、FIFO）现在会被拒绝
 
-✓ 插件：「目录」按钮固定在插件菜单最上方，滚动列表时也始终可见，即使自定义了菜单顺序
+✓ 安全：新密码至少需要 10 个字符（以前为 8 个）。现有密码仍可使用
 
-✓ 资料库（NAS、Linux）：扫描文件夹时现在会忽略 macOS 的 ._* 文件、隐藏文件夹和群晖系统文件夹（@eaDir、#recycle、#snapshot）。不再出现虚假模型、重复的加载错误和回收站造成的重复项（感谢 Xavier06fr 的诊断）
+✓ 账户：所有者账户（最先创建的账户）在“设置”中拥有“账户”部分，可添加账户，即使服务器版已关闭注册。每个账户都有自己的库、打印机和设置；恢复码只显示一次。创建账户会自动启用“管理”插件。首次登录时，对方必须设置新密码，并会获得新的恢复码
 
-✓ SVG 库：Stellio 现在会在独立的库中识别来源（文件夹、网络共享、单个文件）里的 .svg 文件，不与 3D 模型混在一起。只有在已安装并启用 SVG to 3D 插件且至少有一个 SVG 时，菜单中才会显示。提供预览网格、搜索、文件夹和标签筛选、收藏、标签、重命名、删除（回收站）以及“在 SVG to 3D 中打开”按钮
+✓ 安全：路径检查更严格。包含“..”的网络路径、含空字符的路径，或（在 Linux 上）大小写与来源不同的路径现在会被拒绝。指向来源之外的符号链接此前已被拒绝
 
-✓ SVG to 3D 1.0.1：插件新增“从 SVG 库选择”按钮，并可直接从 SVG 库打开 SVG
+✓ 安全：现在可以在不破坏任何功能的情况下试用严格的 CSP。设置 STELLIO_CSP_REPORT_ONLY=1 后，浏览器会将不含“unsafe-inline”的策略会阻止的内容报告到日志（每分钟最多 30 条）；当前策略不变
+
+✓ 依赖：新增 constraints.txt 文件（经 Python 3.11 测试的精确版本）、每周漏洞审计（pip-audit）、Dependabot 更新建议，以及随每个版本附带的 CycloneDX SBOM
+
+✓ 重启：“重启 Stellio”按钮现在会在 Windows、macOS 和 AppImage 上真正重新启动应用，而不是只关闭。服务器（systemd、Docker）上没有变化
+
+✓ 插件：插件可以声明文档页面（plugin.json 的“homepage”字段）；已安装插件的卡片随即显示“Docs”按钮，即使它不是官方插件（SVG to 3D）
+
+✓ 网络：当网络来源不可用时（NAS 关机、笔记本不在家），Stellio 不再卡住：后台分析会跳过其文件，服务器被暂停，并显示“来源“名称”不可用”的警告
+
+✓ README：在支持的切片软件中加入 Snapmaker Orca，并在 Klipper 打印机中加入 Snapmaker U1
+
+✓ 文档：SVG to 3D 插件页面已加入目录插件文档（8 种语言）
+
+✓ SVG to 3D 插件 1.0.2：将图片（PNG、JPG、WebP、BMP、GIF）转换为 SVG 并实时预览；钥匙扣：可把挂环放在任意位置（点击预览或使用按钮）；可在图案下方添加厚度可调的底板
 
 <!--ja-->
-✓ ライブラリ：「表示」ボタン（いいね、ダッシュボード、履歴など）が、大きなライブラリの奥にあるファイルも見つけられるようになりました。以前は最初に表示される約 1000 件しか見つからず、それ以外はライブラリが開くだけでファイルが表示されませんでした
+✓ セキュリティ（サーバーでは重要）：アップデートを保護しました。開始できるのはサーバーの所有者アカウントのみで、ダウンロード先は Stellio が決め（ブラウザからは指定不可）、ファイルは専用フォルダに保存されてサイズ制限があり、インストール直前にハッシュを再確認します。一般アカウントが任意のファイルをインストールさせることはできなくなりました
 
-✓ Elegoo Centauri Carbon 2：プリンターページとダッシュボードでカメラが表示されるようになりました（プリンターのポート 8080 の MJPEG ストリーム）。黒いままにはなりません。カスタムのカメラ URL も引き続き使えます
+✓ セキュリティ：サーバー版では、アカウントが1つでも存在すると新規登録を閉じます。新規登録を受け付けるには STELLIO_ALLOW_REGISTRATION=1 で Stellio を起動してください。既存アカウントとゲストは変わらず、デスクトップアプリにも変更はありません
 
-✓ プラグイン：再起動が2回必要だった問題を解消しました。新しいプラグインのインストールで Stellio は再起動せず、有効にするとすぐに読み込まれます。再起動が必要なのは、読み込み済みプラグインの更新時だけです
+✓ セキュリティ：アーカイブの展開を強化しました。展開後 8 GB を超えるファイル、異常な圧縮率（解凍爆弾）、TAR の特殊エントリ（デバイス、FIFO）は拒否されます
 
-✓ プラグイン：「カタログ」ボタンはプラグインメニューの最上部に固定され、一覧をスクロールしても表示されたままです（メニューの並び順をカスタマイズしていても同様）
+✓ セキュリティ：新しいパスワードは 10 文字以上が必要です（以前は 8 文字）。既存のパスワードはそのまま使えます
 
-✓ ライブラリ（NAS、Linux）：フォルダのスキャンで、macOS の ._* ファイル、隠しフォルダ、Synology のシステムフォルダ（@eaDir、#recycle、#snapshot）を無視するようにしました。偽のモデル、繰り返しの読み込みエラー、ゴミ箱による重複がなくなります（診断してくれた Xavier06fr さんに感謝）
+✓ アカウント：所有者アカウント（最初に作成したアカウント）は、サーバー版で新規登録が閉じていても、設定の「アカウント」セクションからアカウントを追加できます。各アカウントには専用のライブラリ、プリンター、設定があり、リカバリーコードは一度だけ表示されます。アカウントを作成すると「管理」プラグインが自動的に有効になります。初回ログイン時に本人が新しいパスワードを設定し、新しいリカバリーコードが発行されます
 
-✓ SVG ライブラリ：ソース（フォルダ、ネットワーク共有、個別ファイル）にある .svg ファイルを、3D モデルとは別のライブラリとして認識するようになりました。SVG to 3D プラグインがインストール・有効化されていて、SVG が1つ以上あるときだけメニューに表示されます。プレビューグリッド、検索、フォルダ・タグの絞り込み、お気に入り、タグ、名前変更、削除（ゴミ箱）、「SVG to 3D で開く」ボタンに対応
+✓ セキュリティ：パスの検査を厳格化しました。「..」を含むネットワークパス、ヌル文字を含むパス、（Linux では）ソースと大文字小文字が異なるパスは拒否されます。ソース外へ出るシンボリックリンクは以前から拒否されていました
 
-✓ SVG to 3D 1.0.1：プラグインに「SVG ライブラリから選択」ボタンを追加し、SVG ライブラリから直接開けるようにしました
+✓ セキュリティ：厳格な CSP を何も壊さずに試せます。STELLIO_CSP_REPORT_ONLY=1 を設定すると、「unsafe-inline」なしのポリシーがブロックする内容をブラウザがログに報告します（1 分あたり最大 30 件）。現在のポリシーは変わりません
 
+✓ 依存関係：新しい constraints.txt ファイル（Python 3.11 でテスト済みの正確なバージョン）、毎週の脆弱性監査（pip-audit）、Dependabot による更新提案、各リリースに添付される CycloneDX SBOM
+
+✓ 再起動：「Stellio を再起動」ボタンが、Windows・macOS・AppImage で単に閉じるのではなく実際にアプリを再起動するようになりました。サーバー（systemd、Docker）では変更ありません
+
+✓ プラグイン：プラグインはドキュメントページを宣言できます（plugin.json の「homepage」フィールド）。インストール済みプラグインのカードに、公式でなくても「Docs」ボタンが表示されます（SVG to 3D）
+
+✓ ネットワーク：ネットワークソースが利用できない場合（NAS の電源オフ、自宅外のノートPC）でも Stellio が固まらなくなりました。バックグラウンド解析はそのファイルを飛ばし、サーバーは一時停止され、「ソース「名前」は利用できません」という警告が表示されます
+
+✓ README：対応スライサーに Snapmaker Orca、Klipper プリンターに Snapmaker U1 を追加
+
+✓ ドキュメント：SVG to 3D プラグインのページをカタログプラグインのドキュメントに追加（8 言語）
+
+✓ SVG to 3D プラグイン 1.0.2：画像（PNG、JPG、WebP、BMP、GIF）を SVG に変換しライブプレビュー。キーホルダー：好きな位置にリングを配置（プレビューをクリックまたはボタン）。図柄の下に厚さを調整できる土台を追加
