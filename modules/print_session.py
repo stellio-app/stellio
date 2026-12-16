@@ -130,6 +130,8 @@ def _v104_clean_config(incoming, old=None):
         out['end_photo'] = True
     if inc.get('ai_watch'):
         out['ai_watch'] = True
+    if inc.get('enclosed'):
+        out['enclosed'] = True
     ds = str(inc.get('default_slicer') or '').strip()
     if ds and ds != 'system_default' and re.fullmatch(r'[A-Za-z0-9 ._-]{1,60}', ds):
         out['default_slicer'] = ds
@@ -160,7 +162,7 @@ def _v104_clean_config(incoming, old=None):
 def _v104_apply_config(raw_config, incoming, old=None):
     """Remplace dans raw_config les clés v1.0.4 par leur version nettoyée (le jeton n'est jamais stocké en clair)."""
     clean = _v104_clean_config(incoming, old)
-    for k in ('end_photo', 'ai_watch', 'meter', 'default_slicer'):
+    for k in ('end_photo', 'ai_watch', 'enclosed', 'meter', 'default_slicer'):
         raw_config.pop(k, None)
     raw_config.update(clean)
     return raw_config

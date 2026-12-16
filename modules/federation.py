@@ -83,7 +83,12 @@ def verify_feed(doc, pinned_pubkey=None):
     return doc['payload'], doc['pubkey']
 
 
+_NAT64 = ipaddress.ip_network('64:ff9b::/96')
+
+
 def _is_blocked_ip(ip):
+    if ip.version == 6 and ip in _NAT64:
+        ip = ipaddress.IPv4Address(ip.packed[-4:])
     return ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast or ip.is_unspecified
 
 

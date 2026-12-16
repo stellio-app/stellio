@@ -404,6 +404,7 @@
 				  <i class="fa-solid fa-puzzle-piece"></i>
 				  <span data-i18n="plugins.manage">Catalogue et gestion</span>
 				  <span class="badge" id="plugins-updates-badge" style="display:none;" aria-live="polite">0</span>
+				  <span class="badge badge-new" id="plugins-new-badge" style="display:none;" data-i18n="plugins.new_badge">Nouveau</span>
 				</button>
 				<div id="plugin-nav-list" class="plugin-nav-list"></div>
 				<button class="nav-btn" data-nav-id="duplicates" onclick="openDuplicatesModal()" style="cursor:pointer;" data-cat="library">
@@ -3359,6 +3360,7 @@
 								<select id="sosprint-printer-select" style="width:100%;">
 									<option value="" data-i18n="sosprint.not_specified">Non précisé</option>
 								</select>
+								<p class="sosprint-settings-hint" data-i18n="sosprint.printer_enclosed_hint">Machine fermée ? Cochez « Machine fermée (caisson) » dans les paramètres de l'imprimante : l'IA ne posera plus de questions sur la pièce, les courants d'air ou l'humidité ambiante.</p>
 							</div>
 
 							<div class="input-group">
@@ -3449,6 +3451,21 @@
 										<textarea id="sosprint-set-notes" rows="2" maxlength="500" data-i18n-placeholder="sosprint.set_notes_placeholder" placeholder="ex : accélération 5000, Z-hop 0,4, bordure 5 mm, support arbre"></textarea>
 									</div>
 								</div>
+							</div>
+
+							<div class="input-group" id="sosprint-gcode-group">
+								<label for="sosprint-gcode-input"><span data-i18n="sosprint.gcode_label">Fichier G-code de l'impression ratée</span> <span class="sosprint-optional-tag" data-i18n="sosprint.optional">(facultatif)</span></label>
+								<label class="sosprint-gcode-drop" for="sosprint-gcode-input" id="sosprint-gcode-drop">
+									<i class="fa-solid fa-file-code"></i>
+									<span data-i18n="sosprint.gcode_add">Ajouter le G-code pour croiser les réglages réels avec les symptômes</span>
+								</label>
+								<input type="file" id="sosprint-gcode-input" accept=".gcode,.gco,.gc,.g,.txt,.3mf" hidden>
+								<div class="sosprint-gcode-result" id="sosprint-gcode-result" hidden>
+									<div class="sosprint-gcode-line"><i class="fa-solid fa-circle-check"></i> <b id="sosprint-gcode-name"></b>
+										<button type="button" class="sosprint-photo-remove" id="sosprint-gcode-remove" data-i18n-title="sosprint.gcode_remove" title="Retirer le G-code"><i class="fa-solid fa-xmark"></i></button></div>
+									<div class="sosprint-gcode-summary" id="sosprint-gcode-summary"></div>
+								</div>
+								<p class="sosprint-settings-hint" data-i18n="sosprint.gcode_hint">Le fichier est analysé sans être conservé.</p>
 							</div>
 
 							<div class="input-group">
@@ -5267,6 +5284,13 @@
 							<span data-i18n="printers.ai_watch_label">Surveillance IA des échecs</span>
 						</label>
 						<small style="color:var(--text-muted);font-size:calc(11px * var(--fs, 1));" data-i18n="printers.ai_watch_hint">Pendant l'impression, un modèle de vision Ollama (local, les images ne quittent jamais votre machine) regarde la caméra toutes les 5 minutes et vous alerte en cas de spaghetti ou de pièce décollée. L'impression n'est jamais arrêtée automatiquement.</small>
+					</div>
+					<div class="input-group" id="group-enclosed">
+						<label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+							<input type="checkbox" id="printer-enclosed" style="width:auto;margin:0;">
+							<span data-i18n="printers.enclosed_label">Machine fermée (caisson)</span>
+						</label>
+						<small style="color:var(--text-muted);font-size:calc(11px * var(--fs, 1));" data-i18n="printers.enclosed_hint">SOS Print ne posera plus de questions sur la température de la pièce, les courants d'air ou l'humidité ambiante.</small>
 					</div>
 					<div class="input-group" id="group-meter">
 						<label data-i18n="printers.meter_label">Prise connectée (consommation électrique)</label>

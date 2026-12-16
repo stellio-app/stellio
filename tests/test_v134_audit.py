@@ -175,10 +175,10 @@ LANGS = ['fr', 'en', 'de', 'es', 'pt', 'it', 'zh', 'ja']
 def test_changelog_134_in_all_languages_and_four_places():
     for f in ('changelog.json', os.path.join('languages', 'changelog.json')):
         d = json.load(open(os.path.join(ROOT, f), encoding='utf-8'))
-        assert d[4]['version'] == '1.3.4'
-        assert set(d[4]['items']) == set(LANGS)
+        assert d[5]['version'] == '1.3.4'
+        assert set(d[5]['items']) == set(LANGS)
         for lang in LANGS:
-            assert len(d[4]['items'][lang]) == 20, (f, lang)
+            assert len(d[5]['items'][lang]) == 20, (f, lang)
     rel = open(os.path.join(ROOT, 'docs', 'RELEASE.md'), encoding='utf-8').read()
     assert '## Stellio v1.3.4' in rel
     notes = open(os.path.join(ROOT, 'release-notes', 'notes.txt'), encoding='utf-8').read()
@@ -192,8 +192,8 @@ def test_release_notes_file_has_each_language_once_and_generator_uses_current_no
     markers = re.findall(r'^<!--\s*([a-z]{2})\s*-->\s*$', text, re.M)
     assert sorted(markers) == sorted(LANGS) and len(markers) == len(set(markers))
     sections = rn.parse(text)
-    assert 'propriétaire' in ' '.join(sections['fr']) and len(sections["fr"]) == 14
-    assert all(len(sections[c]) == 14 for c in LANGS)
+    assert 'tableau de bord' in ' '.join(sections['fr']).lower() and len(sections["fr"]) == 15
+    assert all(len(sections[c]) == 15 for c in LANGS)
 
 
 def test_spool_duplicate_button_keys_and_logic():

@@ -1151,6 +1151,49 @@ def _smb_host_of(path):
     return str(path).replace('\\', '/').lstrip('/').split('/')[0].lower()
 
 
+_smb_sessions_at = {}
+_smb_sessions_lock = threading.Lock()
+SMB_SESSION_TTL_S = 300
+
+
+def _smb_register_for_path(path, force=False):
+    host = _smb_host_of(path)
+    if not host:
+        return False
+    now = time.time()
+    with _smb_sessions_lock:
+        if not force and now - _smb_sessions_at.get(host, 0) < SMB_SESSION_TTL_S:
+            return True
+        _smb_sessions_at[host] = now
+    try:
+        kw = _smb_kwargs_for_any_path('//' + str(path).replace('\\', '/').lstrip('/'))
+    except Exception:
+        kw = None
+    if not kw or not kw.get('username'):
+        return False
+    try:
+        smbclient.register_session(host, username=kw.get('username'), password=kw.get('password'), connection_timeout=8)
+        return True
+    except Exception as e:
+        app_logger.info(f"[SMB] Enregistrement de session impossible pour {host} : {e}")
+        with _smb_sessions_lock:
+            _smb_sessions_at.pop(host, None)
+        return False
+
+
+def _smb_register_all_sources():
+    try:
+        conn = get_db()
+        try:
+            rows = conn.execute("SELECT path FROM sources WHERE type='smb'").fetchall()
+        finally:
+            conn.close()
+        for r in rows:
+            _smb_register_for_path(r['path'] or '', force=True)
+    except Exception as e:
+        app_logger.info(f"[SMB] Enregistrement des sessions au démarrage impossible : {e}")
+
+
 def _smb_host_is_paused(path):
     return _smb_host_down.get(_smb_host_of(path), 0) > time.time()
 
@@ -2027,6 +2070,24 @@ DEBUG_FLAG_FILE = os.path.join(DATA_DIR, ".debug_session_pending")
 
 DEBUG_SESSION_ACTIVE = False
 
+class _SafeConsoleHandler(logging.StreamHandler):
+    def emit(self, record):
+        try:
+            msg = self.format(record) + self.terminator
+            stream = self.stream
+            try:
+                stream.write(msg)
+            except UnicodeEncodeError:
+                enc = getattr(stream, 'encoding', None) or 'ascii'
+                stream.write(msg.encode(enc, 'replace').decode(enc, 'replace'))
+            self.flush()
+        except Exception:
+            pass
+
+    def handleError(self, record):
+        pass
+
+
 def setup_logging():
     global DEBUG_SESSION_ACTIVE
     try:
@@ -2069,7 +2130,7 @@ def setup_logging():
                 console_stream.reconfigure(encoding='utf-8', errors='replace')
         except Exception:
             pass
-        console_handler = logging.StreamHandler(console_stream)
+        console_handler = _SafeConsoleHandler(console_stream)
         console_handler.setLevel(level)
         console_handler.setFormatter(formatter)
         logger.addHandler(console_handler)
@@ -3128,6 +3189,8 @@ def init_db():
         sos_cols = [col[1] for col in c.execute("PRAGMA table_info(sos_print_conversations)").fetchall()]
         if 'print_settings' not in sos_cols:
             c.execute("ALTER TABLE sos_print_conversations ADD COLUMN print_settings TEXT DEFAULT ''")
+        if 'gcode_analysis' not in sos_cols:
+            c.execute("ALTER TABLE sos_print_conversations ADD COLUMN gcode_analysis TEXT DEFAULT ''")
     except Exception as e:
         app_logger.warning(f"[SosPrint] Migration print_settings impossible: {e}")
     conn.commit()
@@ -8311,6 +8374,30 @@ def _thumb_isolate_all_default():
 
 THUMB_ISOLATE_ALL = _thumb_isolate_all_default()
 
+_THUMB_UI_GATE = threading.Event()
+_THUMB_UI_GATE_MAX_S = 45.0
+
+
+def _thumb_ui_gate_open():
+    _THUMB_UI_GATE.set()
+
+
+def _thumb_ui_gate_open_later(delay=3.0):
+    t = threading.Timer(delay, _thumb_ui_gate_open)
+    t.daemon = True
+    t.start()
+
+
+if sys.platform != 'win32':
+    _THUMB_UI_GATE.set()
+else:
+    _thumb_ui_gate_open_later(_THUMB_UI_GATE_MAX_S)
+
+
+def _thumb_ui_gate_wait():
+    if not _THUMB_UI_GATE.is_set():
+        _THUMB_UI_GATE.wait(_THUMB_UI_GATE_MAX_S)
+
 
 def _thumb_worker_cmd(src, out):
     if getattr(sys, 'frozen', False):
@@ -8408,6 +8495,7 @@ def generate_thumbnail_pyrender(stl_path, thumb_path, resolution=(768, 768), tim
         if isolated is not None:
             return isolated
 
+    _thumb_ui_gate_wait()
     result = {}
 
     def _run():
@@ -8531,6 +8619,7 @@ def _generate_thumbnail_pyrender_impl(stl_path, thumb_path, resolution=(768, 768
                 if _smb_host_is_paused(stl_path):
                     app_logger.info(f"[SMB] Serveur en pause (injoignable), miniature différée : {os.path.basename(stl_path)}")
                     return False
+                _smb_register_for_path(stl_path)
                 try:
                     _smb_size = smbclient.stat(smb_path).st_size
                 except Exception:
@@ -8558,6 +8647,8 @@ def _generate_thumbnail_pyrender_impl(stl_path, thumb_path, resolution=(768, 768
                             break
                         except Exception as smb_err:
                             last_smb_err = smb_err
+                            if any(k in str(smb_err).lower() for k in ('authenticate', 'spnego', 'logon_failure')):
+                                _smb_register_for_path(stl_path, force=True)
                             if tmp_path and os.path.exists(tmp_path):
                                 try:
                                     os.unlink(tmp_path)
@@ -18393,6 +18484,8 @@ def _is_public_http_url(u):
             return False
         for info in socket.getaddrinfo(p.hostname, None):
             ip = ipaddress.ip_address(info[4][0])
+            if ip.version == 6 and ip in ipaddress.ip_network('64:ff9b::/96'):
+                ip = ipaddress.IPv4Address(ip.packed[-4:])
             if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
                 return False
         return True
@@ -21883,7 +21976,7 @@ from packaging import version
 
 GITHUB_REPO = "stellio-app/stellio"
 GITHUB_API_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
-CURRENT_VERSION = "1.3.8"
+CURRENT_VERSION = "1.3.9"
 
 CHANGELOG_FILE = os.path.join(BASE_DIR, 'languages', 'changelog.json')
 
@@ -24481,8 +24574,17 @@ from modules import sosprint_helpers
 from modules.sosprint_helpers import (
     SOSPRINT_HARD_MAX_QUESTIONS,
     SOSPRINT_SETTING_FIELDS,
+    SOSPRINT_QUESTION_RULES,
     _sosprint_add_message,
+    _sosprint_asked_questions,
+    _sosprint_clean_question,
+    _sosprint_is_repeat,
+    _sosprint_is_env_question,
+    _sosprint_enclosure_state,
+    _sosprint_clean_gcode_analysis,
     _sosprint_clean_settings,
+    _sosprint_conversation_gcode_block,
+    _sosprint_gcode_block,
     _sosprint_conversation_photos_b64,
     _sosprint_conversation_settings_block,
     _sosprint_get_conversation,
@@ -24498,6 +24600,182 @@ from modules.sosprint_helpers import (
 
 
 
+_SOSPRINT_CFG_SKIP = ('key', 'token', 'pass', 'secret', 'pwd', 'cookie', 'serial', 'access', 'auth', 'code', 'url', 'ip', 'user', 'email', 'mac')
+
+
+def _sosprint_status_with_timeout(printer, seconds=4.0):
+    box = {}
+
+    def run():
+        try:
+            box['v'] = _printer_status_cached(printer, ttl=5.0)
+        except Exception:
+            box['v'] = None
+    th = threading.Thread(target=run, daemon=True)
+    th.start()
+    th.join(seconds)
+    return box.get('v')
+
+
+def _sosprint_printer_env_block(printer_id, user_id, material=''):
+    if not printer_id:
+        return ""
+    lines = []
+    conn = get_db()
+    try:
+        row = conn.execute("SELECT * FROM printers WHERE id=? AND user_id=?", (printer_id, user_id)).fetchone()
+        if not row:
+            return ""
+        printer = parse_printer_config(row)
+        total_hours = float(printer.get('total_print_hours') or 0)
+        ident = [f"name \"{printer.get('name')}\"", f"connection type {printer.get('type')}"]
+        if printer.get('brand'):
+            ident.append(f"brand {printer['brand']}")
+        lines.append("Printer: " + ", ".join(ident) + ".")
+        cfg = printer.get('config') if isinstance(printer.get('config'), dict) else {}
+        facts = []
+        for k, v in cfg.items():
+            kl = str(k).lower()
+            if any(w in kl for w in _SOSPRINT_CFG_SKIP) or isinstance(v, (dict, list)) or v in (None, ''):
+                continue
+            facts.append(f"{k}={str(v)[:60]}")
+        if facts:
+            lines.append("Printer settings known to Stellio: " + "; ".join(facts[:12]) + ".")
+        if total_hours > 0:
+            lines.append(f"Total print time recorded on this printer: {round(total_hours)} h.")
+
+        tasks = conn.execute("SELECT * FROM printer_maintenance_tasks WHERE printer_id=? AND user_id=?", (printer_id, user_id)).fetchall()
+        due, ok = [], []
+        for t in tasks:
+            try:
+                st = _serialize_maintenance_task(t, total_hours)
+            except Exception:
+                continue
+            bits = []
+            if st.get('hours_since_reset') is not None:
+                bits.append(f"{st['hours_since_reset']} h since last reset (interval {st['interval_hours']} h)")
+            if st.get('days_since_reset') is not None:
+                bits.append(f"{st['days_since_reset']} days since last reset (interval {st['interval_days']} days)")
+            (due if st.get('due') else ok).append(f"{st['name']} ({', '.join(bits)})" if bits else st['name'])
+        if due:
+            lines.append("Maintenance OVERDUE (strong suspects, check them first when relevant): " + "; ".join(due[:8]) + ".")
+        if ok:
+            lines.append("Maintenance up to date: " + "; ".join(ok[:8]) + ".")
+        if not tasks:
+            lines.append("No maintenance schedule is recorded for this printer: wear (nozzle, belts, PTFE tube, lubrication) is unknown.")
+
+        parts = conn.execute("SELECT name, category, stock_qty, notes FROM printer_parts WHERE user_id=? AND printer_id=? LIMIT 12", (user_id, printer_id)).fetchall()
+        if parts:
+            lines.append("Parts tracked for this printer: " + "; ".join(f"{p['name']} ({p['category']})" for p in parts) + ".")
+
+        jobs = conn.execute(
+            """SELECT part, material, status, scrap, quantity, qty_done, created_at FROM print_jobs
+               WHERE user_id=? AND printer_id=? AND created_at >= datetime('now', '-60 days') ORDER BY created_at DESC LIMIT 15""",
+            (user_id, printer_id)).fetchall()
+        if jobs:
+            scrap = sum(int(j['scrap'] or 0) for j in jobs)
+            made = sum(int(j['qty_done'] or 0) for j in jobs)
+            mats = sorted({str(j['material']) for j in jobs if j['material']})
+            lines.append(f"Recent jobs on this printer (last 60 days): {len(jobs)} jobs, {made} pieces done, {scrap} scrapped"
+                         + (f", materials used: {', '.join(mats)}" if mats else "") + ".")
+
+        if material:
+            dry = conn.execute(
+                """SELECT source_label, kind, event_at, temp_c, duration_h, humidity_pct FROM spool_drying_log
+                   WHERE user_id=? AND lower(material)=lower(?) ORDER BY event_at DESC LIMIT 3""", (user_id, material)).fetchall()
+            if dry:
+                lines.append("Recent drying / storage log for " + material + ": " + "; ".join(
+                    f"{d['source_label'] or 'spool'} {d['kind']} on {str(d['event_at'])[:10]}"
+                    + (f" at {d['temp_c']} °C" if d['temp_c'] else "") + (f" for {d['duration_h']} h" if d['duration_h'] else "")
+                    + (f", humidity {d['humidity_pct']} %" if d['humidity_pct'] else "") for d in dry) + ".")
+            else:
+                lines.append(f"No drying or storage-humidity record exists for {material}: moisture cannot be ruled out; ask how the spool was stored if the symptoms fit (stringing, bubbles, popping, rough surface).")
+    except Exception as e:
+        app_logger.info(f"[SosPrint] environnement imprimante partiel: {e}")
+    finally:
+        conn.close()
+
+    try:
+        status = _sosprint_status_with_timeout(printer)
+    except Exception:
+        status = None
+    chamber_sensor = False
+    if isinstance(status, dict):
+        ch = (status.get('temps') or {}).get('chamber') or {}
+        chamber_sensor = isinstance(ch, dict) and (ch.get('current') not in (None, '', 0) or ch.get('target') not in (None, '', 0))
+    try:
+        enclosure = _sosprint_enclosure_state(printer.get('name'), printer.get('brand'), printer.get('config'), chamber_sensor)
+    except Exception:
+        enclosure = ''
+    if isinstance(status, dict) and status.get('status') not in (None, 'offline', 'error', 'timeout'):
+        temps = status.get('temps') or {}
+        tt = []
+        for name, label in (('extruder', 'nozzle'), ('bed', 'bed'), ('chamber', 'chamber')):
+            t = temps.get(name) or {}
+            if t.get('current') or t.get('target'):
+                tt.append(f"{label} {t.get('current')} °C (target {t.get('target')} °C)")
+        lines.append(f"Live state right now: {status.get('status')}" + (f"; temperatures: {', '.join(tt)}" if tt else "") + ".")
+        ams = [a for a in (status.get('ams') or []) if isinstance(a, dict) and a.get('material')]
+        if ams:
+            lines.append("Filament loaded in the printer: " + "; ".join(
+                f"slot {a.get('id')}: {a.get('material')}" + (f", {a.get('remaining_g')} g left" if a.get('remaining_g') is not None else "") for a in ams[:8]) + ".")
+    elif isinstance(status, dict):
+        lines.append("The printer does not answer right now (offline): live temperatures and sensors are not available.")
+
+    if not lines:
+        return ""
+    head = ("Printer environment (facts from the user's own Stellio data; use them to rule hypotheses in or out, and never ask again "
+            "for something listed here):\n" + "\n".join("- " + l for l in lines) + "\n")
+    if enclosure == 'closed':
+        return head + (
+            "This is an ENCLOSED machine (closed chamber): room temperature, drafts, ambient humidity and whether the enclosure is closed are "
+            "irrelevant, so NEVER ask about them. Environment not recorded in Stellio (ask only when it matters, one question at a time): "
+            "nozzle type and age, build plate type and cleanliness, how the filament was stored, whether the lid or door was left open or the "
+            "chamber was heated or vented.\n")
+    return head + (
+        "Environment not recorded in Stellio (ask only when it matters for the diagnosis, one question at a time): room temperature and "
+        "drafts, enclosure/ambient humidity, nozzle type and age, build plate type and cleanliness, how the filament was stored.\n")
+
+
+
+@app.route('/api/sos-print/gcode/analyze', methods=['POST'])
+@login_required
+def api_sos_print_gcode_analyze():
+    try:
+        request.max_content_length = 300 * 1024 * 1024
+    except Exception:
+        pass
+    up = request.files.get('gcode')
+    if not up or not up.filename:
+        return jsonify({"error": "Aucun fichier G-code reçu"}), 400
+    name = os.path.basename(up.filename)
+    low = name.lower()
+    if not low.endswith(('.gcode', '.gco', '.gc', '.g', '.txt', '.3mf', '.gcode.3mf')):
+        return jsonify({"error": "Format non pris en charge : envoyez un fichier .gcode (ou un .gcode.3mf)"}), 400
+    try:
+        from modules import _gcode_diag as gcode_diag
+        stream = up.stream
+        if low.endswith('.3mf'):
+            stream.seek(0)
+            zf = zipfile.ZipFile(stream)
+            members = [m for m in zf.namelist() if m.lower().endswith('.gcode')]
+            if not members:
+                return jsonify({"error": "Ce 3MF ne contient pas de G-code (il faut un fichier tranché)"}), 400
+            analysis = gcode_diag.analyze_gcode(zf.open(sorted(members)[0]))
+        else:
+            analysis = gcode_diag.analyze_gcode(stream)
+        analysis['filename'] = name[:100]
+        analysis = _sosprint_clean_gcode_analysis(analysis)
+        if not analysis.get('layers'):
+            return jsonify({"error": "Aucune couche imprimée trouvée dans ce fichier : est-ce bien du G-code tranché ?"}), 400
+        return jsonify({"analysis": analysis, "settings": gcode_diag.settings_from_analysis(analysis)}), 200
+    except zipfile.BadZipFile:
+        return jsonify({"error": "Archive 3MF illisible"}), 400
+    except Exception as e:
+        app_logger.error(f"[SosPrint] analyse G-code: {e}")
+        return jsonify({"error": "Analyse du G-code impossible"}), 500
+
+
 @app.route('/api/ollama/sos-print/questions', methods=['POST'])
 @login_required
 def api_ollama_sos_print_questions():
@@ -24506,6 +24784,7 @@ def api_ollama_sos_print_questions():
     description = (data.get('description') or '').strip()[:600]
     printer_id  = data.get('printer_id') or None
     print_settings = _sosprint_clean_settings(data.get('print_settings'))
+    gcode_analysis = _sosprint_clean_gcode_analysis(data.get('gcode_analysis'))
     settings_block = _sosprint_settings_block(print_settings)
     try:
         printer_id = int(printer_id) if printer_id else None
@@ -24521,12 +24800,17 @@ def api_ollama_sos_print_questions():
 
     reference_cases = _sosprint_resolved_reference_cases(session['user_id'], material, description)
     reference_block = _sosprint_reference_cases_block(reference_cases)
+    env_block = _sosprint_printer_env_block(printer_id, session['user_id'], material)
+    gcode_block = _sosprint_gcode_block(gcode_analysis, material)
 
     prompt = (
         f"FDM 3D printing expert conducting a diagnostic investigation, like a detective narrowing "
         f"down a list of suspects one clue at a time. Material: {material}. {ref_block}\n"
         f"Problem described by the user: \"{description}\"\n"
+        f"{env_block}"
         f"{settings_block}"
+        f"{gcode_block}"
+        f"{SOSPRINT_QUESTION_RULES}"
         f"{reference_block}"
         f"Step 1 — list 4 to 6 plausible causes (hypotheses) for this problem, most likely "
         f"first, each as a very short label (3-6 words), then its likelihood in % (all together about 100) "
@@ -24561,16 +24845,27 @@ def api_ollama_sos_print_questions():
 
         question_block = _sosprint_section(raw_text, 'QUESTION:')
         question = question_block.splitlines()[0].strip() if question_block else ''
+        if 'ENCLOSED machine' in env_block and _sosprint_is_env_question(question):
+            raw_text, source = _call_ai(
+                prompt + "\nYour previous attempt was rejected: the question is about the room or ambient conditions, which are irrelevant on this enclosed machine. "
+                "Write the whole answer again with a different first question about another aspect.",
+                system=system, num_predict=450, temperature=0.4)
+            causes_block = _sosprint_section(raw_text, 'CAUSES:', 'QUESTION:')
+            candidate_causes = _sosprint_parse_causes(causes_block)
+            hypotheses = _sosprint_parse_hypotheses(causes_block)
+            question_block = _sosprint_section(raw_text, 'QUESTION:')
+            question = question_block.splitlines()[0].strip() if question_block else ''
 
         conn = get_db()
         try:
             conn.execute(
                 """INSERT INTO sos_print_conversations
-                   (user_id, printer_id, material, description, title, status, candidate_causes, print_settings)
-                   VALUES (?, ?, ?, ?, ?, 'open', ?, ?)""",
+                   (user_id, printer_id, material, description, title, status, candidate_causes, print_settings, gcode_analysis)
+                   VALUES (?, ?, ?, ?, ?, 'open', ?, ?, ?)""",
                 (session['user_id'], printer_id, material, description,
                  description[:80], json.dumps(candidate_causes),
-                 json.dumps(print_settings) if print_settings else '')
+                 json.dumps(print_settings) if print_settings else '',
+                 json.dumps(gcode_analysis) if gcode_analysis else '')
             )
             conn.commit()
             conversation_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
@@ -24630,17 +24925,35 @@ def api_ollama_sos_print_next_question():
     qa_block = "\n".join(qa_lines) if qa_lines else "(none yet)"
     asked_count = len(qa_lines)
     force_conclusion = user_wants_conclusion or asked_count >= SOSPRINT_HARD_MAX_QUESTIONS
+    propose_now = (not force_conclusion) and asked_count >= 4 + 3 * failed_attempts
 
     lang      = get_user_lang()
     lang_name = LANG_NAMES.get(lang, lang)
     ref_block = _material_ref_block(material)
     settings_block = _sosprint_conversation_settings_block(conversation_id) if conversation_id else _sosprint_settings_block({})
     causes_block = "\n".join(f"- {c}" for c in candidate_causes) if candidate_causes else "(none listed yet)"
+    env_block = ""
+    if conversation_id:
+        try:
+            conv_row, _m = _sosprint_get_conversation(int(conversation_id), session['user_id'])
+            if conv_row and conv_row['printer_id']:
+                env_block = _sosprint_printer_env_block(int(conv_row['printer_id']), session['user_id'], material)
+        except Exception:
+            env_block = ""
+
+    enclosed_machine = 'ENCLOSED machine' in env_block
 
     if force_conclusion:
         instruction = (
             "Do NOT ask another question — conclude now: decide which hypotheses the answers above "
             "rule out.\n"
+        )
+    elif propose_now:
+        instruction = (
+            "Enough clues have been gathered. Do NOT ask another question: conclude now with STATUS: DONE and rank the "
+            "remaining hypotheses by likelihood, even if the leader is below 50 %: the most likely cause will be turned into a "
+            "concrete fix for the user to try now, and the investigation resumes if it does not solve the problem."
+            + (f" The user already tried {failed_attempts} fix(es) without success: favour a hypothesis that differs from the ones already acted on." if failed_attempts else "") + "\n"
         )
     elif failed_attempts:
         instruction = (
@@ -24662,14 +24975,23 @@ def api_ollama_sos_print_next_question():
             "Never conclude just because many questions were asked.\n"
         )
 
+    gcode_block = _sosprint_conversation_gcode_block(conversation_id, material) if conversation_id else ""
+    asked_all = _sosprint_asked_questions(qa_history, conversation_id, session['user_id'])
+    asked_block = ("Every question already asked (never ask any of them again, not even reworded):\n"
+                   + "\n".join(f"- {q}" for q in asked_all[-30:]) + "\n") if asked_all else ""
+
     prompt = (
         f"FDM 3D printing expert continuing a step-by-step diagnostic investigation. "
         f"Material: {material}. {ref_block}\n"
         f"Problem described by the user: \"{description}\"\n"
+        f"{env_block}"
         f"{settings_block}"
+        f"{gcode_block}"
         f"Current suspect list (hypotheses):\n{causes_block}\n"
         f"Questions already asked and answered so far:\n{qa_block}\n"
+        f"{asked_block}"
         f"{instruction}"
+        f"{SOSPRINT_QUESTION_RULES}"
         f"Strict format, nothing else. If concluding, write exactly:\n"
         f"STATUS: DONE\n"
         f"ELIMINATED: [comma-separated hypotheses from the suspect list ruled out by the answers "
@@ -24698,11 +25020,43 @@ def api_ollama_sos_print_next_question():
     try:
         raw_text, source = _call_ai(prompt, system=system, num_predict=550, temperature=0.2)
 
+        def _next_q(text):
+            blk = _sosprint_section(text, 'QUESTION:')
+            return _sosprint_clean_question(blk.splitlines()[0]) if blk else ''
+
+        if not force_conclusion and not propose_now:
+            rejected = []
+            for _try in range(3):
+                if 'DONE' in _sosprint_section(raw_text, 'STATUS:', 'ELIMINATED:').upper():
+                    break
+                q_try = _next_q(raw_text)
+                if q_try and not _sosprint_is_repeat(q_try, asked_all + rejected) and not (enclosed_machine and _sosprint_is_env_question(q_try)):
+                    break
+                if q_try:
+                    rejected.append(q_try)
+                if _try == 2:
+                    raw_text = raw_text.replace('STATUS: QUESTION', 'STATUS: DONE', 1)
+                    break
+                raw_text, source = _call_ai(
+                    prompt + "\nYour previous attempt was rejected: " + ((f"the question \"{q_try}\" is about the room or ambient conditions, which are irrelevant on this enclosed machine" if (enclosed_machine and _sosprint_is_env_question(q_try)) else f"the question \"{q_try}\" repeats one that was already asked") if q_try else "it contained no valid question")
+                    + ". Write the whole answer again with a clearly DIFFERENT question about another aspect, never asked before.",
+                    system=system, num_predict=550, temperature=0.4)
+
+        if not force_conclusion and not propose_now and asked_count >= 3 + 2 * failed_attempts \
+                and 'DONE' not in _sosprint_section(raw_text, 'STATUS:', 'ELIMINATED:').upper():
+            lead = _sosprint_parse_hypotheses(_sosprint_section(raw_text, 'LIKELIHOOD:', 'QUESTION:'))
+            top = max([h['pct'] for h in lead if h['pct'] is not None] or [0])
+            if top >= 55:
+                raw_text, source = _call_ai(
+                    prompt + "\nOne cause already clearly leads (" + str(top) + " %). Do NOT ask another question: conclude now with "
+                    "STATUS: DONE so that a concrete fix can be proposed to the user.",
+                    system=system, num_predict=550, temperature=0.2)
+
         status_block = _sosprint_section(raw_text, 'STATUS:', 'ELIMINATED:')
-        is_done = force_conclusion or 'DONE' in status_block.upper()
+        is_done = force_conclusion or propose_now or 'DONE' in status_block.upper()
 
         eliminated_block = _sosprint_section(
-            raw_text, 'ELIMINATED:', None if is_done else 'NEW_CAUSES:'
+            raw_text, 'ELIMINATED:', 'NEW_CAUSES:'
         )
         eliminated = [
             e for e in _sosprint_parse_eliminated(eliminated_block)
@@ -24716,7 +25070,7 @@ def api_ollama_sos_print_next_question():
                 if _c and not any(_c.lower() == x.lower() for x in remaining_causes + eliminated):
                     remaining_causes.append(_c)
             remaining_causes = remaining_causes[:10]
-        _lk = _sosprint_section(raw_text, 'LIKELIHOOD:', None if is_done else 'QUESTION:')
+        _lk = _sosprint_section(raw_text, 'LIKELIHOOD:', 'QUESTION:')
         hypotheses = [h for h in _sosprint_parse_hypotheses(_lk)
                       if not any(h['cause'].lower() == e.lower() for e in eliminated)]
         for h in hypotheses:
@@ -24731,9 +25085,8 @@ def api_ollama_sos_print_next_question():
             )
 
         if not is_done:
-            question_block = _sosprint_section(raw_text, 'QUESTION:')
-            question = question_block.splitlines()[0].strip() if question_block else ''
-            if question:
+            question = _next_q(raw_text)
+            if question and not _sosprint_is_repeat(question, asked_all) and not (enclosed_machine and _sosprint_is_env_question(question)):
                 if conversation_id:
                     _sosprint_add_message(conversation_id, 'question', question)
                 return jsonify({
@@ -24899,6 +25252,8 @@ def api_ollama_sos_print():
     lang      = get_user_lang()
     lang_name = LANG_NAMES.get(lang, lang)
     ref_block = _material_ref_block(material)
+    env_block = _sosprint_printer_env_block(printer_id, session['user_id'], material)
+    gcode_block = _sosprint_conversation_gcode_block(conversation_id, material) if conversation_id else ""
     settings_block = _sosprint_conversation_settings_block(conversation_id) if conversation_id else _sosprint_settings_block({})
     fix_format = ("[Concrete fix: the exact setting to change, from its current value to the value to try]"
                   if settings_block else "[Concrete fix]")
@@ -24944,9 +25299,11 @@ def api_ollama_sos_print():
         f"FDM 3D printing expert. Material: {material}. {ref_block}\n"
         f"Problem described by the user: \"{description}\"\n"
         f"{settings_block}"
+        f"{gcode_block}"
         f"{qa_block}"
         f"{investigation_block}"
         f"{reference_block}"
+        f"{env_block}"
         f"{history_block}"
         f"{photo_instruction}"
         f"Give the 3 most likely causes, ranked by likelihood, each with a concrete fix. "
@@ -25036,6 +25393,7 @@ def _sosprint_serialize_conversation(conv, messages=None):
         "last_causes": _jl(conv["last_causes"]),
         "resolution_note": conv["resolution_note"],
         "print_settings": _sosprint_clean_settings(conv["print_settings"]) if "print_settings" in conv.keys() else {},
+        "gcode_analysis": _sosprint_clean_gcode_analysis(conv["gcode_analysis"]) if "gcode_analysis" in conv.keys() else {},
         "created_at": conv["created_at"],
         "updated_at": conv["updated_at"],
         "resolved_at": conv["resolved_at"],
@@ -30012,6 +30370,7 @@ if __name__ in ('__main__', 'stellio_main'):
         except Exception:
             pass
     app_logger.info("[*] Démarrage Stellio...")
+    threading.Thread(target=_smb_register_all_sources, daemon=True, name='smb-sessions').start()
     if _update_guard.pending_info(DATA_DIR):
         _ug_timer = threading.Timer(_update_guard.GRACE_SECONDS, lambda: (_update_guard.confirm(DATA_DIR), app_logger.info("[UPDATE] ✅ Nouvelle version validée (stable depuis 3 minutes)")))
         _ug_timer.daemon = True
@@ -30452,6 +30811,12 @@ if __name__ in ('__main__', 'stellio_main'):
                 except Exception as ex:
                     app_logger.debug(f"[Window] Premier plan impossible: {ex}")
 
+            try:
+                window.events.loaded += lambda: _thumb_ui_gate_open_later(3.0)
+            except Exception as ex:
+                app_logger.info(f"[INFO] Binding chargement fenêtre impossible: {ex}")
+                _thumb_ui_gate_open_later(3.0)
+
             if not STELLIO_START_MINIMIZED:
                 def _front_on_shown():
                     threading.Thread(target=_bring_to_front, daemon=True).start()
@@ -30511,6 +30876,7 @@ if __name__ in ('__main__', 'stellio_main'):
             webview.start(_bind_drag_drop, window, **_webview_options)
             app_logger.info("[INFO] Stellio s'est arrêté.")
         except Exception as e:
+            _thumb_ui_gate_open()
             app_logger.warning(f"[WARN] PyWebView échec ({type(e).__name__}: {e})")
             _WINDOW_FALLBACK_STATE['why'] = f"{type(e).__name__}: {e}"
             try:

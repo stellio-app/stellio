@@ -181,6 +181,20 @@ def test_versions_et_catalogue_pur():
         with pytest.raises(ValueError): p.check_url(bad)
 
 
+def test_adresses_nat64_publiques_acceptees_privees_refusees(monkeypatch):
+    import socket
+    p = _mod('plugins')
+
+    def fake(addr):
+        monkeypatch.setattr(socket, 'getaddrinfo', lambda h, port, proto=0: [(socket.AF_INET6, 0, 0, '', (addr, 443, 0, 0))])
+    fake('64:ff9b::4aa1:39b0')
+    assert p._public_host('github.com') is True
+    fake('64:ff9b::c0a8:0105')
+    assert p._public_host('x.example') is False
+    fake('64:ff9b::7f00:1')
+    assert p._public_host('x.example') is False
+
+
 def test_mise_a_jour_garde_config_et_exige_nouvelles_permissions(tmp_path):
     p, cl, _ = _env(tmp_path)
     assert _install(cl, version='1.0').get_json()['action'] == 'installed'

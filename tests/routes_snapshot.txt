@@ -625,6 +625,7 @@ POST /api/smtp/test
 POST /api/sos-print/conversations/<int:conv_id>/photo
 POST /api/sos-print/conversations/<int:conv_id>/reopen
 POST /api/sos-print/conversations/<int:conv_id>/resolve
+POST /api/sos-print/gcode/analyze
 POST /api/sources
 POST /api/sources/drop
 POST /api/spoolman/discover/decline

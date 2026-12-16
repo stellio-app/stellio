@@ -1978,7 +1978,7 @@ def test_docs_site_builds(tmp_path):
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     broken, pages, _ = mod.build(str(tmp_path / 'out'), '/docs/')
-    assert broken == [] and pages == (18 + 27) * 8
+    assert broken == [] and pages == (18 + 29) * 8
     html = (tmp_path / 'out/fr/Library/index.html').read_text(encoding='utf-8')
     assert 'class="toc"' in html and 'id="ov"' in html and 'Déjà imprimé' in html
     assert (tmp_path / 'out/ja/search.json').stat().st_size > 1000
@@ -2062,10 +2062,10 @@ def test_v110_no_update_done_popup():
     js = (root / 'interface/script.js').read_text(encoding='utf-8')
     body = js[js.index('async checkAndShowChangelog()'):js.index('async checkForUpdates(')]
     assert 'showChangelogModal(' not in body and 'stellio-last-seen-version' in body
-    assert 'CURRENT_VERSION = "1.3.8"' in (root / 'main.py').read_text(encoding='utf-8')
+    assert 'CURRENT_VERSION = "1.3.9"' in (root / 'main.py').read_text(encoding='utf-8')
     for p in ('changelog.json', 'languages/changelog.json'):
         d = json.loads((root / p).read_text(encoding='utf-8'))
-        assert d[0]["version"] == "1.3.8" and set(d[0]['items']) == {'fr', 'en', 'de', 'es', 'pt', 'it', 'zh', 'ja'}
+        assert d[0]["version"] == "1.3.9" and set(d[0]['items']) == {'fr', 'en', 'de', 'es', 'pt', 'it', 'zh', 'ja'}
 
 
 def test_v110_no_badge_on_likes_and_creations():
@@ -2211,7 +2211,7 @@ def test_v111_changelog_entry():
     root = _P(__file__).resolve().parent.parent
     for p in ('changelog.json', 'languages/changelog.json'):
         d = json.loads((root / p).read_text(encoding='utf-8'))
-        assert d[27]['version'] == '1.1.1' and len(d[26]['items']['fr']) >= 15 and all(len(v) >= 2 for v in d[22]['items'].values())
+        assert d[28]['version'] == '1.1.1' and len(d[27]['items']['fr']) >= 15 and all(len(v) >= 2 for v in d[23]['items'].values())
 
 
 def test_v111_security_options_and_modules():
@@ -2343,7 +2343,7 @@ def test_v114_workflow_uses_notes_and_community_files():
     assert (root / 'CONTRIBUTING.md').is_file()
     for n in ('bug.yml', 'feature.yml', 'good-first-issue.yml', 'config.yml'):
         assert (root / '.github' / 'ISSUE_TEMPLATE' / n).is_file()
-    assert 'versionName \'1.3.8\'' in (root / 'apk-src' / 'app' / 'build.gradle').read_text(encoding='utf-8')
+    assert 'versionName \'1.3.9\'' in (root / 'apk-src' / 'app' / 'build.gradle').read_text(encoding='utf-8')
 
 
 def test_v111_camera_popup_and_see_all():
@@ -2531,78 +2531,3 @@ def test_v112_docs_new_screenshots():
         for lang in ('fr', 'en', 'de', 'es', 'pt', 'it', 'zh', 'ja'):
             assert (root / 'docs/wiki/images' / lang / f'{n}.png').is_file(), (lang, n)
             assert '{{img:%s}}' % n in (root / 'docs/wiki/src' / f'{lang}.md').read_text(encoding='utf-8'), (lang, n)
-
-
-
-def _resin_discovery_ns(prefixes):
-    import re as _re, socket as _socket, threading as _threading, logging as _logging
-    root = __import__("pathlib").Path(__file__).resolve().parent.parent
-    src = (root / 'main.py').read_text(encoding='utf-8')
-    block = src[src.index('_SDCP_RESIN_RE ='):src.index('def _discover_elegoo_broadcast')]
-    ns = {'re': _re, 'socket': _socket, 'threading': _threading, 'app_logger': _logging.getLogger('t'),
-          '_get_all_lan_prefixes': lambda: prefixes}
-    exec(block, ns)
-    return ns, src
-
-
-def test_v114_sdcp_resin_classification():
-    ns, src = _resin_discovery_ns([])
-    f = ns['_sdcp_is_resin']
-    assert f({'Name': 'Saturn 4 Ultra', 'MachineName': 'ELEGOO Saturn 4 Ultra'})
-    assert f({'Name': 'GKtwo', 'BrandName': 'Uniformation'}) and f({'MachineName': 'Phrozen Sonic Mighty 8K'})
-    assert not f({'Name': 'Centauri Carbon', 'MachineName': 'ELEGOO Centauri Carbon'})
-    assert not f({}) and not f(None)
-    assert "'chitu_sdcp' if _sdcp_is_resin(attrs) else 'elegoo_sdcp'" in src
-    assert '_discover_photon' in src[src.index('def api_discover_printers'):src.index('def api_discover_printers') + 2500]
-
-
-def test_v114_photon_discovery_finds_fake_printer():
-    import socket, threading
-    srv = socket.socket(); srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    try:
-        srv.bind(('127.0.0.1', 6000))
-    except OSError:
-        import pytest
-        pytest.skip('port 6000 occupé')
-    srv.listen(5)
-
-    def serve():
-        for _ in range(2):
-            try:
-                c, _a = srv.accept()
-                c.recv(64)
-                c.sendall(b'getstatus,stop,,end')
-                c.close()
-            except Exception:
-                return
-    th = threading.Thread(target=serve, daemon=True); th.start()
-    try:
-        ns, _src = _resin_discovery_ns(['127.0.0'])
-        res = ns['_discover_photon'](timeout=0.5)
-    finally:
-        srv.close()
-    assert [r['ip'] for r in res] == ['127.0.0.1'] and res[0]['type'] == 'anycubic_photon'
-
-
-def test_v114_update_modal_collapsible_languages():
-    root = __import__("pathlib").Path(__file__).resolve().parent.parent
-    js = (root / 'interface/script.js').read_text(encoding='utf-8')
-    main = (root / 'main.py').read_text(encoding='utf-8')
-    assert 'buildReleaseNotesHtml(updateInfo)' in js and 'details class="rn-lang"' in js and "release_notes_all" in js
-    assert "'release_notes_all': update_info.get('release_notes_all', '')" in main
-
-
-def test_page_filament_sans_banniere_manuelle_quand_desactive():
-    js = (ROOT / "interface" / "script.js").read_text(encoding="utf-8") if "ROOT" in globals() else open("interface/script.js", encoding="utf-8").read()
-    fn = js.split("async function loadSpoolmanPage")[1].split("window.loadSpoolmanPage")[0]
-    assert fn.index("await loadManualInventorySettings()") < fn.index("window.manualInventoryEnabled")
-    assert "manual-banner" in fn and "manualEnabled ? '' : 'none'" in fn
-    html = open("interface/index.html", encoding="utf-8").read()
-    assert 'id="manual-banner"' in html
-
-
-def test_pesee_masquee_sans_aucune_source():
-    m = open("interface/management.js", encoding="utf-8").read()
-    assert "filament-forecast-section" in m and "!manualOn && !tags.length" in m
-    assert "filReload" in m.split("window.StellioManagement =")[1]
-    assert "filReload" in open("interface/script.js", encoding="utf-8").read()

@@ -116,6 +116,13 @@
   },
   "version": "1.0.0"
  },
+ "fill-inlay": {
+  "names": {
+   "en": "Fill & color",
+   "fr": "Fill & color"
+  },
+  "version": "1.0.2"
+ },
  "gcode-viewer": {
   "names": {
    "en": "G-code viewer",
@@ -168,7 +175,7 @@
    "en": "Filament painter",
    "fr": "Filament painter"
   },
-  "version": "1.0.2"
+  "version": "1.0.5"
  },
  "plate-studio": {
   "names": {
@@ -298,6 +305,13 @@
    "ja": "送信 Webhook",
    "pt": "Webhooks de saída",
    "zh": "出站 Webhook"
+  },
+  "version": "1.0.0"
+ },
+ "bambu-convert": {
+  "names": {
+   "en": "Bambu converter",
+   "fr": "Bambu converter"
   },
   "version": "1.0.0"
  }

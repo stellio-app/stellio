@@ -411,6 +411,9 @@ def compare_versions(a, b):
     return (pa > pb) - (pa < pb)
 
 
+_NAT64 = ipaddress.ip_network('64:ff9b::/96')
+
+
 def _public_host(host):
     """Refuse localhost, réseaux privés, lien-local et réservés (protège le réseau local d'une URL de catalogue piégée)."""
     try:
@@ -419,6 +422,8 @@ def _public_host(host):
         return False
     for info in infos:
         ip = ipaddress.ip_address(info[4][0])
+        if ip.version == 6 and ip in _NAT64:
+            ip = ipaddress.IPv4Address(ip.packed[-4:])
         if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast or ip.is_unspecified:
             return False
     return bool(infos)
