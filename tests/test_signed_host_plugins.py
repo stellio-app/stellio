@@ -294,7 +294,7 @@ def test_catalogue_reste_consultable_hors_connexion_avec_la_derniere_version_ver
 
 def test_page_catalogue_bandeau_calme_et_relecture_automatique():
     js = open(os.path.join(ROOT, 'interface', 'suite.js'), encoding='utf-8').read()
-    assert 'if (c.stale)' in js and 'su-soft-slim' in js and 'loadStore._stale <= 6 ? 15000 : 120000' in js and '}, 300000);' in js
+    assert 'if (c.stale)' in js and 'su-soft-slim' in js and 'loadStore._stale <= 6 ? 15000 : 120000' in js and 'document.hidden' in js and 'loadStore._t = setTimeout(tick, 60000)' in js
     for lg in ('fr', 'en', 'de', 'es', 'it', 'pt', 'zh', 'ja'):
         assert json.load(open(os.path.join(ROOT, 'languages', lg + '.json'), encoding='utf-8')).get('suite.catalog_stale_hint'), lg
 

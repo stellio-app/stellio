@@ -1,4 +1,4 @@
-# CODEMAP — Stellio v1.3.9
+# CODEMAP — Stellio v1.4.0
 
 Carte de navigation du code, **générée** par `tools/gen_codemap.py` (numéros de ligne exacts pour cette version). Ne pas la modifier à la main : relancer le script. L'ancienne carte rédigée à la main (jusqu'à la 1.0.7, numéros de ligne périmés) est conservée dans `docs/CODEMAP-historique.md`.
 
@@ -7,11 +7,11 @@ Carte de navigation du code, **générée** par `tools/gen_codemap.py` (numéros
 | Élément | Fichier | Lignes |
 |---|---|---|
 | Serveur Flask (routes, base SQLite, services) | `main.py` | 30922 |
-| Interface (une seule page) | `interface/index.html` | 6017 |
-| Logique de l'interface | `interface/script.js` | 30107 |
-| Styles | `interface/style.css` | 11387 |
+| Interface (une seule page) | `interface/index.html` | 6018 |
+| Logique de l'interface | `interface/script.js` | 30114 |
+| Styles | `interface/style.css` | 11500 |
 
-- Version : `CURRENT_VERSION = "1.3.9"` (`main.py` l.21979).
+- Version : `CURRENT_VERSION = "1.4.0"` (`main.py` l.21979).
 - Pas de framework front : les pages sont des `<div class="page" id="page-*">` affichées/masquées, les fenêtres ont l'id `modal-*`.
 - Toutes les chaînes de l'interface passent par l'i18n (`languages/*.json`, `data-i18n` / `I18N.t`).
 
@@ -1279,7 +1279,7 @@ Chaque module expose `init(globals())`, appelé par `main.py` une fois ses servi
 | `modules/part_dossier.py` | 143 | Stellio — fiche pièce (1.1.7) : tout ce que Stellio sait d'un modèle, sur une seule page. | `/api/part-dossier` |
 | `modules/plugin_host.py` | 503 | Stellio — plugins intégrés (1.1.7). | — |
 | `modules/plugin_security.py` | 474 | Stellio — durcissement des plugins externes (1.1.8) : signature, audit automatique, restrictions. | `/api/plugins/security` |
-| `modules/plugins.py` | 1168 | Stellio — plugins et SDK (1.1.7). | `/api/plugins`, `/api/plugins/features`, `/api/plugins/install`, `/api/plugins/log` … (+7) |
+| `modules/plugins.py` | 1208 | Stellio — plugins et SDK (1.1.7). | `/api/plugins`, `/api/plugins/features`, `/api/plugins/install`, `/api/plugins/log` … (+7) |
 | `modules/print_check.py` | 338 | Stellio — vérification avant impression et orientation conseillée (1.1.7). | `/api/print-check`, `/api/print-check/oriented` |
 | `modules/print_enrich.py` | 226 | Stellio — historique d'impression enrichi (1.1.7) : températures réelles et version du slicer. | `/api/history/<int:hid>/enrich`, `/api/history/enrich-all`, `/api/history/<int:hid>/details` |
 | `modules/print_events.py` | 182 | Stellio — surveillance des imprimantes : source des évènements d'impression (1.1.7). | — |
@@ -1337,13 +1337,13 @@ Chaque module expose `init(globals())`, appelé par `main.py` une fois ses servi
 | `interface/assistant.js` | 128 |
 | `interface/federation.html` | 57 |
 | `interface/filament_tags.js` | 197 |
-| `interface/index.html` | 6017 |
+| `interface/index.html` | 6018 |
 | `interface/loginlog.js` | 38 |
 | `interface/management.js` | 371 |
 | `interface/paged.js` | 217 |
 | `interface/planning.js` | 248 |
-| `interface/script.js` | 30107 |
-| `interface/style.css` | 11387 |
+| `interface/script.js` | 30114 |
+| `interface/style.css` | 11500 |
 | `interface/suite.js` | 1562 |
 | `interface/sw.js` | 72 |
 | `interface/trace.js` | 189 |
@@ -1376,55 +1376,55 @@ Chaque module expose `init(globals())`, appelé par `main.py` une fois ses servi
   3096  page-bigprint
   3212  page-converter
   3288  page-sosprint
-  3563  page-acct-likes
-  3573  page-acct-creations
-  3583  page-printers
-  3598  page-resin
-  3601  page-spoolman
-  3801  modal-select-type
-  3823  modal-backup-options
-  3874  modal-local-manual
-  3900  modal-smb
-  3945  modal-nfs
-  3982  modal-slicer-import-assign
-  4001  modal-slicer
-  4057  modal-merge3mf
-  4095  modal-nesting
-  4154  modal-confirm
-  4172  modal-3d-viewer
-  4235  modal-partners
-  4247  modal-feedback-code
-  4279  modal-feedback-code-view
-  4296  modal-feedback
-  4374  modal-about
-  4442  modal-trash
-  4466  modal-journal
-  4491  modal-shortcuts
-  4531  modal-source-types
-  4560  modal-rename-source
-  4584  modal-filters
-  4728  modal-tag-manager
-  4778  modal-bulk-tag
-  4808  modal-download
-  5019  modal-add-remote-instance
-  5054  modal-add-printer
-  5331  modal-already-printed
-  5364  modal-file-actions
-  5485  modal-file-metadata
-  5495  modal-print-photos
-  5527  modal-photo-source
-  5550  modal-share-file
-  5587  modal-move-file
-  5616  modal-delete-file
-  5634  modal-rename-file
-  5656  modal-split-plates
-  5694  modal-duplicates
-  5729  modal-qrcode-remote
-  5782  modal-qrcode-apk
-  5828  modal-whats-new
-  5859  modal-bulk-rename
-  5930  modal-repair-diff
-  5995  modal-bp-picker
+  3564  page-acct-likes
+  3574  page-acct-creations
+  3584  page-printers
+  3599  page-resin
+  3602  page-spoolman
+  3802  modal-select-type
+  3824  modal-backup-options
+  3875  modal-local-manual
+  3901  modal-smb
+  3946  modal-nfs
+  3983  modal-slicer-import-assign
+  4002  modal-slicer
+  4058  modal-merge3mf
+  4096  modal-nesting
+  4155  modal-confirm
+  4173  modal-3d-viewer
+  4236  modal-partners
+  4248  modal-feedback-code
+  4280  modal-feedback-code-view
+  4297  modal-feedback
+  4375  modal-about
+  4443  modal-trash
+  4467  modal-journal
+  4492  modal-shortcuts
+  4532  modal-source-types
+  4561  modal-rename-source
+  4585  modal-filters
+  4729  modal-tag-manager
+  4779  modal-bulk-tag
+  4809  modal-download
+  5020  modal-add-remote-instance
+  5055  modal-add-printer
+  5332  modal-already-printed
+  5365  modal-file-actions
+  5486  modal-file-metadata
+  5496  modal-print-photos
+  5528  modal-photo-source
+  5551  modal-share-file
+  5588  modal-move-file
+  5617  modal-delete-file
+  5635  modal-rename-file
+  5657  modal-split-plates
+  5695  modal-duplicates
+  5730  modal-qrcode-remote
+  5783  modal-qrcode-apk
+  5829  modal-whats-new
+  5860  modal-bulk-rename
+  5931  modal-repair-diff
+  5996  modal-bp-picker
 ```
 
 ### Fonctions de premier niveau de `interface/script.js`
@@ -2235,322 +2235,322 @@ Chaque module expose `init(globals())`, appelé par `main.py` une fois ses servi
  18223  closeMobileSidebar
  18228  toggleMobileSidebar
  18258  setPluginUpdatesBadge
- 18270  refreshPluginUpdatesBadge
- 18284  _pluginsSeenGet
- 18287  setPluginNewBadge
- 18295  _pluginsCheckNew
- 18301  markPluginsSeen
- 18315  applyLibraryView
- 18375  _uploadDroppedFiles
- 18412  window.__stellioHandleDroppedPaths
- 18566  handleFilePicker
- 18601  rebuildFilteredFiles
- 18632  _photoErr
- 18643  _photoResize
- 18651  _photoRefreshIndex
- 18673  window._photoIndexCtl
- 18678  window.openPhotoSearch
- 18739  cancelSemanticSearch
- 18761  isSemanticQuery
- 18769  setSearchMode
- 18794  runSemanticSearch
- 18871  handleSearchInput
- 18920  clearSearchInput
- 18932  getRecentSearches
- 18940  saveRecentSearch
- 18949  removeRecentSearch
- 18954  clearRecentSearches
- 18958  renderRecentSearchesDropdown
- 18996  setupRecentSearches
- 19025  openMobileSearch
- 19030  closeMobileSearch
- 19038  toggleNavItem
- 19129  _openInPcSlicer
- 19151  _confirmSendToSlicer
- 19312  window.selectFolderFiles
- 19329  updateFolderSelectionBar
- 19350  window.sendFolderSelectionToSlicer
- 19360  window.clearFolderSelection
- 19371  window.testFolderFiles
- 19372  window.testBatchSend
- 19373  window.testBatchPreview
- 19391  loadRepairFiles
- 19412  _repairCountLabel
- 19416  updateRepairHero
- 19433  renderRepairFiles
- 19451  scanUnanalyzedFiles
- 19501  updateRepairBadge
- 19509  showRepairDiff
- 19554  window.repairFile
- 19599  window.repairAndRegenThumb
- 19648  loadConverterFiles
- 19663  getConverterFilteredList
- 19678  renderConverterFiles
- 19710  window.toggleConverterFileSelection
- 19718  updateConverterActionState
- 19740  window.convertSingleFile
- 20123  checkPrinterCompatibility
- 20159  displayCompatibilityIndicator
- 20209  window.addPrinter
- 20304  window.loadBambuddyPrinters
- 20325  window.editPrinter
- 20393  window.loadStats
- 20512  _getRatingReasonLabels
- 20524  _renderHistoryCostBadge
- 20538  toggleCostEditor
- 20561  saveHistoryCost
- 20597  _renderHistoryRatingBlock
- 20620  _resetHistoryRating
- 20635  toggleFailureReasonPicker
- 20649  _onFailureReasonChange
- 20662  confirmFailureRating
- 20672  rateHistoryEntry
- 20694  _populateHistoryPlatformFilter
- 20707  window.applyHistoryFilters
- 20711  window.resetHistoryFilters
- 20723  _historyFilterParams
- 20736  _historyWeekLabel
- 20747  _renderHistoryPager
- 20760  window.historyGoToWeek
- 20766  window.loadHistory
- 20881  _refreshHistoryDay
- 20890  _historyTraceChip
- 20898  _historyTraceButton
- 20906  window.toggleHistoryDay
- 20914  _checkHistoryFileExists
- 20924  window.viewHistoryFile
- 20932  window.reprintHistoryFile
- 20941  loadDownloadHistory
- 20987  _blinkFileCard
- 21007  _resolveLibraryPath
- 21017  window.goToFileInLibrary
- 21085  window.clearDownloadHistory
- 21097  window.deleteHistoryEntry
- 21111  window.clearAllHistory
- 21128  loadPrinters
- 21139  formatDuration
- 21149  renderPrinters
- 21203  _setupPrinterCardCameras
- 21221  _startPrinterCardCamera
- 21238  _stopPrinterCardCamera
- 21251  _isResin
- 21252  _printerOfflineLogoHtml
- 21258  _setPrinterCardOffline
- 21279  stopAllPrinterCardCameras
- 21285  _costElecLabel
- 21287  getPrinterIcon
- 21295  _renderSpoolChips
- 21322  _miniWidgetSuppressed
- 21326  _applyMiniWidgetVisibility
- 21338  _updateMiniPrinterWidget
- 21365  window.dismissMiniPrinterWidget
- 21371  window._openMiniWidgetTarget
- 21381  _normalizePrintJobName
- 21391  _findLibraryFileForPrintJob
- 21406  _printJobThumbError
- 21412  _updatePrinterCardJob
- 21443  initAccountCardsCollapsible
- 21472  refreshAllPrinters
- 21559  _checkMaintenanceBadge
- 21582  openMaintenanceModal
- 21731  renderMaintenanceBrandRecommendations
- 21754  onMaintenanceBrandChange
- 21770  quickAddRecommendedTask
- 21787  loadMaintenanceTasks
- 21815  renderMaintenanceTasks
- 21858  toggleEditMaintenanceTask
- 21882  saveMaintenanceTaskEdit
- 21906  addMaintenanceTask
- 21930  resetMaintenanceTask
- 21944  deleteMaintenanceTask
- 21958  addManualHours
- 21980  startMaintenanceDueChecker
- 21986  checkMaintenanceDueGlobal
- 22003  showMaintenanceAlertPopup
- 22027  checkLowStockOnStartup
- 22039  showLowStockToast
- 22075  showLowStockListPopup
- 22109  _openShopUrl
- 22113  showLowStockShopPopup
- 22251  openPrinterMonitor
- 22275  initMonitorUI
- 22337  fetchAndUpdateMonitor
- 22344  updateMonitorUI
- 22419  _formatPrinterFinishedAt
- 22432  loadPrinterCamera
- 22466  closePrinterMonitor
- 22480  renderTempRow
- 22489  refreshPrinterStatus
- 22494  deletePrinter
- 22512  window.openAddPrinterModal
- 22529  _printerTypeLabel
- 22534  window.discoverPrinters
- 22574  window.applyDiscoveredPrinter
- 22600  window.togglePrinterFields
- 22649  window.manualCheckUpdate
- 22984  window.showQuitConfirmation
- 23031  loadAppVersion
- 23057  onDiagnosticAccordToggle
- 23072  refreshDebugSessionStatus
- 23086  enableDebugSessionAndRestart
- 23114  startDiagnosticConsolePoll
- 23124  stopDiagnosticConsolePoll
- 23130  pollDiagnosticConsole
- 23165  _journalFolder
- 23171  openJournalModal
- 23177  loadJournal
- 23208  undoJournalEntry
- 23220  _loadDashboardHealth
- 23241  openHealthAlertsPopup
- 23275  _trashKindLabel
- 23279  _trashLeft
- 23285  _trashSub
- 23294  _fetchTrashItems
- 23303  _updateTrashBadge
- 23309  refreshTrashBadge
- 23315  showTrashedToast
- 23330  _loadDashboardTrash
- 23350  _trashRefreshViews
- 23359  restoreTrashItem
- 23375  window.restoreTrashBatch
- 23377  purgeTrashItem
- 23390  emptyTrash
- 23403  saveTrashRetention
- 23411  openTrashModal
- 23417  loadTrashModal
- 23446  _loadDashboardChangelog
- 23466  _healthDuration
- 23471  _healthRows
- 23493  refreshDiagnosticHealth
- 23514  copyDiagnosticHealth
- 23532  cancelIntegrityCheck
- 23538  cancelThumbQueue
- 23550  clearDiagnosticConsole
- 23556  exportDiagnosticLogs
- 25508  _applyCostSpoolSelection
- 25520  _applyCostPrinterSelection
- 26413  _isHiddenPlatePath
- 26417  projectFileThumb
- 26428  window.openProjectFile3D
- 26443  window.openProjectFileInSlicer
- 26449  refreshProjectsViews
- 26458  _pickerShowError
- 26464  _pickerClearError
- 26476  renderProjectsGrid
- 26512  window.setProjectsFilter
- 26519  loadProjects
- 26539  renderProjectCard
- 26573  window.openProjectFormModal
- 26617  window.saveProjectForm
- 26655  window.deleteProjectConfirm
- 26669  window.openProjectDetailModal
- 26693  _gcodeItemHtml
- 26723  window.openProjectGcodeInSlicer
- 26736  window.downloadProjectGcode
- 26762  _projectGcodeSectionHtml
- 26775  window.uploadProjectGcodes
- 26796  window.openFileGcodesModal
- 26818  _renderFileGcodes
- 26836  window.uploadFileGcodes
- 26857  window.deleteFileGcode
- 26867  window.saveProjectGcodeNotes
- 26875  window.deleteProjectGcode
- 26884  refreshProjectDetail
- 26938  _scheduleProjectDetailRefresh
- 26967  window.updateProjectFileQty
- 26987  window.setProjectFileNeeded
- 27002  window.removeProjectFile
- 27016  window.openProjectFilePicker
- 27023  window.openAddToProjectModal
- 27102  window.openProjectFormForFile
- 27109  window.confirmAddFileToProjects
- 27129  window.confirmAddFilesToProject
- 27150  window.openSelectionProjectModal
- 27183  window.selectionOpenNewProject
- 27190  window.selectionOpenExistingProjectList
- 27219  window.confirmSendSelectionToProjects
- 27241  _detectMobileBrowserContext
- 27256  _renderPwaBrowserHint
- 27288  window.openRemoteQRModal
- 27294  window.openApkQRModal
- 27316  window.copyApkDownloadUrl
- 27327  window.setQrFormat
- 27339  _loadQrCode
- 27372  window.toggleRemoteAccessEnabled
- 27399  window.loadRemoteAccess
- 27478  window.saveFixedRemoteAccess
- 27510  window.disableFixedRemoteAccess
- 27531  window.saveCustomRemoteAccess
- 27564  window.disableCustomRemoteAccess
- 27585  window.copyRemoteUrl
- 27728  suggestBedSize
- 27738  applyBedSizeSuggestion
- 27765  _reportRoundRect
- 27769  _reportFit
- 27775  _reportLoadImage
- 27783  _renderPrintReportCanvas
- 27875  window.openPrintReport
- 27935  _workshopStatusInfo
- 27942  _workshopTileHtml
- 27969  _workshopRefresh
- 27991  _workshopTick
- 27995  _workshopKeepAwake
- 27998  window.openWorkshopMode
- 28055  window.onPrinterMeterKindChange
- 28068  _collectMeterConfig
- 28081  _fillMeterFields
- 28094  window.testPrinterMeter
- 28125  _refreshMeters
- 28142  _startMeterPolling
- 28147  window.openEnergyModal
- 28167  _renderEnergy
- 28200  window.deleteEnergySession
- 28209  _fmtBytes
- 28210  window.openTimelapseModal
- 28230  _renderTimelapseList
- 28265  window.saveTimelapseInterval
- 28273  window.deleteTimelapse
- 28281  loadTimelapsesPage
- 28310  window.openStatusLinksModal
- 28379  _acctCollapsedState
- 28380  _acctSaveCollapsed
- 28381  _acctResetOpen
- 28383  refreshAcctModelsNav
- 28410  _acctDate
- 28416  _acctCard
- 28444  loadAcctModels
- 28490  _acctDestPopup
- 28567  _acctDownloadUrls
- 28629  runAcctDiagnostic
- 28653  loadPrintablesAccount
- 28665  savePrintablesAccount
- 28678  disconnectPrintables
- 28688  exportSpoolTag
- 28701  _ofdLoadStatus
- 28725  _ofdSearch
- 28751  _ofdAdd
- 28766  _ofdRefresh
- 28778  _ofdImportFile
- 28793  _optPick
- 28812  _optImport
- 28827  _ofdTab
- 28838  openFilamentCatalogModal
- 29024  _fetchPrintedFiles
- 29030  _printedBaseName
- 29031  _printedBadges
- 29038  _printedWhen
- 29043  removePrintedFile
- 29059  loadPrintedPage
- 29066  renderPrintedPage
- 29110  _loadDashboardPrinted
- 29201  runMerge3mf
- 29277  _refreshLicenseBadge
- 29291  _initLicenseBadge
- 29386  _getUsageProfile
- 29387  applyUsageProfile
- 29571  window.StellioServerSlice
- 29717  window.StellioExt
- 30069  _collapseAllSections
+ 18272  refreshPluginUpdatesBadge
+ 18289  _pluginsSeenGet
+ 18292  setPluginNewBadge
+ 18300  _pluginsCheckNew
+ 18306  markPluginsSeen
+ 18322  applyLibraryView
+ 18382  _uploadDroppedFiles
+ 18419  window.__stellioHandleDroppedPaths
+ 18573  handleFilePicker
+ 18608  rebuildFilteredFiles
+ 18639  _photoErr
+ 18650  _photoResize
+ 18658  _photoRefreshIndex
+ 18680  window._photoIndexCtl
+ 18685  window.openPhotoSearch
+ 18746  cancelSemanticSearch
+ 18768  isSemanticQuery
+ 18776  setSearchMode
+ 18801  runSemanticSearch
+ 18878  handleSearchInput
+ 18927  clearSearchInput
+ 18939  getRecentSearches
+ 18947  saveRecentSearch
+ 18956  removeRecentSearch
+ 18961  clearRecentSearches
+ 18965  renderRecentSearchesDropdown
+ 19003  setupRecentSearches
+ 19032  openMobileSearch
+ 19037  closeMobileSearch
+ 19045  toggleNavItem
+ 19136  _openInPcSlicer
+ 19158  _confirmSendToSlicer
+ 19319  window.selectFolderFiles
+ 19336  updateFolderSelectionBar
+ 19357  window.sendFolderSelectionToSlicer
+ 19367  window.clearFolderSelection
+ 19378  window.testFolderFiles
+ 19379  window.testBatchSend
+ 19380  window.testBatchPreview
+ 19398  loadRepairFiles
+ 19419  _repairCountLabel
+ 19423  updateRepairHero
+ 19440  renderRepairFiles
+ 19458  scanUnanalyzedFiles
+ 19508  updateRepairBadge
+ 19516  showRepairDiff
+ 19561  window.repairFile
+ 19606  window.repairAndRegenThumb
+ 19655  loadConverterFiles
+ 19670  getConverterFilteredList
+ 19685  renderConverterFiles
+ 19717  window.toggleConverterFileSelection
+ 19725  updateConverterActionState
+ 19747  window.convertSingleFile
+ 20130  checkPrinterCompatibility
+ 20166  displayCompatibilityIndicator
+ 20216  window.addPrinter
+ 20311  window.loadBambuddyPrinters
+ 20332  window.editPrinter
+ 20400  window.loadStats
+ 20519  _getRatingReasonLabels
+ 20531  _renderHistoryCostBadge
+ 20545  toggleCostEditor
+ 20568  saveHistoryCost
+ 20604  _renderHistoryRatingBlock
+ 20627  _resetHistoryRating
+ 20642  toggleFailureReasonPicker
+ 20656  _onFailureReasonChange
+ 20669  confirmFailureRating
+ 20679  rateHistoryEntry
+ 20701  _populateHistoryPlatformFilter
+ 20714  window.applyHistoryFilters
+ 20718  window.resetHistoryFilters
+ 20730  _historyFilterParams
+ 20743  _historyWeekLabel
+ 20754  _renderHistoryPager
+ 20767  window.historyGoToWeek
+ 20773  window.loadHistory
+ 20888  _refreshHistoryDay
+ 20897  _historyTraceChip
+ 20905  _historyTraceButton
+ 20913  window.toggleHistoryDay
+ 20921  _checkHistoryFileExists
+ 20931  window.viewHistoryFile
+ 20939  window.reprintHistoryFile
+ 20948  loadDownloadHistory
+ 20994  _blinkFileCard
+ 21014  _resolveLibraryPath
+ 21024  window.goToFileInLibrary
+ 21092  window.clearDownloadHistory
+ 21104  window.deleteHistoryEntry
+ 21118  window.clearAllHistory
+ 21135  loadPrinters
+ 21146  formatDuration
+ 21156  renderPrinters
+ 21210  _setupPrinterCardCameras
+ 21228  _startPrinterCardCamera
+ 21245  _stopPrinterCardCamera
+ 21258  _isResin
+ 21259  _printerOfflineLogoHtml
+ 21265  _setPrinterCardOffline
+ 21286  stopAllPrinterCardCameras
+ 21292  _costElecLabel
+ 21294  getPrinterIcon
+ 21302  _renderSpoolChips
+ 21329  _miniWidgetSuppressed
+ 21333  _applyMiniWidgetVisibility
+ 21345  _updateMiniPrinterWidget
+ 21372  window.dismissMiniPrinterWidget
+ 21378  window._openMiniWidgetTarget
+ 21388  _normalizePrintJobName
+ 21398  _findLibraryFileForPrintJob
+ 21413  _printJobThumbError
+ 21419  _updatePrinterCardJob
+ 21450  initAccountCardsCollapsible
+ 21479  refreshAllPrinters
+ 21566  _checkMaintenanceBadge
+ 21589  openMaintenanceModal
+ 21738  renderMaintenanceBrandRecommendations
+ 21761  onMaintenanceBrandChange
+ 21777  quickAddRecommendedTask
+ 21794  loadMaintenanceTasks
+ 21822  renderMaintenanceTasks
+ 21865  toggleEditMaintenanceTask
+ 21889  saveMaintenanceTaskEdit
+ 21913  addMaintenanceTask
+ 21937  resetMaintenanceTask
+ 21951  deleteMaintenanceTask
+ 21965  addManualHours
+ 21987  startMaintenanceDueChecker
+ 21993  checkMaintenanceDueGlobal
+ 22010  showMaintenanceAlertPopup
+ 22034  checkLowStockOnStartup
+ 22046  showLowStockToast
+ 22082  showLowStockListPopup
+ 22116  _openShopUrl
+ 22120  showLowStockShopPopup
+ 22258  openPrinterMonitor
+ 22282  initMonitorUI
+ 22344  fetchAndUpdateMonitor
+ 22351  updateMonitorUI
+ 22426  _formatPrinterFinishedAt
+ 22439  loadPrinterCamera
+ 22473  closePrinterMonitor
+ 22487  renderTempRow
+ 22496  refreshPrinterStatus
+ 22501  deletePrinter
+ 22519  window.openAddPrinterModal
+ 22536  _printerTypeLabel
+ 22541  window.discoverPrinters
+ 22581  window.applyDiscoveredPrinter
+ 22607  window.togglePrinterFields
+ 22656  window.manualCheckUpdate
+ 22991  window.showQuitConfirmation
+ 23038  loadAppVersion
+ 23064  onDiagnosticAccordToggle
+ 23079  refreshDebugSessionStatus
+ 23093  enableDebugSessionAndRestart
+ 23121  startDiagnosticConsolePoll
+ 23131  stopDiagnosticConsolePoll
+ 23137  pollDiagnosticConsole
+ 23172  _journalFolder
+ 23178  openJournalModal
+ 23184  loadJournal
+ 23215  undoJournalEntry
+ 23227  _loadDashboardHealth
+ 23248  openHealthAlertsPopup
+ 23282  _trashKindLabel
+ 23286  _trashLeft
+ 23292  _trashSub
+ 23301  _fetchTrashItems
+ 23310  _updateTrashBadge
+ 23316  refreshTrashBadge
+ 23322  showTrashedToast
+ 23337  _loadDashboardTrash
+ 23357  _trashRefreshViews
+ 23366  restoreTrashItem
+ 23382  window.restoreTrashBatch
+ 23384  purgeTrashItem
+ 23397  emptyTrash
+ 23410  saveTrashRetention
+ 23418  openTrashModal
+ 23424  loadTrashModal
+ 23453  _loadDashboardChangelog
+ 23473  _healthDuration
+ 23478  _healthRows
+ 23500  refreshDiagnosticHealth
+ 23521  copyDiagnosticHealth
+ 23539  cancelIntegrityCheck
+ 23545  cancelThumbQueue
+ 23557  clearDiagnosticConsole
+ 23563  exportDiagnosticLogs
+ 25515  _applyCostSpoolSelection
+ 25527  _applyCostPrinterSelection
+ 26420  _isHiddenPlatePath
+ 26424  projectFileThumb
+ 26435  window.openProjectFile3D
+ 26450  window.openProjectFileInSlicer
+ 26456  refreshProjectsViews
+ 26465  _pickerShowError
+ 26471  _pickerClearError
+ 26483  renderProjectsGrid
+ 26519  window.setProjectsFilter
+ 26526  loadProjects
+ 26546  renderProjectCard
+ 26580  window.openProjectFormModal
+ 26624  window.saveProjectForm
+ 26662  window.deleteProjectConfirm
+ 26676  window.openProjectDetailModal
+ 26700  _gcodeItemHtml
+ 26730  window.openProjectGcodeInSlicer
+ 26743  window.downloadProjectGcode
+ 26769  _projectGcodeSectionHtml
+ 26782  window.uploadProjectGcodes
+ 26803  window.openFileGcodesModal
+ 26825  _renderFileGcodes
+ 26843  window.uploadFileGcodes
+ 26864  window.deleteFileGcode
+ 26874  window.saveProjectGcodeNotes
+ 26882  window.deleteProjectGcode
+ 26891  refreshProjectDetail
+ 26945  _scheduleProjectDetailRefresh
+ 26974  window.updateProjectFileQty
+ 26994  window.setProjectFileNeeded
+ 27009  window.removeProjectFile
+ 27023  window.openProjectFilePicker
+ 27030  window.openAddToProjectModal
+ 27109  window.openProjectFormForFile
+ 27116  window.confirmAddFileToProjects
+ 27136  window.confirmAddFilesToProject
+ 27157  window.openSelectionProjectModal
+ 27190  window.selectionOpenNewProject
+ 27197  window.selectionOpenExistingProjectList
+ 27226  window.confirmSendSelectionToProjects
+ 27248  _detectMobileBrowserContext
+ 27263  _renderPwaBrowserHint
+ 27295  window.openRemoteQRModal
+ 27301  window.openApkQRModal
+ 27323  window.copyApkDownloadUrl
+ 27334  window.setQrFormat
+ 27346  _loadQrCode
+ 27379  window.toggleRemoteAccessEnabled
+ 27406  window.loadRemoteAccess
+ 27485  window.saveFixedRemoteAccess
+ 27517  window.disableFixedRemoteAccess
+ 27538  window.saveCustomRemoteAccess
+ 27571  window.disableCustomRemoteAccess
+ 27592  window.copyRemoteUrl
+ 27735  suggestBedSize
+ 27745  applyBedSizeSuggestion
+ 27772  _reportRoundRect
+ 27776  _reportFit
+ 27782  _reportLoadImage
+ 27790  _renderPrintReportCanvas
+ 27882  window.openPrintReport
+ 27942  _workshopStatusInfo
+ 27949  _workshopTileHtml
+ 27976  _workshopRefresh
+ 27998  _workshopTick
+ 28002  _workshopKeepAwake
+ 28005  window.openWorkshopMode
+ 28062  window.onPrinterMeterKindChange
+ 28075  _collectMeterConfig
+ 28088  _fillMeterFields
+ 28101  window.testPrinterMeter
+ 28132  _refreshMeters
+ 28149  _startMeterPolling
+ 28154  window.openEnergyModal
+ 28174  _renderEnergy
+ 28207  window.deleteEnergySession
+ 28216  _fmtBytes
+ 28217  window.openTimelapseModal
+ 28237  _renderTimelapseList
+ 28272  window.saveTimelapseInterval
+ 28280  window.deleteTimelapse
+ 28288  loadTimelapsesPage
+ 28317  window.openStatusLinksModal
+ 28386  _acctCollapsedState
+ 28387  _acctSaveCollapsed
+ 28388  _acctResetOpen
+ 28390  refreshAcctModelsNav
+ 28417  _acctDate
+ 28423  _acctCard
+ 28451  loadAcctModels
+ 28497  _acctDestPopup
+ 28574  _acctDownloadUrls
+ 28636  runAcctDiagnostic
+ 28660  loadPrintablesAccount
+ 28672  savePrintablesAccount
+ 28685  disconnectPrintables
+ 28695  exportSpoolTag
+ 28708  _ofdLoadStatus
+ 28732  _ofdSearch
+ 28758  _ofdAdd
+ 28773  _ofdRefresh
+ 28785  _ofdImportFile
+ 28800  _optPick
+ 28819  _optImport
+ 28834  _ofdTab
+ 28845  openFilamentCatalogModal
+ 29031  _fetchPrintedFiles
+ 29037  _printedBaseName
+ 29038  _printedBadges
+ 29045  _printedWhen
+ 29050  removePrintedFile
+ 29066  loadPrintedPage
+ 29073  renderPrintedPage
+ 29117  _loadDashboardPrinted
+ 29208  runMerge3mf
+ 29284  _refreshLicenseBadge
+ 29298  _initLicenseBadge
+ 29393  _getUsageProfile
+ 29394  applyUsageProfile
+ 29578  window.StellioServerSlice
+ 29724  window.StellioExt
+ 30076  _collapseAllSections
 ```
 
 ### `interface/management.js` (20 fonctions de premier niveau)
@@ -2729,14 +2729,14 @@ Chaque module expose `init(globals())`, appelé par `main.py` une fois ses servi
 
 | Langue | Clés |
 |---|---|
-| `de.json` | 4321 |
-| `en.json` | 4321 |
-| `es.json` | 4321 |
-| `fr.json` | 4321 |
-| `it.json` | 4321 |
-| `ja.json` | 4321 |
-| `pt.json` | 4321 |
-| `zh.json` | 4321 |
+| `de.json` | 4322 |
+| `en.json` | 4322 |
+| `es.json` | 4322 |
+| `fr.json` | 4322 |
+| `it.json` | 4322 |
+| `ja.json` | 4322 |
+| `pt.json` | 4322 |
+| `zh.json` | 4322 |
 
 ## 8. Autres dossiers
 

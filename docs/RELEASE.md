@@ -1,3 +1,92 @@
+## Stellio v1.4.0
+<details>
+<summary><b>🇫🇷 Français</b></summary>
+
+✓ Plugins : le catalogue se met à jour plus vite. Quand la copie locale a plus de 90 secondes, Stellio relit le catalogue en arrière-plan sans bloquer l'affichage, si bien que les nouveaux plugins et les mises à jour apparaissent sans attendre
+
+✓ Plugins : le badge de mises à jour est vérifié toutes les 5 minutes (au lieu de 30) et dès que vous revenez sur la fenêtre ; si le catalogue est en cours de relecture, la vérification est relancée au bout de 8 secondes
+
+✓ Plugins : le magasin de plugins ouvert se rafraîchit toutes les minutes (au lieu de 5) et se met en pause quand la fenêtre est masquée
+
+</details>
+
+<details>
+<summary><b>🇬🇧 English</b></summary>
+
+✓ Plugins: the catalogue now updates faster. When the local copy is more than 90 seconds old, Stellio re-reads the catalogue in the background without blocking the display, so new plugins and updates show up without waiting
+
+✓ Plugins: the update badge is now checked every 5 minutes (instead of 30) and as soon as you return to the window; if the catalogue is being re-read, the check is retried after 8 seconds
+
+✓ Plugins: the open plugin store refreshes every minute (instead of 5) and pauses while the window is hidden
+
+</details>
+
+<details>
+<summary><b>🇩🇪 Deutsch</b></summary>
+
+✓ Plugins: Der Katalog wird jetzt schneller aktualisiert. Ist die lokale Kopie älter als 90 Sekunden, liest Stellio den Katalog im Hintergrund neu ein, ohne die Anzeige zu blockieren – neue Plugins und Updates erscheinen ohne Wartezeit
+
+✓ Plugins: Das Update-Badge wird jetzt alle 5 Minuten (statt 30) und sofort bei der Rückkehr zum Fenster geprüft; wird der Katalog gerade neu eingelesen, wird die Prüfung nach 8 Sekunden wiederholt
+
+✓ Plugins: Der geöffnete Plugin-Store aktualisiert sich jede Minute (statt alle 5) und pausiert, solange das Fenster verborgen ist
+
+</details>
+
+<details>
+<summary><b>🇪🇸 Español</b></summary>
+
+✓ Plugins: el catálogo se actualiza más rápido. Cuando la copia local tiene más de 90 segundos, Stellio vuelve a leer el catálogo en segundo plano sin bloquear la pantalla, de modo que los plugins nuevos y las actualizaciones aparecen sin esperar
+
+✓ Plugins: la insignia de actualizaciones se comprueba cada 5 minutos (en lugar de 30) y en cuanto vuelve a la ventana; si el catálogo se está releyendo, la comprobación se repite a los 8 segundos
+
+✓ Plugins: la tienda de plugins abierta se actualiza cada minuto (en lugar de cada 5) y se pausa mientras la ventana está oculta
+
+</details>
+
+<details>
+<summary><b>🇵🇹 Português</b></summary>
+
+✓ Plugins: o catálogo é atualizado mais depressa. Quando a cópia local tem mais de 90 segundos, o Stellio volta a ler o catálogo em segundo plano sem bloquear a exibição, e os novos plugins e atualizações aparecem sem espera
+
+✓ Plugins: o selo de atualizações é verificado a cada 5 minutos (em vez de 30) e assim que você volta à janela; se o catálogo estiver sendo relido, a verificação é repetida após 8 segundos
+
+✓ Plugins: a loja de plugins aberta é atualizada a cada minuto (em vez de 5) e pausa enquanto a janela está oculta
+
+</details>
+
+<details>
+<summary><b>🇮🇹 Italiano</b></summary>
+
+✓ Plugin: il catalogo si aggiorna più in fretta. Quando la copia locale ha più di 90 secondi, Stellio rilegge il catalogo in background senza bloccare la visualizzazione, così i nuovi plugin e gli aggiornamenti compaiono senza attese
+
+✓ Plugin: il badge degli aggiornamenti viene controllato ogni 5 minuti (invece di 30) e appena si torna alla finestra; se il catalogo è in corso di rilettura, il controllo viene ripetuto dopo 8 secondi
+
+✓ Plugin: il negozio di plugin aperto si aggiorna ogni minuto (invece di 5) e si mette in pausa quando la finestra è nascosta
+
+</details>
+
+<details>
+<summary><b>🇨🇳 中文</b></summary>
+
+✓ 插件：目录更新更快。当本地副本超过 90 秒时，Stellio 会在后台重新读取目录而不阻塞界面，新插件和更新无需等待即可显示
+
+✓ 插件：更新徽章现在每 5 分钟检查一次（原为 30 分钟），并在您返回窗口时立即检查；如果目录正在重新读取，8 秒后会再次检查
+
+✓ 插件：已打开的插件商店每分钟刷新一次（原为 5 分钟），窗口隐藏时暂停
+
+</details>
+
+<details>
+<summary><b>🇯🇵 日本語</b></summary>
+
+✓ プラグイン：カタログの更新が速くなりました。ローカルのコピーが90秒より古い場合、Stellio は表示を止めずにバックグラウンドでカタログを再読み込みするため、新しいプラグインや更新を待たずに表示できます
+
+✓ プラグイン：更新バッジの確認が30分ごとから5分ごとになり、ウィンドウに戻った時にもすぐ確認します。カタログを再読み込み中の場合は8秒後に再確認します
+
+✓ プラグイン：開いているプラグインストアは5分ごとではなく1分ごとに更新され、ウィンドウが非表示の間は停止します
+
+</details>
+
 ## Stellio v1.3.9
 <details>
 <summary><b>🇫🇷 Français</b></summary>

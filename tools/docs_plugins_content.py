@@ -591,7 +591,7 @@ PLUGINS = {
         "Pièces posées à plat sur leur face de coupe et rangées sur des plateaux.",
         "Guide d'assemblage au format PDF.",
         "Le fichier d'origine n'est jamais modifié.",
-    ])],
+    "Découpe par zones : détachez une zone libre de la surface (régions cliquables ou contour tracé point par point qui suit les arêtes et les plis) en pièce séparée, avec jeu d'assemblage réglable (0 = sans jeu pour le multicolore), découpes successives avec annuler/rétablir, contrôle des pièces et 3MF à une couleur par pièce."])],
     steps=[
         "Plugins › Catalogue › 3D cutter › Installer, puis activez le plugin.",
         "Ouvrez-le depuis le menu Plugins et choisissez un modèle.",

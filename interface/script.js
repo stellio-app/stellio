@@ -18267,7 +18267,10 @@ function setPluginUpdatesBadge(n) {
     if (btn) btn.title = label;
 }
 window.setPluginUpdatesBadge = setPluginUpdatesBadge;
+let _pluginBadgeLast = 0;
+let _pluginBadgeRetry = null;
 async function refreshPluginUpdatesBadge() {
+    _pluginBadgeLast = Date.now();
     try {
         const lang = (window.I18N && I18N.lang) || 'fr';
         const r = await fetch(`${API}/api/plugins/catalog`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lang, cached: true }) });
@@ -18276,6 +18279,8 @@ async function refreshPluginUpdatesBadge() {
         if (d && Array.isArray(d.plugins) && d.plugins.length) setPluginUpdatesBadge(d.updates || 0);
         else if (d && d.plugins && !d.plugins.length) setPluginUpdatesBadge(0);
         if (d && Array.isArray(d.plugins) && d.plugins.length) _pluginsCheckNew(d.plugins.map(p => String(p.id)));
+        clearTimeout(_pluginBadgeRetry);
+        if (d && d.refreshing) _pluginBadgeRetry = setTimeout(refreshPluginUpdatesBadge, 8000);
     } catch (e) { }
 }
 const PLUGINS_SEEN_KEY = 'stellio-plugins-seen';
@@ -18307,7 +18312,9 @@ window.markPluginsSeen = markPluginsSeen;
 document.getElementById('plugins-btn')?.addEventListener('click', markPluginsSeen);
 window.refreshPluginUpdatesBadge = refreshPluginUpdatesBadge;
 setTimeout(refreshPluginUpdatesBadge, 7000);
-setInterval(refreshPluginUpdatesBadge, 30 * 60 * 1000);
+setInterval(refreshPluginUpdatesBadge, 5 * 60 * 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - _pluginBadgeLast > 60000) refreshPluginUpdatesBadge(); });
+window.addEventListener('focus', () => { if (Date.now() - _pluginBadgeLast > 60000) refreshPluginUpdatesBadge(); });
 document.addEventListener('i18n:changed', () => { setPluginUpdatesBadge(_pluginUpdatesCount); setPluginNewBadge(_pluginsNewCount); });
 
 const LIBRARY_VIEW_STORAGE_KEY = 'stellio-library-view';

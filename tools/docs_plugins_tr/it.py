@@ -343,7 +343,7 @@ TR = {
     intro=['Taglia un modello con uno o più piani perché stia sul vostro piatto.'],
     sections=[('Funzioni', ['Anteprima WebGL con un colore su ciascun lato del piano di taglio; tagli automatici in base alla dimensione del piatto.',
                           'Connettori tra i pezzi: perni, spinotti, alloggiamenti per magneti o nessuno; forme tonda, quadrata o a croce; gioco regolabile.',
-                          'Pezzi posati in piano sulla loro faccia di taglio e disposti sui piatti.', 'Guida di assemblaggio in formato PDF.', 'Il file originale non viene mai modificato.'])],
+                          'Pezzi posati in piano sulla loro faccia di taglio e disposti sui piatti.', 'Guida di assemblaggio in formato PDF.', 'Il file originale non viene mai modificato.', 'Taglio per zone: stacca una zona libera della superficie (regioni cliccabili o un contorno tracciato punto per punto che segue spigoli e pieghe) come pezzo separato, con gioco di montaggio regolabile (0 = senza gioco per il multicolore), tagli successivi con annulla/ripeti, controllo dei pezzi e 3MF con un colore per pezzo.'])],
     steps=['Plugins › Catalogo › 3D cutter › Installa, poi attivate il plugin.', 'Apritelo dal menu Plugins e scegliete un modello.',
            'Posizionate i piani di taglio (o lasciate che il calcolo automatico li posizioni) e scegliete i connettori.', 'Generate i pezzi e la guida di assemblaggio PDF.'],
     notes=['Plugin firmato con codice integrato: installazione solo se la firma è valida e la chiave di fiducia è nota (Stellio 1.2.0 o successivo). I tagli pesanti girano in background con Stellio 1.2.2 o successivo.',

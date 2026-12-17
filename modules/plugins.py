@@ -24,6 +24,7 @@ import os
 import re
 import shutil
 import subprocess
+import threading
 import sys
 import socket
 import threading
@@ -834,6 +835,43 @@ def _cache_load(url):
     return entries
 
 
+_CATALOG_BG_MAX_AGE = 90
+_catalog_bg = {}
+_catalog_bg_lock = threading.Lock()
+
+
+def _cache_age(url):
+    """Âge en secondes de la dernière lecture vérifiée sur disque, ou None."""
+    p = _cache_path(url)
+    try:
+        d = json.load(open(p, encoding='utf-8')) if p and os.path.isfile(p) else None
+        return max(0.0, time.time() - float(d['time'])) if d else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def _refresh_catalog_background(url, max_age=_CATALOG_BG_MAX_AGE):
+    """Relit le catalogue en direct dans un fil à part si la copie du disque a plus de `max_age` secondes ; un seul fil par adresse.
+    Renvoie True si une relecture est en cours ou vient d'être lancée."""
+    age = _cache_age(url)
+    if age is not None and age < max_age:
+        return False
+    with _catalog_bg_lock:
+        cur = _catalog_bg.get(url)
+        if cur and cur.is_alive():
+            return True
+
+        def run():
+            try:
+                _fetch_catalog_live(url)
+            except Exception:
+                pass
+        th = threading.Thread(target=run, daemon=True)
+        _catalog_bg[url] = th
+        th.start()
+    return True
+
+
 def _fetch_catalog(url):
     """Catalogue toujours consultable : lecture en direct ; si elle échoue (hors connexion, GitHub qui répond mal, signature momentanément incohérente
     juste après une publication), on affiche la dernière version vérifiée, marquée `catalog_stale`. Sans version mémorisée, l'erreur d'origine est renvoyée."""
@@ -866,8 +904,9 @@ def api_plugins_catalog():
     fast = bool(d.get('cached')) and not d.get('refresh')
     if fast:
         entries = _cache_load(url)
+        refreshing = _refresh_catalog_background(url)
         if entries is None:
-            return jsonify({'stale': True, 'plugins': [], 'count': 0, 'updates': 0, 'fast': True})
+            return jsonify({'stale': True, 'plugins': [], 'count': 0, 'updates': 0, 'fast': True, 'refreshing': refreshing})
     else:
         try:
             entries = _fetch_catalog(url)
@@ -888,7 +927,8 @@ def api_plugins_catalog():
         e['installed_version'] = cur['version'] if cur else None
         e['update_available'] = bool(cur and compare_versions(e['version'], cur['version']) > 0)
         e['new_permissions'] = [p for p in e['permissions'] if cur and p not in cur['permissions']]
-    return jsonify({'stale': any(e.get('catalog_stale') for e in entries), 'plugins': entries, 'count': len(entries), 'updates': sum(1 for e in entries if e['update_available']), 'url': url, 'default': url == default_catalog_url()})
+    return jsonify({'stale': any(e.get('catalog_stale') for e in entries), 'plugins': entries, 'count': len(entries), 'updates': sum(1 for e in entries if e['update_available']), 'url': url, 'default': url == default_catalog_url(),
+                    'refreshing': bool(fast and refreshing), 'age': _cache_age(url)})
 
 
 def api_plugins_catalog_install():

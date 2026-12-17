@@ -343,7 +343,7 @@ TR = {
     intro=['Corta un modelo con uno o varios planos para que quepa en su bandeja.'],
     sections=[('Funciones', ['Vista previa WebGL con un color a cada lado del plano de corte; cortes automáticos según el tamaño de la bandeja.',
                            'Conectores entre piezas: espigas, pasadores, alojamientos para imanes o ninguno; formas redonda, cuadrada o en cruz; holgura ajustable.',
-                           'Piezas colocadas planas sobre su cara de corte y dispuestas en bandejas.', 'Guía de montaje en formato PDF.', 'El archivo original nunca se modifica.'])],
+                           'Piezas colocadas planas sobre su cara de corte y dispuestas en bandejas.', 'Guía de montaje en formato PDF.', 'El archivo original nunca se modifica.', 'Corte por zonas: separe una zona libre de la superficie (regiones en las que se hace clic o un contorno trazado punto a punto que sigue aristas y pliegues) como pieza independiente, con holgura de ensamblaje ajustable (0 = sin holgura para multicolor), cortes sucesivos con deshacer/rehacer, control de las piezas y 3MF con un color por pieza.'])],
     steps=['Plugins › Catálogo › 3D cutter › Instalar y active el plugin.', 'Ábralo desde el menú Plugins y elija un modelo.',
            'Coloque los planos de corte (o deje que el cálculo automático los coloque) y elija los conectores.', 'Genere las piezas y la guía de montaje en PDF.'],
     notes=['Plugin firmado con código integrado: solo se instala si la firma es válida y se conoce la clave de confianza (Stellio 1.2.0 o posterior). Los cortes pesados pasan a segundo plano con Stellio 1.2.2 o posterior.',

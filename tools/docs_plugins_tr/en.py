@@ -343,7 +343,7 @@ TR = {
     intro=['Cuts a model with one or more planes so that it fits your plate.'],
     sections=[('Features', ['WebGL preview with a colour on each side of the cut plane; automatic cuts based on the plate size.',
                           'Connectors between pieces: pegs, dowels, magnet pockets or none; round, square or cross shapes; adjustable clearance.',
-                          'Pieces laid flat on their cut face and arranged on plates.', 'Assembly guide in PDF format.', 'The original file is never modified.'])],
+                          'Pieces laid flat on their cut face and arranged on plates.', 'Assembly guide in PDF format.', 'The original file is never modified.', 'Zone cut: detach a free-form zone of the surface (clickable regions or a contour traced point by point that follows edges and creases) as a separate piece, with adjustable assembly clearance (0 = gapless for multicolour), successive cuts with undo/redo, a check of the pieces and a 3MF with one colour per piece.'])],
     steps=['Plugins › Catalog › 3D cutter › Install, then enable the plugin.', 'Open it from the Plugins menu and choose a model.',
            'Place the cut planes (or let the automatic calculation place them) and choose the connectors.', 'Generate the pieces and the PDF assembly guide.'],
     notes=['Signed plugin with built-in code: installed only if the signature is valid and the trusted key is known (Stellio 1.2.0 or later). Heavy cuts run in the background with Stellio 1.2.2 or later.',

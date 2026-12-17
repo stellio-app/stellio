@@ -404,3 +404,25 @@ def test_catalogue_affichage_immediat_depuis_la_derniere_lecture_verifiee(tmp_pa
     assert r.status_code == 200
     assert [x['id'] for x in d['plugins']] == ['aa']
     assert cl.post('/api/plugins/catalog', json={'url': 'https://y.example/none.json', 'cached': True}).get_json()['plugins'] == []
+
+
+def test_catalogue_copie_ancienne_relue_en_arriere_plan(tmp_path, monkeypatch):
+    p, cl, _ = _env(tmp_path)
+    url = 'https://x.example/bg.json'
+
+    def cat(v):
+        return json.dumps({'plugins': [{'id': 'aa', 'name': 'N', 'version': v, 'url': 'https://x.example/a.zip', 'sha256': 'c' * 64}]}).encode()
+    monkeypatch.setattr(p, 'http_get', lambda u, m, timeout=15: cat('1.0.0'))
+    assert cl.post('/api/plugins/catalog', json={'url': url}).status_code == 200
+    calls = []
+    monkeypatch.setattr(p, 'http_get', lambda u, m, timeout=15: calls.append(u) or cat('1.0.1'))
+    d = cl.post('/api/plugins/catalog', json={'url': url, 'cached': True}).get_json()
+    assert d['plugins'][0]['version'] == '1.0.0' and not d['refreshing'] and not calls
+    monkeypatch.setattr(p, '_cache_age', lambda u: 1000.0)
+    d = cl.post('/api/plugins/catalog', json={'url': url, 'cached': True}).get_json()
+    assert d['plugins'][0]['version'] == '1.0.0' and d['refreshing'] is True
+    p._catalog_bg[url].join(5)
+    monkeypatch.undo()
+    monkeypatch.setattr(p, 'http_get', lambda u, m, timeout=15: (_ for _ in ()).throw(AssertionError('aucune requête réseau attendue')))
+    d = cl.post('/api/plugins/catalog', json={'url': url, 'cached': True}).get_json()
+    assert d['plugins'][0]['version'] == '1.0.1' and calls

@@ -728,7 +728,7 @@ TABS.plugins = { fb: 'Plugins', icon: 'puzzle-piece', async render(box) {
                 loadStore._t = setTimeout(() => { if ($('su-plstore')) loadStore(); }, loadStore._stale <= 6 ? 15000 : 120000);
             } else {
                 loadStore._stale = 0;
-                loadStore._t = setTimeout(() => { if ($('su-plstore')) loadStore(); }, 300000);
+                const tick = () => { if (!$('su-plstore')) return; if (document.hidden) loadStore._t = setTimeout(tick, 60000); else loadStore(); }; loadStore._t = setTimeout(tick, 60000);
             }
             host.querySelectorAll('img.su-logo').forEach(im => im.addEventListener('error', () => im.replaceWith(Object.assign(document.createElement('span'), { className: 'su-logo su-logo-ph', innerHTML: '<i class="fa-solid fa-puzzle-piece"></i>' }))));
         } catch (x) {

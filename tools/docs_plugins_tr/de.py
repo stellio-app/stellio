@@ -343,7 +343,7 @@ TR = {
     intro=['Schneidet ein Modell mit einer oder mehreren Ebenen, damit es auf Ihre Platte passt.'],
     sections=[('Funktionen', ['WebGL-Vorschau mit je einer Farbe auf jeder Seite der Schnittebene; automatische Schnitte nach der Plattengröße.',
                             'Verbinder zwischen den Teilen: Zapfen, Dübel, Magnetaufnahmen oder keine; runde, quadratische oder Kreuzform; einstellbares Spiel.',
-                            'Teile flach auf ihre Schnittfläche gelegt und auf Platten angeordnet.', 'Montageanleitung im PDF-Format.', 'Die Originaldatei wird nie verändert.'])],
+                            'Teile flach auf ihre Schnittfläche gelegt und auf Platten angeordnet.', 'Montageanleitung im PDF-Format.', 'Die Originaldatei wird nie verändert.', 'Zonenschnitt: Lösen Sie eine freie Zone der Oberfläche (anklickbare Regionen oder eine Punkt für Punkt gezeichnete Kontur, die Kanten und Falten folgt) als eigenes Teil ab, mit einstellbarem Montagespiel (0 = spielfrei für Mehrfarbdruck), aufeinanderfolgende Schnitte mit Rückgängig/Wiederholen, Teileprüfung und 3MF mit einer Farbe pro Teil.'])],
     steps=['Plugins › Katalog › 3D cutter › Installieren, dann das Plugin aktivieren.', 'Öffnen Sie es über das Menü Plugins und wählen Sie ein Modell.',
            'Setzen Sie die Schnittebenen (oder lassen Sie die automatische Berechnung sie platzieren) und wählen Sie die Verbinder.', 'Erzeugen Sie die Teile und die PDF-Montageanleitung.'],
     notes=['Signiertes Plugin mit integriertem Code: Installation nur bei gültiger Signatur und bekanntem vertrauenswürdigem Schlüssel (Stellio 1.2.0 oder neuer). Große Schnitte laufen mit Stellio 1.2.2 oder neuer im Hintergrund.',

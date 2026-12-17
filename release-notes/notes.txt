@@ -1,248 +1,56 @@
 <!--fr-->
-✓ Tableau de bord : les cartes ne s'affichent plus dépliées un court instant avant de se replier au démarrage ou au retour sur la page, et les cartes ajoutées après coup (plugins) reçoivent bien leur bouton de repli
+✓ Plugins : le catalogue se met à jour plus vite. Quand la copie locale a plus de 90 secondes, Stellio relit le catalogue en arrière-plan sans bloquer l'affichage, si bien que les nouveaux plugins et les mises à jour apparaissent sans attendre
 
-✓ Windows : correctif d'arrêts brutaux au démarrage (« la mise à jour a échoué » avec retour à la version précédente alors que la nouvelle version était installée). Les miniatures 3D ne sont plus dessinées avant que la fenêtre de Stellio soit chargée : le rendu OpenGL lancé en même temps que l'ouverture de la fenêtre faisait planter l'application
+✓ Plugins : le badge de mises à jour est vérifié toutes les 5 minutes (au lieu de 30) et dès que vous revenez sur la fenêtre ; si le catalogue est en cours de relecture, la vérification est relancée au bout de 8 secondes
 
-✓ Plugins : un badge « Nouveau » apparaît sur le bouton Plugins de la barre latérale quand un nouveau plugin est ajouté au catalogue ; une fois le volet déplié, il passe sur l'entrée « Catalogue » et disparaît dès que vous l'ouvrez
-
-✓ Windows : en mode debug, les messages de journal contenant des symboles (→, ✅, 🔍) ne provoquent plus d'erreurs « charmap » dans la console (mise à jour impossible à vérifier, synchronisations des likes en erreur, rapport de démarrage manquant)
-
-✓ Réseau (SMB) : les miniatures et lectures de fichiers 3MF sur un partage réseau enregistrent maintenant la session avec les identifiants de la source (au démarrage et avant lecture), ce qui corrige « Failed to authenticate with server » et « Impossible de charger le mesh » sur Linux / LXC
-
-✓ Tableau de bord : les cartes se replient toutes quand vous quittez la page, pour les retrouver repliées au retour
-
-✓ Réseau : les mises à jour de plugins et autres téléchargements ne sont plus refusés (« Adresse refusée : elle doit pointer vers un site public ») quand l'ordinateur est en partage de connexion d'un téléphone ou sur un réseau IPv6 seul (DNS64 / NAT64) ; une adresse NAT64 vers une adresse privée reste refusée
-
-✓ SOS Print : le diagnostic tient maintenant compte de l'environnement de l'imprimante choisie : marque et réglages connus, heures d'impression, entretien en retard ou à jour, pièces suivies, dernières impressions et pièces ratées, séchage du filament, et état en direct (températures, filament chargé) quand l'imprimante répond. L'IA ne repose plus de question sur ce que Stellio sait déjà et demande seulement ce qui manque (humidité, courants d'air, type de buse, plateau)
-
-✓ SOS Print : les questions de l'investigation ne se répètent plus et restent cohérentes. Stellio compare chaque nouvelle question à toutes celles déjà posées (même reformulées), redemande à l'IA une question différente si besoin, et conclut plutôt que de reposer la même question ; la question est limitée à une seule phrase et doit respecter les réponses et réglages déjà connus
-
-✓ SOS Print : vous pouvez ajouter le fichier G-code (ou un .gcode.3mf) de l'impression ratée. Stellio l'analyse sans le conserver (slicer, températures, vitesses par type de ligne, débit volumétrique maximal, rétractions, ventilateur, temps par couche, accélération, avance de pression…), préremplit les réglages avec les valeurs mesurées et croise le tout avec vos réponses, la photo et l'environnement de l'imprimante ; l'IA signale les contradictions entre le G-code et ce que vous avez saisi
-
-✓ SOS Print : l'IA propose maintenant une solution concrète au lieu de questionner indéfiniment. Dès qu'une cause ressort nettement (au moins 55 %) après trois questions, ou au plus tard après quatre questions, elle conclut et propose le correctif à essayer ; si la solution échoue, l'enquête reprend et une nouvelle solution est proposée après quelques questions de plus, en privilégiant une autre piste
-
-✓ Métadonnées complètes : le chemin du fichier affiche une infobulle avec le chemin complet au survol, et deux boutons permettent d'afficher le chemin complet (sélectionnable, sur plusieurs lignes) et de le copier
-
-✓ SOS Print : sur une machine fermée (capteur de caisson, modèle reconnu ou réglage de l'imprimante), l'IA ne pose plus de questions sur la température de la pièce, les courants d'air ou l'humidité ambiante
-
-✓ Imprimantes : nouvelle case « Machine fermée (caisson) » dans le formulaire ; SOS Print s'en sert en priorité pour ne pas poser de questions sur l'ambiance de la pièce; SOS Print rappelle où cocher la case (paramètres de l'imprimante)
-
-✓ Formulaire d'imprimante : fenêtre plus large sur 3 colonnes, tous les paramètres sont visibles sans défilement sur un écran standard (adaptée aux petits écrans)
+✓ Plugins : le magasin de plugins ouvert se rafraîchit toutes les minutes (au lieu de 5) et se met en pause quand la fenêtre est masquée
 
 <!--en-->
-✓ Dashboard: widgets no longer show expanded for a moment before collapsing at startup or when coming back to the page, and widgets added later (plugins) now get their collapse button
+✓ Plugins: the catalogue now updates faster. When the local copy is more than 90 seconds old, Stellio re-reads the catalogue in the background without blocking the display, so new plugins and updates show up without waiting
 
-✓ Windows: fixes abrupt crashes at startup ("the update failed" with a rollback to the previous version although the new one was installed). 3D thumbnails are no longer rendered before Stellio's window has loaded: OpenGL rendering started while the window was opening made the application crash
+✓ Plugins: the update badge is now checked every 5 minutes (instead of 30) and as soon as you return to the window; if the catalogue is being re-read, the check is retried after 8 seconds
 
-✓ Plugins: a "New" badge appears on the Plugins button of the sidebar when a new plugin is added to the catalogue; once the panel is expanded it moves to the "Catalogue" entry and disappears as soon as you open it
-
-✓ Windows: in debug mode, log messages containing symbols (→, ✅, 🔍) no longer raise "charmap" errors in the console (update check failing, likes synchronisation errors, missing startup report)
-
-✓ Network (SMB): thumbnails and 3MF reads on a network share now register the session with the source's credentials (at startup and before reading), fixing "Failed to authenticate with server" and "Impossible de charger le mesh" on Linux / LXC
-
-✓ Dashboard: all widgets collapse when you leave the page, so they are collapsed when you come back
-
-✓ Network: plugin updates and other downloads are no longer refused ("Address refused: it must point to a public site") when the computer uses a phone's connection sharing or an IPv6-only network (DNS64 / NAT64); a NAT64 address mapping to a private address is still refused
-
-✓ SOS Print: the diagnosis now takes the selected printer's environment into account: brand and known settings, print hours, overdue or up-to-date maintenance, tracked parts, recent jobs and scrapped pieces, filament drying, and live state (temperatures, loaded filament) when the printer answers. The AI no longer asks about what Stellio already knows and only asks for what is missing (humidity, drafts, nozzle type, build plate)
-
-✓ SOS Print: investigation questions are no longer repeated and stay consistent. Stellio compares each new question with all those already asked (even reworded), asks the AI for a different one when needed, and concludes rather than asking the same question again; each question is limited to a single sentence and must respect the answers and settings already known
-
-✓ SOS Print: you can add the G-code file (or a .gcode.3mf) of the failed print. Stellio analyses it without keeping it (slicer, temperatures, speeds per line type, peak volumetric flow, retractions, fan, layer times, acceleration, pressure advance…), prefills the settings with the measured values and cross-checks everything with your answers, the photo and the printer environment; the AI flags contradictions between the G-code and what you entered
-
-✓ SOS Print: the AI now proposes a concrete solution instead of questioning endlessly. As soon as one cause clearly stands out (at least 55 %) after three questions, or after four questions at the latest, it concludes and proposes the fix to try; if the fix fails, the investigation resumes and a new solution is proposed after a few more questions, favouring a different lead
-
-✓ Full metadata: the file path shows a tooltip with the full path on hover, and two buttons let you show the full path (selectable, wrapped on several lines) and copy it
-
-✓ SOS Print: on an enclosed machine (chamber sensor, recognised model or printer setting), the AI no longer asks about room temperature, drafts or ambient humidity
-
-✓ Printers: new "Enclosed machine (chamber)" checkbox in the form; SOS Print uses it first so it does not ask about the room environment; SOS Print reminds you where to tick it (printer settings)
-
-✓ Printer form: wider window on 3 columns, all settings are visible without scrolling on a standard screen (adapted to small screens)
+✓ Plugins: the open plugin store refreshes every minute (instead of 5) and pauses while the window is hidden
 
 <!--de-->
-✓ Dashboard: Die Kacheln erscheinen beim Start oder bei der Rückkehr zur Seite nicht mehr kurz aufgeklappt, bevor sie sich zuklappen, und nachträglich hinzugefügte Kacheln (Plugins) erhalten ihre Zuklapp-Schaltfläche
+✓ Plugins: Der Katalog wird jetzt schneller aktualisiert. Ist die lokale Kopie älter als 90 Sekunden, liest Stellio den Katalog im Hintergrund neu ein, ohne die Anzeige zu blockieren – neue Plugins und Updates erscheinen ohne Wartezeit
 
-✓ Windows: behebt abrupte Abstürze beim Start ("Das Update ist fehlgeschlagen" mit Rückkehr zur vorherigen Version, obwohl die neue installiert war). 3D-Vorschaubilder werden erst erzeugt, wenn das Stellio-Fenster geladen ist: OpenGL-Rendering während des Öffnens des Fensters ließ die Anwendung abstürzen
+✓ Plugins: Das Update-Badge wird jetzt alle 5 Minuten (statt 30) und sofort bei der Rückkehr zum Fenster geprüft; wird der Katalog gerade neu eingelesen, wird die Prüfung nach 8 Sekunden wiederholt
 
-✓ Plugins: Ein Badge „Neu“ erscheint auf der Plugins-Schaltfläche der Seitenleiste, wenn ein neues Plugin zum Katalog hinzukommt; bei ausgeklapptem Bereich wechselt es auf den Eintrag „Katalog“ und verschwindet, sobald Sie ihn öffnen
-
-✓ Windows: Im Debug-Modus lösen Protokollmeldungen mit Symbolen (→, ✅, 🔍) in der Konsole keine „charmap“-Fehler mehr aus (Update-Prüfung schlägt fehl, Fehler bei der Likes-Synchronisierung, fehlender Startbericht)
-
-✓ Netzwerk (SMB): Miniaturen und 3MF-Lesezugriffe auf Netzwerkfreigaben registrieren die Sitzung nun mit den Zugangsdaten der Quelle (beim Start und vor dem Lesen); behebt „Failed to authenticate with server“ und „Impossible de charger le mesh“ unter Linux / LXC
-
-✓ Dashboard: Alle Kacheln klappen zu, sobald Sie die Seite verlassen, und sind bei der Rückkehr zugeklappt
-
-✓ Netzwerk: Plugin-Updates und andere Downloads werden nicht mehr abgelehnt („Adresse abgelehnt: Sie muss auf eine öffentliche Website zeigen“), wenn der Computer die Verbindung eines Telefons mitnutzt oder in einem reinen IPv6-Netz (DNS64 / NAT64) arbeitet; eine NAT64-Adresse auf eine private Adresse bleibt abgelehnt
-
-✓ SOS Print: Die Diagnose berücksichtigt jetzt die Umgebung des gewählten Druckers: Marke und bekannte Einstellungen, Druckstunden, überfällige oder aktuelle Wartung, verfolgte Teile, letzte Aufträge und Ausschuss, Filamenttrocknung sowie den Live-Zustand (Temperaturen, geladenes Filament), wenn der Drucker antwortet. Die KI fragt nicht mehr nach dem, was Stellio bereits weiß, sondern nur nach Fehlendem (Feuchtigkeit, Zugluft, Düsentyp, Druckplatte)
-
-✓ SOS Print: Die Fragen der Untersuchung wiederholen sich nicht mehr und bleiben konsistent. Stellio vergleicht jede neue Frage mit allen bereits gestellten (auch umformulierten), fordert bei Bedarf eine andere Frage von der KI an und schließt lieber ab, als dieselbe Frage erneut zu stellen; jede Frage besteht aus einem einzigen Satz und muss die bekannten Antworten und Einstellungen berücksichtigen
-
-✓ SOS Print: Sie können die G-Code-Datei (oder eine .gcode.3mf) des fehlgeschlagenen Drucks hinzufügen. Stellio analysiert sie, ohne sie zu speichern (Slicer, Temperaturen, Geschwindigkeiten je Linientyp, maximaler Volumenfluss, Rückzüge, Lüfter, Schichtzeiten, Beschleunigung, Pressure Advance …), füllt die Einstellungen mit den gemessenen Werten vor und gleicht alles mit Ihren Antworten, dem Foto und der Druckerumgebung ab; die KI weist auf Widersprüche zwischen G-Code und Ihren Angaben hin
-
-✓ SOS Print: Die KI schlägt jetzt eine konkrete Lösung vor, statt endlos zu fragen. Sobald nach drei Fragen eine Ursache klar hervorsticht (mindestens 55 %), spätestens aber nach vier Fragen, schließt sie ab und schlägt die Korrektur vor; scheitert sie, geht die Untersuchung weiter und nach einigen weiteren Fragen folgt eine neue Lösung, mit Vorrang für eine andere Spur
-
-✓ Vollständige Metadaten: Der Dateipfad zeigt beim Darüberfahren einen Tooltip mit dem vollständigen Pfad, und zwei Schaltflächen zeigen den vollständigen Pfad an (auswählbar, mehrzeilig) und kopieren ihn
-
-✓ SOS Print: Bei einer geschlossenen Maschine (Kammersensor, erkanntes Modell oder Druckereinstellung) fragt die KI nicht mehr nach Raumtemperatur, Zugluft oder Umgebungsfeuchtigkeit
-
-✓ Drucker: neues Kontrollkästchen „Geschlossene Maschine (Gehäuse)“ im Formular; SOS Print nutzt es vorrangig, um keine Fragen zur Raumumgebung zu stellen; SOS Print weist darauf hin, wo es aktiviert wird (Druckereinstellungen)
-
-✓ Druckerformular: breiteres Fenster mit 3 Spalten, alle Einstellungen sind auf einem normalen Bildschirm ohne Scrollen sichtbar (für kleine Bildschirme angepasst)
+✓ Plugins: Der geöffnete Plugin-Store aktualisiert sich jede Minute (statt alle 5) und pausiert, solange das Fenster verborgen ist
 
 <!--es-->
-✓ Panel: las tarjetas ya no se muestran desplegadas un instante antes de plegarse al iniciar o al volver a la página, y las tarjetas añadidas después (plugins) reciben su botón de plegado
+✓ Plugins: el catálogo se actualiza más rápido. Cuando la copia local tiene más de 90 segundos, Stellio vuelve a leer el catálogo en segundo plano sin bloquear la pantalla, de modo que los plugins nuevos y las actualizaciones aparecen sin esperar
 
-✓ Windows: corrige cierres bruscos al iniciar ("la actualización falló" con vuelta a la versión anterior aunque la nueva estaba instalada). Las miniaturas 3D ya no se generan antes de que cargue la ventana de Stellio: el renderizado OpenGL lanzado mientras se abría la ventana hacía fallar la aplicación
+✓ Plugins: la insignia de actualizaciones se comprueba cada 5 minutos (en lugar de 30) y en cuanto vuelve a la ventana; si el catálogo se está releyendo, la comprobación se repite a los 8 segundos
 
-✓ Plugins: aparece una insignia «Nuevo» en el botón Plugins de la barra lateral cuando se añade un plugin nuevo al catálogo; con el panel desplegado pasa a la entrada «Catálogo» y desaparece en cuanto la abre
-
-✓ Windows: en modo depuración, los mensajes del registro con símbolos (→, ✅, 🔍) ya no provocan errores «charmap» en la consola (comprobación de actualizaciones fallida, errores de sincronización de likes, informe de inicio ausente)
-
-✓ Red (SMB): las miniaturas y lecturas de 3MF en un recurso de red registran ahora la sesión con las credenciales de la fuente (al iniciar y antes de leer), lo que corrige «Failed to authenticate with server» e «Impossible de charger le mesh» en Linux / LXC
-
-✓ Panel: todas las tarjetas se pliegan al salir de la página, para encontrarlas plegadas al volver
-
-✓ Red: las actualizaciones de plugins y otras descargas ya no se rechazan («Dirección rechazada: debe apuntar a un sitio público») cuando el ordenador usa la conexión compartida de un teléfono o una red solo IPv6 (DNS64 / NAT64); una dirección NAT64 que apunte a una dirección privada sigue rechazándose
-
-✓ SOS Print: el diagnóstico tiene ahora en cuenta el entorno de la impresora elegida: marca y ajustes conocidos, horas de impresión, mantenimiento vencido o al día, piezas seguidas, últimos trabajos y piezas fallidas, secado del filamento y estado en directo (temperaturas, filamento cargado) cuando la impresora responde. La IA ya no pregunta lo que Stellio ya sabe y solo pide lo que falta (humedad, corrientes de aire, tipo de boquilla, placa)
-
-✓ SOS Print: las preguntas de la investigación ya no se repiten y se mantienen coherentes. Stellio compara cada pregunta nueva con todas las ya formuladas (aunque estén reformuladas), pide a la IA otra distinta si hace falta y concluye en vez de repetir la misma pregunta; cada pregunta se limita a una sola frase y debe respetar las respuestas y ajustes ya conocidos
-
-✓ SOS Print: puede añadir el archivo G-code (o un .gcode.3mf) de la impresión fallida. Stellio lo analiza sin conservarlo (slicer, temperaturas, velocidades por tipo de línea, caudal volumétrico máximo, retracciones, ventilador, tiempos por capa, aceleración, avance de presión…), rellena los ajustes con los valores medidos y lo cruza todo con sus respuestas, la foto y el entorno de la impresora; la IA señala las contradicciones entre el G-code y lo que usted introdujo
-
-✓ SOS Print: la IA propone ahora una solución concreta en lugar de preguntar sin fin. En cuanto una causa destaca claramente (al menos 55 %) tras tres preguntas, o como mucho tras cuatro, concluye y propone la corrección a probar; si falla, la investigación se reanuda y tras algunas preguntas más se propone una nueva solución, priorizando otra pista
-
-✓ Metadatos completos: la ruta del archivo muestra un globo con la ruta completa al pasar el ratón, y dos botones permiten mostrar la ruta completa (seleccionable, en varias líneas) y copiarla
-
-✓ SOS Print: en una máquina cerrada (sensor de cámara, modelo reconocido o ajuste de la impresora), la IA ya no pregunta por la temperatura de la sala, las corrientes de aire ni la humedad ambiente
-
-✓ Impresoras: nueva casilla «Máquina cerrada (cámara)» en el formulario; SOS Print la usa en prioridad para no preguntar por el entorno de la sala; SOS Print recuerda dónde marcarla (ajustes de la impresora)
-
-✓ Formulario de impresora: ventana más ancha en 3 columnas, todos los ajustes son visibles sin desplazarse en una pantalla estándar (adaptada a pantallas pequeñas)
+✓ Plugins: la tienda de plugins abierta se actualiza cada minuto (en lugar de cada 5) y se pausa mientras la ventana está oculta
 
 <!--pt-->
-✓ Painel: os cartões já não aparecem expandidos por um instante antes de recolherem ao iniciar ou ao voltar à página, e os cartões adicionados depois (plugins) recebem o botão de recolher
+✓ Plugins: o catálogo é atualizado mais depressa. Quando a cópia local tem mais de 90 segundos, o Stellio volta a ler o catálogo em segundo plano sem bloquear a exibição, e os novos plugins e atualizações aparecem sem espera
 
-✓ Windows: corrige encerramentos bruscos ao iniciar ("a atualização falhou" com regresso à versão anterior embora a nova estivesse instalada). As miniaturas 3D deixam de ser geradas antes de a janela do Stellio carregar: a renderização OpenGL iniciada enquanto a janela abria fazia a aplicação falhar
+✓ Plugins: o selo de atualizações é verificado a cada 5 minutos (em vez de 30) e assim que você volta à janela; se o catálogo estiver sendo relido, a verificação é repetida após 8 segundos
 
-✓ Plugins: aparece um selo «Novo» no botão Plugins da barra lateral quando um novo plugin é adicionado ao catálogo; com o painel aberto passa para a entrada «Catálogo» e desaparece assim que o abrir
-
-✓ Windows: no modo de depuração, as mensagens do registo com símbolos (→, ✅, 🔍) já não provocam erros «charmap» na consola (verificação de atualizações falhada, erros na sincronização de likes, relatório de arranque em falta)
-
-✓ Rede (SMB): as miniaturas e leituras de 3MF numa partilha de rede registam agora a sessão com as credenciais da fonte (ao iniciar e antes de ler), corrigindo «Failed to authenticate with server» e «Impossible de charger le mesh» em Linux / LXC
-
-✓ Painel: todos os cartões recolhem ao sair da página, para os encontrar recolhidos ao voltar
-
-✓ Rede: as atualizações de plugins e outras transferências deixam de ser recusadas («Endereço recusado: deve apontar para um site público») quando o computador usa a partilha de ligação de um telemóvel ou uma rede só IPv6 (DNS64 / NAT64); um endereço NAT64 que aponte para um endereço privado continua a ser recusado
-
-✓ SOS Print: o diagnóstico passa a ter em conta o ambiente da impressora escolhida: marca e definições conhecidas, horas de impressão, manutenção em atraso ou em dia, peças acompanhadas, últimos trabalhos e peças falhadas, secagem do filamento e estado em direto (temperaturas, filamento carregado) quando a impressora responde. A IA deixa de perguntar o que o Stellio já sabe e só pede o que falta (humidade, correntes de ar, tipo de bico, mesa)
-
-✓ SOS Print: as perguntas da investigação já não se repetem e mantêm-se coerentes. O Stellio compara cada nova pergunta com todas as já feitas (mesmo reformuladas), pede à IA outra diferente se necessário e conclui em vez de repetir a mesma pergunta; cada pergunta limita-se a uma só frase e tem de respeitar as respostas e definições já conhecidas
-
-✓ SOS Print: pode adicionar o ficheiro G-code (ou um .gcode.3mf) da impressão falhada. O Stellio analisa-o sem o guardar (slicer, temperaturas, velocidades por tipo de linha, fluxo volumétrico máximo, retrações, ventoinha, tempos por camada, aceleração, avanço de pressão…), preenche as definições com os valores medidos e cruza tudo com as suas respostas, a foto e o ambiente da impressora; a IA assinala contradições entre o G-code e o que introduziu
-
-✓ SOS Print: a IA passa a propor uma solução concreta em vez de perguntar indefinidamente. Assim que uma causa se destaca claramente (pelo menos 55 %) após três perguntas, ou no máximo após quatro, conclui e propõe a correção a experimentar; se falhar, a investigação retoma e, após mais algumas perguntas, é proposta uma nova solução, privilegiando outra pista
-
-✓ Metadados completos: o caminho do ficheiro mostra uma dica com o caminho completo ao passar o rato, e dois botões permitem mostrar o caminho completo (selecionável, em várias linhas) e copiá-lo
-
-✓ SOS Print: numa máquina fechada (sensor de câmara, modelo reconhecido ou definição da impressora), a IA já não pergunta pela temperatura da sala, correntes de ar ou humidade ambiente
-
-✓ Impressoras: nova caixa «Máquina fechada (câmara)» no formulário; o SOS Print usa-a em prioridade para não perguntar pelo ambiente da sala; o SOS Print lembra onde a marcar (definições da impressora)
-
-✓ Formulário de impressora: janela mais larga em 3 colunas, todas as definições ficam visíveis sem deslocar num ecrã normal (adaptada a ecrãs pequenos)
+✓ Plugins: a loja de plugins aberta é atualizada a cada minuto (em vez de 5) e pausa enquanto a janela está oculta
 
 <!--it-->
-✓ Dashboard: le schede non appaiono più espanse per un attimo prima di richiudersi all'avvio o al ritorno sulla pagina, e le schede aggiunte in seguito (plugin) ricevono il pulsante di chiusura
+✓ Plugin: il catalogo si aggiorna più in fretta. Quando la copia locale ha più di 90 secondi, Stellio rilegge il catalogo in background senza bloccare la visualizzazione, così i nuovi plugin e gli aggiornamenti compaiono senza attese
 
-✓ Windows: corregge le chiusure improvvise all'avvio ("aggiornamento non riuscito" con ritorno alla versione precedente anche se la nuova era installata). Le miniature 3D non vengono più generate prima che la finestra di Stellio sia caricata: il rendering OpenGL avviato mentre la finestra si apriva faceva bloccare l'applicazione
+✓ Plugin: il badge degli aggiornamenti viene controllato ogni 5 minuti (invece di 30) e appena si torna alla finestra; se il catalogo è in corso di rilettura, il controllo viene ripetuto dopo 8 secondi
 
-✓ Plugin: compare un badge «Nuovo» sul pulsante Plugin della barra laterale quando viene aggiunto un nuovo plugin al catalogo; con il pannello aperto passa sulla voce «Catalogo» e scompare appena lo apri
-
-✓ Windows: in modalità debug, i messaggi di log con simboli (→, ✅, 🔍) non causano più errori «charmap» nella console (controllo aggiornamenti non riuscito, errori di sincronizzazione dei like, rapporto di avvio mancante)
-
-✓ Rete (SMB): miniature e letture di 3MF su una condivisione di rete registrano ora la sessione con le credenziali della sorgente (all'avvio e prima della lettura), correggendo «Failed to authenticate with server» e «Impossible de charger le mesh» su Linux / LXC
-
-✓ Dashboard: tutte le schede si richiudono quando lasci la pagina, così le ritrovi chiuse al ritorno
-
-✓ Rete: gli aggiornamenti dei plugin e altri download non vengono più rifiutati («Indirizzo rifiutato: deve puntare a un sito pubblico») quando il computer usa la connessione condivisa di un telefono o una rete solo IPv6 (DNS64 / NAT64); un indirizzo NAT64 verso un indirizzo privato resta rifiutato
-
-✓ SOS Print: la diagnosi tiene ora conto dell'ambiente della stampante scelta: marca e impostazioni note, ore di stampa, manutenzione in ritardo o aggiornata, parti monitorate, ultimi lavori e pezzi falliti, essiccazione del filamento e stato in tempo reale (temperature, filamento caricato) quando la stampante risponde. L'IA non chiede più ciò che Stellio già sa e domanda solo ciò che manca (umidità, correnti d'aria, tipo di ugello, piano)
-
-✓ SOS Print: le domande dell'indagine non si ripetono più e restano coerenti. Stellio confronta ogni nuova domanda con tutte quelle già poste (anche riformulate), chiede all'IA una domanda diversa se serve e conclude invece di riproporre la stessa domanda; ogni domanda è limitata a una sola frase e deve rispettare le risposte e le impostazioni già note
-
-✓ SOS Print: puoi aggiungere il file G-code (o un .gcode.3mf) della stampa fallita. Stellio lo analizza senza conservarlo (slicer, temperature, velocità per tipo di linea, flusso volumetrico massimo, retrazioni, ventola, tempi per strato, accelerazione, pressure advance…), precompila le impostazioni con i valori misurati e incrocia tutto con le tue risposte, la foto e l'ambiente della stampante; l'IA segnala le contraddizioni tra il G-code e ciò che hai inserito
-
-✓ SOS Print: l'IA ora propone una soluzione concreta invece di fare domande all'infinito. Non appena una causa emerge chiaramente (almeno 55 %) dopo tre domande, o al massimo dopo quattro, conclude e propone la correzione da provare; se fallisce, l'indagine riprende e dopo qualche domanda in più viene proposta una nuova soluzione, privilegiando un'altra pista
-
-✓ Metadati completi: il percorso del file mostra un suggerimento con il percorso completo al passaggio del mouse, e due pulsanti permettono di mostrare il percorso completo (selezionabile, su più righe) e di copiarlo
-
-✓ SOS Print: su una macchina chiusa (sensore della camera, modello riconosciuto o impostazione della stampante), l'IA non chiede più la temperatura della stanza, le correnti d'aria o l'umidità ambientale
-
-✓ Stampanti: nuova casella «Macchina chiusa (camera)» nel modulo; SOS Print la usa con priorità per non chiedere dell'ambiente della stanza; SOS Print ricorda dove spuntarla (impostazioni della stampante)
-
-✓ Modulo stampante: finestra più larga su 3 colonne, tutte le impostazioni sono visibili senza scorrere su uno schermo standard (adattata agli schermi piccoli)
+✓ Plugin: il negozio di plugin aperto si aggiorna ogni minuto (invece di 5) e si mette in pausa quando la finestra è nascosta
 
 <!--zh-->
-✓ 仪表板：启动或返回页面时，卡片不再先短暂展开再折叠；之后添加的卡片（插件）也会获得折叠按钮
+✓ 插件：目录更新更快。当本地副本超过 90 秒时，Stellio 会在后台重新读取目录而不阻塞界面，新插件和更新无需等待即可显示
 
-✓ Windows：修复启动时的突然崩溃（新版本已安装，却提示“更新失败”并回退到旧版本）。在 Stellio 窗口加载完成之前不再生成 3D 缩略图：窗口打开时同时进行的 OpenGL 渲染会导致程序崩溃
+✓ 插件：更新徽章现在每 5 分钟检查一次（原为 30 分钟），并在您返回窗口时立即检查；如果目录正在重新读取，8 秒后会再次检查
 
-✓ 插件：当目录中新增插件时，侧边栏的“插件”按钮上会显示“新”徽标；展开面板后，徽标会移到“目录”条目上，打开目录后即消失
-
-✓ Windows：在调试模式下，包含符号（→、✅、🔍）的日志消息不再在控制台引发“charmap”错误（无法检查更新、点赞同步出错、缺少启动报告）
-
-✓ 网络（SMB）：网络共享上的缩略图和 3MF 读取现在会使用来源的凭据注册会话（启动时及读取前），修复了 Linux / LXC 上的“Failed to authenticate with server”和“Impossible de charger le mesh”
-
-✓ 仪表板：离开页面时所有卡片都会折叠，返回时保持折叠状态
-
-✓ 网络：当电脑使用手机共享网络或纯 IPv6 网络（DNS64 / NAT64）时，插件更新和其他下载不再被拒绝（“地址被拒绝：必须指向公共站点”）；指向私有地址的 NAT64 地址仍会被拒绝
-
-✓ SOS Print：诊断现在会考虑所选打印机的环境：品牌和已知设置、打印时长、逾期或已完成的保养、已跟踪的零件、最近的任务和废品、耗材干燥情况，以及打印机在线时的实时状态（温度、已装载耗材）。AI 不再询问 Stellio 已经掌握的信息，只询问缺少的内容（湿度、气流、喷嘴类型、打印板）
-
-✓ SOS Print：排查中的问题不再重复，并保持前后一致。Stellio 会将每个新问题与已提出的所有问题（包括改写的）进行比较，必要时让 AI 重新给出不同的问题，并在无法提出新问题时直接得出结论；每个问题仅限一句话，且必须符合已知的回答和设置
-
-✓ SOS Print：可以添加失败打印的 G-code 文件（或 .gcode.3mf）。Stellio 会在不保存文件的情况下进行分析（切片软件、温度、各线型速度、峰值体积流量、回抽、风扇、单层时间、加速度、压力提前等），用测得的值预填设置，并与您的回答、照片和打印机环境交叉比对；AI 会指出 G-code 与您输入内容之间的矛盾
-
-✓ SOS Print：AI 现在会给出具体的解决方案，而不是无休止地提问。三个问题后只要有一个原因明显突出（至少 55%），或最迟在四个问题后，它就会得出结论并提出可尝试的修复；若修复失败，排查会继续，再问几个问题后会提出新的方案，并优先考虑另一条线索
-
-✓ 完整元数据：鼠标悬停在文件路径上会显示包含完整路径的提示，并提供两个按钮，可显示完整路径（可选中、多行显示）和复制路径
-
-✓ SOS Print：对于封闭式机器（腔体传感器、已识别的型号或打印机设置），AI 不再询问室温、穿堂风或环境湿度
-
-✓ 打印机：表单新增“封闭式机器（腔体）”复选框；SOS Print 优先使用该选项，不再询问房间环境；SOS Print 会提示在打印机设置中勾选
-
-✓ 打印机表单：窗口更宽并分为 3 列，在标准屏幕上无需滚动即可看到所有设置（并适配小屏幕）
+✓ 插件：已打开的插件商店每分钟刷新一次（原为 5 分钟），窗口隐藏时暂停
 
 <!--ja-->
-✓ ダッシュボード：起動時やページに戻った時に、カードが一瞬展開されてから折りたたまれることがなくなり、後から追加されたカード（プラグイン）にも折りたたみボタンが付くようになりました
+✓ プラグイン：カタログの更新が速くなりました。ローカルのコピーが90秒より古い場合、Stellio は表示を止めずにバックグラウンドでカタログを再読み込みするため、新しいプラグインや更新を待たずに表示できます
 
-✓ Windows：起動時の突然のクラッシュ（新バージョンがインストールされているのに「更新に失敗しました」と表示され前のバージョンに戻る問題）を修正。Stellio のウィンドウが読み込まれる前に 3D サムネイルを生成しないようにしました。ウィンドウを開く間の OpenGL 描画がクラッシュの原因でした
+✓ プラグイン：更新バッジの確認が30分ごとから5分ごとになり、ウィンドウに戻った時にもすぐ確認します。カタログを再読み込み中の場合は8秒後に再確認します
 
-✓ プラグイン：カタログに新しいプラグインが追加されると、サイドバーの「プラグイン」ボタンに「新着」バッジが表示されます。パネルを開くとバッジは「カタログ」項目に移り、カタログを開くと消えます
-
-✓ Windows：デバッグモードで、記号（→、✅、🔍）を含むログメッセージがコンソールで「charmap」エラーを起こさなくなりました（更新確認の失敗、いいね同期のエラー、起動レポートの欠落）
-
-✓ ネットワーク（SMB）：ネットワーク共有上のサムネイルと 3MF の読み込みで、ソースの認証情報でセッションを登録するようになりました（起動時と読み込み前）。Linux / LXC での「Failed to authenticate with server」「Impossible de charger le mesh」を修正
-
-✓ ダッシュボード：ページを離れるとすべてのカードが折りたたまれ、戻ったときも折りたたまれた状態になります
-
-✓ ネットワーク：スマートフォンのテザリングや IPv6 専用ネットワーク（DNS64 / NAT64）を使っていても、プラグインの更新やその他のダウンロードが拒否されなくなりました（「アドレスが拒否されました：公開サイトを指す必要があります」）。プライベートアドレスに変換される NAT64 アドレスは引き続き拒否されます
-
-✓ SOS Print：診断で、選択したプリンターの環境が考慮されるようになりました：ブランドと既知の設定、印刷時間、期限切れまたは最新のメンテナンス、管理中の部品、最近のジョブと失敗した造形物、フィラメントの乾燥、プリンターが応答する場合はリアルタイムの状態（温度、装填中のフィラメント）。Stellio がすでに把握している内容は AI が再度尋ねず、不足している情報（湿度、すきま風、ノズルの種類、ビルドプレート）だけを尋ねます
-
-✓ SOS Print：調査中の質問が繰り返されなくなり、一貫性が保たれます。Stellio は新しい質問をこれまでの質問すべて（言い換えを含む）と比較し、必要に応じて AI に別の質問を求め、同じ質問を繰り返す代わりに結論を出します。質問は一文のみで、既知の回答と設定に反しないものになります
-
-✓ SOS Print：失敗した造形の G-code ファイル（または .gcode.3mf）を追加できます。Stellio はファイルを保存せずに解析し（スライサー、温度、線種別の速度、最大体積流量、リトラクション、ファン、層ごとの時間、加速度、プレッシャーアドバンスなど）、測定値で設定を自動入力し、回答・写真・プリンター環境と突き合わせます。G-code と入力内容の食い違いは AI が指摘します
-
-✓ SOS Print：AI が延々と質問を続けず、具体的な解決策を提案するようになりました。3 つの質問の後に原因が明確に浮かび上がった場合（55 % 以上）、遅くとも 4 つの質問の後に結論を出して試すべき対処を提案します。失敗した場合は調査を再開し、さらに数問の後に別の手がかりを優先した新しい解決策を提案します
-
-✓ 詳細メタデータ：ファイルパスにマウスを重ねると完全なパスがツールチップで表示され、完全なパス（選択可能・複数行）を表示するボタンとコピーするボタンが追加されました
-
-✓ SOS Print：密閉型の機種（チャンバーセンサー、認識されたモデル、またはプリンター設定）では、AIが室温・隙間風・周囲の湿度について質問しなくなりました
-
-✓ プリンター：フォームに「密閉型の機種（チャンバー）」のチェックボックスを追加。SOS Printはこれを優先し、部屋の環境について質問しなくなりました。SOS Printが、チェックする場所（プリンター設定）を案内します
-
-✓ プリンターフォーム：3列の広いウィンドウになり、標準的な画面ではスクロールせずにすべての設定が表示されます（小さい画面にも対応）
+✓ プラグイン：開いているプラグインストアは5分ごとではなく1分ごとに更新され、ウィンドウが非表示の間は停止します
 

@@ -343,7 +343,7 @@ TR = {
     intro=['Corta um modelo com um ou mais planos para que caiba na sua mesa.'],
     sections=[('Funções', ['Pré-visualização WebGL com uma cor de cada lado do plano de corte; cortes automáticos segundo o tamanho da mesa.',
                          'Conectores entre as peças: espigas, cavilhas, alojamentos para ímanes ou nenhum; formas redonda, quadrada ou em cruz; folga ajustável.',
-                         'Peças colocadas na horizontal sobre a sua face de corte e dispostas em mesas.', 'Guia de montagem em formato PDF.', 'O ficheiro original nunca é modificado.'])],
+                         'Peças colocadas na horizontal sobre a sua face de corte e dispostas em mesas.', 'Guia de montagem em formato PDF.', 'O ficheiro original nunca é modificado.', 'Corte por zonas: separe uma zona livre da superfície (regiões clicáveis ou um contorno traçado ponto a ponto que segue arestas e vincos) numa peça independente, com folga de montagem ajustável (0 = sem folga para multicolor), cortes sucessivos com desfazer/refazer, verificação das peças e 3MF com uma cor por peça.'])],
     steps=['Plugins › Catálogo › 3D cutter › Instalar e ative o plugin.', 'Abra-o a partir do menu Plugins e escolha um modelo.',
            'Coloque os planos de corte (ou deixe o cálculo automático colocá-los) e escolha os conectores.', 'Gere as peças e o guia de montagem em PDF.'],
     notes=['Plugin assinado com código integrado: instalação apenas se a assinatura for válida e a chave de confiança conhecida (Stellio 1.2.0 ou posterior). Os cortes pesados passam para segundo plano com o Stellio 1.2.2 ou posterior.',
