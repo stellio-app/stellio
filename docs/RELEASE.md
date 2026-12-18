@@ -1,3 +1,69 @@
+## Stellio v1.4.1
+<details>
+<summary><b>🇫🇷 Français</b></summary>
+
+✓ Fiche d'une bobine : la zone « Températures d'impression recommandées » n'est plus tronquée (les valeurs de buse et de plateau étaient coupées quand la fenêtre était basse)
+
+✓ Mise à jour sous Windows : Stellio n'annonce plus à tort « La mise à jour a échoué » (le contrôle de démarrage lancé après l'installation était refusé par la protection « pas de navigateur PC » ; /api/ping est maintenant accessible à ce contrôle)
+
+</details>
+<details>
+<summary><b>🇬🇧 English</b></summary>
+
+✓ Spool details: the "Recommended print temperatures" block is no longer truncated (nozzle and bed values were cut off when the window was short)
+
+✓ Update on Windows: Stellio no longer wrongly reports “The update failed” (the post-install startup check was refused by the “no PC browser” protection; /api/ping is now reachable by that check)
+
+</details>
+<details>
+<summary><b>🇩🇪 Deutsch</b></summary>
+
+✓ Spulendetails: Der Bereich „Empfohlene Drucktemperaturen“ wird nicht mehr abgeschnitten (Düsen- und Betttemperatur waren bei niedrigem Fenster verdeckt)
+
+✓ Update unter Windows: Stellio meldet nicht mehr fälschlich „Das Update ist fehlgeschlagen“ (die Startprüfung nach der Installation wurde vom Schutz „kein PC-Browser“ abgewiesen; /api/ping ist für diese Prüfung jetzt erreichbar)
+
+</details>
+<details>
+<summary><b>🇪🇸 Español</b></summary>
+
+✓ Ficha de bobina: el bloque «Temperaturas de impresión recomendadas» ya no se corta (los valores de boquilla y cama quedaban truncados con la ventana baja)
+
+✓ Actualización en Windows: Stellio ya no indica por error «La actualización ha fallado» (la comprobación de arranque posterior a la instalación era rechazada por la protección «sin navegador de PC»; /api/ping ahora es accesible para esa comprobación)
+
+</details>
+<details>
+<summary><b>🇵🇹 Português</b></summary>
+
+✓ Detalhes da bobina: o bloco «Temperaturas de impressão recomendadas» deixa de ser cortado (os valores do bico e da mesa ficavam truncados com a janela baixa)
+
+✓ Atualização no Windows: o Stellio deixa de indicar por engano «A atualização falhou» (a verificação de arranque após a instalação era recusada pela proteção «sem navegador de PC»; /api/ping passa a ser acessível a essa verificação)
+
+</details>
+<details>
+<summary><b>🇮🇹 Italiano</b></summary>
+
+✓ Dettagli bobina: il blocco «Temperature di stampa consigliate» non viene più tagliato (i valori di ugello e piatto risultavano troncati con la finestra bassa)
+
+✓ Aggiornamento su Windows: Stellio non segnala più per errore «L'aggiornamento non è riuscito» (il controllo di avvio dopo l'installazione veniva rifiutato dalla protezione «nessun browser PC»; /api/ping ora è raggiungibile da quel controllo)
+
+</details>
+<details>
+<summary><b>🇨🇳 中文</b></summary>
+
+✓ 线轴详情：“推荐打印温度”区域不再被截断（窗口较矮时喷嘴和热床温度会被裁掉）
+
+✓ Windows 更新：Stellio 不再错误提示“更新失败”（安装后的启动检查曾被“禁止电脑浏览器”保护拒绝；现在该检查可访问 /api/ping）
+
+</details>
+<details>
+<summary><b>🇯🇵 日本語</b></summary>
+
+✓ スプール詳細：「推奨印刷温度」の欄が切れなくなりました（ウィンドウが低いとノズルとベッドの温度が欠けていました）
+
+✓ Windows の更新：「更新に失敗しました」と誤って表示されなくなりました（インストール後の起動確認が「PCブラウザ禁止」保護に拒否されていました。/api/ping に確認がアクセスできるようになりました）
+
+</details>
+
 ## Stellio v1.4.0
 <details>
 <summary><b>🇫🇷 Français</b></summary>
@@ -9,7 +75,6 @@
 ✓ Plugins : le magasin de plugins ouvert se rafraîchit toutes les minutes (au lieu de 5) et se met en pause quand la fenêtre est masquée
 
 </details>
-
 <details>
 <summary><b>🇬🇧 English</b></summary>
 
@@ -20,7 +85,6 @@
 ✓ Plugins: the open plugin store refreshes every minute (instead of 5) and pauses while the window is hidden
 
 </details>
-
 <details>
 <summary><b>🇩🇪 Deutsch</b></summary>
 
@@ -31,7 +95,6 @@
 ✓ Plugins: Der geöffnete Plugin-Store aktualisiert sich jede Minute (statt alle 5) und pausiert, solange das Fenster verborgen ist
 
 </details>
-
 <details>
 <summary><b>🇪🇸 Español</b></summary>
 
@@ -42,7 +105,6 @@
 ✓ Plugins: la tienda de plugins abierta se actualiza cada minuto (en lugar de cada 5) y se pausa mientras la ventana está oculta
 
 </details>
-
 <details>
 <summary><b>🇵🇹 Português</b></summary>
 
@@ -53,7 +115,6 @@
 ✓ Plugins: a loja de plugins aberta é atualizada a cada minuto (em vez de 5) e pausa enquanto a janela está oculta
 
 </details>
-
 <details>
 <summary><b>🇮🇹 Italiano</b></summary>
 
@@ -64,7 +125,6 @@
 ✓ Plugin: il negozio di plugin aperto si aggiorna ogni minuto (invece di 5) e si mette in pausa quando la finestra è nascosta
 
 </details>
-
 <details>
 <summary><b>🇨🇳 中文</b></summary>
 
@@ -75,7 +135,6 @@
 ✓ 插件：已打开的插件商店每分钟刷新一次（原为 5 分钟），窗口隐藏时暂停
 
 </details>
-
 <details>
 <summary><b>🇯🇵 日本語</b></summary>
 
@@ -86,6 +145,7 @@
 ✓ プラグイン：開いているプラグインストアは5分ごとではなく1分ごとに更新され、ウィンドウが非表示の間は停止します
 
 </details>
+
 
 ## Stellio v1.3.9
 <details>

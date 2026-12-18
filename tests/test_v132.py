@@ -39,12 +39,12 @@ def _cache(ns):
 
 
 def test_version_132():
-    assert 'CURRENT_VERSION = "1.4.0"' in _read('main.py')
+    assert 'CURRENT_VERSION = "1.4.1"' in _read('main.py')
     d = json.load(open(os.path.join(ROOT, 'changelog.json'), encoding='utf-8'))
     e = next(x for x in d if x['version'] == '1.3.2')
     assert set(e['items']) == set(LANGS) and len({len(v) for v in e['items'].values()}) == 1
     assert d == json.load(open(os.path.join(ROOT, 'languages', 'changelog.json'), encoding='utf-8'))
-    assert "versionName \'1.4.0\'" in _read('apk-src/app/build.gradle') and 'versionCode 140' in _read('apk-src/app/build.gradle')
+    assert "versionName \'1.4.1\'" in _read('apk-src/app/build.gradle') and 'versionCode 141' in _read('apk-src/app/build.gradle')
     assert os.path.exists(os.path.join(ROOT, 'docs', 'RELEASE.md'))
 
 
@@ -442,6 +442,7 @@ def test_extension_cors_preflight_passes_even_with_windows_browser_block(srv):
     try:
         assert anon.options('/api/v1/imports', headers={'Origin': ext}).status_code == 204
         assert anon.get('/api/files').status_code == 403
+        assert anon.get('/api/ping').status_code == 200
         assert anon.options('/api/v1/imports', headers={'Origin': 'https://evil.example'}).status_code == 403
     finally:
         ns_g['BLOCK_PC_BROWSER'] = old

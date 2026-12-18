@@ -5860,6 +5860,8 @@ def _extension_cors_headers(response):
 def _desktop_only_guard():
     if not BLOCK_PC_BROWSER:
         return
+    if request.path == '/api/ping':
+        return
     if (request.path or '').startswith('/api/v1/') and (request.headers.get('Authorization') or '').lower().startswith('bearer '):
         return
     if request.method == 'OPTIONS' and (request.path or '').startswith('/api/v1/') and _is_extension_origin(request.headers.get('Origin', '')):
@@ -21976,7 +21978,7 @@ from packaging import version
 
 GITHUB_REPO = "stellio-app/stellio"
 GITHUB_API_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
-CURRENT_VERSION = "1.4.0"
+CURRENT_VERSION = "1.4.1"
 
 CHANGELOG_FILE = os.path.join(BASE_DIR, 'languages', 'changelog.json')
 

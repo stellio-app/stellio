@@ -5630,6 +5630,7 @@ html .accord-section.accord-popup {
 }
 
 .spool-detail-grid {
+    flex-shrink: 0;
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 1px;
