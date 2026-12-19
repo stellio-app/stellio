@@ -6856,6 +6856,7 @@ function showGenericUndoToast(message, onUndo, displaySeconds = 8) {
 
 
 (function setupThumbHoverPreview() {
+    const HOVER_THUMBS = '.dashboard-row-thumb, .folder-preview-thumb, .project-file-thumb, .print-queue-thumb, .printer-card-job-thumb, .gcode-thumb, .ls-thumb, .ws-thumb, .dv-thumb, .su-thumb, .col-thumb, .sp-thumb';
     let hoverTimer = null;
     let currentThumb = null;
 
@@ -6886,21 +6887,20 @@ function showGenericUndoToast(message, onUndo, displaySeconds = 8) {
 
     document.addEventListener('mouseover', (e) => {
         if (isSelectionMode) return;
-        const thumb = e.target.closest('.file-thumb');
+        const thumb = e.target.closest(HOVER_THUMBS);
         if (!thumb || thumb === currentThumb) return;
-        if (!thumb.closest('#files-grid')) return;
         const img = thumb.querySelector('img[data-loaded="true"], img:not([data-loaded])');
-        if (!img || !img.src || img.style.display === 'none') return;
+        if (!img || !img.src || img.style.display === 'none' || img.naturalWidth === 0 && !img.complete) return;
 
         currentThumb = thumb;
         clearTimeout(hoverTimer);
         hoverTimer = setTimeout(() => {
             if (currentThumb === thumb) showPreview(thumb, img);
-        }, 400);
+        }, 200);
     });
 
     document.addEventListener('mouseout', (e) => {
-        const thumb = e.target.closest('.file-thumb');
+        const thumb = e.target.closest(HOVER_THUMBS);
         if (thumb && thumb === currentThumb && !thumb.contains(e.relatedTarget)) {
             hidePreview();
         }
@@ -10963,7 +10963,15 @@ const _downReason = _sourceUnavailableReason(filePath);
 if (_downReason) { showSourceUnavailablePopup(_downReason); return; }
 loadThumbColorSetting();
 loadThumbPerfSetting();
-document.getElementById('viewer-title').innerHTML = `<i class="fa-solid fa-cube"></i> ${fileName}`;
+{
+    const titleEl = document.getElementById('viewer-title');
+    const full = String(fileName || '');
+    const shown = full.length > 44 ? `${full.slice(0, 28)}…${full.slice(-14)}` : full;
+    titleEl.innerHTML = '<i class="fa-solid fa-cube"></i> <span class="viewer-title-name"></span>';
+    const nameEl = titleEl.querySelector('.viewer-title-name');
+    nameEl.textContent = shown;
+    titleEl.title = full;
+}
 openModal('modal-3d-viewer');
 viewerCurrentPath = filePath;
 viewerCurrentFileName = fileName;
@@ -11581,6 +11589,7 @@ const SLICER_NAME_LABELS = {
     superslicer: 'SuperSlicer',
     orcaslicer: 'OrcaSlicer',
     snapmakerorca: 'Snapmaker Orca',
+    sovolslicer: 'Sovol Slicer',
     bambustudio: 'Bambu Studio',
     qidistudio: 'Qidi Studio',
     cura: 'Cura',

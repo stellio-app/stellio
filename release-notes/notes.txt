@@ -1,39 +1,55 @@
 <!--fr-->
-✓ Fiche d'une bobine : la zone « Températures d'impression recommandées » n'est plus tronquée (les valeurs de buse et de plateau étaient coupées quand la fenêtre était basse)
+✓ Miniatures : au survol de la souris, la miniature d'un fichier s'agrandit en aperçu, aussi bien sur le tableau de bord (fichiers récents, téléchargements, G-code) que dans les projets / assemblages (cartes et liste des pièces), les files d'impression et les listes de fichiers des plugins, et plus seulement dans la bibliothèque
 
-✓ Mise à jour sous Windows : Stellio n'annonce plus à tort « La mise à jour a échoué » (le contrôle de démarrage lancé après l'installation était refusé par la protection « pas de navigateur PC » ; /api/ping est maintenant accessible à ce contrôle)
+✓ BigPrint : un 3MF coloré (peint) garde ses couleurs sur les pièces découpées : les couleurs sont reportées sur chaque pièce du project.3mf avec les filaments correspondants, et l'imprimante du 3MF d'origine (modèle, profil, buse, type de plateau) est conservée
+
+✓ Filaments : profils de filament partageables, avec export / import d'un fichier (nom, marque, matière, couleur exacte, diamètre) dans la fenêtre du catalogue Open Filament Database ; prix, stock et emplacement ne sont pas inclus
 
 <!--en-->
-✓ Spool details: the "Recommended print temperatures" block is no longer truncated (nozzle and bed values were cut off when the window was short)
+✓ Thumbnails: hovering a file thumbnail with the mouse now enlarges it into a preview, on the dashboard (recent files, downloads, G-code) as well as in projects / assemblies (cards and parts list), print queues and plugin file lists, and no longer only in the library
 
-✓ Update on Windows: Stellio no longer wrongly reports “The update failed” (the post-install startup check was refused by the “no PC browser” protection; /api/ping is now reachable by that check)
+✓ BigPrint: a coloured (painted) 3MF keeps its colours on the cut pieces: colours are carried over to each piece of project.3mf with the matching filaments, and the printer of the source 3MF (model, profile, nozzle, bed type) is kept
+
+✓ Filaments: shareable filament profiles, with export / import of a file (name, brand, material, exact colour, diameter) in the Open Filament Database catalogue window; price, stock and location are not included
 
 <!--de-->
-✓ Spulendetails: Der Bereich „Empfohlene Drucktemperaturen“ wird nicht mehr abgeschnitten (Düsen- und Betttemperatur waren bei niedrigem Fenster verdeckt)
+✓ Miniaturansichten: Beim Überfahren mit der Maus wird die Miniatur einer Datei jetzt als Vorschau vergrößert, auf dem Dashboard (zuletzt verwendete Dateien, Downloads, G-Code) ebenso wie in Projekten / Baugruppen (Karten und Teileliste), Druckwarteschlangen und Dateilisten der Plugins, nicht mehr nur in der Bibliothek
 
-✓ Update unter Windows: Stellio meldet nicht mehr fälschlich „Das Update ist fehlgeschlagen“ (die Startprüfung nach der Installation wurde vom Schutz „kein PC-Browser“ abgewiesen; /api/ping ist für diese Prüfung jetzt erreichbar)
+✓ BigPrint: Ein farbiges (bemaltes) 3MF behält seine Farben auf den geschnittenen Teilen: Die Farben werden mit den passenden Filamenten auf jedes Teil der project.3mf übertragen, und der Drucker der Quell-3MF (Modell, Profil, Düse, Plattentyp) bleibt erhalten
+
+✓ Filamente: teilbare Filamentprofile mit Export / Import einer Datei (Name, Marke, Material, genaue Farbe, Durchmesser) im Fenster des Open-Filament-Database-Katalogs; Preis, Bestand und Lagerort sind nicht enthalten
 
 <!--es-->
-✓ Ficha de bobina: el bloque «Temperaturas de impresión recomendadas» ya no se corta (los valores de boquilla y cama quedaban truncados con la ventana baja)
+✓ Miniaturas: al pasar el ratón por la miniatura de un archivo, esta se amplía como vista previa, tanto en el panel (archivos recientes, descargas, G-code) como en los proyectos / ensamblajes (tarjetas y lista de piezas), las colas de impresión y las listas de archivos de los plugins, y no solo en la biblioteca
 
-✓ Actualización en Windows: Stellio ya no indica por error «La actualización ha fallado» (la comprobación de arranque posterior a la instalación era rechazada por la protección «sin navegador de PC»; /api/ping ahora es accesible para esa comprobación)
+✓ BigPrint: un 3MF en color (pintado) conserva sus colores en las piezas cortadas: los colores se trasladan a cada pieza del project.3mf con los filamentos correspondientes, y se conserva la impresora del 3MF de origen (modelo, perfil, boquilla, tipo de cama)
+
+✓ Filamentos: perfiles de filamento compartibles, con exportación / importación de un archivo (nombre, marca, material, color exacto, diámetro) en la ventana del catálogo Open Filament Database; el precio, el stock y la ubicación no se incluyen
 
 <!--pt-->
-✓ Detalhes da bobina: o bloco «Temperaturas de impressão recomendadas» deixa de ser cortado (os valores do bico e da mesa ficavam truncados com a janela baixa)
+✓ Miniaturas: ao passar o rato sobre a miniatura de um ficheiro, esta é ampliada como pré-visualização, tanto no painel (ficheiros recentes, transferências, G-code) como nos projetos / montagens (cartões e lista de peças), nas filas de impressão e nas listas de ficheiros dos plugins, e já não apenas na biblioteca
 
-✓ Atualização no Windows: o Stellio deixa de indicar por engano «A atualização falhou» (a verificação de arranque após a instalação era recusada pela proteção «sem navegador de PC»; /api/ping passa a ser acessível a essa verificação)
+✓ BigPrint: um 3MF a cores (pintado) mantém as cores nas peças cortadas: as cores são transferidas para cada peça do project.3mf com os filamentos correspondentes, e a impressora do 3MF de origem (modelo, perfil, bocal, tipo de mesa) é mantida
+
+✓ Filamentos: perfis de filamento partilháveis, com exportação / importação de um ficheiro (nome, marca, material, cor exata, diâmetro) na janela do catálogo Open Filament Database; o preço, o stock e a localização não estão incluídos
 
 <!--it-->
-✓ Dettagli bobina: il blocco «Temperature di stampa consigliate» non viene più tagliato (i valori di ugello e piatto risultavano troncati con la finestra bassa)
+✓ Miniature: passando il mouse sulla miniatura di un file, questa si ingrandisce in anteprima, sia nella dashboard (file recenti, download, G-code) sia nei progetti / assiemi (schede ed elenco dei pezzi), nelle code di stampa e negli elenchi di file dei plugin, e non più solo nella libreria
 
-✓ Aggiornamento su Windows: Stellio non segnala più per errore «L'aggiornamento non è riuscito» (il controllo di avvio dopo l'installazione veniva rifiutato dalla protezione «nessun browser PC»; /api/ping ora è raggiungibile da quel controllo)
+✓ BigPrint: un 3MF a colori (dipinto) mantiene i colori sui pezzi tagliati: i colori vengono riportati su ogni pezzo del project.3mf con i filamenti corrispondenti, e la stampante del 3MF di origine (modello, profilo, ugello, tipo di piatto) viene mantenuta
+
+✓ Filamenti: profili di filamento condivisibili, con esportazione / importazione di un file (nome, marca, materiale, colore esatto, diametro) nella finestra del catalogo Open Filament Database; prezzo, scorta e posizione non sono inclusi
 
 <!--zh-->
-✓ 线轴详情：“推荐打印温度”区域不再被截断（窗口较矮时喷嘴和热床温度会被裁掉）
+✓ 缩略图：鼠标悬停在文件缩略图上时会放大为预览，仪表板（最近文件、下载、G-code）、项目/装配（卡片和零件列表）、打印队列和插件文件列表均支持，不再仅限于文件库
 
-✓ Windows 更新：Stellio 不再错误提示“更新失败”（安装后的启动检查曾被“禁止电脑浏览器”保护拒绝；现在该检查可访问 /api/ping）
+✓ BigPrint：彩色（已上色）的 3MF 在切割后的部件上保留颜色：颜色会连同对应的耗材一起写入 project.3mf 的每个部件，并保留来源 3MF 的打印机信息（型号、配置、喷嘴、热床类型）
+
+✓ 耗材：可分享的耗材配置，可在 Open Filament Database 目录窗口中导出 / 导入文件（名称、品牌、材料、精确颜色、直径）；不包含价格、库存和存放位置
 
 <!--ja-->
-✓ スプール詳細：「推奨印刷温度」の欄が切れなくなりました（ウィンドウが低いとノズルとベッドの温度が欠けていました）
+✓ サムネイル：ファイルのサムネイルにマウスを重ねると拡大プレビューが表示されます。ライブラリだけでなく、ダッシュボード（最近のファイル、ダウンロード、G-code）、プロジェクト／アセンブリ（カードとパーツ一覧）、印刷キュー、プラグインのファイル一覧でも使えます
 
-✓ Windows の更新：「更新に失敗しました」と誤って表示されなくなりました（インストール後の起動確認が「PCブラウザ禁止」保護に拒否されていました。/api/ping に確認がアクセスできるようになりました）
+✓ BigPrint：色付き（ペイント済み）の 3MF は、分割後のパーツでも色を保持します。色は対応するフィラメントとともに project.3mf の各パーツに引き継がれます。元の 3MF のプリンター情報（機種、プロファイル、ノズル、ベッドの種類）も引き継がれます
+
+✓ フィラメント：共有できるフィラメントプロファイル。Open Filament Database カタログのウィンドウでファイル（名前、ブランド、素材、正確な色、直径）を書き出し / 読み込みできます。価格・在庫・保管場所は含まれません

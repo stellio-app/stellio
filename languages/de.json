@@ -3885,6 +3885,7 @@
   "suite.restart_btn": "Stellio neu starten",
   "suite.restart_confirm": "Stellio jetzt neu starten, um die aktivierten oder deaktivierten Plugins zu übernehmen?",
   "suite.restart_wait": "Neustart läuft … die Seite wird neu geladen.",
+  "suite.restart_manual": "Automatischer Neustart nicht möglich: Schließen Sie Stellio und starten Sie es manuell neu.",
   "suite.tab_admin": "Administration",
   "suite.adm_sub_accounts": "Konten",
   "suite.adm_sub_teams": "Teams",

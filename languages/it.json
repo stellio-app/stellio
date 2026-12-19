@@ -3885,6 +3885,7 @@
   "suite.restart_btn": "Riavvia Stellio",
   "suite.restart_confirm": "Riavviare Stellio ora per applicare i plugin attivati o disattivati?",
   "suite.restart_wait": "Riavvio in corso… la pagina si ricaricherà.",
+  "suite.restart_manual": "Riavvio automatico non possibile: chiudi Stellio e riaprilo manualmente.",
   "suite.tab_admin": "Amministrazione",
   "suite.adm_sub_accounts": "Account",
   "suite.adm_sub_teams": "Team",

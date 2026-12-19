@@ -322,6 +322,29 @@ def api_bigprint_config():
     })
 
 
+def _save_colors(sess, model_id):
+    """Garde les couleurs d'un 3MF peint à côté du modèle de la session : bigprint les reporte sur les pièces découpées."""
+    fn = _MAIN.get('_resolve_3mf_plate_mesh')
+    model = sess.models.get(model_id)
+    if fn is None or not model or not str(model.get('path', '')).lower().endswith('.3mf'):
+        return
+    try:
+        import numpy as np
+        mesh = fn(model['path'], None, True, None)
+        rgb = mesh.metadata.get('stellio_face_rgb') if hasattr(mesh, 'metadata') else None
+        if rgb is None or len(rgb) != len(mesh.faces) or not len(mesh.faces):
+            return
+        rgb = np.asarray(rgb, dtype=np.uint8).reshape(-1, 3)
+        if len(np.unique(rgb, axis=0)) < 2:
+            return
+        v = np.asarray(mesh.vertices, dtype=float)
+        f = np.asarray(mesh.faces, dtype=np.int64)
+        lo = v[np.unique(f)].min(axis=0)
+        np.savez(model['path'] + '.rgb.npz', cen=v[f].mean(axis=1) - lo, rgb=rgb)
+    except Exception as e:
+        app_logger.warning(f"[BigPrint] couleurs du 3MF illisibles : {e}")
+
+
 def api_bigprint_model():
     """Charge un modèle de la bibliothèque : {"path": "..."}."""
     data = request.json or {}
@@ -340,6 +363,7 @@ def api_bigprint_model():
         info = sess.add_model(os.path.basename(_unc(data['path'])), raw)
         sess.models[info['id']]['origin'] = os.path.dirname(data['path'].replace('\\', '/')) if _is_unc(data['path']) else os.path.dirname(data['path'])
         info['from_library'] = True
+        _save_colors(sess, info['id'])
     except bp_gui.SettingsError as e:
         return jsonify({"error": str(e)}), 400
     except ValueError as e:
@@ -369,6 +393,7 @@ def api_bigprint_upload():
         return jsonify({"error": "Format non pris en charge (STL, 3MF, OBJ ou PLY)"}), 400
     try:
         info = sess.add_model(name, request.get_data())
+        _save_colors(sess, info['id'])
     except bp_gui.SettingsError as e:
         return jsonify({"error": str(e)}), 400
     info = {k: v for k, v in info.items() if k != 'default_out'}

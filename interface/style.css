@@ -3251,14 +3251,23 @@ body {
     display: flex;
     align-items: center;
     gap: 8px;
+    flex: 1 1 auto;
+    min-width: 0;
+    margin-right: 12px;
 }
 
 .viewer-header h3 i {
-    color: var(--accent);
-    transition: color 0.2s ease;
+    flex-shrink: 0;
 }
 
-.viewer-controls {
+.viewer-header h3 .viewer-title-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.viewer-header .viewer-controls {
     display: flex;
     gap: 6px;
 }
@@ -3911,7 +3920,7 @@ kbd {
 
 .thumb-hover-preview {
     position: fixed;
-    z-index: 300;
+    z-index: 100000;
     width: 240px;
     height: 240px;
     background: var(--bg-secondary);

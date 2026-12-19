@@ -16006,7 +16006,7 @@ def _export_reoriented_mesh(file_path, orientation_key):
         app_logger.warning(f"[Slicer] Échec ré-orientation du mesh avant envoi: {e}")
         return None
 
-_SLICER_CAD_NATIVE_IDS = ('orcaslicer', 'snapmakerorca', 'bambustudio', 'qidistudio', 'prusaslicer', 'superslicer',
+_SLICER_CAD_NATIVE_IDS = ('orcaslicer', 'snapmakerorca', 'sovolslicer', 'bambustudio', 'qidistudio', 'prusaslicer', 'superslicer',
                            'elegooslicer', 'anycubicslicernext', 'crealityprint')
 
 
@@ -16177,6 +16177,15 @@ _SLICER_CANDIDATES = {
         'mac': ['Snapmaker_Orca.app', 'Snapmaker Orca.app', 'SnapmakerOrca.app', 'Snapmaker_Orca*.app'],
         'linux': ['snapmaker-orca', 'snapmaker_orca', 'Snapmaker_Orca', 'snapmakerorca'],
         'appimage': ['Snapmaker_Orca*.AppImage', 'Snapmaker-Orca*.AppImage', 'SnapmakerOrca*.AppImage', 'snapmaker-orca*.AppImage'],
+    },
+    'sovolslicer': {
+        'name': 'Sovol Slicer',
+        'win': (["Sovol Slicer/*.exe", "SovolSlicer/*.exe", "Sovol Slicer*/*.exe", "SovolSlicer*/*.exe", "Sovol Orca*/*.exe", "SovolOrca*/*.exe",
+                 "Sovol*/Sovol*Slicer*.exe", "Sovol3D/Sovol Slicer/*.exe"],
+                ['sovol-slicer.exe', 'SovolSlicer.exe', 'Sovol Slicer.exe', 'sovol_slicer.exe', 'sovol-orca.exe', 'SovolOrca.exe']),
+        'mac': ['Sovol Slicer.app', 'SovolSlicer.app', 'Sovol Orca.app', 'SovolOrca.app', 'Sovol*.app'],
+        'linux': ['sovol-slicer', 'sovol_slicer', 'SovolSlicer', 'sovolslicer'],
+        'appimage': ['Sovol*Slicer*.AppImage', 'Sovol*Orca*.AppImage', 'sovol*.AppImage'],
     },
     'bambustudio': {
         'name': 'Bambu Studio',
@@ -16608,7 +16617,7 @@ def run_silent_slice(stl_path, slicer, timeout=150, override=None, diag=None):
 
     try:
         settings = load_settings()
-        if slicer['id'] in ('orcaslicer', 'snapmakerorca', 'bambustudio', 'qidistudio', 'elegooslicer', 'anycubicslicernext'):
+        if slicer['id'] in ('orcaslicer', 'snapmakerorca', 'sovolslicer', 'bambustudio', 'qidistudio', 'elegooslicer', 'anycubicslicernext'):
             out_3mf = os.path.join(out_dir, 'preslice.gcode.3mf')
             cmd = [slicer['path'], '--slice', '1', '--allow-newer-file', '--mstpp', str(max(30, timeout - 20))]
 
@@ -16801,7 +16810,7 @@ def process_slice_estimate_queue():
                     fam = ((prof or {}).get('slicer') or '').strip().lower()
                     if prof and not fam:
                         wanted = (_SLICER_LOAD_INI_FAMILIES if str(prof.get('source_path') or '').lower().endswith('.ini')
-                                  else ('orcaslicer', 'snapmakerorca', 'bambustudio', 'qidistudio', 'elegooslicer', 'anycubicslicernext'))
+                                  else ('orcaslicer', 'snapmakerorca', 'sovolslicer', 'bambustudio', 'qidistudio', 'elegooslicer', 'anycubicslicernext'))
                         cand = next((s for s in slicers if s.get('preslice_supported', True) and s.get('id') in wanted), None)
                         fam = cand['id'] if cand else ''
                     slicer = next((s for s in slicers if s.get('preslice_supported', True) and s.get('id') == fam), None)
@@ -16968,6 +16977,12 @@ _SLICER_FAMILY_BY_FILENAME = {
     'snapmaker_orca.exe': 'snapmakerorca',
     'snapmakerorca.exe': 'snapmakerorca',
     'snapmaker orca.exe': 'snapmakerorca',
+    'sovol-slicer.exe': 'sovolslicer',
+    'sovolslicer.exe': 'sovolslicer',
+    'sovol slicer.exe': 'sovolslicer',
+    'sovol_slicer.exe': 'sovolslicer',
+    'sovol-orca.exe': 'sovolslicer',
+    'sovolorca.exe': 'sovolslicer',
     'bambu-studio.exe': 'bambustudio',
     'bambustudio.exe': 'bambustudio',
     'qidi-studio.exe': 'qidistudio',
@@ -16998,10 +17013,12 @@ def _resolve_slicer_family(slicer_path, slicer_name):
         flat = re.sub(r'[\s_\-]', '', stem)
         if 'snapmaker' in flat and 'orca' in flat:
             fam = 'snapmakerorca'
+        elif 'sovol' in flat and ('slicer' in flat or 'orca' in flat):
+            fam = 'sovolslicer'
     return fam
 
 
-_SLICER_FAMILY_ACCEPTS = {'snapmakerorca': ('orcaslicer',)}
+_SLICER_FAMILY_ACCEPTS = {'snapmakerorca': ('orcaslicer',), 'sovolslicer': ('orcaslicer',)}
 
 
 def _profile_fits_family(profile_slicer, family):
@@ -17009,7 +17026,7 @@ def _profile_fits_family(profile_slicer, family):
     return (not ps) or (not family) or ps == family or ps in _SLICER_FAMILY_ACCEPTS.get(family, ())
 
 
-_SLICER_LOAD_SETTINGS_FAMILIES = ('orcaslicer', 'snapmakerorca', 'bambustudio', 'qidistudio', 'elegooslicer', 'anycubicslicernext', 'creality_print')
+_SLICER_LOAD_SETTINGS_FAMILIES = ('orcaslicer', 'snapmakerorca', 'sovolslicer', 'bambustudio', 'qidistudio', 'elegooslicer', 'anycubicslicernext', 'creality_print')
 _SLICER_LOAD_INI_FAMILIES = ('prusaslicer', 'superslicer')
 
 
@@ -21978,7 +21995,7 @@ from packaging import version
 
 GITHUB_REPO = "stellio-app/stellio"
 GITHUB_API_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
-CURRENT_VERSION = "1.4.1"
+CURRENT_VERSION = "1.4.2"
 
 CHANGELOG_FILE = os.path.join(BASE_DIR, 'languages', 'changelog.json')
 
@@ -24461,20 +24478,31 @@ _app_window = None
 def _desktop_relaunch_command():
     if os.environ.get('INVOCATION_ID') or os.path.exists('/.dockerenv'):
         return None
-    exe = os.environ.get('STELLIO_LAUNCHER_EXE') or os.environ.get('APPIMAGE')
-    if not exe and getattr(sys, 'frozen', False):
-        exe = sys.executable
-    return exe if exe and os.path.exists(exe) else None
+    for exe in (os.environ.get('STELLIO_LAUNCHER_EXE'), os.environ.get('APPIMAGE'), sys.executable if getattr(sys, 'frozen', False) else None):
+        if exe and os.path.exists(exe):
+            return [exe]
+    try:
+        entry = os.path.abspath(sys.argv[0]) if sys.argv and sys.argv[0] else ''
+        if entry and os.path.exists(entry) and sys.executable and os.path.exists(sys.executable):
+            if entry.lower().endswith('.exe'):
+                return [entry]
+            return [sys.executable, entry] + list(sys.argv[1:])
+    except Exception:
+        pass
+    return None
 
 
-def _spawn_delayed_relaunch(exe):
+def _spawn_delayed_relaunch(cmd):
+    cmd = [cmd] if isinstance(cmd, str) else list(cmd)
     env = {k: v for k, v in os.environ.items() if not k.startswith(('_MEI', '_PYI'))}
     try:
         if os.name == 'nt':
-            flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0) | getattr(subprocess, 'DETACHED_PROCESS', 0)
-            subprocess.Popen(f'cmd /c ping -n 4 127.0.0.1 >nul & start "" "{exe}"', shell=True, close_fds=True, creationflags=flags, env=env)
+            flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0) | getattr(subprocess, 'DETACHED_PROCESS', 0) | getattr(subprocess, 'CREATE_NEW_PROCESS_GROUP', 0)
+            line = subprocess.list2cmdline(cmd)
+            subprocess.Popen(['cmd', '/c', f'ping -n 5 127.0.0.1 >nul & start "" /D "{os.path.dirname(cmd[0]) or os.getcwd()}" {line}'], close_fds=True, creationflags=flags, env=env,
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         else:
-            subprocess.Popen(['sh', '-c', 'sleep 3; exec "$0"', exe], close_fds=True, start_new_session=True, env=env,
+            subprocess.Popen(['sh', '-c', 'sleep 3; exec "$@"', 'stellio-relaunch'] + cmd, close_fds=True, start_new_session=True, env=env,
                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return True
     except Exception as _ex:
@@ -24487,14 +24515,20 @@ def _spawn_delayed_relaunch(exe):
 def api_quit_app():
     data = request.get_json(silent=True) or {}
     want_restart = bool(data.get('restart'))
+    relaunch = _desktop_relaunch_command() if want_restart else None
+    if want_restart and not relaunch:
+        app_logger.warning("[APP] Redémarrage automatique impossible : aucun programme de lancement trouvé")
+        return jsonify({"success": False, "manual_restart": True, "message": "Redémarrage automatique impossible : fermez puis relancez Stellio."}), 200
 
     def do_quit():
         time.sleep(0.5)
-        _cleanup_before_exit()
+        threading.Timer(12.0, lambda: os._exit(0 if not want_restart else 1)).start()
+        cleaner = threading.Thread(target=_cleanup_before_exit, daemon=True)
+        cleaner.start()
+        cleaner.join(timeout=8)
         if want_restart:
-            app_logger.warning("[APP] 🔁 Redémarrage demandé (ex: activation du mode debug)")
-            _rl = _desktop_relaunch_command()
-            if _rl and _spawn_delayed_relaunch(_rl):
+            app_logger.warning(f"[APP] 🔁 Redémarrage demandé : {relaunch}")
+            if _spawn_delayed_relaunch(relaunch):
                 os._exit(0)
             os._exit(1)
         else:
@@ -29630,6 +29664,7 @@ def get_local_ip():
 SLICER_ID_TO_DEFAULT_VALUE = {
     'orcaslicer': 'orca-slicer.exe',
     'snapmakerorca': 'snapmaker-orca.exe',
+    'sovolslicer': 'sovol-slicer.exe',
     'bambustudio': 'bambu-studio.exe',
     'qidistudio': 'qidi-studio.exe',
     'prusaslicer': 'prusa-slicer.exe',

@@ -3885,6 +3885,7 @@
   "suite.restart_btn": "Restart Stellio",
   "suite.restart_confirm": "Restart Stellio now to apply the enabled or disabled plugins?",
   "suite.restart_wait": "Restarting… the page will reload.",
+  "suite.restart_manual": "Automatic restart is not possible: close Stellio and start it again manually.",
   "suite.tab_admin": "Administration",
   "suite.adm_sub_accounts": "Accounts",
   "suite.adm_sub_teams": "Teams",

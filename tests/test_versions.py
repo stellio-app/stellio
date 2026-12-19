@@ -2062,10 +2062,10 @@ def test_v110_no_update_done_popup():
     js = (root / 'interface/script.js').read_text(encoding='utf-8')
     body = js[js.index('async checkAndShowChangelog()'):js.index('async checkForUpdates(')]
     assert 'showChangelogModal(' not in body and 'stellio-last-seen-version' in body
-    assert 'CURRENT_VERSION = "1.4.1"' in (root / 'main.py').read_text(encoding='utf-8')
+    assert 'CURRENT_VERSION = "1.4.2"' in (root / 'main.py').read_text(encoding='utf-8')
     for p in ('changelog.json', 'languages/changelog.json'):
         d = json.loads((root / p).read_text(encoding='utf-8'))
-        assert d[0]["version"] == "1.4.1" and set(d[0]['items']) == {'fr', 'en', 'de', 'es', 'pt', 'it', 'zh', 'ja'}
+        assert d[0]["version"] == "1.4.2" and set(d[0]['items']) == {'fr', 'en', 'de', 'es', 'pt', 'it', 'zh', 'ja'}
 
 
 def test_v110_no_badge_on_likes_and_creations():
@@ -2211,7 +2211,7 @@ def test_v111_changelog_entry():
     root = _P(__file__).resolve().parent.parent
     for p in ('changelog.json', 'languages/changelog.json'):
         d = json.loads((root / p).read_text(encoding='utf-8'))
-        assert d[30]['version'] == '1.1.1' and len(d[29]['items']['fr']) >= 15 and all(len(v) >= 2 for v in d[25]['items'].values())
+        assert d[31]['version'] == '1.1.1' and len(d[30]['items']['fr']) >= 15 and all(len(v) >= 2 for v in d[26]['items'].values())
 
 
 def test_v111_security_options_and_modules():
@@ -2343,7 +2343,7 @@ def test_v114_workflow_uses_notes_and_community_files():
     assert (root / 'CONTRIBUTING.md').is_file()
     for n in ('bug.yml', 'feature.yml', 'good-first-issue.yml', 'config.yml'):
         assert (root / '.github' / 'ISSUE_TEMPLATE' / n).is_file()
-    assert 'versionName \'1.4.1\'' in (root / 'apk-src' / 'app' / 'build.gradle').read_text(encoding='utf-8')
+    assert 'versionName \'1.4.2\'' in (root / 'apk-src' / 'app' / 'build.gradle').read_text(encoding='utf-8')
 
 
 def test_v111_camera_popup_and_see_all():
@@ -2531,3 +2531,26 @@ def test_v112_docs_new_screenshots():
         for lang in ('fr', 'en', 'de', 'es', 'pt', 'it', 'zh', 'ja'):
             assert (root / 'docs/wiki/images' / lang / f'{n}.png').is_file(), (lang, n)
             assert '{{img:%s}}' % n in (root / 'docs/wiki/src' / f'{lang}.md').read_text(encoding='utf-8'), (lang, n)
+
+
+def test_filament_profiles_export_import(ofd):
+    env, m = ofd
+    c = env.client()
+    c.post('/api/ofd/import-file', data={'file': (io.BytesIO(json.dumps(CATALOG).encode()), 'f.json')})
+    c.post('/api/ofd/add', json={'ofd_id': 'ofd_aaa', 'remaining_g': 300, 'price': 24.9})
+    exp = c.get('/api/filament/profiles/export').json
+    assert exp['format'] == 'stellio-filament-profiles' and len(exp['profiles']) == 1
+    prof = exp['profiles'][0]
+    assert 'price' not in prof and 'remaining_g' not in prof and prof['color_hex'].startswith('#')
+    exp['profiles'].append({'name': 'Rouge vif', 'vendor': 'Marque', 'material': 'PETG', 'color_hex': '#e02020', 'diameter_mm': 1.75, 'capacity_g': 750,
+                            'settings': {'extruder_temp': 235, 'bed_temp': 75, 'evil': 9}})
+    exp['profiles'].append({'name': 'Sans couleur', 'color_hex': 'rouge'})
+    r = c.post('/api/filament/profiles/import', json=exp)
+    assert r.json == {'success': True, 'added': 1, 'skipped': 1}
+    again = c.post('/api/filament/profiles/import', data={'file': (io.BytesIO(json.dumps(exp).encode()), 'p.json')})
+    assert again.json['added'] == 0 and again.json['skipped'] == 2
+    assert c.post('/api/filament/profiles/import', json={'format': 'autre', 'profiles': []}).status_code == 400
+    names = [p['name'] for p in c.get('/api/filament/profiles/export').json['profiles']]
+    assert 'Rouge vif' in names and 'Sans couleur' not in names
+    red = [p for p in c.get('/api/filament/profiles/export').json['profiles'] if p['name'] == 'Rouge vif'][0]
+    assert red['settings'] == {'extruder_temp': 235.0, 'bed_temp': 75.0} and red['color_hex'] == '#E02020'

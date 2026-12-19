@@ -3885,6 +3885,7 @@
   "suite.restart_btn": "Stellio を再起動",
   "suite.restart_confirm": "有効化・無効化したプラグインを反映するため、今すぐ Stellio を再起動しますか？",
   "suite.restart_wait": "再起動中… ページが自動で再読み込みされます。",
+  "suite.restart_manual": "自動で再起動できません。Stellio を閉じて手動で起動し直してください。",
   "suite.tab_admin": "管理",
   "suite.adm_sub_accounts": "アカウント",
   "suite.adm_sub_teams": "チーム",

@@ -127,6 +127,7 @@ GET /api/filament/manual
 GET /api/filament/needs
 GET /api/filament/printable-files
 GET /api/filament/printable-now
+GET /api/filament/profiles/export
 GET /api/filament/restock
 GET /api/filament/shop-availability
 GET /api/filament/spool-report
@@ -444,6 +445,7 @@ POST /api/filament/drying
 POST /api/filament/manual
 POST /api/filament/manual/import
 POST /api/filament/manual/import/preview
+POST /api/filament/profiles/import
 POST /api/filament/restock/flag
 POST /api/filament/restock/snooze
 POST /api/filament/weigh

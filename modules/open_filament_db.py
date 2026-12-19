@@ -11,6 +11,8 @@ OpenPrintTag. Pour une installation sans accès Internet, le fichier `filaments.
 Module séparé de main.py (même schéma que filament_weighing.py) : main.py appelle `open_filament_db.init(globals())`.
 """
 import json
+import re
+import sqlite3
 import threading
 import time
 import urllib.error
@@ -312,6 +314,106 @@ def api_ofd_add():
         conn.close()
 
 
+PROFILE_FORMAT = 'stellio-filament-profiles'
+PROFILE_KEYS = ('density', 'empty_container_weight', 'extruder_temp', 'bed_temp')
+PROFILE_MAX = 500
+_HEX6 = re.compile(r'^#[0-9a-fA-F]{6}$')
+
+
+def _clip(v, n):
+    return str(v or '').strip()[:n]
+
+
+def _profile_from_row(r):
+    opt = {}
+    try:
+        raw = json.loads(r['opt_json']) if r['opt_json'] else {}
+    except (ValueError, TypeError, KeyError):
+        raw = {}
+    for k in PROFILE_KEYS:
+        v = _f(raw.get(k)) if isinstance(raw, dict) else None
+        if v is not None:
+            opt[k] = v
+    return {'name': r['name'] or '', 'vendor': r['vendor'] or '', 'material': r['material'] or '',
+            'color_hex': r['color_hex'] or '', 'diameter_mm': r['diameter_mm'] or 1.75,
+            'capacity_g': r['capacity_g'] or 1000.0, 'ofd_id': r['ofd_id'] or '', 'settings': opt}
+
+
+def api_filament_profiles_export():
+    """Profils de filament partageables (sans prix, stock ni emplacement) : {format, version, profiles[]}."""
+    ensure_tables()
+    conn = get_db()
+    try:
+        conn.row_factory = sqlite3.Row
+        rows = conn.execute("SELECT * FROM manual_filament_spools WHERE user_id=? AND COALESCE(archived,0)=0 ORDER BY vendor, material, name",
+                            (session['user_id'],)).fetchall()
+        seen, out = set(), []
+        for r in rows:
+            p = _profile_from_row(r)
+            key = (p['vendor'].lower(), p['material'].lower(), p['name'].lower(), p['color_hex'].lower())
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append(p)
+        return jsonify({'format': PROFILE_FORMAT, 'version': 1, 'profiles': out}), 200
+    finally:
+        conn.close()
+
+
+def parse_profiles(body):
+    """Profils valides d'un fichier d'export : liste de dicts nettoyés ; ValueError si le format est inconnu."""
+    if not isinstance(body, dict) or body.get('format') != PROFILE_FORMAT or not isinstance(body.get('profiles'), list):
+        raise ValueError('Fichier de profils de filament non reconnu')
+    out = []
+    for p in body['profiles'][:PROFILE_MAX]:
+        if not isinstance(p, dict):
+            continue
+        name, hx = _clip(p.get('name'), 80), _clip(p.get('color_hex'), 7)
+        if not name or not _HEX6.match(hx):
+            continue
+        st = p.get('settings') if isinstance(p.get('settings'), dict) else {}
+        opt = {k: _f(st.get(k)) for k in PROFILE_KEYS if _f(st.get(k)) is not None}
+        dia, cap = _f(p.get('diameter_mm')), _f(p.get('capacity_g'))
+        out.append({'name': name, 'vendor': _clip(p.get('vendor'), 60), 'material': _clip(p.get('material'), 30),
+                    'color_hex': hx.upper(), 'diameter_mm': dia if dia and 0.5 <= dia <= 5 else 1.75,
+                    'capacity_g': cap if cap and 1 <= cap <= 20000 else 1000.0, 'ofd_id': _clip(p.get('ofd_id'), 60), 'opt': opt})
+    return out
+
+
+def api_filament_profiles_import():
+    """Crée une bobine pleine par profil du fichier (celles déjà présentes sont ignorées) : JSON dans le corps ou fichier `file`."""
+    ensure_tables()
+    try:
+        if request.files.get('file'):
+            body = json.loads(request.files['file'].read(2 << 20).decode('utf-8'))
+        else:
+            body = request.get_json(silent=True)
+        profiles = parse_profiles(body)
+    except (ValueError, UnicodeDecodeError) as e:
+        return jsonify({'success': False, 'error': str(e)}), 400
+    conn = get_db()
+    try:
+        have = {(r[0].lower(), r[1].lower(), r[2].lower(), r[3].lower()) for r in conn.execute(
+            "SELECT COALESCE(vendor,''), COALESCE(material,''), COALESCE(name,''), COALESCE(color_hex,'') FROM manual_filament_spools "
+            "WHERE user_id=? AND COALESCE(archived,0)=0", (session['user_id'],)).fetchall()}
+        added = skipped = 0
+        for p in profiles:
+            key = (p['vendor'].lower(), p['material'].lower(), p['name'].lower(), p['color_hex'].lower())
+            if key in have:
+                skipped += 1
+                continue
+            have.add(key)
+            conn.execute("INSERT INTO manual_filament_spools (user_id, name, material, color_hex, remaining_g, capacity_g, "
+                         "source_label, vendor, diameter_mm, ofd_id, opt_json) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                         (session['user_id'], p['name'], p['material'], p['color_hex'], p['capacity_g'], p['capacity_g'],
+                          'Profil partagé', p['vendor'], p['diameter_mm'], p['ofd_id'], json.dumps(p['opt'], sort_keys=True) if p['opt'] else ''))
+            added += 1
+        conn.commit()
+        return jsonify({'success': True, 'added': added, 'skipped': skipped}), 200
+    finally:
+        conn.close()
+
+
 _ROUTES = (
     ('/api/ofd/status', ['GET'], 'api_ofd_status', ('login_required', )),
     ('/api/ofd/refresh', ['POST'], 'api_ofd_refresh', ('login_required', )),
@@ -319,6 +421,8 @@ _ROUTES = (
     ('/api/ofd/search', ['GET'], 'api_ofd_search', ('login_required', )),
     ('/api/ofd/brands', ['GET'], 'api_ofd_brands', ('login_required', )),
     ('/api/ofd/add', ['POST'], 'api_ofd_add', ('login_required', )),
+    ('/api/filament/profiles/export', ['GET'], 'api_filament_profiles_export', ('login_required', )),
+    ('/api/filament/profiles/import', ['POST'], 'api_filament_profiles_import', ('login_required', )),
 )
 
 

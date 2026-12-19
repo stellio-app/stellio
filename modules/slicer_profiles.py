@@ -205,8 +205,14 @@ SLICER_AUTODETECT_DIRS = {
 SLICER_VERSIONED_USER_DIRS = {
     'orcaslicer':  (os.path.join('OrcaSlicer', 'user'), ['process', 'filament', 'machine']),
     'snapmakerorca': (os.path.join('Snapmaker_Orca', 'user'), ['process', 'filament', 'machine']),
+    'sovolslicer': (os.path.join('SovolSlicer', 'user'), ['process', 'filament', 'machine']),
     'bambustudio': (os.path.join('BambuStudio', 'user'), ['process', 'filament', 'machine']),
     'qidistudio': (os.path.join('QIDIStudio', 'user'), ['process', 'filament', 'machine']),
+}
+
+
+SLICER_VERSIONED_USER_ALIASES = {
+    'sovolslicer': ('Sovol Slicer', 'Sovol_Slicer', 'Sovol-Slicer', 'SovolOrcaSlicer', 'Sovol Orca'),
 }
 
 
@@ -292,6 +298,8 @@ def _autodetect_new_slicer_profiles(profiles, user_id):
 
         for slicer, (base_rel, subdirs) in (SLICER_VERSIONED_USER_DIRS.items()):
             _scan_versioned_user_dir(os.path.join(appdata, base_rel), subdirs, already_imported, imported, slicer_hint=slicer)
+            for alias in SLICER_VERSIONED_USER_ALIASES.get(slicer, ()):
+                _scan_versioned_user_dir(os.path.join(appdata, alias, 'user'), subdirs, already_imported, imported, slicer_hint=slicer)
 
         for slicer, folder_name in (SLICER_CURA_FAMILY_DIRS.items()):
             family_base = os.path.join(appdata, folder_name)

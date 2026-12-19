@@ -5,11 +5,12 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable
 
-from .io import save_stl
+from .colors import piece_colors
+from .io import manifold_to_trimesh, save_stl
 from .pipeline import Result
 from .preview import write_preview
 from .report import write_report
-from .threemf import write_3mf
+from .threemf import source_printer, write_3mf
 
 
 def write_outputs(
@@ -48,9 +49,17 @@ def write_outputs(
         save_stl(printable, path)
         written.append(path)
         f = fp.fill
+        rgb = None
+        if result.color_src is not None:
+            try:
+                pm = manifold_to_trimesh(printable)
+                rgb = piece_colors(result.color_src, manifold_to_trimesh(fp.final).vertices, fp.placement, pm.vertices, pm.faces)
+            except Exception:
+                rgb = None
         objects.append(
             {
                 "name": fp.id,
+                "rgb": rgb,
                 "manifold": printable,
                 "settings": {
                     "perimeters": f.walls,
@@ -62,7 +71,7 @@ def write_outputs(
             }
         )
     tick(0.82, "Writing project.3mf")
-    write_3mf(out / "project.3mf", objects)
+    write_3mf(out / "project.3mf", objects, source_printer(result.source))
     written.append(out / "project.3mf")
     if result.pins is not None:
         tick(0.95, "Writing dowels.stl")

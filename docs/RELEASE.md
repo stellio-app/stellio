@@ -1,3 +1,84 @@
+## Stellio v1.4.2
+<details>
+<summary><b>🇫🇷 Français</b></summary>
+
+✓ Miniatures : au survol de la souris, la miniature d'un fichier s'agrandit en aperçu, aussi bien sur le tableau de bord (fichiers récents, téléchargements, G-code) que dans les projets / assemblages (cartes et liste des pièces), les files d'impression et les listes de fichiers des plugins, et plus seulement dans la bibliothèque
+
+✓ BigPrint : un 3MF coloré (peint) garde ses couleurs sur les pièces découpées : les couleurs sont reportées sur chaque pièce du project.3mf avec les filaments correspondants, et l'imprimante du 3MF d'origine (modèle, profil, buse, type de plateau) est conservée
+
+✓ Filaments : profils de filament partageables, avec export / import d'un fichier (nom, marque, matière, couleur exacte, diamètre) dans la fenêtre du catalogue Open Filament Database ; prix, stock et emplacement ne sont pas inclus
+
+</details>
+<details>
+<summary><b>🇬🇧 English</b></summary>
+
+✓ Thumbnails: hovering a file thumbnail with the mouse now enlarges it into a preview, on the dashboard (recent files, downloads, G-code) as well as in projects / assemblies (cards and parts list), print queues and plugin file lists, and no longer only in the library
+
+✓ BigPrint: a coloured (painted) 3MF keeps its colours on the cut pieces: colours are carried over to each piece of project.3mf with the matching filaments, and the printer of the source 3MF (model, profile, nozzle, bed type) is kept
+
+✓ Filaments: shareable filament profiles, with export / import of a file (name, brand, material, exact colour, diameter) in the Open Filament Database catalogue window; price, stock and location are not included
+
+</details>
+<details>
+<summary><b>🇩🇪 Deutsch</b></summary>
+
+✓ Miniaturansichten: Beim Überfahren mit der Maus wird die Miniatur einer Datei jetzt als Vorschau vergrößert, auf dem Dashboard (zuletzt verwendete Dateien, Downloads, G-Code) ebenso wie in Projekten / Baugruppen (Karten und Teileliste), Druckwarteschlangen und Dateilisten der Plugins, nicht mehr nur in der Bibliothek
+
+✓ BigPrint: Ein farbiges (bemaltes) 3MF behält seine Farben auf den geschnittenen Teilen: Die Farben werden mit den passenden Filamenten auf jedes Teil der project.3mf übertragen, und der Drucker der Quell-3MF (Modell, Profil, Düse, Plattentyp) bleibt erhalten
+
+✓ Filamente: teilbare Filamentprofile mit Export / Import einer Datei (Name, Marke, Material, genaue Farbe, Durchmesser) im Fenster des Open-Filament-Database-Katalogs; Preis, Bestand und Lagerort sind nicht enthalten
+
+</details>
+<details>
+<summary><b>🇪🇸 Español</b></summary>
+
+✓ Miniaturas: al pasar el ratón por la miniatura de un archivo, esta se amplía como vista previa, tanto en el panel (archivos recientes, descargas, G-code) como en los proyectos / ensamblajes (tarjetas y lista de piezas), las colas de impresión y las listas de archivos de los plugins, y no solo en la biblioteca
+
+✓ BigPrint: un 3MF en color (pintado) conserva sus colores en las piezas cortadas: los colores se trasladan a cada pieza del project.3mf con los filamentos correspondientes, y se conserva la impresora del 3MF de origen (modelo, perfil, boquilla, tipo de cama)
+
+✓ Filamentos: perfiles de filamento compartibles, con exportación / importación de un archivo (nombre, marca, material, color exacto, diámetro) en la ventana del catálogo Open Filament Database; el precio, el stock y la ubicación no se incluyen
+
+</details>
+<details>
+<summary><b>🇵🇹 Português</b></summary>
+
+✓ Miniaturas: ao passar o rato sobre a miniatura de um ficheiro, esta é ampliada como pré-visualização, tanto no painel (ficheiros recentes, transferências, G-code) como nos projetos / montagens (cartões e lista de peças), nas filas de impressão e nas listas de ficheiros dos plugins, e já não apenas na biblioteca
+
+✓ BigPrint: um 3MF a cores (pintado) mantém as cores nas peças cortadas: as cores são transferidas para cada peça do project.3mf com os filamentos correspondentes, e a impressora do 3MF de origem (modelo, perfil, bocal, tipo de mesa) é mantida
+
+✓ Filamentos: perfis de filamento partilháveis, com exportação / importação de um ficheiro (nome, marca, material, cor exata, diâmetro) na janela do catálogo Open Filament Database; o preço, o stock e a localização não estão incluídos
+
+</details>
+<details>
+<summary><b>🇮🇹 Italiano</b></summary>
+
+✓ Miniature: passando il mouse sulla miniatura di un file, questa si ingrandisce in anteprima, sia nella dashboard (file recenti, download, G-code) sia nei progetti / assiemi (schede ed elenco dei pezzi), nelle code di stampa e negli elenchi di file dei plugin, e non più solo nella libreria
+
+✓ BigPrint: un 3MF a colori (dipinto) mantiene i colori sui pezzi tagliati: i colori vengono riportati su ogni pezzo del project.3mf con i filamenti corrispondenti, e la stampante del 3MF di origine (modello, profilo, ugello, tipo di piatto) viene mantenuta
+
+✓ Filamenti: profili di filamento condivisibili, con esportazione / importazione di un file (nome, marca, materiale, colore esatto, diametro) nella finestra del catalogo Open Filament Database; prezzo, scorta e posizione non sono inclusi
+
+</details>
+<details>
+<summary><b>🇨🇳 中文</b></summary>
+
+✓ 缩略图：鼠标悬停在文件缩略图上时会放大为预览，仪表板（最近文件、下载、G-code）、项目/装配（卡片和零件列表）、打印队列和插件文件列表均支持，不再仅限于文件库
+
+✓ BigPrint：彩色（已上色）的 3MF 在切割后的部件上保留颜色：颜色会连同对应的耗材一起写入 project.3mf 的每个部件，并保留来源 3MF 的打印机信息（型号、配置、喷嘴、热床类型）
+
+✓ 耗材：可分享的耗材配置，可在 Open Filament Database 目录窗口中导出 / 导入文件（名称、品牌、材料、精确颜色、直径）；不包含价格、库存和存放位置
+
+</details>
+<details>
+<summary><b>🇯🇵 日本語</b></summary>
+
+✓ サムネイル：ファイルのサムネイルにマウスを重ねると拡大プレビューが表示されます。ライブラリだけでなく、ダッシュボード（最近のファイル、ダウンロード、G-code）、プロジェクト／アセンブリ（カードとパーツ一覧）、印刷キュー、プラグインのファイル一覧でも使えます
+
+✓ BigPrint：色付き（ペイント済み）の 3MF は、分割後のパーツでも色を保持します。色は対応するフィラメントとともに project.3mf の各パーツに引き継がれます。元の 3MF のプリンター情報（機種、プロファイル、ノズル、ベッドの種類）も引き継がれます
+
+✓ フィラメント：共有できるフィラメントプロファイル。Open Filament Database カタログのウィンドウでファイル（名前、ブランド、素材、正確な色、直径）を書き出し / 読み込みできます。価格・在庫・保管場所は含まれません
+
+</details>
 ## Stellio v1.4.1
 <details>
 <summary><b>🇫🇷 Français</b></summary>
@@ -5,6 +86,10 @@
 ✓ Fiche d'une bobine : la zone « Températures d'impression recommandées » n'est plus tronquée (les valeurs de buse et de plateau étaient coupées quand la fenêtre était basse)
 
 ✓ Mise à jour sous Windows : Stellio n'annonce plus à tort « La mise à jour a échoué » (le contrôle de démarrage lancé après l'installation était refusé par la protection « pas de navigateur PC » ; /api/ping est maintenant accessible à ce contrôle)
+
+✓ Redémarrage de Stellio (après installation d'un plugin, restauration ou mode debug) : la relance est plus fiable (le programme est retrouvé même hors installation classique, le nouveau processus démarre dans le bon dossier), Stellio est arrêté de force si le nettoyage reste bloqué plus de 8 secondes au lieu de rester ouvert sans rien faire, et un message clair indique de relancer à la main quand la relance automatique est impossible
+
+✓ Slicers : prise en charge de Sovol Slicer (la version d'OrcaSlicer des imprimantes Sovol). Stellio retrouve le programme, l'ajoute à la liste « Slicer par défaut » et à l'envoi vers un slicer, lit ses profils utilisateur (procédés, filaments, machines) et lui envoie les modèles et les profils comme à OrcaSlicer
 
 </details>
 <details>
@@ -14,6 +99,10 @@
 
 ✓ Update on Windows: Stellio no longer wrongly reports “The update failed” (the post-install startup check was refused by the “no PC browser” protection; /api/ping is now reachable by that check)
 
+✓ Restarting Stellio (after installing a plugin, restoring a backup or debug mode): the relaunch is more reliable (the program is found even outside a standard install, the new process starts in the right folder), Stellio is force-stopped if cleanup stays blocked for more than 8 seconds instead of staying open doing nothing, and a clear message asks you to restart manually when automatic relaunch is impossible
+
+✓ Slicers: support for Sovol Slicer (the OrcaSlicer build shipped for Sovol printers). Stellio finds the program, adds it to the "Default slicer" list and to the send-to-slicer choices, reads its user profiles (process, filament, machine) and sends it models and profiles the same way as OrcaSlicer
+
 </details>
 <details>
 <summary><b>🇩🇪 Deutsch</b></summary>
@@ -21,6 +110,10 @@
 ✓ Spulendetails: Der Bereich „Empfohlene Drucktemperaturen“ wird nicht mehr abgeschnitten (Düsen- und Betttemperatur waren bei niedrigem Fenster verdeckt)
 
 ✓ Update unter Windows: Stellio meldet nicht mehr fälschlich „Das Update ist fehlgeschlagen“ (die Startprüfung nach der Installation wurde vom Schutz „kein PC-Browser“ abgewiesen; /api/ping ist für diese Prüfung jetzt erreichbar)
+
+✓ Neustart von Stellio (nach Plugin-Installation, Wiederherstellung oder Debug-Modus): Der Neustart ist zuverlässiger (das Programm wird auch außerhalb einer Standardinstallation gefunden, der neue Prozess startet im richtigen Ordner), Stellio wird zwangsweise beendet, wenn das Aufräumen länger als 8 Sekunden hängt, statt untätig geöffnet zu bleiben, und eine klare Meldung fordert zum manuellen Neustart auf, wenn ein automatischer Neustart nicht möglich ist
+
+✓ Slicer: Unterstützung für Sovol Slicer (die OrcaSlicer-Version für Sovol-Drucker). Stellio findet das Programm, nimmt es in die Liste „Standard-Slicer“ und in die Auswahl für „An Slicer senden“ auf, liest seine Benutzerprofile (Prozess, Filament, Maschine) und sendet Modelle und Profile wie an OrcaSlicer
 
 </details>
 <details>
@@ -30,6 +123,10 @@
 
 ✓ Actualización en Windows: Stellio ya no indica por error «La actualización ha fallado» (la comprobación de arranque posterior a la instalación era rechazada por la protección «sin navegador de PC»; /api/ping ahora es accesible para esa comprobación)
 
+✓ Reinicio de Stellio (tras instalar un plugin, restaurar una copia o activar el modo depuración): el relanzamiento es más fiable (se encuentra el programa incluso fuera de una instalación estándar y el nuevo proceso arranca en la carpeta correcta), Stellio se detiene a la fuerza si la limpieza queda bloqueada más de 8 segundos en lugar de quedar abierto sin hacer nada, y un mensaje claro pide reiniciar a mano cuando el relanzamiento automático es imposible
+
+✓ Slicers: compatibilidad con Sovol Slicer (la versión de OrcaSlicer de las impresoras Sovol). Stellio encuentra el programa, lo añade a la lista «Slicer predeterminado» y a las opciones de envío a un slicer, lee sus perfiles de usuario (proceso, filamento, máquina) y le envía modelos y perfiles igual que a OrcaSlicer
+
 </details>
 <details>
 <summary><b>🇵🇹 Português</b></summary>
@@ -37,6 +134,10 @@
 ✓ Detalhes da bobina: o bloco «Temperaturas de impressão recomendadas» deixa de ser cortado (os valores do bico e da mesa ficavam truncados com a janela baixa)
 
 ✓ Atualização no Windows: o Stellio deixa de indicar por engano «A atualização falhou» (a verificação de arranque após a instalação era recusada pela proteção «sem navegador de PC»; /api/ping passa a ser acessível a essa verificação)
+
+✓ Reinício do Stellio (após instalar um plugin, restaurar uma cópia ou ativar o modo de depuração): o relançamento é mais fiável (o programa é encontrado mesmo fora de uma instalação padrão e o novo processo arranca na pasta certa), o Stellio é encerrado à força se a limpeza ficar bloqueada mais de 8 segundos em vez de ficar aberto sem fazer nada, e uma mensagem clara pede para reiniciar manualmente quando o relançamento automático é impossível
+
+✓ Slicers: suporte para o Sovol Slicer (a versão do OrcaSlicer das impressoras Sovol). O Stellio encontra o programa, adiciona-o à lista «Slicer predefinido» e às opções de envio para um slicer, lê os seus perfis de utilizador (processo, filamento, máquina) e envia-lhe modelos e perfis como ao OrcaSlicer
 
 </details>
 <details>
@@ -46,6 +147,10 @@
 
 ✓ Aggiornamento su Windows: Stellio non segnala più per errore «L'aggiornamento non è riuscito» (il controllo di avvio dopo l'installazione veniva rifiutato dalla protezione «nessun browser PC»; /api/ping ora è raggiungibile da quel controllo)
 
+✓ Riavvio di Stellio (dopo l'installazione di un plugin, un ripristino o la modalità debug): il rilancio è più affidabile (il programma viene trovato anche fuori da un'installazione standard e il nuovo processo parte nella cartella giusta), Stellio viene chiuso forzatamente se la pulizia resta bloccata per più di 8 secondi invece di restare aperto senza fare nulla, e un messaggio chiaro chiede di riavviare a mano quando il rilancio automatico non è possibile
+
+✓ Slicer: supporto per Sovol Slicer (la versione di OrcaSlicer delle stampanti Sovol). Stellio trova il programma, lo aggiunge all'elenco «Slicer predefinito» e alle scelte di invio a uno slicer, legge i suoi profili utente (processo, filamento, macchina) e gli invia modelli e profili come a OrcaSlicer
+
 </details>
 <details>
 <summary><b>🇨🇳 中文</b></summary>
@@ -54,6 +159,10 @@
 
 ✓ Windows 更新：Stellio 不再错误提示“更新失败”（安装后的启动检查曾被“禁止电脑浏览器”保护拒绝；现在该检查可访问 /api/ping）
 
+✓ Stellio 重启（安装插件、恢复备份或调试模式之后）：重新启动更可靠（即使不是标准安装也能找到程序，新进程在正确的文件夹中启动）；如果清理卡住超过 8 秒，Stellio 会被强制结束，而不是一直开着没有反应；无法自动重启时会明确提示手动重新启动
+
+✓ 切片软件：支持 Sovol Slicer（Sovol 打印机附带的 OrcaSlicer 版本）。Stellio 会找到该程序，将其加入“默认切片软件”列表和发送到切片软件的选项，读取其用户配置（工艺、耗材、机器），并像对 OrcaSlicer 一样向其发送模型和配置
+
 </details>
 <details>
 <summary><b>🇯🇵 日本語</b></summary>
@@ -61,6 +170,10 @@
 ✓ スプール詳細：「推奨印刷温度」の欄が切れなくなりました（ウィンドウが低いとノズルとベッドの温度が欠けていました）
 
 ✓ Windows の更新：「更新に失敗しました」と誤って表示されなくなりました（インストール後の起動確認が「PCブラウザ禁止」保護に拒否されていました。/api/ping に確認がアクセスできるようになりました）
+
+✓ Stellio の再起動（プラグインのインストール、バックアップの復元、デバッグモードの後）：再起動がより確実になりました（通常のインストール以外でもプログラムを見つけ、新しいプロセスが正しいフォルダーで起動します）。終了処理が8秒以上止まった場合は、何もせず開いたままにならず強制終了します。自動再起動ができない場合は、手動で再起動するよう分かりやすく表示します
+
+✓ スライサー：Sovol Slicer（Sovol プリンター向けの OrcaSlicer 版）に対応しました。Stellio がプログラムを検出し、「既定のスライサー」の一覧とスライサーへの送信先に追加し、ユーザープロファイル（プロセス、フィラメント、マシン）を読み取り、OrcaSlicer と同じようにモデルとプロファイルを送ります
 
 </details>
 

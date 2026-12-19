@@ -361,6 +361,7 @@ docker compose up -d --build    # update after a git pull
 Stellio automatically detects:
 - ✅ OrcaSlicer
 - ✅ Snapmaker Orca
+- ✅ Sovol Slicer
 - ✅ Bambu Studio
 - ✅ PrusaSlicer / SuperSlicer
 - ✅ Ultimaker Cura

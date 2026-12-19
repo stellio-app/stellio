@@ -3885,6 +3885,7 @@
   "suite.restart_btn": "Redémarrer Stellio",
   "suite.restart_confirm": "Redémarrer Stellio maintenant pour appliquer les plugins activés ou désactivés ?",
   "suite.restart_wait": "Redémarrage en cours… la page va se recharger.",
+  "suite.restart_manual": "Redémarrage automatique impossible : fermez puis relancez Stellio manuellement.",
   "suite.tab_admin": "Administration",
   "suite.adm_sub_accounts": "Comptes",
   "suite.adm_sub_teams": "Équipes",

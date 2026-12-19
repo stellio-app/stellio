@@ -3885,6 +3885,7 @@
   "suite.restart_btn": "重启 Stellio",
   "suite.restart_confirm": "现在重启 Stellio 以应用已启用或停用的插件？",
   "suite.restart_wait": "正在重启…页面将自动刷新。",
+  "suite.restart_manual": "无法自动重启：请关闭 Stellio 后手动重新打开。",
   "suite.tab_admin": "管理",
   "suite.adm_sub_accounts": "账户",
   "suite.adm_sub_teams": "团队",

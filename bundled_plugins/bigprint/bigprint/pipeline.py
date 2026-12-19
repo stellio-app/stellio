@@ -6,9 +6,11 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Callable
 
+import numpy as np
 from manifold3d import Manifold, OpType
 
 from .connectors import DowelSpec, pin_plate, place_dowels
+from .colors import load_source, to_model_frame
 from .io import NeedsRepair, clean, load_model, survives_stl
 from .labels import label_cutters
 from .orient import Placement, choose_placement
@@ -77,6 +79,7 @@ class Result:
     pin_counts: dict[float, int]
     warnings: list[str]
     dropped_cells: int = 0
+    color_src: object = None
 
     @property
     def fill_basis(self) -> str:
@@ -109,8 +112,14 @@ def run(path: str, opt: Options, log=print, progress: Callable[[float, str], Non
         base = voxel_repair(e.mesh, pitch, progress=lambda fr, st: tick(0.01 + 0.06 * fr, st))
         log(f"Repaired: closed surface with {base.num_tri():,} triangles")
     model = orient_up(base, opt.up)
+    rotated_box = model.bounding_box()
     model, factor = scale_model(model, factor=opt.scale, height=opt.height, width=opt.width, depth=opt.depth)
     size = extents(model)
+    color_src = None
+    raw_src = load_source(path)
+    if raw_src is not None:
+        color_src = to_model_frame(raw_src, base.bounding_box()[:3], opt.up, rotated_box[:3], rotated_box[3:], factor)
+        log(f"Colours: {len(np.unique(raw_src[1], axis=0))} distinct colours kept from the 3MF")
     log(f"Scaled x{factor:.3f} -> {size[0]:.0f} x {size[1]:.0f} x {size[2]:.0f} mm")
     if opt.smooth:
         tick(0.08, "Smoothing")
@@ -217,4 +226,4 @@ def run(path: str, opt: Options, log=print, progress: Callable[[float, str], Non
 
     pins, pin_counts = pin_plate(joints, opt.dowel) if opt.dowels else (None, {})
     tick(1.0, "Done")
-    return Result(opt, str(path), factor, size, plan, finished, joints, pins, pin_counts, warnings, dropped)
+    return Result(opt, str(path), factor, size, plan, finished, joints, pins, pin_counts, warnings, dropped, color_src)

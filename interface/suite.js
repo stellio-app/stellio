@@ -756,7 +756,11 @@ TABS.plugins = { fb: 'Plugins', icon: 'puzzle-piece', async render(box) {
             const okR = (typeof showConfirmDialog === 'function') ? await showConfirmDialog(tr('restart_confirm', 'Redémarrer Stellio maintenant ?'), { title: tr('restart_btn', 'Redémarrer Stellio'), confirmLabel: tr('restart_btn', 'Redémarrer Stellio') }) : true;
             if (!okR) return;
             rb.disabled = true; note(box, tr('restart_wait', 'Redémarrage en cours… la page va se recharger.'));
-            fetch(`${API}/api/app/quit`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ restart: true }), keepalive: true }).catch(() => {});
+            try {
+                const qr = await fetch(`${API}/api/app/quit`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ restart: true }), keepalive: true });
+                const qj = await qr.json().catch(() => ({}));
+                if (qj && qj.manual_restart) { rb.disabled = false; note(box, tr('restart_manual', 'Redémarrage automatique impossible : fermez puis relancez Stellio manuellement.')); return; }
+            } catch (_) { }
             const t0 = Date.now(); let down = false;
             const poll = setInterval(async () => {
                 try { const r = await fetch(`${API}/api/plugins/features`, { cache: 'no-store' }); if (r.ok && down) { clearInterval(poll); location.reload(); } else if (r.ok && Date.now() - t0 > 4000) { } }
