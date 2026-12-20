@@ -38,6 +38,7 @@ STATE_VERSION = 1
 
 _MAIN = {}
 _LOADED = {}
+_FAILED = {}
 
 
 def _say(level, msg):
@@ -322,6 +323,10 @@ def loaded(pid):
     return pid in _LOADED
 
 
+def load_error(pid):
+    return _FAILED.get(pid, '')
+
+
 def _val_in(val, want):
     wants = want if isinstance(want, list) else [want]
     return any((val in (None, '') if w is None else val == w) for w in wants)
@@ -418,10 +423,66 @@ def scoped_services(mod, ns, manifest=None):
     return {n: ns[n] for n in names if n in ns}
 
 
+_STALE = {
+    'bigprint': ('modules/bigprint_tool.py', 'modules/bigprint_i18n.py', 'interface/bigprint.js', 'bigprint'),
+}
+
+
+def purge_stale_files(base=None):
+    """Retire les fichiers d'anciennes versions devenus des plugins intégrés : une mise à jour par-dessus une installation existante
+    n'efface pas ce qui a disparu de l'archive, et un vieux `modules/<nom>.py` passerait avant le plugin dans le paquet `modules`."""
+    import shutil
+    base = base or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    gone = []
+    for pid, rels in _STALE.items():
+        if not os.path.isfile(os.path.join(BUNDLED_DIR, pid, 'plugin.json')):
+            continue
+        for rel in rels:
+            path = os.path.join(base, *rel.split('/'))
+            ap, bd = os.path.abspath(path), os.path.abspath(BUNDLED_DIR)
+            if ap == bd or ap.startswith(bd + os.sep):
+                continue
+            try:
+                if os.path.isdir(path):
+                    shutil.rmtree(path)
+                elif os.path.isfile(path):
+                    os.remove(path)
+                else:
+                    continue
+                gone.append(rel)
+            except OSError as e:
+                _say('warning', f"[PLUGINS] ancien fichier « {rel} » non supprimé : {e}")
+    if gone:
+        _say('info', f"[PLUGINS] anciens fichiers retirés : {', '.join(gone)}")
+    return gone
+
+
+def _import_bundled(name, d):
+    """Charge `modules.<name>` depuis le dossier du plugin quand le fichier y est, même si un ancien `modules/<name>.py` traîne."""
+    path = os.path.join(d, name + '.py')
+    full = 'modules.' + name
+    if not os.path.isfile(path):
+        return importlib.import_module(full)
+    cur = sys.modules.get(full)
+    if cur is not None and os.path.abspath(getattr(cur, '__file__', '') or '') == os.path.abspath(path):
+        return cur
+    import importlib.util as _iu
+    spec = _iu.spec_from_file_location(full, path)
+    mod = _iu.module_from_spec(spec)
+    sys.modules[full] = mod
+    try:
+        spec.loader.exec_module(mod)
+    except Exception:
+        sys.modules.pop(full, None)
+        raise
+    return mod
+
+
 def load_enabled(ns):
     """Initialise (import + `init(globals())`) les plugins intégrés activés. Un plugin en échec est ignoré et journalisé."""
     _MAIN.update(ns)
     log = ns.get('app_logger')
+    purge_stale_files()
     en = enabled_map(ns.get('DATA_DIR'))
     for pid, d, m in manifests():
         if not en.get(pid) or pid in _LOADED or not available(m):
@@ -442,7 +503,7 @@ def load_enabled(ns):
                     sys.modules[modname] = mod
                     exec(compile(src, path, 'exec'), mod.__dict__)
                 else:
-                    mod = importlib.import_module('modules.' + name)
+                    mod = _import_bundled(name, d)
                 if m.get('_external'):
                     given = scoped_services(mod, ns, m)
                     _say('info', f"[PLUGINS] « {pid} » reçoit {len(given)} service(s) : {', '.join(sorted(given))}")
@@ -459,8 +520,10 @@ def load_enabled(ns):
                         ns.update(r)
                 mods.append(mod)
         except Exception as e:
+            _FAILED[pid] = f"{type(e).__name__}: {e}"[:300]
             _say('error', f"[PLUGINS] plugin intégré « {pid} » non chargé : {e}")
             continue
+        _FAILED.pop(pid, None)
         _LOADED[pid] = mods
         _say('info', f"[PLUGINS] plugin intégré « {pid} » chargé")
     return list(_LOADED)

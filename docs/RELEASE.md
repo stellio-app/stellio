@@ -1,3 +1,77 @@
+## Stellio v1.4.4
+<details>
+<summary><b>🇫🇷 Français</b></summary>
+
+✓ BigPrint : couleurs encore plus propres sur les pièces d'un 3MF peint : lissage adapté à la taille des triangles d'origine (les bords en dents de scie disparaissent), frontières découpées jusqu'à 0,8 mm et nettoyage des triangles isolés en 6 passes
+✓ Modules Python : le contrôle au démarrage vérifie maintenant que les fonctions réellement utilisées existent (manifold3d, scipy, scikit-image), se relance dès qu'un paquet change de version et au moins une fois par jour ; un paquet devenu incompatible est réinstallé automatiquement
+✓ Plugins intégrés : quand un plugin activé n'a pas pu se charger, la raison s'affiche sur sa carte (Plugins) et dans le message de BigPrint, au lieu d'un simple « non chargé »
+✓ Mise à jour : les fichiers d'anciennes versions devenus des plugins intégrés (BigPrint) sont retirés au démarrage, et le plugin est toujours chargé depuis son propre dossier ; corrige le « 404 » de BigPrint après une mise à jour par-dessus une ancienne installation
+
+</details>
+<details>
+<summary><b>🇬🇧 English</b></summary>
+
+✓ BigPrint: cleaner colours on the pieces of a painted 3MF: smoothing adapted to the size of the original triangles (saw-tooth edges disappear), boundaries split down to 0.8 mm and isolated triangles cleaned up in 6 passes
+✓ Python modules: the startup check now verifies that the functions actually used exist (manifold3d, scipy, scikit-image), reruns as soon as a package changes version and at least once a day; a package that became incompatible is reinstalled automatically
+✓ Built-in plugins: when an enabled plugin could not load, the reason is shown on its card (Plugins) and in the BigPrint message, instead of a plain "not loaded"
+✓ Updates: files from old versions that became bundled plugins (BigPrint) are removed at startup, and the plugin is always loaded from its own folder; fixes BigPrint's "404" after updating over an old installation
+
+</details>
+<details>
+<summary><b>🇩🇪 Deutsch</b></summary>
+
+✓ BigPrint: sauberere Farben auf den Teilen eines bemalten 3MF: Glättung passend zur Größe der Ausgangsdreiecke (Sägezahnkanten verschwinden), Grenzen bis auf 0,8 mm unterteilt und vereinzelte Dreiecke in 6 Durchgängen bereinigt
+✓ Python-Module: Die Startprüfung kontrolliert jetzt, dass die tatsächlich verwendeten Funktionen existieren (manifold3d, scipy, scikit-image), läuft bei jeder Versionsänderung eines Pakets und mindestens einmal täglich erneut; ein inkompatibel gewordenes Paket wird automatisch neu installiert
+✓ Integrierte Plugins: Konnte ein aktiviertes Plugin nicht geladen werden, wird der Grund auf seiner Karte (Plugins) und in der BigPrint-Meldung angezeigt statt nur „nicht geladen“
+✓ Updates: Dateien alter Versionen, die zu integrierten Plugins wurden (BigPrint), werden beim Start entfernt, und das Plugin wird immer aus seinem eigenen Ordner geladen; behebt den „404“ von BigPrint nach einem Update über eine alte Installation
+
+</details>
+<details>
+<summary><b>🇪🇸 Español</b></summary>
+
+✓ BigPrint: colores aún más limpios en las piezas de un 3MF pintado: suavizado adaptado al tamaño de los triángulos originales (desaparecen los bordes en diente de sierra), fronteras subdivididas hasta 0,8 mm y limpieza de triángulos aislados en 6 pasadas
+✓ Módulos de Python: la comprobación al arrancar verifica ahora que existen las funciones realmente usadas (manifold3d, scipy, scikit-image), se repite en cuanto un paquete cambia de versión y al menos una vez al día; un paquete que se vuelve incompatible se reinstala automáticamente
+✓ Plugins integrados: cuando un plugin activado no ha podido cargarse, el motivo se muestra en su tarjeta (Plugins) y en el mensaje de BigPrint, en lugar de un simple «no cargado»
+✓ Actualizaciones: los archivos de versiones antiguas que pasaron a ser plugins integrados (BigPrint) se eliminan al arrancar y el plugin se carga siempre desde su propia carpeta; corrige el «404» de BigPrint tras actualizar sobre una instalación antigua
+
+</details>
+<details>
+<summary><b>🇵🇹 Português</b></summary>
+
+✓ BigPrint: cores ainda mais limpas nas peças de um 3MF pintado: suavização adaptada ao tamanho dos triângulos originais (as bordas em dente de serra desaparecem), fronteiras subdivididas até 0,8 mm e limpeza de triângulos isolados em 6 passagens
+✓ Módulos Python: a verificação no arranque confirma agora que as funções realmente usadas existem (manifold3d, scipy, scikit-image), repete-se assim que um pacote muda de versão e pelo menos uma vez por dia; um pacote que se torne incompatível é reinstalado automaticamente
+✓ Plugins integrados: quando um plugin ativado não conseguiu carregar, o motivo aparece no seu cartão (Plugins) e na mensagem do BigPrint, em vez de um simples «não carregado»
+✓ Atualizações: os ficheiros de versões antigas que passaram a plugins integrados (BigPrint) são removidos no arranque e o plugin é sempre carregado a partir da sua própria pasta; corrige o «404» do BigPrint após atualizar sobre uma instalação antiga
+
+</details>
+<details>
+<summary><b>🇮🇹 Italiano</b></summary>
+
+✓ BigPrint: colori ancora più puliti sui pezzi di un 3MF dipinto: levigatura adattata alla dimensione dei triangoli originali (i bordi a dente di sega scompaiono), confini suddivisi fino a 0,8 mm e pulizia dei triangoli isolati in 6 passaggi
+✓ Moduli Python: il controllo all'avvio verifica ora che esistano le funzioni realmente usate (manifold3d, scipy, scikit-image), si ripete appena un pacchetto cambia versione e almeno una volta al giorno; un pacchetto diventato incompatibile viene reinstallato automaticamente
+✓ Plugin integrati: quando un plugin attivato non è riuscito a caricarsi, il motivo compare sulla sua scheda (Plugin) e nel messaggio di BigPrint, invece di un semplice «non caricato»
+✓ Aggiornamenti: i file di vecchie versioni diventati plugin integrati (BigPrint) vengono rimossi all'avvio e il plugin viene sempre caricato dalla propria cartella; corregge il «404» di BigPrint dopo un aggiornamento su una vecchia installazione
+
+</details>
+<details>
+<summary><b>🇨🇳 中文</b></summary>
+
+✓ BigPrint：彩绘 3MF 分片上的颜色更干净：平滑强度根据原始三角形大小自适应（锯齿边缘消失），分界处最细细分到 0.8 毫米，并分 6 轮清除孤立三角形
+✓ Python 模块：启动检查现在会验证实际用到的函数是否存在（manifold3d、scipy、scikit-image），任一软件包版本变化时立即重新检查，并且至少每天检查一次；变得不兼容的软件包会被自动重新安装
+✓ 内置插件：已启用的插件加载失败时，原因会显示在其卡片（插件页）和 BigPrint 的提示中，而不再只是“未加载”
+✓ 更新：旧版本中后来变成内置插件（BigPrint）的文件会在启动时被清除，并且插件始终从自己的文件夹加载；修复在旧安装上直接更新后 BigPrint 出现 404 的问题
+
+</details>
+<details>
+<summary><b>🇯🇵 日本語</b></summary>
+
+✓ BigPrint：ペイントした 3MF のパーツの色がさらにきれいに：元の三角形の大きさに合わせた平滑化（ギザギザの縁が消えます）、境界を 0.8 mm まで細分化し、孤立した三角形を 6 回に分けて除去
+✓ Python モジュール：起動時のチェックで、実際に使う関数が存在するかを確認するようになりました（manifold3d、scipy、scikit-image）。パッケージのバージョンが変わるたび、また最低でも 1 日 1 回再チェックし、互換性がなくなったパッケージは自動的に再インストールされます
+✓ 内蔵プラグイン：有効にしたプラグインが読み込めなかった場合、単なる「未読み込み」ではなく、その理由がカード（プラグイン）と BigPrint のメッセージに表示されます
+✓ アップデート：旧バージョンから内蔵プラグイン（BigPrint）になったファイルを起動時に削除し、プラグインは常に自身のフォルダーから読み込みます。古いインストールに上書き更新した後の BigPrint の 404 を修正
+
+</details>
+
 ## Stellio v1.4.3
 <details>
 <summary><b>🇫🇷 Français</b></summary>

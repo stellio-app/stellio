@@ -59,9 +59,10 @@ REQUIRED_MODULES = [
     ("openpyxl",                                "openpyxl",               "load_workbook",      None),
     ("xlrd",                                    "xlrd",                   "open_workbook",      None),
     ("cascadio",                                "cascadio",               "step_to_glb",        None),
-    ("manifold3d",                              "manifold3d",             "Manifold",           None),
+    ("manifold3d",                              "manifold3d",             ("Manifold", "CrossSection", "Mesh", "OpType"), None),
     ("scipy.ndimage",                           "scipy",                  None,                 None),
-    ("skimage.measure",                         "scikit-image",           None,                 None),
+    ("scipy.spatial",                           "scipy",                  "cKDTree",            None),
+    ("skimage.measure",                         "scikit-image",           "marching_cubes",     None),
 ]
 
 TELEGRAM_MODULES = [
@@ -86,13 +87,36 @@ def deep_check_module(import_name, expected_attr):
         mod = importlib.import_module(import_name)
     except Exception as e:
         return False, f"échec d'import ({e})"
-    try:
-        has_attr = (not expected_attr) or hasattr(mod, expected_attr)
-    except Exception as e:
-        return False, f"importé mais '{expected_attr}' inutilisable : version incompatible du paquet ({type(e).__name__})"
-    if not has_attr:
-        return False, f"importé mais '{expected_attr}' absent (mauvais paquet installé sous ce nom ?)"
+    attrs = () if not expected_attr else ((expected_attr,) if isinstance(expected_attr, str) else tuple(expected_attr))
+    for a in attrs:
+        try:
+            has_attr = hasattr(mod, a)
+        except Exception as e:
+            return False, f"importé mais '{a}' inutilisable : version incompatible du paquet ({type(e).__name__})"
+        if not has_attr:
+            if len(attrs) > 1:
+                return False, f"importé mais '{a}' absent : version incompatible du paquet"
+            return False, f"importé mais '{a}' absent (mauvais paquet installé sous ce nom ?)"
     return True, None
+
+
+def installed_versions(modules=None):
+    """Version installée de chaque paquet exigé (lecture des métadonnées, sans importer les modules)."""
+    modules = REQUIRED_MODULES if modules is None else modules
+    try:
+        import importlib.metadata as md
+    except ImportError:
+        return {}
+    out = {}
+    for m in modules:
+        name = m[1]
+        if name in out:
+            continue
+        try:
+            out[name] = md.version(name)
+        except Exception:
+            out[name] = None
+    return out
 
 
 def auto_install_missing_modules(modules=None, python_executable=None, log=_safe_print):

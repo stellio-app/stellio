@@ -41,6 +41,9 @@ if sys.platform.startswith('linux'):
 
 
 def _portable_data_dir():
+    """Mode portable (Windows) : si un fichier « portable.flag » se trouve à côté de Stellio.exe, toutes les données
+    (base, réglages, journaux, bibliothèques ajoutées, profil du navigateur intégré) restent dans le dossier « data »
+    à côté de l'exécutable : on peut copier le dossier sur une clé USB. Sans ce fichier, rien ne change."""
     if os.name != 'nt':
         return None
     try:
@@ -300,7 +303,7 @@ except ImportError:
         ("openpyxl",                                "openpyxl",               "load_workbook",      None),
         ("xlrd",                                    "xlrd",                   "open_workbook",      None),
         ("cascadio",                                "cascadio",               "step_to_glb",        None),
-        ("manifold3d",                              "manifold3d",             "Manifold",           None),
+        ("manifold3d",                              "manifold3d",             ("Manifold", "CrossSection", "Mesh", "OpType"), None),
         ("scipy.ndimage",                           "scipy",                  None,                 None),
         ("skimage.measure",                         "scikit-image",           None,                 None),
     ]
@@ -323,12 +326,16 @@ def _deep_check_module(import_name, expected_attr):
         mod = importlib.import_module(import_name)
     except Exception as e:
         return False, f"échec d'import ({e})"
-    try:
-        has_attr = (not expected_attr) or hasattr(mod, expected_attr)
-    except Exception as e:
-        return False, f"importé mais '{expected_attr}' inutilisable : version incompatible du paquet ({type(e).__name__})"
-    if not has_attr:
-        return False, f"importé mais '{expected_attr}' absent (mauvais paquet installé sous ce nom ?)"
+    attrs = () if not expected_attr else ((expected_attr,) if isinstance(expected_attr, str) else tuple(expected_attr))
+    for a in attrs:
+        try:
+            has_attr = hasattr(mod, a)
+        except Exception as e:
+            return False, f"importé mais '{a}' inutilisable : version incompatible du paquet ({type(e).__name__})"
+        if not has_attr:
+            if len(attrs) > 1:
+                return False, f"importé mais '{a}' absent : version incompatible du paquet"
+            return False, f"importé mais '{a}' absent (mauvais paquet installé sous ce nom ?)"
     return True, None
 
 
@@ -833,7 +840,7 @@ def _frozen_repair_modules():
         print(f"[MODULES] État du contrôle non enregistré : {e}")
 
 
-_MODULE_CHECK_MAX_AGE = 7 * 86400
+_MODULE_CHECK_MAX_AGE = 86400
 
 
 def _module_check_key():
@@ -858,7 +865,18 @@ def _module_check_key():
                 times.append([d, os.stat(d).st_mtime_ns])
             except OSError:
                 times.append([d, 0])
-        raw = repr((sys.version, sys.executable, [tuple(m[:3]) for m in _REQUIRED_MODULES], times))
+        versions = {}
+        try:
+            import importlib.metadata as _md
+            for _m in _REQUIRED_MODULES:
+                if _m[1] not in versions:
+                    try:
+                        versions[_m[1]] = _md.version(_m[1])
+                    except Exception:
+                        versions[_m[1]] = None
+        except Exception:
+            pass
+        raw = repr((sys.version, sys.executable, [tuple(m[:3]) for m in _REQUIRED_MODULES], times, sorted(versions.items(), key=lambda kv: kv[0])))
         return _hl.sha256(raw.encode('utf-8', 'replace')).hexdigest()
     except Exception:
         return None
@@ -22051,7 +22069,7 @@ from packaging import version
 
 GITHUB_REPO = "stellio-app/stellio"
 GITHUB_API_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
-CURRENT_VERSION = "1.4.3"
+CURRENT_VERSION = "1.4.4"
 
 CHANGELOG_FILE = os.path.join(BASE_DIR, 'languages', 'changelog.json')
 

@@ -64,19 +64,25 @@ def piece_colors(src, final_vertices, placement, printable_vertices, printable_f
     pv = np.asarray(printable_vertices, dtype=float)
     centroids = pv[np.asarray(printable_faces, dtype=np.int64)].mean(axis=1)
     faces = np.asarray(printable_faces, dtype=np.int64)
-    k = int(min(7, len(pts)))
-    dist, idx = cKDTree(pts).query(centroids, k=k)
+    tree = cKDTree(pts)
+    k = int(min(32, len(pts)))
     if k == 1:
-        return rgb[idx.reshape(-1)]
+        return rgb[tree.query(centroids)[1].reshape(-1)]
+    sample = pts[:: max(1, len(pts) // 20000)]
+    sp = float(np.median(tree.query(sample, k=2)[0][:, 1])) if len(sample) > 1 else 1.0
+    sigma = max(2.0 * sp, 1.5)
+    dist, idx = tree.query(centroids, k=k)
     pal, inv = np.unique(rgb, axis=0, return_inverse=True)
     inv = inv.reshape(-1)
     n = len(centroids)
-    w = 1.0 / (dist + 1e-6 + dist[:, :1] * 0.25)
+    w = np.exp(-0.5 * (dist / sigma) ** 2) + 1e-9
+    w[:, 0] += 1e-6
     votes = np.zeros((n, len(pal)))
+    rows = np.arange(n)
     for j in range(k):
-        np.add.at(votes, (np.arange(n), inv[idx[:, j]]), w[:, j])
+        np.add.at(votes, (rows, inv[idx[:, j]]), w[:, j])
     lab = votes.argmax(axis=1)
-    lab = _smooth_labels(lab, faces, len(pal))
+    lab = _smooth_labels(lab, faces, len(pal), 6)
     return pal[lab]
 
 
@@ -195,7 +201,7 @@ def _split_edges(vertices, faces, flag_faces, max_edge):
     return nv, np.vstack(out), True
 
 
-def refined_piece_colors(src, final_vertices, placement, vertices, faces, max_edge=1.2, rounds=4, cap=900000):
+def refined_piece_colors(src, final_vertices, placement, vertices, faces, max_edge=0.8, rounds=5, cap=900000):
     """Couleurs d'une pièce ; les triangles situés à la frontière entre deux couleurs sont découpés plus finement
     pour que la limite soit lisse au lieu de suivre les grands triangles du modèle d'origine."""
     v = np.asarray(vertices, dtype=float)

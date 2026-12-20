@@ -694,7 +694,7 @@ def api_plugins_list():
             if m.get('host'):
                 from modules import plugin_host as _ph
                 en_h = _ph.is_enabled(m['id'])
-                out[-1].update(enabled=en_h, host=True, loaded=_ph.loaded(m['id']), restart_required=en_h != _ph.loaded(m['id']))
+                out[-1].update(enabled=en_h, host=True, loaded=_ph.loaded(m['id']), load_error=_ph.load_error(m['id']), restart_required=en_h != _ph.loaded(m['id']))
         from modules import plugin_host
         builtin = []
         for pid, _d, m in plugin_host.manifests():
@@ -703,7 +703,7 @@ def api_plugins_list():
             en = plugin_host.is_enabled(pid)
             builtin.append({'id': pid, 'name': str(((m.get('name_i18n') or {}).get(str(request.args.get('lang') or '').lower()[:2])) or m.get('name') or pid)[:60], 'version': str(m.get('version') or '1.0.0')[:20], 'author': str(m.get('author') or 'Stellio')[:60],
                             'description': pick_description(m, request.args.get('lang')), 'icon': m.get('icon') or 'fa-puzzle-piece', 'origin': 'official', 'builtin': True,
-                            'enabled': en, 'loaded': plugin_host.loaded(pid), 'restart_required': en != plugin_host.loaded(pid)})
+                            'enabled': en, 'loaded': plugin_host.loaded(pid), 'load_error': plugin_host.load_error(pid), 'restart_required': en != plugin_host.loaded(pid)})
         keys = plugin_security.trusted_keys()
         return jsonify({'builtin': builtin, 'plugins': out, 'events': list(EVENTS), 'permissions': list(PERMISSIONS), 'python': bool(_python()),
                         'sandbox': plugin_security.sandbox_status(), 'trusted_keys': [plugin_security.fingerprint(k) for k in keys],

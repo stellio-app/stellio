@@ -1,4 +1,4 @@
-"""Stellio — faits sur chaque modèle (1.4.3).
+"""Stellio — faits sur chaque modèle (1.4.4).
 
 Pour chaque modèle 3D de la bibliothèque (STL, OBJ, 3MF, PLY, OFF de moins de 60 Mo), un index construit en tâche de fond (job_manager) retient :
 dimensions (mm), nombre de triangles, nombre de couleurs, temps d'impression estimé (même formule que l'analyse du fichier), slicer d'origine d'un

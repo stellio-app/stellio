@@ -6716,7 +6716,7 @@ function _ensureBigPrint() {
         }).then(bp => {
             _bigPrintLoading = null;
             if (bp) return bp;
-            return fetch('bigprint.js?t=' + Date.now(), { cache: 'no-store' }).then(r => 'HTTP ' + r.status + ' ' + (r.headers.get('Content-Type') || '')).catch(e => String((e && e.message) || e)).then(diag => {
+            return fetch('bigprint.js?t=' + Date.now(), { cache: 'no-store' }).then(r => 'HTTP ' + r.status + ' ' + (r.headers.get('Content-Type') || '')).catch(e => String((e && e.message) || e)).then(diag => fetch('/api/plugins').then(r => r.json()).then(j => { const b = ((j && j.builtin) || []).find(x => x.id === 'bigprint'); return b ? diag + ' ; activé=' + b.enabled + ', chargé=' + b.loaded + (b.load_error ? ', erreur : ' + b.load_error : '') : diag + ' ; plugin absent de la liste'; }).catch(() => diag)).then(diag => {
                 console.error('[BigPrint] bigprint.js introuvable ou illisible : ' + diag);
                 showToast(_t2('bigprint.not_loaded', "BigPrint n'est pas chargé. Vérifiez que le plugin BigPrint est activé (Plugins), puis redémarrez Stellio.") + ' (' + diag.trim() + ')', 'error');
                 return null;
