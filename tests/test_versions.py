@@ -1978,7 +1978,7 @@ def test_docs_site_builds(tmp_path):
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     broken, pages, _ = mod.build(str(tmp_path / 'out'), '/docs/')
-    assert broken == [] and pages == (18 + 29) * 8
+    assert broken == [] and pages == (18 + 31) * 8
     html = (tmp_path / 'out/fr/Library/index.html').read_text(encoding='utf-8')
     assert 'class="toc"' in html and 'id="ov"' in html and 'Déjà imprimé' in html
     assert (tmp_path / 'out/ja/search.json').stat().st_size > 1000

@@ -63,8 +63,48 @@ def piece_colors(src, final_vertices, placement, printable_vertices, printable_f
     pts = cen @ rot.T + shift
     pv = np.asarray(printable_vertices, dtype=float)
     centroids = pv[np.asarray(printable_faces, dtype=np.int64)].mean(axis=1)
-    _d, idx = cKDTree(pts).query(centroids)
-    return rgb[idx]
+    faces = np.asarray(printable_faces, dtype=np.int64)
+    k = int(min(7, len(pts)))
+    dist, idx = cKDTree(pts).query(centroids, k=k)
+    if k == 1:
+        return rgb[idx.reshape(-1)]
+    pal, inv = np.unique(rgb, axis=0, return_inverse=True)
+    inv = inv.reshape(-1)
+    n = len(centroids)
+    w = 1.0 / (dist + 1e-6 + dist[:, :1] * 0.25)
+    votes = np.zeros((n, len(pal)))
+    for j in range(k):
+        np.add.at(votes, (np.arange(n), inv[idx[:, j]]), w[:, j])
+    lab = votes.argmax(axis=1)
+    lab = _smooth_labels(lab, faces, len(pal))
+    return pal[lab]
+
+
+def _smooth_labels(lab, faces, ncol, passes: int = 3):
+    """Retire les triangles isolés : une face prend la couleur de ses voisines quand au moins deux sur trois sont d'accord contre elle."""
+    nf = len(faces)
+    if nf == 0 or ncol < 2:
+        return lab
+    e = np.concatenate([faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [2, 0]]], axis=0)
+    fid = np.tile(np.arange(nf), 3)
+    key = np.sort(e, axis=1)
+    order = np.lexsort((key[:, 1], key[:, 0]))
+    ks, fs = key[order], fid[order]
+    same = (ks[1:] == ks[:-1]).all(axis=1)
+    a, b = fs[:-1][same], fs[1:][same]
+    pairs = np.concatenate([np.stack([a, b], 1), np.stack([b, a], 1)], axis=0)
+    lab = lab.copy()
+    for _ in range(passes):
+        cnt = np.zeros((nf, ncol), dtype=np.int32)
+        np.add.at(cnt, (pairs[:, 0], lab[pairs[:, 1]]), 1)
+        best = cnt.argmax(axis=1)
+        own = cnt[np.arange(nf), lab]
+        top = cnt[np.arange(nf), best]
+        change = (best != lab) & (top >= 2) & (own <= 1)
+        if not change.any():
+            break
+        lab[change] = best[change]
+    return lab
 
 
 def palette(colors_per_object, max_colors: int = 16):
@@ -96,3 +136,86 @@ def paint_code(state: int) -> str:
     if state < 3:
         return "%X" % (state << 2)
     return "%XC" % (state - 3)
+
+
+def _face_neighbors(faces):
+    nf = len(faces)
+    e = np.concatenate([faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [2, 0]]], axis=0)
+    fid = np.tile(np.arange(nf), 3)
+    key = np.sort(e, axis=1)
+    order = np.lexsort((key[:, 1], key[:, 0]))
+    ks, fs = key[order], fid[order]
+    same = (ks[1:] == ks[:-1]).all(axis=1)
+    a, b = fs[:-1][same], fs[1:][same]
+    return np.concatenate([a, b]), np.concatenate([b, a])
+
+
+def _split_edges(vertices, faces, flag_faces, max_edge):
+    """Coupe au milieu les arêtes longues des faces choisies ; le maillage reste conforme (aucune fissure)."""
+    v = np.asarray(vertices, dtype=float)
+    f = np.asarray(faces, dtype=np.int64)
+    ev = np.stack([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]], axis=1)
+    key = np.sort(ev.reshape(-1, 2), axis=1)
+    ln = np.linalg.norm(v[key[:, 0]] - v[key[:, 1]], axis=1)
+    want = (ln > max_edge) & np.repeat(flag_faces, 3)
+    uk, inv = np.unique(key, axis=0, return_inverse=True)
+    inv = inv.reshape(-1)
+    split = np.zeros(len(uk), dtype=bool)
+    split[inv[want]] = True
+    if not split.any():
+        return v, f, False
+    mid = np.full(len(uk), -1, dtype=np.int64)
+    sel = np.nonzero(split)[0]
+    mid[sel] = len(v) + np.arange(len(sel))
+    nv = np.vstack([v, (v[uk[sel, 0]] + v[uk[sel, 1]]) / 2])
+    m = mid[inv].reshape(-1, 3)
+    cnt = (m >= 0).sum(axis=1)
+    out = [f[cnt == 0]]
+    for n in (1, 2, 3):
+        idx = np.nonzero(cnt == n)[0]
+        if not len(idx):
+            continue
+        ff, mm = f[idx], m[idx]
+        if n == 1:
+            r = np.argmax(mm >= 0, axis=1)
+        elif n == 2:
+            r = np.argmax(mm < 0, axis=1)
+            r = (r + 1) % 3
+        else:
+            r = np.zeros(len(idx), dtype=np.int64)
+        ar = np.arange(len(idx))
+        v0, v1, v2 = ff[ar, r], ff[ar, (r + 1) % 3], ff[ar, (r + 2) % 3]
+        m0, m1, m2 = mm[ar, r], mm[ar, (r + 1) % 3], mm[ar, (r + 2) % 3]
+        if n == 1:
+            out += [np.stack([v0, m0, v2], 1), np.stack([m0, v1, v2], 1)]
+        elif n == 2:
+            out += [np.stack([m0, v1, m1], 1), np.stack([v0, m0, m1], 1), np.stack([v0, m1, v2], 1)]
+        else:
+            out += [np.stack([v0, m0, m2], 1), np.stack([m0, v1, m1], 1), np.stack([m2, m1, v2], 1), np.stack([m0, m1, m2], 1)]
+    return nv, np.vstack(out), True
+
+
+def refined_piece_colors(src, final_vertices, placement, vertices, faces, max_edge=1.2, rounds=4, cap=900000):
+    """Couleurs d'une pièce ; les triangles situés à la frontière entre deux couleurs sont découpés plus finement
+    pour que la limite soit lisse au lieu de suivre les grands triangles du modèle d'origine."""
+    v = np.asarray(vertices, dtype=float)
+    f = np.asarray(faces, dtype=np.int64)
+    rgb = piece_colors(src, final_vertices, placement, v, f)
+    for _ in range(rounds):
+        if len(f) > cap:
+            break
+        pal, inv = np.unique(rgb, axis=0, return_inverse=True)
+        if len(pal) < 2:
+            break
+        inv = inv.reshape(-1)
+        a, b = _face_neighbors(f)
+        edge = np.zeros(len(f), dtype=bool)
+        diff = inv[a] != inv[b]
+        edge[a[diff]] = True
+        if not edge.any():
+            break
+        v, f, changed = _split_edges(v, f, edge, max_edge)
+        if not changed:
+            break
+        rgb = piece_colors(src, final_vertices, placement, v, f)
+    return v, f, rgb

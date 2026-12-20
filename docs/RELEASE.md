@@ -13,7 +13,11 @@
 ✓ Redémarrage : sous Windows, « Redémarrer Stellio » (par exemple après une mise à jour de plugin) rouvre bien Stellio au lieu de seulement le fermer
 ✓ Plugins : un plugin peut maintenant en ouvrir un autre avec un fichier (par exemple Filament painter vers 3D cutter), à condition que ce dernier soit installé et activé
 ✓ Envoi au slicer : Stellio crée maintenant une copie temporaire du modèle (3MF) qui embarque les réglages imprimante, process et filament choisis, pour que le slicer les prenne en compte ; la copie est supprimée automatiquement et n'apparaît jamais dans la bibliothèque (le fichier d'origine n'est pas modifié) ; l'envoi groupé de plusieurs fichiers en profite aussi
-✓ BigPrint : « Choisir dans la bibliothèque » et « Envoyer à BigPrint » affichent désormais un message clair au lieu de ne rien faire quand BigPrint ne se charge pas ou que le modèle est refusé ; la lecture de la configuration a désormais un délai maximal de 30 s et son échec est signalé
+✓ BigPrint : « Choisir dans la bibliothèque » et « Envoyer à BigPrint » affichent désormais un message clair au lieu de ne rien faire quand BigPrint ne se charge pas ou que le modèle est refusé
+✓ BigPrint : la lecture de la configuration a maintenant un délai maximal de 30 s, et quand le script de la page ne se charge pas le message indique le code HTTP reçu (plus simple à diagnostiquer); BigPrint fonctionne de nouveau avec manifold3d 4 (« FillRule » n'existe plus dans cette version)
+✓ Mise à jour : relancer Stellio plusieurs fois de suite dans les 3 minutes ne déclenche plus un faux retour à la version précédente quand la nouvelle version avait bien démarré
+✓ Documentation des plugins : nouvelle page Color lab, nouveau mode d'emploi du catalogue (installer, activer, mettre à jour, retirer) et pages mises à jour (cube de navigation, envoi au slicer et ouverture dans 3D cutter depuis Filament painter)
+✓ BigPrint : les limites entre deux couleurs d'un 3MF peint sont maintenant lisses dans le slicer (triangles de frontière subdivisés, couleur choisie par vote des faces voisines, triangles isolés supprimés)
 
 </details>
 <details>
@@ -30,7 +34,11 @@
 ✓ Restart: on Windows, “Restart Stellio” (for example after a plugin update) now reopens Stellio instead of only closing it
 ✓ Plugins: a plugin can now open another one with a file (for example Filament painter to 3D cutter), as long as the latter is installed and enabled
 ✓ Send to slicer: Stellio now creates a temporary copy of the model (3MF) that embeds the selected printer, process and filament settings so the slicer applies them; the copy is deleted automatically and never shows up in the library (the original file is not modified); sending several files at once benefits too
-✓ BigPrint: "Choose from library" and "Send to BigPrint" now show a clear message instead of doing nothing when BigPrint fails to load or the model is rejected; reading the configuration now times out after 30 s and the failure is reported
+✓ BigPrint: "Choose from library" and "Send to BigPrint" now show a clear message instead of doing nothing when BigPrint fails to load or the model is rejected
+✓ BigPrint: reading the configuration now times out after 30 s, and when the page script fails to load the message shows the HTTP code received (easier to diagnose); BigPrint works again with manifold3d 4 ("FillRule" no longer exists in that version)
+✓ Updates: restarting Stellio several times within 3 minutes no longer triggers a false rollback to the previous version when the new version had started correctly
+✓ Plugin documentation: new Color lab page, new catalog guide (install, enable, update, remove) and updated pages (navigation cube, send to slicer and open in 3D cutter from Filament painter)
+✓ BigPrint: the boundaries between two colours of a painted 3MF are now smooth in the slicer (boundary triangles subdivided, colour chosen by a vote of nearby faces, isolated triangles removed)
 
 </details>
 <details>
@@ -47,7 +55,11 @@
 ✓ Neustart: Unter Windows öffnet „Stellio neu starten“ (z. B. nach einem Plugin-Update) Stellio jetzt wieder, statt es nur zu schließen
 ✓ Plugins: Ein Plugin kann jetzt ein anderes mit einer Datei öffnen (z. B. Filament painter zu 3D cutter), sofern dieses installiert und aktiviert ist
 ✓ An Slicer senden: Stellio erstellt jetzt eine temporäre Kopie des Modells (3MF) mit den gewählten Drucker-, Prozess- und Filamenteinstellungen, damit der Slicer sie übernimmt; die Kopie wird automatisch gelöscht und erscheint nie in der Bibliothek (die Originaldatei bleibt unverändert); auch das gleichzeitige Senden mehrerer Dateien nutzt dies
-✓ BigPrint: „Aus Bibliothek wählen“ und „An BigPrint senden“ zeigen jetzt eine klare Meldung, statt nichts zu tun, wenn BigPrint nicht lädt oder das Modell abgelehnt wird; das Lesen der Konfiguration bricht nach 30 s ab und der Fehler wird gemeldet
+✓ BigPrint: „Aus Bibliothek wählen“ und „An BigPrint senden“ zeigen jetzt eine klare Meldung, statt nichts zu tun, wenn BigPrint nicht lädt oder das Modell abgelehnt wird
+✓ BigPrint: Das Lesen der Konfiguration bricht jetzt nach 30 s ab, und wenn das Seitenskript nicht lädt, nennt die Meldung den empfangenen HTTP-Code (einfachere Diagnose); BigPrint funktioniert wieder mit manifold3d 4 („FillRule“ gibt es in dieser Version nicht mehr)
+✓ Updates: Mehrfaches Neustarten von Stellio innerhalb von 3 Minuten löst keinen falschen Rückfall auf die vorherige Version mehr aus, wenn die neue Version korrekt gestartet war
+✓ Plugin-Dokumentation: neue Seite zu Color lab, neue Katalog-Anleitung (installieren, aktivieren, aktualisieren, entfernen) und aktualisierte Seiten (Navigationswürfel, Senden an den Slicer und Öffnen in 3D cutter aus Filament painter)
+✓ BigPrint: Die Grenzen zwischen zwei Farben eines bemalten 3MF sind im Slicer jetzt glatt (Grenzdreiecke unterteilt, Farbe per Abstimmung benachbarter Flächen, vereinzelte Dreiecke entfernt)
 
 </details>
 <details>
@@ -64,7 +76,11 @@
 ✓ Reinicio: en Windows, «Reiniciar Stellio» (por ejemplo tras actualizar un plugin) vuelve a abrir Stellio en lugar de solo cerrarlo
 ✓ Plugins: un plugin ahora puede abrir otro con un archivo (por ejemplo, Filament painter hacia 3D cutter), siempre que este esté instalado y activado
 ✓ Envío al slicer: Stellio crea ahora una copia temporal del modelo (3MF) que incluye los ajustes de impresora, proceso y filamento elegidos para que el slicer los aplique; la copia se elimina automáticamente y nunca aparece en la biblioteca (el archivo original no se modifica); el envío de varios archivos a la vez también se beneficia
-✓ BigPrint: «Elegir de la biblioteca» y «Enviar a BigPrint» muestran ahora un mensaje claro en lugar de no hacer nada cuando BigPrint no se carga o el modelo es rechazado; la lectura de la configuración tiene ahora un tiempo máximo de 30 s y el fallo se notifica
+✓ BigPrint: «Elegir de la biblioteca» y «Enviar a BigPrint» muestran ahora un mensaje claro en lugar de no hacer nada cuando BigPrint no se carga o el modelo es rechazado
+✓ BigPrint: la lectura de la configuración tiene ahora un tiempo máximo de 30 s y, si el script de la página no se carga, el mensaje indica el código HTTP recibido (más fácil de diagnosticar); BigPrint vuelve a funcionar con manifold3d 4 («FillRule» ya no existe en esa versión)
+✓ Actualizaciones: reiniciar Stellio varias veces en 3 minutos ya no provoca una vuelta atrás falsa a la versión anterior cuando la nueva versión había arrancado correctamente
+✓ Documentación de plugins: nueva página de Color lab, nueva guía del catálogo (instalar, activar, actualizar, retirar) y páginas actualizadas (cubo de navegación, envío al slicer y apertura en 3D cutter desde Filament painter)
+✓ BigPrint: los límites entre dos colores de un 3MF pintado ahora son suaves en el slicer (triángulos de frontera subdivididos, color elegido por votación de las caras cercanas, triángulos aislados eliminados)
 
 </details>
 <details>
@@ -81,7 +97,11 @@
 ✓ Reinício: no Windows, «Reiniciar o Stellio» (por exemplo após atualizar um plugin) volta a abrir o Stellio em vez de apenas o fechar
 ✓ Plugins: um plugin pode agora abrir outro com um ficheiro (por exemplo, Filament painter para 3D cutter), desde que este esteja instalado e ativado
 ✓ Envio para o slicer: o Stellio cria agora uma cópia temporária do modelo (3MF) com as definições de impressora, processo e filamento escolhidas, para que o slicer as aplique; a cópia é apagada automaticamente e nunca aparece na biblioteca (o ficheiro original não é alterado); o envio de vários ficheiros de uma só vez também beneficia
-✓ BigPrint: «Escolher da biblioteca» e «Enviar para o BigPrint» mostram agora uma mensagem clara em vez de não fazer nada quando o BigPrint não carrega ou o modelo é recusado; a leitura da configuração tem agora um tempo limite de 30 s e a falha é indicada
+✓ BigPrint: «Escolher da biblioteca» e «Enviar para o BigPrint» mostram agora uma mensagem clara em vez de não fazer nada quando o BigPrint não carrega ou o modelo é recusado
+✓ BigPrint: a leitura da configuração tem agora um tempo limite de 30 s e, quando o script da página não carrega, a mensagem indica o código HTTP recebido (mais fácil de diagnosticar); o BigPrint volta a funcionar com o manifold3d 4 («FillRule» já não existe nessa versão)
+✓ Atualizações: reiniciar o Stellio várias vezes em 3 minutos já não provoca um falso regresso à versão anterior quando a nova versão tinha arrancado corretamente
+✓ Documentação dos plugins: nova página do Color lab, novo guia do catálogo (instalar, ativar, atualizar, remover) e páginas atualizadas (cubo de navegação, envio para o slicer e abertura no 3D cutter a partir do Filament painter)
+✓ BigPrint: os limites entre duas cores de um 3MF pintado ficam agora suaves no slicer (triângulos de fronteira subdivididos, cor escolhida por votação das faces vizinhas, triângulos isolados removidos)
 
 </details>
 <details>
@@ -98,7 +118,11 @@
 ✓ Riavvio: su Windows, «Riavvia Stellio» (ad esempio dopo l'aggiornamento di un plugin) riapre Stellio invece di limitarsi a chiuderlo
 ✓ Plugin: un plugin può ora aprirne un altro con un file (ad esempio da Filament painter a 3D cutter), purché quest'ultimo sia installato e attivo
 ✓ Invio allo slicer: Stellio crea ora una copia temporanea del modello (3MF) che incorpora le impostazioni di stampante, processo e filamento scelte, così lo slicer le applica; la copia viene eliminata automaticamente e non compare mai nella libreria (il file originale non viene modificato); ne beneficia anche l'invio di più file insieme
-✓ BigPrint: «Scegli dalla libreria» e «Invia a BigPrint» ora mostrano un messaggio chiaro invece di non fare nulla quando BigPrint non si carica o il modello viene rifiutato; la lettura della configurazione ha ora un timeout di 30 s e l'errore viene segnalato
+✓ BigPrint: «Scegli dalla libreria» e «Invia a BigPrint» ora mostrano un messaggio chiaro invece di non fare nulla quando BigPrint non si carica o il modello viene rifiutato
+✓ BigPrint: la lettura della configurazione ha ora un timeout di 30 s e, se lo script della pagina non si carica, il messaggio indica il codice HTTP ricevuto (più facile da diagnosticare); BigPrint torna a funzionare con manifold3d 4 («FillRule» non esiste più in quella versione)
+✓ Aggiornamenti: riavviare Stellio più volte entro 3 minuti non provoca più un falso ritorno alla versione precedente quando la nuova versione si era avviata correttamente
+✓ Documentazione dei plugin: nuova pagina Color lab, nuova guida del catalogo (installare, attivare, aggiornare, rimuovere) e pagine aggiornate (cubo di navigazione, invio allo slicer e apertura in 3D cutter da Filament painter)
+✓ BigPrint: i confini tra due colori di un 3MF dipinto ora sono morbidi nello slicer (triangoli di confine suddivisi, colore scelto con un voto delle facce vicine, triangoli isolati rimossi)
 
 </details>
 <details>
@@ -115,7 +139,11 @@
 ✓ 重启：在 Windows 上，“重启 Stellio”（例如更新插件后）现在会重新打开 Stellio，而不是只关闭它
 ✓ 插件：插件现在可以带着文件打开另一个插件（例如从 Filament painter 打开 3D cutter），前提是后者已安装并启用
 ✓ 发送到切片软件：Stellio 现在会创建模型的临时副本（3MF），其中嵌入所选的打印机、工艺和耗材设置，使切片软件能够应用这些设置；该副本会自动删除，也不会出现在库中（原文件不会被修改）；一次发送多个文件时同样适用
-✓ BigPrint：当 BigPrint 无法加载或模型被拒绝时，“从库中选择”和“发送到 BigPrint”现在会显示明确的提示，而不是毫无反应；读取配置现在最长等待 30 秒，失败时会给出提示
+✓ BigPrint：当 BigPrint 无法加载或模型被拒绝时，“从库中选择”和“发送到 BigPrint”现在会显示明确的提示，而不是毫无反应
+✓ BigPrint：读取配置现在最长等待 30 秒；页面脚本加载失败时，提示会显示收到的 HTTP 代码，便于排查；BigPrint 现在可配合 manifold3d 4 使用（该版本已不再提供“FillRule”）
+✓ 更新：新版本已正常启动后，3 分钟内多次重启 Stellio 不再误触发回退到上一版本
+✓ 插件文档：新增 Color lab 页面和目录使用指南（安装、启用、更新、移除），并更新了相关页面（导航立方体、从 Filament painter 发送到切片软件并在 3D cutter 中打开）
+✓ BigPrint：彩绘 3MF 中两种颜色的分界在切片软件中现在更平滑（分界三角形被细分，颜色由邻近面投票决定，孤立三角形被清除）
 
 </details>
 <details>
@@ -132,7 +160,11 @@
 ✓ 再起動：Windows で「Stellio を再起動」（プラグイン更新後など）を押すと、閉じるだけでなく Stellio が再び開くようになりました
 ✓ プラグイン：プラグインから別のプラグインをファイル付きで開けるようになりました（例：Filament painter から 3D cutter）。相手側がインストール済みで有効である必要があります
 ✓ スライサーへの送信：選択したプリンター・プロセス・フィラメントの設定を埋め込んだモデルの一時コピー（3MF）を Stellio が作成し、スライサーが設定を反映するようになりました。コピーは自動的に削除され、ライブラリには表示されません（元のファイルは変更されません）。複数ファイルの一括送信にも対応します
-✓ BigPrint：BigPrint が読み込めない場合やモデルが拒否された場合に、「ライブラリから選択」と「BigPrint に送信」が何も起きない代わりに明確なメッセージを表示するようになりました。設定の読み込みは 30 秒でタイムアウトし、失敗時に通知されます
+✓ BigPrint：BigPrint が読み込めない場合やモデルが拒否された場合に、「ライブラリから選択」と「BigPrint に送信」が何も起きない代わりに明確なメッセージを表示するようになりました
+✓ BigPrint：設定の読み込みは 30 秒でタイムアウトし、ページのスクリプトが読み込めない場合は受信した HTTP コードがメッセージに表示されます（原因の特定が容易に）。BigPrint が manifold3d 4 で再び動作します（このバージョンでは「FillRule」が廃止されました）
+✓ アップデート：新バージョンが正常に起動していた場合、3 分以内に Stellio を何度か再起動しても、誤って前のバージョンに戻らなくなりました
+✓ プラグインのドキュメント：Color lab の新ページ、カタログの使い方ガイド（インストール・有効化・更新・削除）を追加し、関連ページ（ナビゲーションキューブ、Filament painter からスライサーへの送信と 3D cutter で開く）を更新
+✓ BigPrint：ペイントした 3MF の色の境界がスライサーで滑らかになりました（境界の三角形を細分化、近傍の面の投票で色を決定、孤立した三角形を除去）
 
 </details>
 

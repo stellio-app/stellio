@@ -19,6 +19,7 @@ FAILED_NAME = 'update-failed.json'
 SEEN_NAME = 'update-failed.seen.json'
 KEEP_BACKUPS = 3
 GRACE_SECONDS = 180
+READY_SECONDS = 25
 MAX_BOOTS = 3
 SKIP_ANYWHERE = {'.git', '__pycache__', '.pytest_cache', 'node_modules'}
 SKIP_TOP = {'venv', 'data', 'logs'}
@@ -264,6 +265,19 @@ def confirm(data_dir):
     return True
 
 
+def mark_ready(data_dir):
+    """Le démarrage a tenu READY_SECONDS : un prochain lancement, même rapproché, ne compte plus comme un échec."""
+    pending = _read_json(pending_path(data_dir))
+    if not pending or pending.get('ready'):
+        return False
+    pending['ready'] = True
+    try:
+        _write_json(pending_path(data_dir), pending)
+    except OSError:
+        return False
+    return True
+
+
 def boot_check(data_dir, current_version, log_path=None):
     """À appeler très tôt au démarrage. Renvoie 'none', 'counted', 'confirmed' ou 'rolled_back'."""
     pending = _read_json(pending_path(data_dir))
@@ -271,7 +285,7 @@ def boot_check(data_dir, current_version, log_path=None):
         return 'none'
     now = _now()
     last = float(pending.get('last_boot') or 0)
-    if last and now - last >= GRACE_SECONDS:
+    if pending.get('ready') or (last and now - last >= GRACE_SECONDS):
         confirm(data_dir)
         return 'confirmed'
     boots = int(pending.get('boots') or 0) + 1

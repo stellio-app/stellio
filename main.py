@@ -2161,6 +2161,11 @@ except Exception as _ug_imp_ex:
         def boot_check(self, *a, **k):
             return 'none'
 
+        READY_SECONDS = 25
+
+        def mark_ready(self, *a, **k):
+            return False
+
         def read_failure(self, *a, **k):
             return {}
 
@@ -30469,6 +30474,9 @@ if __name__ in ('__main__', 'stellio_main'):
         _ug_timer = threading.Timer(_update_guard.GRACE_SECONDS, lambda: (_update_guard.confirm(DATA_DIR), app_logger.info("[UPDATE] ✅ Nouvelle version validée (stable depuis 3 minutes)")))
         _ug_timer.daemon = True
         _ug_timer.start()
+        _ug_ready = threading.Timer(_update_guard.READY_SECONDS, lambda: _update_guard.mark_ready(DATA_DIR))
+        _ug_ready.daemon = True
+        _ug_ready.start()
 
     def ensure_ollama_running():
         try:

@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable
 
-from .colors import piece_colors
+from .colors import refined_piece_colors
 from .io import manifold_to_trimesh, save_stl
 from .pipeline import Result
 from .preview import write_preview
@@ -50,16 +50,20 @@ def write_outputs(
         written.append(path)
         f = fp.fill
         rgb = None
+        refined = None
         if result.color_src is not None:
             try:
                 pm = manifold_to_trimesh(printable)
-                rgb = piece_colors(result.color_src, manifold_to_trimesh(fp.final).vertices, fp.placement, pm.vertices, pm.faces)
+                rv, rf, rgb = refined_piece_colors(result.color_src, manifold_to_trimesh(fp.final).vertices, fp.placement, pm.vertices, pm.faces)
+                refined = (rv, rf)
             except Exception:
                 rgb = None
+                refined = None
         objects.append(
             {
                 "name": fp.id,
                 "rgb": rgb,
+                "mesh": refined,
                 "manifold": printable,
                 "settings": {
                     "perimeters": f.walls,

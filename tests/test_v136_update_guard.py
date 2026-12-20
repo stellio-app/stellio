@@ -336,3 +336,13 @@ def test_timelapse_button_and_printer_option_depend_on_the_plugin():
     for needle in ('id="dashboard-widget-timelapses"', 'data-page="timelapses"', 'id="page-timelapses"'):
         line = [ln for ln in html.splitlines() if needle in ln][0]
         assert 'data-host-plugin="timelapse"' in line
+
+
+def test_quick_relaunches_after_a_ready_start_do_not_roll_back(world):
+    app, new, data = world
+    info = ug.snapshot(app, new, data, '1.0.0', '2.0.0')
+    ug.mark_pending(data, info)
+    assert ug.boot_check(data, '2.0.0') == 'counted'
+    assert ug.mark_ready(data) is True
+    assert ug.boot_check(data, '2.0.0') == 'confirmed'
+    assert ug.pending_info(data) == {}

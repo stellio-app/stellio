@@ -66,8 +66,11 @@ def write_3mf(path: str | Path, objects: list[dict], printer: dict | None = None
     bambu = ['<?xml version="1.0" encoding="UTF-8"?>\n<config>\n']
     x_cursor = 0.0
     for i, obj in enumerate(objects, start=1):
-        tm = manifold_to_trimesh(obj["manifold"])
-        verts, faces = np.asarray(tm.vertices), np.asarray(tm.faces)
+        if obj.get("mesh") is not None and obj.get("rgb") is not None:
+            verts, faces = np.asarray(obj["mesh"][0]), np.asarray(obj["mesh"][1])
+        else:
+            tm = manifold_to_trimesh(obj["manifold"])
+            verts, faces = np.asarray(tm.vertices), np.asarray(tm.faces)
         vtxt = "\n".join(f'     <vertex x="{x:.4f}" y="{y:.4f}" z="{z:.4f}"/>' for x, y, z in verts)
         rgb = obj.get("rgb")
         if pal and rgb is not None and len(rgb) == len(faces):

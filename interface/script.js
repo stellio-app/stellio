@@ -6715,8 +6715,12 @@ function _ensureBigPrint() {
             document.head.appendChild(s);
         }).then(bp => {
             _bigPrintLoading = null;
-            if (!bp) showToast(_t2('bigprint.not_loaded', "BigPrint n'est pas chargé. Vérifiez que le plugin BigPrint est activé (Plugins), puis redémarrez Stellio."), 'error');
-            return bp;
+            if (bp) return bp;
+            return fetch('bigprint.js?t=' + Date.now(), { cache: 'no-store' }).then(r => 'HTTP ' + r.status + ' ' + (r.headers.get('Content-Type') || '')).catch(e => String((e && e.message) || e)).then(diag => {
+                console.error('[BigPrint] bigprint.js introuvable ou illisible : ' + diag);
+                showToast(_t2('bigprint.not_loaded', "BigPrint n'est pas chargé. Vérifiez que le plugin BigPrint est activé (Plugins), puis redémarrez Stellio.") + ' (' + diag.trim() + ')', 'error');
+                return null;
+            });
         });
     }
     return _bigPrintLoading;

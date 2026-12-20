@@ -10,11 +10,12 @@ import math
 
 import numpy as np
 import shapely
-from manifold3d import CrossSection, FillRule, Manifold
+from manifold3d import CrossSection, Manifold
 from shapely.affinity import rotate as shp_rotate
 from shapely.affinity import scale as shp_scale
 from shapely.affinity import translate as shp_translate
 from shapely.geometry import LineString, Point, Polygon, box
+from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 
 from .connectors import DowelSpec, from_plane_frame
@@ -65,6 +66,11 @@ GLYPHS: dict[str, list[list[tuple[int, int]]]] = {
 LABEL_DEPTH = 0.8
 MIN_STROKE = 0.9
 
+try:
+    from manifold3d import FillRule
+except ImportError:
+    FillRule = None
+
 
 def text_outline(text: str, height: float) -> Polygon:
     """2D outline of `text` with baseline at y=0, starting at x=0."""
@@ -81,8 +87,11 @@ def text_outline(text: str, height: float) -> Polygon:
 def _to_cross_section(geom) -> CrossSection:
     contours = []
     for poly in region_parts(geom):
+        poly = orient(poly, 1.0)
         contours.append(np.asarray(poly.exterior.coords)[:-1])
         contours.extend(np.asarray(r.coords)[:-1] for r in poly.interiors)
+    if FillRule is None:
+        return CrossSection(contours)
     return CrossSection(contours, FillRule.EvenOdd)
 
 

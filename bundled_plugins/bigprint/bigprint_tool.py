@@ -81,7 +81,19 @@ def _engine():
         missing = getattr(first, 'name', '') or ''
         if missing.split('.')[0] == 'bigprint':
             raise RuntimeError("le moteur BigPrint (dossier « bigprint ») est absent de cette installation. Réinstallez Stellio avec la dernière version.")
-        pip_name = {'skimage': 'scikit-image'}.get(missing.split('.')[0], missing.split('.')[0])
+        top = missing.split('.')[0]
+        try:
+            import importlib.util as _iu
+            installed = bool(top) and _iu.find_spec(top) is not None
+        except Exception:
+            installed = False
+        if installed:
+            try:
+                app_logger.exception(f"[BigPrint] import du moteur impossible ({first})")
+            except Exception:
+                pass
+            raise RuntimeError(f"le module « {top} » est installé mais son import échoue : {first}. Mettez-le à jour ou réinstallez-le (pip install --upgrade --force-reinstall {top}) puis relancez Stellio.")
+        pip_name = {'skimage': 'scikit-image'}.get(top, top)
         if pip_name and _ensure_optional_module:
             try:
                 if _ensure_optional_module(missing, pip_name):
