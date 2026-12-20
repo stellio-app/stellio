@@ -1,3 +1,4 @@
+import ntpath
 import sys
 
 import main
@@ -68,3 +69,25 @@ def test_quit_restart_sans_lanceur_reste_ouvert(monkeypatch):
     assert code == 200
     assert resp.get_json()['manual_restart'] is True
     assert exits == []
+
+
+def test_spawn_windows_commande_unique_sans_guillemets_echappes(monkeypatch):
+    seen = {}
+
+    class P:
+        def __init__(self, *a, **k):
+            seen['a'] = a
+            seen['k'] = k
+
+    monkeypatch.setattr(main.subprocess, 'Popen', P)
+    monkeypatch.setattr(main.os, 'name', 'nt')
+    monkeypatch.setattr(main.os.path, 'dirname', ntpath.dirname)
+    monkeypatch.setenv('_MEIPASS2', 'C:\\x')
+    exe = 'C:\\Program Files\\Stellio\\Stellio.exe'
+    assert main._spawn_delayed_relaunch([exe]) is True
+    line = seen['a'][0]
+    assert isinstance(line, str)
+    assert line.startswith('cmd /d /s /c "') and line.endswith('"')
+    assert '\\"' not in line
+    assert 'start "" /D "C:\\Program Files\\Stellio" "' + exe + '"' in line
+    assert '_MEIPASS2' not in seen['k']['env']

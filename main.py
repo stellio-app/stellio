@@ -13709,6 +13709,7 @@ def _enrich_listing_page(conn, page, cache_data, user_id):
         f['tags'] = tags.get(f['path'], [])
         a = (cache_data or {}).get('analysis_' + _md5_path(f['path']))
         f['weight_g'] = (a['weights'].get('pla') or next(iter(a['weights'].values()), None)) if a and a.get('weights') else None
+    model_facts.attach_facts(page, user_id)
     results = {}
     try:
         c2 = get_db()
@@ -13979,6 +13980,7 @@ def api_get_files():
                     f['weight_g'] = cached_analysis['weights'].get('pla') or next(iter(cached_analysis['weights'].values()), None)
                 else:
                     f['weight_g'] = None
+            model_facts.attach_facts(cached_files, session['user_id'])
 
             conn4 = get_db()
             status_rows = conn4.execute(
@@ -17102,6 +17104,40 @@ def _filament_profiles_with_colour(filament_paths, slicer_family, colour_hex):
 
 
 
+def _embed_profiles_for_slicer(path_to_open, slicer_family, settings_paths, filament_paths):
+    """Copie temporaire 3MF du modèle avec les réglages imprimante / process / filament embarqués (le slicer ignore souvent
+    --load-settings à l'ouverture d'un fichier). Renvoie son chemin, ou None pour ouvrir le fichier tel quel."""
+    from modules import slicer_project
+    ext = os.path.splitext(path_to_open)[1].lower()
+    if ext not in ('.3mf', '.stl', '.obj', '.ply'):
+        return None
+    if slicer_family in _SLICER_LOAD_SETTINGS_FAMILIES:
+        kind = 'json'
+    elif slicer_family in _SLICER_LOAD_INI_FAMILIES:
+        kind = 'ini'
+    else:
+        return None
+    if not settings_paths and not filament_paths:
+        return None
+
+    def _to_3mf(p):
+        mesh = load_model_mesh(p, os.path.splitext(p)[1].lower())
+        if isinstance(mesh, trimesh.Scene):
+            mesh = trimesh.util.concatenate([g for g in mesh.geometry.values() if hasattr(g, 'vertices') and len(g.vertices) > 0])
+        return mesh.export(file_type='3mf')
+
+    try:
+        out_dir = get_slice_temp_dir()
+        slicer_project.sweep(out_dir)
+        out = slicer_project.build_project_3mf(path_to_open, out_dir, kind, settings_paths, filament_paths, _to_3mf)
+        slicer_project.schedule_removal(out)
+        app_logger.info(f"[Slicer] Réglages embarqués dans une copie temporaire : {os.path.basename(out)}")
+        return out
+    except Exception as e:
+        app_logger.warning(f"[Slicer] Copie temporaire avec réglages impossible, ouverture du fichier tel quel : {e}")
+        return None
+
+
 def _resolve_slicer_profile_paths(slicer_family, printer_id, material_type=None, process_profile_id=None):
     if not slicer_family:
         return [], [], []
@@ -17294,6 +17330,16 @@ def api_send_to_slicer():
         if pc_mode:
             detected_slicer = (slicer_name or '').replace('.exe', '') if slicer_name and slicer_name != 'system_default' else 'Slicer du PC'
 
+        if not pc_mode and not data.get('ignore_slicer_warning') and file_path.lower().endswith('.3mf'):
+            _fam = _resolve_slicer_family(slicer_path, slicer_name) or ''
+            if _fam:
+                _fx = model_facts.facts_map(session['user_id']).get(file_path.replace('\\', '/')) or {}
+                _origin = _fx.get('slicer_origin') or model_facts.slicer_of_3mf(file_path)
+                _warns = model_facts.slicer_warnings(_origin, _fx.get('n_colors', 1), _fam, '.3mf')
+                if _warns:
+                    return jsonify({"slicer_warning": True, "warnings": _warns, "origin": _origin, "n_colors": _fx.get('n_colors', 1),
+                                    "slicer": detected_slicer}), 409
+
         orientation_key = data.get('orientation') or 'default'
         if pc_mode and is_smb_file:
             reoriented_path = converted_path = None
@@ -17342,6 +17388,7 @@ def api_send_to_slicer():
             material_type = data.get('material_type')
             process_profile_id = (data.get('process_profile_id') or '').strip() or None
             cmd = [slicer_path]
+            settings_paths, filament_paths = [], []
 
             if slicer_family and (printer_id or process_profile_id):
                 _spool_material, _spool_colour = _assigned_spool_for_files([file_path], session['user_id'])
@@ -17365,6 +17412,10 @@ def api_send_to_slicer():
                 if not settings_paths and not filament_paths:
                     app_logger.info(f"[Slicer] Aucun profil importé rattaché à l'imprimante {printer_id} pour {slicer_family}, ouverture sans --load-settings")
 
+            if slicer_family and (settings_paths or filament_paths) and data.get('embed_profiles') is not False:
+                embedded_path = _embed_profiles_for_slicer(path_to_open, slicer_family, settings_paths, filament_paths)
+                if embedded_path:
+                    path_to_open = embedded_path
             cmd.append(path_to_open)
             subprocess.Popen(cmd)
         else:
@@ -17484,6 +17535,7 @@ def api_slicer_send_batch():
         slicer_family = _resolve_slicer_family(slicer_path, slicer_name)
         printer_id = data.get('printer_id')
         material_type = data.get('material_type')
+        settings_paths, filament_paths = [], []
         if slicer_family and printer_id:
             _spool_material, _spool_colour = _assigned_spool_for_files(file_paths, session['user_id'])
             if not material_type and _spool_material:
@@ -17504,6 +17556,8 @@ def api_slicer_send_batch():
 
         app_logger.info(f"[Slicer] Lancement avec {len(file_paths)} fichiers...")
         open_paths = [(_prepare_model_for_slicer(fp, slicer_name, slicer_path) or fp) for fp in file_paths]
+        if slicer_family and (settings_paths or filament_paths) and data.get('embed_profiles') is not False:
+            open_paths = [(_embed_profiles_for_slicer(p, slicer_family, settings_paths, filament_paths) or p) for p in open_paths]
         try:
             subprocess.Popen(cmd + open_paths)
         except Exception as e:
@@ -21995,7 +22049,7 @@ from packaging import version
 
 GITHUB_REPO = "stellio-app/stellio"
 GITHUB_API_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
-CURRENT_VERSION = "1.4.2"
+CURRENT_VERSION = "1.4.3"
 
 CHANGELOG_FILE = os.path.join(BASE_DIR, 'languages', 'changelog.json')
 
@@ -24499,7 +24553,8 @@ def _spawn_delayed_relaunch(cmd):
         if os.name == 'nt':
             flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0) | getattr(subprocess, 'DETACHED_PROCESS', 0) | getattr(subprocess, 'CREATE_NEW_PROCESS_GROUP', 0)
             line = subprocess.list2cmdline(cmd)
-            subprocess.Popen(['cmd', '/c', f'ping -n 5 127.0.0.1 >nul & start "" /D "{os.path.dirname(cmd[0]) or os.getcwd()}" {line}'], close_fds=True, creationflags=flags, env=env,
+            script = f'ping -n 5 127.0.0.1 >nul & start "" /D "{os.path.dirname(cmd[0]) or os.getcwd()}" {line}'
+            subprocess.Popen(f'cmd /d /s /c "{script}"', close_fds=True, creationflags=flags, env=env,
                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         else:
             subprocess.Popen(['sh', '-c', 'sleep 3; exec "$@"', 'stellio-relaunch'] + cmd, close_fds=True, start_new_session=True, env=env,
@@ -30343,6 +30398,8 @@ from modules import shape_search
 shape_search.init(globals())
 from modules import model_diff
 model_diff.init(globals())
+from modules import model_facts
+model_facts.init(globals())
 from modules import auto_organize
 auto_organize.init(globals())
 from modules import compat

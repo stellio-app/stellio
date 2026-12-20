@@ -47,12 +47,20 @@ FIELDS = {
     'author': ('is', 'contains'),
     'category': ('is',),
     'age_days': ('gt', 'lt'),
+    'dim_max_mm': ('gt', 'lt'),
+    'colors': ('gt', 'lt'),
+    'triangles': ('gt', 'lt'),
+    'print_hours': ('gt', 'lt'),
+    'slicer_origin': ('is',),
+    'mesh_issues': ('is',),
 }
+NUMERIC = ('size_mb', 'age_days', 'dim_max_mm', 'colors', 'triangles', 'print_hours')
 ACTIONS = ('tag', 'collection', 'suggest_folder')
 MAX_RULES = 50
 MAX_ITEMS = 5000
 PREVIEW_ITEMS = 200
 COMMERCIAL = ('yes', 'no', 'unknown')
+SLICER_IDS = ('bambustudio', 'orcaslicer', 'snapmakerorca', 'sovolslicer', 'prusaslicer', 'superslicer', 'cura', 'unknown')
 
 
 def _norm(p):
@@ -71,9 +79,11 @@ def _validate_cond(d):
         return None, 'Valeur manquante ou trop longue.'
     if field == 'license_commercial' and value not in COMMERCIAL:
         return None, 'Usage commercial : yes, no ou unknown.'
-    if field == 'printed' and value not in ('yes', 'no'):
-        return None, 'Imprimé : yes ou no.'
-    if field in ('size_mb', 'age_days'):
+    if field in ('printed', 'mesh_issues') and value not in ('yes', 'no'):
+        return None, 'Valeur attendue : yes ou no.'
+    if field == 'slicer_origin' and value.lower() not in SLICER_IDS:
+        return None, 'Slicer inconnu.'
+    if field in NUMERIC:
         try:
             float(value)
         except ValueError:
@@ -154,14 +164,23 @@ def matches(rule, f):
         return bool(a) and (a == value if op == 'is' else value in a)
     if field == 'category':
         return value in [str(t).lower() for t in f.get('tags', ())]
-    if field == 'age_days':
-        if f.get('age_days') is None:
+    if field in ('age_days', 'dim_max_mm', 'colors', 'triangles', 'print_hours'):
+        have = f.get(field)
+        if have is None:
             return False
         try:
             lim = float(value)
         except ValueError:
             return False
-        return f['age_days'] > lim if op == 'gt' else f['age_days'] < lim
+        return have > lim if op == 'gt' else have < lim
+    if field == 'slicer_origin':
+        if not f.get('facts'):
+            return False
+        return (f.get('slicer_origin') or 'unknown') == value
+    if field == 'mesh_issues':
+        if not f.get('facts'):
+            return False
+        return bool(f.get('mesh_issues')) == (value == 'yes')
     return False
 
 
@@ -194,6 +213,13 @@ def _license_commercial(text):
         return 'unknown'
 
 
+def _facts_fields(d):
+    if not d:
+        return {'facts': False}
+    return {'facts': True, 'dim_max_mm': max(d['dim_x'], d['dim_y'], d['dim_z']), 'colors': d['n_colors'], 'triangles': d['tris'],
+            'print_hours': round(d['est_min'] / 60.0, 2), 'slicer_origin': d['slicer_origin'], 'mesh_issues': d['mesh_issues']}
+
+
 def build_context(conn, uid):
     """Une entrée par fichier du compte, avec licence, matières, imprimantes et état « imprimé »."""
     data = _read_cache_json_safe() if _read_cache_json_safe else None
@@ -209,6 +235,11 @@ def build_context(conn, uid):
     except Exception:
         ftags = {}
     now = time.time()
+    try:
+        from modules import model_facts
+        facts = model_facts.facts_map(uid)
+    except Exception:
+        facts = {}
     mats, prn, printed = {}, {}, set()
     for r in conn.execute("SELECT file_path, filament_material, printer_id FROM print_history WHERE user_id = ?", (uid,)).fetchall():
         p = _norm(r['file_path'])
@@ -229,7 +260,8 @@ def build_context(conn, uid):
                         'size_mb': round((f.get('size') or 0) / 1048576, 3), 'license_commercial': _license_commercial(lic.get(p, '')) if lic.get(p) else 'unknown',
                         'materials': sorted(mats.get(p, ())), 'printers': [names.get(i, '') for i in sorted(prn.get(p, ()))] + [str(i) for i in sorted(prn.get(p, ()))],
                         'printed': p in printed, 'author': authors.get(p, ''), 'tags': ftags.get(p, []),
-                        'age_days': round((now - float(f['mtime'])) / 86400, 1) if f.get('mtime') else None})
+                        'age_days': round((now - float(f['mtime'])) / 86400, 1) if f.get('mtime') else None,
+                        **_facts_fields(facts.get(p))})
     return out
 
 

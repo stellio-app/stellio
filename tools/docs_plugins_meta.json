@@ -77,6 +77,13 @@
   },
   "version": "1.0.0"
  },
+ "bambu-convert": {
+  "names": {
+   "en": "Bambu converter",
+   "fr": "Bambu converter"
+  },
+  "version": "1.0.0"
+ },
  "bigprint": {
   "names": {
    "de": "BigPrint",
@@ -89,6 +96,13 @@
    "zh": "BigPrint"
   },
   "version": "1.0.0"
+ },
+ "color-lab": {
+  "names": {
+   "en": "Color lab",
+   "fr": "Color lab"
+  },
+  "version": "1.0.5"
  },
  "digest": {
   "names": {
@@ -128,21 +142,21 @@
    "en": "G-code viewer",
    "fr": "G-code viewer"
   },
-  "version": "1.0.3"
+  "version": "1.0.4"
  },
  "hollow-drain": {
   "names": {
    "en": "Hollow & drain",
    "fr": "Hollow & drain"
   },
-  "version": "1.0.2"
+  "version": "1.0.5"
  },
  "mesh-cut": {
   "names": {
    "en": "3D cutter",
    "fr": "3D cutter"
   },
-  "version": "1.0.5"
+  "version": "1.0.9"
  },
  "mqtt": {
   "names": {
@@ -175,7 +189,7 @@
    "en": "Filament painter",
    "fr": "Filament painter"
   },
-  "version": "1.0.5"
+  "version": "1.1.3"
  },
  "plate-studio": {
   "names": {
@@ -189,6 +203,18 @@
    "zh": "打印板工作室"
   },
   "version": "1.0.0"
+ },
+ "plugin-catalog": {
+  "names": {
+   "fr": "Catalogue : mode d'emploi",
+   "en": "Catalog: how it works",
+   "de": "Katalog: So funktioniert es",
+   "es": "Catálogo: cómo funciona",
+   "it": "Catalogo: come funziona",
+   "pt": "Catálogo: como funciona",
+   "ja": "カタログの使い方",
+   "zh": "目录使用说明"
+  }
  },
  "push-notify": {
   "names": {
@@ -234,7 +260,7 @@
    "en": "Split by color",
    "fr": "Split by color"
   },
-  "version": "1.1.2"
+  "version": "1.1.3"
  },
  "spoolman": {
   "names": {
@@ -267,7 +293,7 @@
    "en": "SVG to 3D",
    "fr": "SVG to 3D"
   },
-  "version": "1.0.2"
+  "version": "1.0.4"
  },
  "timelapse": {
   "names": {
@@ -305,13 +331,6 @@
    "ja": "送信 Webhook",
    "pt": "Webhooks de saída",
    "zh": "出站 Webhook"
-  },
-  "version": "1.0.0"
- },
- "bambu-convert": {
-  "names": {
-   "en": "Bambu converter",
-   "fr": "Bambu converter"
   },
   "version": "1.0.0"
  }

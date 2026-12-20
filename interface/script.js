@@ -392,6 +392,7 @@ let activeTagFilters = new Set();
 let activeTypeFilters = [];
 let currentSizeFilter = null;
 let currentWeightFilter = null;
+let currentFactsFilter = null;
 let printStatusFilter = '';
 let stockFilter = '';
 let stockPrintableMap = null;
@@ -407,7 +408,7 @@ function _typeFilterTotal() {
 
 function hasActiveFilters() {
     return (activeTypeFilters?.length > 0 && activeTypeFilters.length < _typeFilterTotal()) ||
-        !!currentSizeFilter || !!currentWeightFilter || !!printStatusFilter || !!stockFilter ||
+        !!currentSizeFilter || !!currentWeightFilter || !!currentFactsFilter || !!printStatusFilter || !!stockFilter ||
         activeTagFilters.size > 0 || noThumbFilterOnly || failedThumbFilterOnly || !!activeSmartCollection || !!(window.StellioV113 && window.StellioV113.active());
 }
 
@@ -6702,6 +6703,25 @@ async function _loadDashboardRecentFiles() {
     }
 }
 
+let _bigPrintLoading = null;
+function _ensureBigPrint() {
+    if (window.StellioBigPrint) return Promise.resolve(window.StellioBigPrint);
+    if (!_bigPrintLoading) {
+        _bigPrintLoading = new Promise(resolve => {
+            const s = document.createElement('script');
+            s.src = 'bigprint.js?t=' + Date.now();
+            s.onload = () => resolve(window.StellioBigPrint || null);
+            s.onerror = () => resolve(null);
+            document.head.appendChild(s);
+        }).then(bp => {
+            _bigPrintLoading = null;
+            if (!bp) showToast(_t2('bigprint.not_loaded', "BigPrint n'est pas chargé. Vérifiez que le plugin BigPrint est activé (Plugins), puis redémarrez Stellio."), 'error');
+            return bp;
+        });
+    }
+    return _bigPrintLoading;
+}
+
 function showToast(message, type = 'info') {
 const translated = I18N.has(`toast.${message}`) ? I18N.t(`toast.${message}`) : message;
 const container = document.getElementById('toast-container');
@@ -10269,10 +10289,78 @@ showToast(I18N.t('toast.picker_unavailable'), 'warning');
 };
 
 
+const _FACTS_IDS = ['dim-x', 'dim-y', 'dim-z', 'colors-min', 'colors-max', 'time-min', 'time-max'];
+function _factsFilterFromDom() {
+    const n = id => { const v = parseFloat(document.getElementById(id)?.value); return isNaN(v) ? null : v; };
+    const f = { dims: [n('dim-x'), n('dim-y'), n('dim-z')], cMin: n('colors-min'), cMax: n('colors-max'), tMin: n('time-min'), tMax: n('time-max'),
+        slicer: document.getElementById('filter-slicer')?.value || '', issues: !!document.getElementById('filter-mesh-issues')?.checked };
+    const any = f.dims.some(v => v !== null) || f.cMin !== null || f.cMax !== null || f.tMin !== null || f.tMax !== null || f.slicer || f.issues;
+    return any ? f : null;
+}
+function _factsFilterToDom(f) {
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v === null || v === undefined ? '' : v; };
+    const d = (f && f.dims) || [];
+    set('dim-x', d[0]); set('dim-y', d[1]); set('dim-z', d[2]);
+    set('colors-min', f && f.cMin); set('colors-max', f && f.cMax); set('time-min', f && f.tMin); set('time-max', f && f.tMax);
+    set('filter-slicer', f && f.slicer);
+    const cb = document.getElementById('filter-mesh-issues'); if (cb) cb.checked = !!(f && f.issues);
+}
+function _filterByFacts(files) {
+    const f = currentFactsFilter;
+    const box = f.dims.map(v => v === null ? Infinity : v).sort((a, b) => b - a);
+    const useBox = f.dims.some(v => v !== null);
+    return files.filter(x => {
+        if (x.dim_x === undefined) return false;
+        if (useBox) {
+            const d = [x.dim_x, x.dim_y, x.dim_z].sort((a, b) => b - a);
+            if (d[0] > box[0] + 0.01 || d[1] > box[1] + 0.01 || d[2] > box[2] + 0.01) return false;
+        }
+        if (f.cMin !== null && x.n_colors < f.cMin) return false;
+        if (f.cMax !== null && x.n_colors > f.cMax) return false;
+        const h = x.est_min / 60;
+        if (f.tMin !== null && h < f.tMin) return false;
+        if (f.tMax !== null && h > f.tMax) return false;
+        if (f.slicer === 'unknown' ? !!x.slicer_origin : (f.slicer && x.slicer_origin !== f.slicer)) return false;
+        if (f.issues && !(x.mesh_issues && x.mesh_issues.length)) return false;
+        return true;
+    });
+}
+async function refreshFactsStatus() {
+    const el = document.getElementById('facts-status');
+    if (!el) return;
+    try {
+        const s = await fetch(`${API}/api/facts/status`).then(r => r.json());
+        if (s && s.total !== undefined) el.textContent = I18N.t('filters.facts_status', { n: s.indexed, total: s.total });
+    } catch (e) { el.textContent = ''; }
+}
+async function runFactsIndex() {
+    const btn = document.getElementById('facts-run-btn');
+    if (btn) btn.disabled = true;
+    const el = document.getElementById('facts-status');
+    try {
+        const res = await fetch(`${API}/api/facts/build`, { method: 'POST' });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) { showToast(d.error || I18N.t('toast.connection_error'), 'error'); return; }
+        if (el) el.textContent = I18N.t('filters.facts_running');
+        for (let i = 0; i < 7200; i++) {
+            await new Promise(r => setTimeout(r, 2000));
+            const j = await fetch(`${API}/api/jobs/${d.job_id}`, { cache: 'no-store' }).then(r => r.json()).catch(() => null);
+            if (!j) continue;
+            if (el && j.progress && j.progress.total) el.textContent = `${I18N.t('filters.facts_running')} ${j.progress.done}/${j.progress.total}`;
+            if (j.state === 'done') { showToast(I18N.t('filters.facts_done'), 'success'); if (typeof loadFiles === 'function') loadFiles(); break; }
+            if (j.state === 'failed' || j.state === 'cancelled') { showToast(j.error || I18N.t('toast.connection_error'), 'error'); break; }
+        }
+    } finally {
+        if (btn) btn.disabled = false;
+        refreshFactsStatus();
+    }
+}
+
 function _filterByAdvancedFilters(files) {
 if (activeTypeFilters?.length > 0 && activeTypeFilters.length < _typeFilterTotal()) files = files.filter(f => activeTypeFilters.includes(f.extension));
 if (currentSizeFilter) files = files.filter(f => { const mb = (f.size || 0) / (1024 * 1024); return mb >= (currentSizeFilter.min || 0) && mb <= (currentSizeFilter.max !== undefined ? currentSizeFilter.max : Infinity); });
 if (currentWeightFilter) files = files.filter(f => { if (f.weight_g === null || f.weight_g === undefined) return false; return f.weight_g >= (currentWeightFilter.min || 0) && f.weight_g <= (currentWeightFilter.max !== undefined ? currentWeightFilter.max : Infinity); });
+if (currentFactsFilter) files = _filterByFacts(files);
 if (printStatusFilter) files = files.filter(f => {
     const ps = f.print_status || 'never';
     if (printStatusFilter === 'sent') return ps !== 'never';
@@ -10328,6 +10416,8 @@ document.getElementById('size-min').value = currentSizeFilter?.min || '';
 document.getElementById('size-max').value = currentSizeFilter?.max || '';
 document.getElementById('weight-min').value = currentWeightFilter?.min || '';
 document.getElementById('weight-max').value = currentWeightFilter?.max || '';
+_factsFilterToDom(currentFactsFilter);
+refreshFactsStatus();
 const printStatusSelect = document.getElementById('filter-print-status');
 if (printStatusSelect) printStatusSelect.value = printStatusFilter || '';
 const stockSelect = document.getElementById('filter-stock');
@@ -10351,6 +10441,7 @@ currentSizeFilter = { min: isNaN(minVal) ? 0 : minVal, max: isNaN(maxVal) ? Infi
 const weightMinVal = parseFloat(document.getElementById('weight-min').value);
 const weightMaxVal = parseFloat(document.getElementById('weight-max').value);
 currentWeightFilter = (isNaN(weightMinVal) && isNaN(weightMaxVal)) ? null : { min: isNaN(weightMinVal) ? 0 : weightMinVal, max: isNaN(weightMaxVal) ? Infinity : weightMaxVal };
+currentFactsFilter = _factsFilterFromDom();
 printStatusFilter = document.getElementById('filter-print-status')?.value || '';
 stockFilter = document.getElementById('filter-stock')?.value || '';
 stockPrintableMap = null;
@@ -10400,6 +10491,8 @@ stockPrintableMap = null;
 activeTypeFilters = [];
 currentSizeFilter = null;
 currentWeightFilter = null;
+currentFactsFilter = null;
+_factsFilterToDom(null);
 activeTagFilters.clear();
 activeSmartCollection = '';
 closeModal('modal-filters');
@@ -10483,6 +10576,7 @@ window.saveCurrentFilterSet = function () {
         sizeMax: document.getElementById('size-max')?.value || '',
         weightMin: document.getElementById('weight-min')?.value || '',
         weightMax: document.getElementById('weight-max')?.value || '',
+        facts: _factsFilterFromDom(),
         printStatus: document.getElementById('filter-print-status')?.value || '',
         stock: document.getElementById('filter-stock')?.value || '',
         tags: [...activeTagFilters],
@@ -10508,6 +10602,7 @@ window.applySavedFilterSet = function (id) {
     document.getElementById('size-max').value = s.sizeMax || '';
     document.getElementById('weight-min').value = s.weightMin || '';
     document.getElementById('weight-max').value = s.weightMax || '';
+    _factsFilterToDom(s.facts || null);
     const printStatusSelect = document.getElementById('filter-print-status');
     if (printStatusSelect) printStatusSelect.value = s.printStatus || '';
     const stockSelectSaved = document.getElementById('filter-stock');
@@ -18210,7 +18305,7 @@ document.querySelectorAll('.nav-btn').forEach(btn => {
         if (page === 'gallery') loadGalleryPage();
         if (page === 'projects') loadProjects();
         if (page === 'sosprint') loadSosprintProfiles(true);
-        if (page === 'bigprint') window.StellioBigPrint?.onShow();
+        if (page === 'bigprint') _ensureBigPrint().then(bp => { if (bp) bp.onShow(); });
         if (page === 'suite') window.StellioSuite?.onShow();
         if (page === 'plugins') window.StellioSuite?.onShowPlugins();
         if (page === 'planning') window.StellioPlanning?.onShow();
@@ -19164,7 +19259,10 @@ function _openInPcSlicer(info) {
     }
 }
 
-async function _confirmSendToSlicer(force, ignoreStock) {
+const _SLICER_LABELS = { bambustudio: 'Bambu Studio', orcaslicer: 'OrcaSlicer', snapmakerorca: 'Snapmaker Orca', sovolslicer: 'Sovol Slicer', prusaslicer: 'PrusaSlicer', superslicer: 'SuperSlicer', cura: 'Cura' };
+function _slicerLabel(id) { return _SLICER_LABELS[id] || id || ''; }
+
+async function _confirmSendToSlicer(force, ignoreStock, ignoreSlicerWarn) {
     if (!currentSlicerFile) return;
     const consumeSpool = !!document.getElementById('slicer-spool-select')?.value
         && document.getElementById('slicer-consume-spool-checkbox')?.checked;
@@ -19177,6 +19275,7 @@ async function _confirmSendToSlicer(force, ignoreStock) {
             material_type: document.getElementById('slicer-ai-material-select')?.value || null,
             force: !!force,
             ignore_stock: !!ignoreStock,
+            ignore_slicer_warning: !!ignoreSlicerWarn,
         };
         const _processSel = document.getElementById('slicer-process-select');
         const _processId = _processSel?.value || '';
@@ -19192,7 +19291,12 @@ async function _confirmSendToSlicer(force, ignoreStock) {
         const data = await res.json();
 
         if (res.status === 409 && data.stock_insufficient) {
-            showConfirmModal(_stockConfirmMessage(data.alert), () => _confirmSendToSlicer(force, true));
+            showConfirmModal(_stockConfirmMessage(data.alert), () => _confirmSendToSlicer(force, true, ignoreSlicerWarn));
+            return;
+        }
+        if (res.status === 409 && data.slicer_warning) {
+            const _sw = (data.warnings || []).map(w => I18N.t('slicerwarn.' + w, { n: data.n_colors, slicer: data.slicer, origin: _slicerLabel(data.origin) })).join('\n\n');
+            showConfirmModal(_sw, () => _confirmSendToSlicer(force, !!ignoreStock, true));
             return;
         }
         if (res.status === 409 && data.duplicate_send) {
@@ -21046,6 +21150,7 @@ window.goToFileInLibrary = async function (filePath, fileName, opts) {
     if (typeof activeTypeFilters !== 'undefined') activeTypeFilters = [];
     if (typeof currentSizeFilter !== 'undefined') currentSizeFilter = null;
     if (typeof currentWeightFilter !== 'undefined') currentWeightFilter = null;
+    if (typeof currentFactsFilter !== 'undefined') currentFactsFilter = null;
     if (typeof printStatusFilter !== 'undefined') printStatusFilter = '';
     if (typeof stockFilter !== 'undefined') { stockFilter = ''; stockPrintableMap = null; }
     if (typeof noThumbFilterOnly !== 'undefined') noThumbFilterOnly = false;
@@ -23789,7 +23894,7 @@ startThumbAutoRefresh();
         document.getElementById('ctx-bigprint-btn')?.addEventListener('click', () => {
             closeModal('modal-file-actions');
             document.querySelector('.nav-btn[data-page="bigprint"]')?.click();
-            window.StellioBigPrint?.loadPath(_ctxPath);
+            _ensureBigPrint().then(bp => bp ? bp.loadPath(_ctxPath) : null).catch(e => showToast(String((e && e.message) || e), 'error'));
         });
         document.getElementById('ctx-collection-btn')?.addEventListener('click', () => {
             closeModal('modal-file-actions');
@@ -25326,6 +25431,10 @@ startThumbAutoRefresh();
             const data = await res.json();
             if (res.ok) metadata = data.metadata || null;
         } catch (e) {  }
+        let _fx = null;
+        if (/\.(3mf|stl|obj|ply|off)$/i.test(filePath)) {
+            try { const fr = await fetch(`${API}/api/facts/slicer-check?path=${encodeURIComponent(filePath)}`); if (fr.ok) _fx = await fr.json(); } catch (e) {  }
+        }
 
         const dims = metadata?.dimensions ? `${metadata.dimensions.x} × ${metadata.dimensions.y} × ${metadata.dimensions.z} mm` : null;
         const weight = metadata?.weights?.pla ? `${metadata.weights.pla} g (PLA)` : null;
@@ -25363,6 +25472,8 @@ startThumbAutoRefresh();
                 ${row(I18N.t('modal.metadata_triangles') || 'Triangles', metadata.triangle_count?.toLocaleString())}
                 ${row(I18N.t('modal.metadata_manifold') || 'Maillage', metadata.is_manifold ? (I18N.t('modal.metadata_manifold_ok') || '✅ Sain (watertight)') : (I18N.t('modal.metadata_manifold_ko') || '⚠️ Non-manifold'))}
                 ${row(I18N.t('modal.metadata_print_time') || 'Temps estimé', metadata.estimated_time?.formatted)}
+                ${_fx && _fx.n_colors > 1 ? row(I18N.t('filters.colors'), _fx.n_colors) : ''}
+                ${_fx && _fx.origin ? row(I18N.t('filters.slicer'), _slicerLabel(_fx.origin)) : ''}
             ` : `<p style="color:var(--text-muted); font-size:calc(13px * var(--fs, 1));">${I18N.t('cost.analyze_error') || "Analyse impossible pour ce fichier."}</p>`}
 
             <h4 style="font-size:calc(12px * var(--fs, 1)); text-transform:uppercase; color:var(--text-muted); margin:16px 0 4px; display:flex; justify-content:space-between; align-items:center;">

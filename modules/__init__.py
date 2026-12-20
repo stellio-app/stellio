@@ -46,6 +46,7 @@ ALL = (
     'plugins',
     'svg_library',
     'shape_search',
+    'model_facts',
     'model_lighten',
     'model_diff',
     'auto_organize',

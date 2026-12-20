@@ -106,6 +106,8 @@ GET /api/download/progress/<int:download_id>
 GET /api/eco/estimate
 GET /api/energy/summary
 GET /api/fab/queries
+GET /api/facts/slicer-check
+GET /api/facts/status
 GET /api/failure-stats
 GET /api/favorites
 GET /api/federation/feed
@@ -433,6 +435,7 @@ POST /api/download/create-folder
 POST /api/download/preview
 POST /api/fab/apply
 POST /api/fab/ask
+POST /api/facts/build
 POST /api/favorites
 POST /api/federation/follow
 POST /api/federation/settings

@@ -1,4 +1,4 @@
-# CODEMAP — Stellio v1.4.2
+# CODEMAP — Stellio v1.4.3
 
 Carte de navigation du code, **générée** par `tools/gen_codemap.py` (numéros de ligne exacts pour cette version). Ne pas la modifier à la main : relancer le script. L'ancienne carte rédigée à la main (jusqu'à la 1.0.7, numéros de ligne périmés) est conservée dans `docs/CODEMAP-historique.md`.
 
@@ -6,12 +6,12 @@ Carte de navigation du code, **générée** par `tools/gen_codemap.py` (numéros
 
 | Élément | Fichier | Lignes |
 |---|---|---|
-| Serveur Flask (routes, base SQLite, services) | `main.py` | 30959 |
-| Interface (une seule page) | `interface/index.html` | 6020 |
-| Logique de l'interface | `interface/script.js` | 30116 |
-| Styles | `interface/style.css` | 11501 |
+| Serveur Flask (routes, base SQLite, services) | `main.py` | 31016 |
+| Interface (une seule page) | `interface/index.html` | 6070 |
+| Logique de l'interface | `interface/script.js` | 30234 |
+| Styles | `interface/style.css` | 11519 |
 
-- Version : `CURRENT_VERSION = "1.4.2"` (`main.py` l.21998).
+- Version : `CURRENT_VERSION = "1.4.3"` (`main.py` l.22052).
 - Pas de framework front : les pages sont des `<div class="page" id="page-*">` affichées/masquées, les fenêtres ont l'id `modal-*`.
 - Toutes les chaînes de l'interface passent par l'i18n (`languages/*.json`, `data-i18n` / `I18N.t`).
 
@@ -98,190 +98,190 @@ Carte de navigation du code, **générée** par `tools/gen_codemap.py` (numéros
 | 12888 | POST | `/api/files/tags` | `api_assign_tags` |
 | 12916 | POST | `/api/files/tags/bulk-add` | `api_assign_tags_bulk_add` |
 | 13671 | GET | `/api/files/print-columns` | `api_file_print_columns` |
-| 13792 | GET | `/api/files/summary` | `api_files_summary` |
-| 13821 | POST | `/api/files/lookup` | `api_files_lookup` |
-| 13853 | GET | `/api/files` | `api_get_files` |
-| 14056 | GET | `/api/files/changes` | `api_check_changes` |
-| 14096 | POST | `/api/files/invalidate-cache` | `api_invalidate_cache_route` |
-| 14102 | GET | `/api/scan/status` | `api_scan_status` |
-| 14108 | GET | `/api/scan/delta` | `scan_delta` |
-| 14130 | POST | `/api/files/share` | `api_create_share_link` |
-| 14166 | GET | `/api/slicer-fetch/<token>/<path:fname>` | `slicer_fetch_file` |
-| 14198 | GET | `/share/<token>` | `download_shared_file` |
-| 14245 | GET | `/api/peer/handshake` | `api_peer_handshake` |
-| 14255 | POST | `/api/peer/receive-file` | `api_peer_receive_file` |
-| 14494 | POST | `/api/files/open-with` | `api_open_file_with` |
-| 14533 | GET | `/api/files/exists` | `api_file_exists` |
-| 14591 | POST | `/api/files/restore-batch` | `api_restore_trash_batch` |
-| 14672 | POST | `/api/files/rename` | `api_rename_file` |
-| 14741 | GET | `/api/files/duplicates` | `api_find_duplicates` |
-| 14855 | GET | `/api/files/duplicates/similar` | `api_find_similar_duplicates` |
-| 14952 | GET | `/api/stats` | `api_get_stats` |
-| 15094 | GET | `/api/print-history` | `api_get_print_history` |
-| 15199 | DELETE | `/api/print-history/<int:entry_id>` | `api_delete_print_history` |
-| 15217 | DELETE | `/api/print-history/clear` | `api_clear_print_history` |
-| 15257 | POST | `/api/print-history/manual` | `api_manual_print_history` |
-| 15357 | GET | `/api/printed-files` | `api_printed_files` |
-| 15381 | DELETE | `/api/print-history/by-file` | `api_print_history_delete_by_file` |
-| 15446 | POST | `/api/print-history/sent` | `api_print_history_mark_sent` |
-| 15475 | GET | `/api/print-history/by-file` | `api_print_history_by_file` |
-| 15507 | POST | `/api/print-history/<int:entry_id>/rate` | `api_rate_print_history` |
-| 15548 | POST | `/api/print-history/<int:entry_id>/cost` | `api_set_print_history_cost` |
-| 15592 | GET | `/api/print-photos` | `api_get_print_photos` |
-| 15622 | POST | `/api/print-photos` | `api_add_print_photo` |
-| 15674 | GET | `/api/print-photos/<int:photo_id>/image` | `api_get_print_photo_image` |
-| 15693 | PATCH | `/api/print-photos/<int:photo_id>` | `api_update_print_photo` |
-| 15711 | DELETE | `/api/print-photos/<int:photo_id>` | `api_delete_print_photo` |
-| 15732 | POST | `/api/browse-folder` | `api_browse_folder` |
-| 15754 | POST | `/api/files/move` | `api_move_file` |
-| 15848 | POST | `/api/files/decompress` | `api_decompress_archive` |
-| 15913 | POST | `/api/archive/extract-entry` | `api_archive_extract_entry` |
-| 15952 | POST | `/api/files/cleanup-archive` | `api_cleanup_archive` |
-| 16915 | POST | `/api/slicer/pre-slice-estimate` | `api_request_slice_estimate` |
-| 16960 | GET | `/api/slicer/pre-slice-estimate` | `api_get_slice_estimate` |
-| 17215 | GET | `/api/slicer/process-profiles` | `api_slicer_process_profiles` |
-| 17248 | POST | `/api/slicer/send` | `api_send_to_slicer` |
-| 17446 | POST | `/api/slicer/send-batch` | `api_slicer_send_batch` |
-| 17553 | POST | `/api/picker/folder` | `api_pick_folder` |
-| 17573 | POST | `/api/picker/file` | `api_pick_file` |
-| 17598 | POST | `/api/test-connection` | `api_test_connection` |
-| 17694 | POST | `/api/download/create-folder` | `api_create_download_folder` |
-| 17856 | GET | `/api/download/progress/<int:download_id>` | `api_download_progress` |
-| 17871 | POST | `/api/download/cancel/<int:download_id>` | `api_download_cancel` |
-| 18411 | POST | `/api/accounts/makerworld/login` | `makerworld_login_step1` |
-| 18444 | POST | `/api/accounts/makerworld/verify` | `makerworld_login_step2` |
-| 18473 | DELETE | `/api/accounts/makerworld/disconnect` | `makerworld_disconnect` |
-| 19009 | POST | `/api/download/preview` | `api_download_preview` |
-| 19054 | POST | `/api/download` | `api_download_file` |
-| 19806 | GET | `/api/download-history` | `api_get_download_history` |
-| 19825 | DELETE | `/api/download-history/clear` | `api_clear_download_history` |
-| 19841 | GET | `/api/file/data` | `api_get_file_data` |
-| 19897 | GET | `/api/model-notes` | `api_model_notes_get` |
-| 19912 | PUT | `/api/model-notes` | `api_model_notes_put` |
-| 19937 | GET | `/api/favorites` | `api_get_favorites` |
-| 19957 | POST | `/api/favorites` | `api_toggle_favorite` |
-| 19995 | GET | `/api/print-queue` | `api_get_print_queue` |
-| 20013 | POST | `/api/print-queue` | `api_add_to_print_queue` |
-| 20048 | DELETE | `/api/print-queue` | `api_remove_from_print_queue` |
-| 20071 | POST | `/api/print-queue/reorder` | `api_reorder_print_queue` |
-| 20095 | POST | `/api/presence/heartbeat` | `api_presence_heartbeat` |
-| 20121 | GET | `/api/presence/active` | `api_presence_active` |
-| 20149 | GET | `/api/notifications` | `api_get_notifications` |
-| 20377 | POST | `/api/notifications` | `api_create_notification` |
-| 20419 | POST | `/api/notifications/<int:notif_id>/read` | `api_mark_notification_read` |
-| 20485 | GET | `/api/notifications/all` | `api_notifications_all` |
-| 20518 | POST | `/api/notifications/clear-read` | `api_notifications_clear_read` |
-| 20530 | POST | `/api/notifications/read-all` | `api_mark_all_notifications_read` |
-| 20549 | DELETE | `/api/notifications/<int:notif_id>` | `api_delete_notification` |
-| 20578 | GET | `/api/projects` | `api_get_projects` |
-| 20620 | POST | `/api/projects` | `api_create_project` |
-| 20653 | GET | `/api/projects/<int:project_id>` | `api_get_project` |
-| 20699 | PUT | `/api/projects/<int:project_id>` | `api_update_project` |
-| 20730 | DELETE | `/api/projects/<int:project_id>` | `api_delete_project` |
-| 20766 | POST | `/api/projects/restore` | `api_restore_project` |
-| 20799 | POST | `/api/projects/<int:project_id>/files` | `api_add_project_files` |
-| 20833 | PUT | `/api/projects/<int:project_id>/files` | `api_update_project_file` |
-| 21419 | GET | `/api/feedback/config` | `api_feedback_config` |
-| 21430 | GET | `/api/system/modules` | `api_system_modules` |
-| 21717 | GET | `/api/diagnostic/health` | `api_diagnostic_health` |
-| 21729 | GET | `/api/logs/export` | `api_export_logs` |
-| 21741 | POST | `/api/logs/export-native` | `api_export_logs_native` |
-| 21774 | GET | `/api/logs/tail` | `api_logs_tail` |
-| 21814 | GET | `/api/debug/session` | `api_debug_session_status` |
-| 21820 | POST | `/api/debug/enable` | `api_debug_session_enable` |
-| 21833 | GET | `/api/settings` | `api_get_settings` |
-| 21868 | POST | `/api/settings/undo` | `api_undo_settings` |
-| 21882 | POST | `/api/settings` | `api_save_settings` |
-| 22022 | GET | `/api/suggestions` | `api_get_suggestions` |
-| 22083 | GET | `/api/onboarding/status` | `api_onboarding_status` |
-| 22117 | POST | `/api/onboarding/dismiss` | `api_onboarding_dismiss` |
-| 22130 | GET | `/api/changelog/latest` | `api_changelog_latest` |
-| 22156 | GET | `/api/changelog/recent` | `api_changelog_recent` |
-| 22177 | POST | `/api/changelog/seen` | `api_changelog_seen` |
-| 22904 | GET | `/api/update/check` | `api_check_update` |
-| 22928 | GET | `/api/update/version` | `api_get_version` |
-| 22937 | POST | `/api/update/download` | `api_download_update` |
-| 22965 | POST | `/api/update/install` | `api_install_update` |
-| 22994 | GET | `/api/update/last-failure` | `api_update_last_failure` |
-| 23003 | POST | `/api/update/last-failure/dismiss` | `api_update_last_failure_dismiss` |
-| 23010 | GET | `/api/printers` | `api_get_printers` |
-| 23050 | POST | `/api/printers` | `api_add_printer` |
-| 23112 | GET | `/api/printers/discover` | `api_discover_printers` |
-| 23175 | GET | `/api/printers/<int:pid>/job-thumb` | `api_printer_job_thumb` |
-| 23203 | GET | `/api/printers/<int:pid>/status` | `api_printer_status` |
-| 23258 | POST | `/api/printers/<int:pid>/upload` | `api_printer_upload` |
-| 23289 | PUT | `/api/printers/<int:pid>/brand` | `api_printer_set_brand` |
-| 23313 | PUT | `/api/printers/<int:pid>/power` | `api_printer_set_power` |
-| 23342 | GET | `/api/printers/<int:pid>/camera/stream` | `api_printer_camera_stream` |
-| 23387 | PUT | `/api/printers/<int:pid>` | `api_edit_printer` |
-| 23474 | DELETE | `/api/printers/<int:pid>` | `api_delete_printer` |
-| 23596 | POST | `/api/bambuddy/printers` | `api_bambuddy_printers` |
-| 23629 | GET | `/api/printers/<int:pid>/camera/bambuddy` | `api_printer_camera_bambuddy` |
-| 24032 | GET | `/api/printers/<int:pid>/camera` | `api_printer_camera` |
-| 24100 | GET | `/api/printers/<int:pid>/maintenance` | `api_printer_maintenance_list` |
-| 24157 | POST | `/api/printers/<int:pid>/maintenance` | `api_printer_maintenance_create` |
-| 24196 | POST | `/api/printers/maintenance/<int:task_id>/reset` | `api_printer_maintenance_reset` |
-| 24236 | PUT | `/api/printers/maintenance/<int:task_id>` | `api_printer_maintenance_update` |
-| 24275 | DELETE | `/api/printers/maintenance/<int:task_id>` | `api_printer_maintenance_delete` |
-| 24293 | POST | `/api/printers/<int:pid>/hours/add` | `api_printer_add_hours` |
-| 24319 | GET | `/api/printers/maintenance/due` | `api_printer_maintenance_due` |
-| 24515 | POST | `/api/app/quit` | `api_quit_app` |
-| 24543 | POST | `/api/app/save-cache` | `api_save_cache` |
-| 24779 | POST | `/api/sos-print/gcode/analyze` | `api_sos_print_gcode_analyze` |
-| 24817 | POST | `/api/ollama/sos-print/questions` | `api_ollama_sos_print_questions` |
-| 24933 | POST | `/api/ollama/sos-print/next-question` | `api_ollama_sos_print_next_question` |
-| 25186 | POST | `/api/ollama/sos-print` | `api_ollama_sos_print` |
-| 25453 | GET | `/api/sos-print/conversations` | `api_sos_print_conversations_list` |
-| 25476 | GET | `/api/sos-print/conversations/<int:conv_id>` | `api_sos_print_conversation_get` |
-| 25485 | DELETE | `/api/sos-print/conversations/<int:conv_id>` | `api_sos_print_conversation_delete` |
-| 25513 | GET | `/api/sos-print/conversations/photo/<path:filename>` | `api_sos_print_conversation_photo` |
-| 25535 | POST | `/api/sos-print/conversations/<int:conv_id>/photo` | `api_sos_print_conversation_add_photo` |
-| 25560 | POST | `/api/sos-print/conversations/<int:conv_id>/resolve` | `api_sos_print_conversation_resolve` |
-| 25592 | POST | `/api/sos-print/conversations/<int:conv_id>/reopen` | `api_sos_print_conversation_reopen` |
-| 25602 | POST | `/api/ollama/semantic-search` | `api_ollama_semantic_search` |
-| 25930 | POST | `/api/ollama/recommend-profile` | `api_ollama_recommend_profile` |
-| 26181 | POST | `/api/nesting/arrange` | `api_nesting_arrange` |
-| 26284 | POST | `/api/ollama/recommend-profile-batch` | `api_ollama_recommend_profile_batch` |
-| 26459 | GET | `/api/ai/restock-check` | `api_ai_restock_check` |
-| 26647 | GET | `/api/eco/estimate` | `api_eco_estimate` |
-| 26813 | POST | `/api/accounts/tigertag/login` | `tigertag_password_login` |
-| 27022 | POST | `/api/accounts/tigertag/auto-detect-studio` | `tigertag_auto_detect_studio` |
-| 27104 | GET | `/api/filament/spools` | `api_filament_spools` |
-| 27238 | GET | `/api/links` | `api_links` |
-| 27381 | GET | `/api/filament/buy-links` | `api_filament_buy_links` |
-| 27519 | GET | `/api/reports/monthly` | `api_report_monthly` |
-| 27538 | GET | `/api/reports/period` | `api_report_period` |
-| 27646 | POST | `/api/reports/export` | `api_report_export` |
-| 27659 | POST | `/api/reports/export-native` | `api_report_export_native` |
-| 27693 | GET | `/api/filament/spool-report` | `api_spool_report` |
-| 28013 | POST | `/api/model-updates/check` | `api_model_updates_check` |
-| 28027 | GET | `/api/model-updates` | `api_model_updates_list` |
-| 28054 | POST | `/api/model-updates/<int:item_id>/dismiss` | `api_model_updates_dismiss` |
-| 28680 | GET | `/api/filament/shop-availability` | `api_filament_shop_availability` |
-| 28694 | GET | `/api/filament/low-stock` | `api_filament_low_stock` |
-| 28858 | GET | `/api/filament/restock` | `api_filament_restock` |
-| 28927 | POST | `/api/filament/restock/flag` | `api_filament_restock_flag` |
-| 28954 | POST | `/api/filament/restock/snooze` | `api_filament_restock_snooze` |
-| 29053 | POST | `/api/files/pre-print-check` | `api_pre_print_check` |
-| 29146 | GET | `/api/filament/compatibility` | `api_filament_compatibility` |
-| 29228 | GET | `/api/filament/printable-files` | `api_filament_printable_files` |
-| 29278 | GET | `/api/filament/printable-now` | `api_filament_printable_now` |
-| 29351 | GET | `/api/filament/tigertag` | `api_list_tigertag_spools` |
-| 29558 | POST | `/api/filament/manual/import/preview` | `api_manual_spools_import_preview` |
-| 29580 | POST | `/api/filament/manual/import` | `api_manual_spools_import` |
-| 29697 | GET | `/api/slicers/installed` | `api_slicers_installed` |
-| 29711 | GET | `/api/slicers/discover` | `api_slicers_discover` |
-| 29745 | POST | `/api/slicers/discover/decline` | `api_slicers_discover_decline` |
-| 29753 | GET | `/manifest.json` | `pwa_manifest` |
-| 29788 | GET | `/api/network-info` | `api_network_info` |
-| 29798 | GET | `/api/ping` | `api_ping` |
-| 30021 | GET | `/api/qrcode` | `api_qrcode` |
-| 30091 | GET | `/api/remote-access` | `api_remote_access` |
-| 30101 | POST | `/api/remote-access/toggle` | `api_remote_access_toggle` |
-| 30159 | POST | `/api/remote-access/custom` | `api_remote_access_custom` |
-| 30181 | POST | `/api/remote-access/disable-custom` | `api_remote_access_disable_custom` |
-| 30198 | POST | `/api/remote-access/configure` | `api_remote_access_configure` |
-| 30226 | POST | `/api/remote-access/disable-fixed` | `api_remote_access_disable_fixed` |
+| 13793 | GET | `/api/files/summary` | `api_files_summary` |
+| 13822 | POST | `/api/files/lookup` | `api_files_lookup` |
+| 13854 | GET | `/api/files` | `api_get_files` |
+| 14058 | GET | `/api/files/changes` | `api_check_changes` |
+| 14098 | POST | `/api/files/invalidate-cache` | `api_invalidate_cache_route` |
+| 14104 | GET | `/api/scan/status` | `api_scan_status` |
+| 14110 | GET | `/api/scan/delta` | `scan_delta` |
+| 14132 | POST | `/api/files/share` | `api_create_share_link` |
+| 14168 | GET | `/api/slicer-fetch/<token>/<path:fname>` | `slicer_fetch_file` |
+| 14200 | GET | `/share/<token>` | `download_shared_file` |
+| 14247 | GET | `/api/peer/handshake` | `api_peer_handshake` |
+| 14257 | POST | `/api/peer/receive-file` | `api_peer_receive_file` |
+| 14496 | POST | `/api/files/open-with` | `api_open_file_with` |
+| 14535 | GET | `/api/files/exists` | `api_file_exists` |
+| 14593 | POST | `/api/files/restore-batch` | `api_restore_trash_batch` |
+| 14674 | POST | `/api/files/rename` | `api_rename_file` |
+| 14743 | GET | `/api/files/duplicates` | `api_find_duplicates` |
+| 14857 | GET | `/api/files/duplicates/similar` | `api_find_similar_duplicates` |
+| 14954 | GET | `/api/stats` | `api_get_stats` |
+| 15096 | GET | `/api/print-history` | `api_get_print_history` |
+| 15201 | DELETE | `/api/print-history/<int:entry_id>` | `api_delete_print_history` |
+| 15219 | DELETE | `/api/print-history/clear` | `api_clear_print_history` |
+| 15259 | POST | `/api/print-history/manual` | `api_manual_print_history` |
+| 15359 | GET | `/api/printed-files` | `api_printed_files` |
+| 15383 | DELETE | `/api/print-history/by-file` | `api_print_history_delete_by_file` |
+| 15448 | POST | `/api/print-history/sent` | `api_print_history_mark_sent` |
+| 15477 | GET | `/api/print-history/by-file` | `api_print_history_by_file` |
+| 15509 | POST | `/api/print-history/<int:entry_id>/rate` | `api_rate_print_history` |
+| 15550 | POST | `/api/print-history/<int:entry_id>/cost` | `api_set_print_history_cost` |
+| 15594 | GET | `/api/print-photos` | `api_get_print_photos` |
+| 15624 | POST | `/api/print-photos` | `api_add_print_photo` |
+| 15676 | GET | `/api/print-photos/<int:photo_id>/image` | `api_get_print_photo_image` |
+| 15695 | PATCH | `/api/print-photos/<int:photo_id>` | `api_update_print_photo` |
+| 15713 | DELETE | `/api/print-photos/<int:photo_id>` | `api_delete_print_photo` |
+| 15734 | POST | `/api/browse-folder` | `api_browse_folder` |
+| 15756 | POST | `/api/files/move` | `api_move_file` |
+| 15850 | POST | `/api/files/decompress` | `api_decompress_archive` |
+| 15915 | POST | `/api/archive/extract-entry` | `api_archive_extract_entry` |
+| 15954 | POST | `/api/files/cleanup-archive` | `api_cleanup_archive` |
+| 16917 | POST | `/api/slicer/pre-slice-estimate` | `api_request_slice_estimate` |
+| 16962 | GET | `/api/slicer/pre-slice-estimate` | `api_get_slice_estimate` |
+| 17251 | GET | `/api/slicer/process-profiles` | `api_slicer_process_profiles` |
+| 17284 | POST | `/api/slicer/send` | `api_send_to_slicer` |
+| 17497 | POST | `/api/slicer/send-batch` | `api_slicer_send_batch` |
+| 17607 | POST | `/api/picker/folder` | `api_pick_folder` |
+| 17627 | POST | `/api/picker/file` | `api_pick_file` |
+| 17652 | POST | `/api/test-connection` | `api_test_connection` |
+| 17748 | POST | `/api/download/create-folder` | `api_create_download_folder` |
+| 17910 | GET | `/api/download/progress/<int:download_id>` | `api_download_progress` |
+| 17925 | POST | `/api/download/cancel/<int:download_id>` | `api_download_cancel` |
+| 18465 | POST | `/api/accounts/makerworld/login` | `makerworld_login_step1` |
+| 18498 | POST | `/api/accounts/makerworld/verify` | `makerworld_login_step2` |
+| 18527 | DELETE | `/api/accounts/makerworld/disconnect` | `makerworld_disconnect` |
+| 19063 | POST | `/api/download/preview` | `api_download_preview` |
+| 19108 | POST | `/api/download` | `api_download_file` |
+| 19860 | GET | `/api/download-history` | `api_get_download_history` |
+| 19879 | DELETE | `/api/download-history/clear` | `api_clear_download_history` |
+| 19895 | GET | `/api/file/data` | `api_get_file_data` |
+| 19951 | GET | `/api/model-notes` | `api_model_notes_get` |
+| 19966 | PUT | `/api/model-notes` | `api_model_notes_put` |
+| 19991 | GET | `/api/favorites` | `api_get_favorites` |
+| 20011 | POST | `/api/favorites` | `api_toggle_favorite` |
+| 20049 | GET | `/api/print-queue` | `api_get_print_queue` |
+| 20067 | POST | `/api/print-queue` | `api_add_to_print_queue` |
+| 20102 | DELETE | `/api/print-queue` | `api_remove_from_print_queue` |
+| 20125 | POST | `/api/print-queue/reorder` | `api_reorder_print_queue` |
+| 20149 | POST | `/api/presence/heartbeat` | `api_presence_heartbeat` |
+| 20175 | GET | `/api/presence/active` | `api_presence_active` |
+| 20203 | GET | `/api/notifications` | `api_get_notifications` |
+| 20431 | POST | `/api/notifications` | `api_create_notification` |
+| 20473 | POST | `/api/notifications/<int:notif_id>/read` | `api_mark_notification_read` |
+| 20539 | GET | `/api/notifications/all` | `api_notifications_all` |
+| 20572 | POST | `/api/notifications/clear-read` | `api_notifications_clear_read` |
+| 20584 | POST | `/api/notifications/read-all` | `api_mark_all_notifications_read` |
+| 20603 | DELETE | `/api/notifications/<int:notif_id>` | `api_delete_notification` |
+| 20632 | GET | `/api/projects` | `api_get_projects` |
+| 20674 | POST | `/api/projects` | `api_create_project` |
+| 20707 | GET | `/api/projects/<int:project_id>` | `api_get_project` |
+| 20753 | PUT | `/api/projects/<int:project_id>` | `api_update_project` |
+| 20784 | DELETE | `/api/projects/<int:project_id>` | `api_delete_project` |
+| 20820 | POST | `/api/projects/restore` | `api_restore_project` |
+| 20853 | POST | `/api/projects/<int:project_id>/files` | `api_add_project_files` |
+| 20887 | PUT | `/api/projects/<int:project_id>/files` | `api_update_project_file` |
+| 21473 | GET | `/api/feedback/config` | `api_feedback_config` |
+| 21484 | GET | `/api/system/modules` | `api_system_modules` |
+| 21771 | GET | `/api/diagnostic/health` | `api_diagnostic_health` |
+| 21783 | GET | `/api/logs/export` | `api_export_logs` |
+| 21795 | POST | `/api/logs/export-native` | `api_export_logs_native` |
+| 21828 | GET | `/api/logs/tail` | `api_logs_tail` |
+| 21868 | GET | `/api/debug/session` | `api_debug_session_status` |
+| 21874 | POST | `/api/debug/enable` | `api_debug_session_enable` |
+| 21887 | GET | `/api/settings` | `api_get_settings` |
+| 21922 | POST | `/api/settings/undo` | `api_undo_settings` |
+| 21936 | POST | `/api/settings` | `api_save_settings` |
+| 22076 | GET | `/api/suggestions` | `api_get_suggestions` |
+| 22137 | GET | `/api/onboarding/status` | `api_onboarding_status` |
+| 22171 | POST | `/api/onboarding/dismiss` | `api_onboarding_dismiss` |
+| 22184 | GET | `/api/changelog/latest` | `api_changelog_latest` |
+| 22210 | GET | `/api/changelog/recent` | `api_changelog_recent` |
+| 22231 | POST | `/api/changelog/seen` | `api_changelog_seen` |
+| 22958 | GET | `/api/update/check` | `api_check_update` |
+| 22982 | GET | `/api/update/version` | `api_get_version` |
+| 22991 | POST | `/api/update/download` | `api_download_update` |
+| 23019 | POST | `/api/update/install` | `api_install_update` |
+| 23048 | GET | `/api/update/last-failure` | `api_update_last_failure` |
+| 23057 | POST | `/api/update/last-failure/dismiss` | `api_update_last_failure_dismiss` |
+| 23064 | GET | `/api/printers` | `api_get_printers` |
+| 23104 | POST | `/api/printers` | `api_add_printer` |
+| 23166 | GET | `/api/printers/discover` | `api_discover_printers` |
+| 23229 | GET | `/api/printers/<int:pid>/job-thumb` | `api_printer_job_thumb` |
+| 23257 | GET | `/api/printers/<int:pid>/status` | `api_printer_status` |
+| 23312 | POST | `/api/printers/<int:pid>/upload` | `api_printer_upload` |
+| 23343 | PUT | `/api/printers/<int:pid>/brand` | `api_printer_set_brand` |
+| 23367 | PUT | `/api/printers/<int:pid>/power` | `api_printer_set_power` |
+| 23396 | GET | `/api/printers/<int:pid>/camera/stream` | `api_printer_camera_stream` |
+| 23441 | PUT | `/api/printers/<int:pid>` | `api_edit_printer` |
+| 23528 | DELETE | `/api/printers/<int:pid>` | `api_delete_printer` |
+| 23650 | POST | `/api/bambuddy/printers` | `api_bambuddy_printers` |
+| 23683 | GET | `/api/printers/<int:pid>/camera/bambuddy` | `api_printer_camera_bambuddy` |
+| 24086 | GET | `/api/printers/<int:pid>/camera` | `api_printer_camera` |
+| 24154 | GET | `/api/printers/<int:pid>/maintenance` | `api_printer_maintenance_list` |
+| 24211 | POST | `/api/printers/<int:pid>/maintenance` | `api_printer_maintenance_create` |
+| 24250 | POST | `/api/printers/maintenance/<int:task_id>/reset` | `api_printer_maintenance_reset` |
+| 24290 | PUT | `/api/printers/maintenance/<int:task_id>` | `api_printer_maintenance_update` |
+| 24329 | DELETE | `/api/printers/maintenance/<int:task_id>` | `api_printer_maintenance_delete` |
+| 24347 | POST | `/api/printers/<int:pid>/hours/add` | `api_printer_add_hours` |
+| 24373 | GET | `/api/printers/maintenance/due` | `api_printer_maintenance_due` |
+| 24570 | POST | `/api/app/quit` | `api_quit_app` |
+| 24598 | POST | `/api/app/save-cache` | `api_save_cache` |
+| 24834 | POST | `/api/sos-print/gcode/analyze` | `api_sos_print_gcode_analyze` |
+| 24872 | POST | `/api/ollama/sos-print/questions` | `api_ollama_sos_print_questions` |
+| 24988 | POST | `/api/ollama/sos-print/next-question` | `api_ollama_sos_print_next_question` |
+| 25241 | POST | `/api/ollama/sos-print` | `api_ollama_sos_print` |
+| 25508 | GET | `/api/sos-print/conversations` | `api_sos_print_conversations_list` |
+| 25531 | GET | `/api/sos-print/conversations/<int:conv_id>` | `api_sos_print_conversation_get` |
+| 25540 | DELETE | `/api/sos-print/conversations/<int:conv_id>` | `api_sos_print_conversation_delete` |
+| 25568 | GET | `/api/sos-print/conversations/photo/<path:filename>` | `api_sos_print_conversation_photo` |
+| 25590 | POST | `/api/sos-print/conversations/<int:conv_id>/photo` | `api_sos_print_conversation_add_photo` |
+| 25615 | POST | `/api/sos-print/conversations/<int:conv_id>/resolve` | `api_sos_print_conversation_resolve` |
+| 25647 | POST | `/api/sos-print/conversations/<int:conv_id>/reopen` | `api_sos_print_conversation_reopen` |
+| 25657 | POST | `/api/ollama/semantic-search` | `api_ollama_semantic_search` |
+| 25985 | POST | `/api/ollama/recommend-profile` | `api_ollama_recommend_profile` |
+| 26236 | POST | `/api/nesting/arrange` | `api_nesting_arrange` |
+| 26339 | POST | `/api/ollama/recommend-profile-batch` | `api_ollama_recommend_profile_batch` |
+| 26514 | GET | `/api/ai/restock-check` | `api_ai_restock_check` |
+| 26702 | GET | `/api/eco/estimate` | `api_eco_estimate` |
+| 26868 | POST | `/api/accounts/tigertag/login` | `tigertag_password_login` |
+| 27077 | POST | `/api/accounts/tigertag/auto-detect-studio` | `tigertag_auto_detect_studio` |
+| 27159 | GET | `/api/filament/spools` | `api_filament_spools` |
+| 27293 | GET | `/api/links` | `api_links` |
+| 27436 | GET | `/api/filament/buy-links` | `api_filament_buy_links` |
+| 27574 | GET | `/api/reports/monthly` | `api_report_monthly` |
+| 27593 | GET | `/api/reports/period` | `api_report_period` |
+| 27701 | POST | `/api/reports/export` | `api_report_export` |
+| 27714 | POST | `/api/reports/export-native` | `api_report_export_native` |
+| 27748 | GET | `/api/filament/spool-report` | `api_spool_report` |
+| 28068 | POST | `/api/model-updates/check` | `api_model_updates_check` |
+| 28082 | GET | `/api/model-updates` | `api_model_updates_list` |
+| 28109 | POST | `/api/model-updates/<int:item_id>/dismiss` | `api_model_updates_dismiss` |
+| 28735 | GET | `/api/filament/shop-availability` | `api_filament_shop_availability` |
+| 28749 | GET | `/api/filament/low-stock` | `api_filament_low_stock` |
+| 28913 | GET | `/api/filament/restock` | `api_filament_restock` |
+| 28982 | POST | `/api/filament/restock/flag` | `api_filament_restock_flag` |
+| 29009 | POST | `/api/filament/restock/snooze` | `api_filament_restock_snooze` |
+| 29108 | POST | `/api/files/pre-print-check` | `api_pre_print_check` |
+| 29201 | GET | `/api/filament/compatibility` | `api_filament_compatibility` |
+| 29283 | GET | `/api/filament/printable-files` | `api_filament_printable_files` |
+| 29333 | GET | `/api/filament/printable-now` | `api_filament_printable_now` |
+| 29406 | GET | `/api/filament/tigertag` | `api_list_tigertag_spools` |
+| 29613 | POST | `/api/filament/manual/import/preview` | `api_manual_spools_import_preview` |
+| 29635 | POST | `/api/filament/manual/import` | `api_manual_spools_import` |
+| 29752 | GET | `/api/slicers/installed` | `api_slicers_installed` |
+| 29766 | GET | `/api/slicers/discover` | `api_slicers_discover` |
+| 29800 | POST | `/api/slicers/discover/decline` | `api_slicers_discover_decline` |
+| 29808 | GET | `/manifest.json` | `pwa_manifest` |
+| 29843 | GET | `/api/network-info` | `api_network_info` |
+| 29853 | GET | `/api/ping` | `api_ping` |
+| 30076 | GET | `/api/qrcode` | `api_qrcode` |
+| 30146 | GET | `/api/remote-access` | `api_remote_access` |
+| 30156 | POST | `/api/remote-access/toggle` | `api_remote_access_toggle` |
+| 30214 | POST | `/api/remote-access/custom` | `api_remote_access_custom` |
+| 30236 | POST | `/api/remote-access/disable-custom` | `api_remote_access_disable_custom` |
+| 30253 | POST | `/api/remote-access/configure` | `api_remote_access_configure` |
+| 30281 | POST | `/api/remote-access/disable-fixed` | `api_remote_access_disable_fixed` |
 
 ## 3. `main.py` — fonctions et classes de premier niveau
 
@@ -750,493 +750,494 @@ Carte de navigation du code, **générée** par `tools/gen_codemap.py` (numéros
  13627  def _file_print_columns
  13671  def api_file_print_columns
  13685  def _enrich_listing_page
- 13733  def _listing_visible
- 13738  def _is_bigprint_entry
- 13745  def _listing_bp_paths
- 13756  def _files_page_fast
- 13792  def api_files_summary
- 13821  def api_files_lookup
- 13853  def api_get_files
- 14056  def api_check_changes
- 14096  def api_invalidate_cache_route
- 14102  def api_scan_status
- 14108  def scan_delta
- 14130  def api_create_share_link
- 14166  def slicer_fetch_file
- 14198  def download_shared_file
- 14215  def _get_or_create_local_peer_key
- 14222  def _get_primary_user_id
- 14230  def require_peer_key
- 14245  def api_peer_handshake
- 14255  def api_peer_receive_file
- 14330  class _bulk_source_scope
- 14343  def _get_all_source_paths
- 14364  def _is_path_within_sources
- 14420  def _get_source_root_paths
- 14433  def _cleanup_empty_parent_dirs
- 14455  def _show_open_with_dialog_windows
- 14494  def api_open_file_with
- 14533  def api_file_exists
- 14591  def api_restore_trash_batch
- 14599  def api_restore_trash_batch_core
- 14672  def api_rename_file
- 14741  def api_find_duplicates
- 14788  def _analysis_db_get_many
- 14813  def _similar_signature
- 14817  def _group_similar
- 14836  def _geometric_signatures_match
- 14855  def api_find_similar_duplicates
- 14952  def api_get_stats
- 15094  def api_get_print_history
- 15199  def api_delete_print_history
- 15217  def api_clear_print_history
- 15232  def _sync_print_success_links
- 15257  def api_manual_print_history
- 15357  def api_printed_files
- 15381  def api_print_history_delete_by_file
- 15423  def _multiplate_sent_from_parts
- 15446  def api_print_history_mark_sent
- 15475  def api_print_history_by_file
- 15507  def api_rate_print_history
- 15548  def api_set_print_history_cost
- 15592  def api_get_print_photos
- 15622  def api_add_print_photo
- 15674  def api_get_print_photo_image
- 15693  def api_update_print_photo
- 15711  def api_delete_print_photo
- 15732  def api_browse_folder
- 15754  def api_move_file
- 15848  def api_decompress_archive
- 15913  def api_archive_extract_entry
- 15952  def api_cleanup_archive
- 15967  def get_slice_temp_dir
- 15981  def _export_reoriented_mesh
- 16013  def _slicer_reads_cad_natively
- 16021  def _prepare_model_for_slicer
- 16053  def _popen_kwargs_silent
- 16059  def _slicer_search_roots
- 16072  def _find_exe_by_glob
- 16083  def _find_exe_in_registry
- 16102  def _locate_slicer
- 16108  def _macos_search_roots
- 16113  def _macos_bundle_executable
- 16142  def _find_app_bundle
- 16155  def _locate_slicer_macos
- 16350  def locate_slicer_by_id
- 16376  def _detect_cura
- 16414  def detect_installed_slicers
- 16450  def get_cached_installed_slicers
- 16457  def _parse_duration_to_seconds
- 16472  def _seconds_to_result
- 16489  def _extract_gcode_from_gcode3mf
- 16519  def _filament_length_m_to_weight_g
- 16524  def _extract_weight_time_from_gcode_text
- 16561  def parse_bambu_orca_gcode3mf
- 16568  def parse_slic3r_derived_gcode
- 16584  def parse_cura_gcode
- 16595  def parse_generic_output
- 16605  def _json_profile_type
- 16613  def run_silent_slice
- 16745  def _slice_cache_set
- 16751  def process_slice_estimate_queue
- 16856  def detect_platform_from_path
- 16868  def find_slicer_by_name
- 16880  def _clean_scale_pct
- 16888  def _slice_estimate_key
- 16896  def _attached_gcode_estimate
- 16915  def api_request_slice_estimate
- 16951  def _get_cached_slice_estimate_seconds
- 16960  def api_get_slice_estimate
- 17004  def _resolve_slicer_family
- 17024  def _profile_fits_family
- 17033  def _normalize_hex_colour
- 17040  def _assigned_spool_for_files
- 17057  def _filament_profiles_with_colour
- 17105  def _resolve_slicer_profile_paths
- 17170  def _is_resin_printer_row
- 17175  def _installed_resin_slicer_value
- 17188  def _slicer_for_printer
- 17215  def api_slicer_process_profiles
- 17248  def api_send_to_slicer
- 17446  def api_slicer_send_batch
- 17553  def api_pick_folder
- 17573  def api_pick_file
- 17598  def api_test_connection
- 17663  def _find_covering_source
- 17694  def api_create_download_folder
- 17856  def api_download_progress
- 17871  def api_download_cancel
- 17889  def printables_get_model_files
- 17927  def printables_get_download_link
- 17977  class NexprintError
- 17983  def _nexprint_clean_token
- 17993  def _nexprint_json
- 18017  def _nexprint_auth_strategies
- 18027  def nexprint_get_model_files
- 18181  def makerworld_get_model_files
- 18392  def _makerworld_save_token
- 18411  def makerworld_login_step1
- 18444  def makerworld_login_step2
- 18473  def makerworld_disconnect
- 18491  class ModelPageError
- 18497  def _is_public_http_url
- 18515  def model_page_get_files
- 18578  def _cookie_header_to_dict
- 18587  def crealitycloud_get_model_files
- 18659  def snapmaker_get_model_files
- 18730  def _download_model_page_platform
- 18836  def _makerworld_token_for_user
- 18848  def _makerworld_url_parts
- 18863  def _dl_tag
- 18871  def _dl_select
- 18876  def _dl_target_dir
- 18898  def _dl_existing_names
- 18906  def _dl_file_name
- 18910  def _dl_choices
- 18934  def _thingiverse_list_files
- 18954  def _dl_account_secret
- 18966  def _dl_listing
- 18999  def _normalize_download_url
- 19009  def api_download_preview
- 19054  def api_download_file
- 19755  def _ensure_download_folder_registered
- 19790  def save_download_history
- 19806  def api_get_download_history
- 19825  def api_clear_download_history
- 19841  def api_get_file_data
- 19874  def _follow_model_notes
- 19897  def api_model_notes_get
- 19912  def api_model_notes_put
- 19937  def api_get_favorites
- 19957  def api_toggle_favorite
- 19995  def api_get_print_queue
- 20013  def api_add_to_print_queue
- 20048  def api_remove_from_print_queue
- 20071  def api_reorder_print_queue
- 20095  def api_presence_heartbeat
- 20121  def api_presence_active
- 20141  def _notif_kind
- 20149  def api_get_notifications
- 20177  def _register_toast_identity
- 20195  def _send_windows_toast
- 20220  def _toast_worker
- 20230  def _send_native_notification
- 20246  def _send_native_notification_now
- 20275  def _server_t
- 20290  def _webhook_emit
- 20311  def _webhook_active
- 20322  def _push_notify_async
- 20329  def _push_wanted
- 20343  def _normalize_dedup_key
- 20348  def _dedupe_notifications_once
- 20377  def api_create_notification
- 20419  def api_mark_notification_read
- 20439  def _notif_category
- 20461  def _notif_source
- 20485  def api_notifications_all
- 20518  def api_notifications_clear_read
- 20530  def api_mark_all_notifications_read
- 20549  def api_delete_notification
- 20566  def _project_effective_status
- 20578  def api_get_projects
- 20620  def api_create_project
- 20653  def api_get_project
- 20699  def api_update_project
- 20730  def api_delete_project
- 20766  def api_restore_project
- 20799  def api_add_project_files
- 20833  def api_update_project_file
- 20906  def _acct_redact
- 20915  def _acct_log
- 20921  def _acct_json_shape
- 20929  def _acct_probe
- 20961  def _acct_extract_list
- 20979  def _acct_deep_items
- 21001  def _acct_ts
- 21006  def _acct_first
- 21014  def _acct_norm_thingiverse
- 21032  def _acct_norm_makerworld
- 21059  def _acct_norm_generic
- 21110  def _acct_token_for
- 21131  def _acct_run_candidates
- 21169  def _acct_cands
- 21217  def _load_mesh_for_conversion
- 21315  def _feedback_repo
- 21319  def _feedback_relay
- 21325  def _feedback_load
- 21337  def _feedback_save
- 21344  def _feedback_status
- 21357  def _feedback_public
- 21371  def _gh_headers
- 21379  def _feedback_refresh
- 21413  def _feedback_find
- 21419  def api_feedback_config
- 21430  def api_system_modules
- 21459  def _redact_secrets
- 21473  def _get_ram_info
- 21499  def _printers_tech_summary
- 21522  def _collect_diagnostic_info
- 21606  def build_diagnostic_zip_bytes
- 21622  def _log_tail_counts
- 21645  def _collect_health_info
- 21717  def api_diagnostic_health
- 21729  def api_export_logs
- 21741  def api_export_logs_native
- 21774  def api_logs_tail
- 21814  def api_debug_session_status
- 21820  def api_debug_session_enable
- 21833  def api_get_settings
- 21868  def api_undo_settings
- 21882  def api_save_settings
- 22002  def load_changelog
- 22022  def api_get_suggestions
- 22083  def api_onboarding_status
- 22117  def api_onboarding_dismiss
- 22130  def api_changelog_latest
- 22156  def api_changelog_recent
- 22177  def api_changelog_seen
- 22191  def _fetch_expected_sha256
- 22222  def _extract_release_notes_for_lang
- 22242  def get_current_app_language
- 22250  def get_current_version
- 22256  def _release_age_minutes
- 22265  def check_for_updates
- 22356  def _find_real_content_dir
- 22368  def _ps_quote
- 22372  def _build_windows_relay_batch
- 22434  def _unix_guard_prepare
- 22446  def _sh_quote
- 22450  def _unix_guard_check_block
- 22480  def _version_from_name
- 22485  def install_update
- 22790  def _update_private_dir
- 22800  def _update_url_allowed
- 22808  def _update_forbidden
- 22822  def _update_file_sha256
- 22830  def download_update
- 22889  def _check_for_updates_cached
- 22904  def api_check_update
- 22928  def api_get_version
- 22937  def api_download_update
- 22965  def api_install_update
- 22994  def api_update_last_failure
- 23003  def api_update_last_failure_dismiss
- 23010  def api_get_printers
- 23031  def _extract_bed_config
- 23050  def api_add_printer
- 23112  def api_discover_printers
- 23155  def _klipper_fetch_job_thumbnail
- 23175  def api_printer_job_thumb
- 23203  def api_printer_status
- 23258  def api_printer_upload
- 23289  def api_printer_set_brand
- 23313  def api_printer_set_power
- 23342  def api_printer_camera_stream
- 23387  def api_edit_printer
- 23474  def api_delete_printer
- 23497  def _bambuddy_base
- 23511  def _bambuddy_get
- 23518  def _bambuddy_clean_config
- 23535  def _bambuddy_printer_id
- 23542  def _bambuddy_status
- 23596  def api_bambuddy_printers
- 23629  def api_printer_camera_bambuddy
- 23661  def _resolve_printer_camera
- 23815  def _ensure_v086_tables
- 23858  def _printer_status_cached
- 23876  def _extract_jpeg
- 23885  def _grab_mjpeg_frame
- 23908  def _timelapse_grab_frame
- 23978  def _compute_quality_drift
- 24032  def api_printer_camera
- 24049  def _fetch_moonraker_total_print_hours
- 24063  def _serialize_maintenance_task
- 24100  def api_printer_maintenance_list
- 24157  def api_printer_maintenance_create
- 24196  def api_printer_maintenance_reset
- 24236  def api_printer_maintenance_update
- 24275  def api_printer_maintenance_delete
- 24293  def api_printer_add_hours
- 24319  def api_printer_maintenance_due
- 24368  def _ensure_workshop_tables
- 24411  def _least_loaded_printer
- 24425  def _num
- 24450  def _cleanup_before_exit
- 24478  def _desktop_relaunch_command
- 24495  def _spawn_delayed_relaunch
- 24515  def api_quit_app
- 24543  def api_save_cache
- 24589  def _visual_ollama_opts
- 24594  def _visual_local_check
- 24599  def _material_ref_block
- 24604  def _autofill_actual_print_time
- 24642  def _sosprint_status_with_timeout
- 24656  def _sosprint_printer_env_block
- 24779  def api_sos_print_gcode_analyze
- 24817  def api_ollama_sos_print_questions
- 24933  def api_ollama_sos_print_next_question
- 25156  def _prepare_sosprint_photo_b64
- 25168  def _save_sosprint_conversation_photo
- 25186  def api_ollama_sos_print
- 25414  def _sosprint_serialize_conversation
- 25453  def api_sos_print_conversations_list
- 25476  def api_sos_print_conversation_get
- 25485  def api_sos_print_conversation_delete
- 25513  def api_sos_print_conversation_photo
- 25535  def api_sos_print_conversation_add_photo
- 25560  def api_sos_print_conversation_resolve
- 25592  def api_sos_print_conversation_reopen
- 25602  def api_ollama_semantic_search
- 25722  def _analyze_mesh_for_recommendation
- 25756  def _get_profile_success_stats
- 25798  def _build_slim_profiles_with_history
- 25810  def _resolve_recommended_profile_id
- 25820  def _profile_matches_printer
- 25826  def _filter_profiles_by_selection
- 25838  def _find_selected_filament_profile
- 25849  def _build_filament_context_note
- 25867  def _format_duration_fr
- 25873  def _estimate_print_seconds
- 25911  def _build_process_filament_note
- 25930  def api_ollama_recommend_profile
- 26051  def _pack_footprints_shelf
- 26086  def _pack_footprints
- 26114  def _get_polygon_footprint
- 26123  def _pack_polygons
- 26181  def api_nesting_arrange
- 26284  def api_ollama_recommend_profile_batch
- 26374  def _get_spoolman_slots
- 26379  def _slot_usable_g
- 26388  def _slot_needs_spool_change
- 26394  def _get_spool_remaining_g
- 26418  def _check_restock_for_files
- 26459  def api_ai_restock_check
- 26471  def _get_required_weight_for_file
- 26507  def _compute_estimated_cost
- 26584  def _get_material_for_file
- 26605  def _compute_eco_estimate
- 26647  def api_eco_estimate
- 26658  def _get_bambu_ams_slots
- 26697  def _get_manual_filament_slots
- 26757  def _tigertag_lookup_email
- 26799  def _tigertag_login_throttled
- 26813  def tigertag_password_login
- 26879  def _tigertag_server_extra_roots
- 26903  def _tigertag_studio_platform_bases
- 26913  def _tigertag_studio_candidate_roots
- 26941  def _tigertag_studio_scan_tokens
- 27022  def tigertag_auto_detect_studio
- 27104  def api_filament_spools
- 27163  def _shop_site_key
- 27175  def _load_ofd_shops
- 27189  def _merge_ofd_shops
- 27213  def load_useful_links
- 27217  def _load_useful_links_base
- 27238  def api_links
- 27257  def _low_stock_thresholds
- 27271  def _is_low_stock
- 27280  def _spool_search_query
- 27291  def _brand_key
- 27296  def _shop_brand_aliases
- 27313  def _shop_matches_brand
- 27331  def _brand_shop_query
- 27346  def _spool_buy_info
- 27381  def api_filament_buy_links
- 27422  def _prev_month
- 27430  def _report_period_bounds
- 27448  def _monthly_report_data
- 27456  def _report_data_range
- 27519  def api_report_monthly
- 27538  def api_report_period
- 27564  def build_report_pdf_bytes
- 27646  def api_report_export
- 27659  def api_report_export_native
- 27693  def api_spool_report
- 27750  def _model_ref_from_url
- 27765  def _parse_remote_dt
- 27782  def _fingerprint
- 27787  def _printables_fetch_state
- 27821  def _makerworld_fetch_state
- 27846  def _thingiverse_fetch_state
- 27866  def _insert_notification_once
- 27882  def _model_updates_collect
- 27902  def _thingiverse_token_for
- 27916  def _check_one_model_update
- 27982  def _model_updates_run
- 28013  def api_model_updates_check
- 28027  def api_model_updates_list
- 28054  def api_model_updates_dismiss
- 28075  def _append_stock_aware_warnings
- 28156  def _filament_info_for_file
- 28221  def _shop_norm
- 28226  def _shop_tokens
- 28230  def _hex_to_color_group
- 28262  def _build_spool_spec
- 28291  def _eval_product
- 28312  def _shop_http_get
- 28323  def _shop_platform
- 28337  def _shop_origin
- 28343  def _shop_base
- 28353  def _price_str
- 28361  def _shop_search_shopify
- 28394  def _html_text
- 28399  def _prestashop_parse_html
- 28421  def _page_availability
- 28433  def _shop_search_prestashop
- 28481  def _shop_search_woocommerce
- 28506  def _check_shop
- 28538  def load_filament_shops
- 28551  def _search_spool_in_shops
- 28680  def api_filament_shop_availability
- 28694  def api_filament_low_stock
- 28754  def _restock_threshold_g
- 28762  def _restock_key
- 28766  def _restock_collect_spools
- 28811  def _restock_forecast_days
- 28819  def _forecast_daily_use
- 28858  def api_filament_restock
- 28927  def api_filament_restock_flag
- 28954  def api_filament_restock_snooze
- 28981  def _bed_fit
- 28999  def _append_bed_fit_warnings
- 29053  def api_pre_print_check
- 29146  def api_filament_compatibility
- 29216  def _slot_matches_material
- 29228  def api_filament_printable_files
- 29278  def api_filament_printable_now
- 29351  def api_list_tigertag_spools
- 29399  def _spool_import_norm
- 29405  def _spool_import_color_hex
- 29430  def _spool_import_read_table
- 29468  def _spool_import_to_float
- 29481  def _spool_import_cell_text
- 29491  def _spool_import_parse
- 29558  def api_manual_spools_import_preview
- 29580  def api_manual_spools_import
- 29623  def _consume_filament_slot
- 29646  def get_local_ip
- 29697  def api_slicers_installed
- 29711  def api_slicers_discover
- 29745  def api_slicers_discover_decline
- 29753  def pwa_manifest
- 29788  def api_network_info
- 29798  def api_ping
- 29826  def get_remote_state
- 29831  def _set_remote_state
- 29836  def _get_cloudflared_path
- 29869  def start_remote_access
- 29972  def restart_remote_access
- 29978  def _kill_orphan_cloudflared
- 30001  def stop_remote_access
- 30021  def api_qrcode
- 30091  def api_remote_access
- 30101  def api_remote_access_toggle
- 30123  def _remote_start_kwargs
- 30131  def _normalize_custom_remote_url
- 30159  def api_remote_access_custom
- 30181  def api_remote_access_disable_custom
- 30198  def api_remote_access_configure
- 30226  def api_remote_access_disable_fixed
+ 13734  def _listing_visible
+ 13739  def _is_bigprint_entry
+ 13746  def _listing_bp_paths
+ 13757  def _files_page_fast
+ 13793  def api_files_summary
+ 13822  def api_files_lookup
+ 13854  def api_get_files
+ 14058  def api_check_changes
+ 14098  def api_invalidate_cache_route
+ 14104  def api_scan_status
+ 14110  def scan_delta
+ 14132  def api_create_share_link
+ 14168  def slicer_fetch_file
+ 14200  def download_shared_file
+ 14217  def _get_or_create_local_peer_key
+ 14224  def _get_primary_user_id
+ 14232  def require_peer_key
+ 14247  def api_peer_handshake
+ 14257  def api_peer_receive_file
+ 14332  class _bulk_source_scope
+ 14345  def _get_all_source_paths
+ 14366  def _is_path_within_sources
+ 14422  def _get_source_root_paths
+ 14435  def _cleanup_empty_parent_dirs
+ 14457  def _show_open_with_dialog_windows
+ 14496  def api_open_file_with
+ 14535  def api_file_exists
+ 14593  def api_restore_trash_batch
+ 14601  def api_restore_trash_batch_core
+ 14674  def api_rename_file
+ 14743  def api_find_duplicates
+ 14790  def _analysis_db_get_many
+ 14815  def _similar_signature
+ 14819  def _group_similar
+ 14838  def _geometric_signatures_match
+ 14857  def api_find_similar_duplicates
+ 14954  def api_get_stats
+ 15096  def api_get_print_history
+ 15201  def api_delete_print_history
+ 15219  def api_clear_print_history
+ 15234  def _sync_print_success_links
+ 15259  def api_manual_print_history
+ 15359  def api_printed_files
+ 15383  def api_print_history_delete_by_file
+ 15425  def _multiplate_sent_from_parts
+ 15448  def api_print_history_mark_sent
+ 15477  def api_print_history_by_file
+ 15509  def api_rate_print_history
+ 15550  def api_set_print_history_cost
+ 15594  def api_get_print_photos
+ 15624  def api_add_print_photo
+ 15676  def api_get_print_photo_image
+ 15695  def api_update_print_photo
+ 15713  def api_delete_print_photo
+ 15734  def api_browse_folder
+ 15756  def api_move_file
+ 15850  def api_decompress_archive
+ 15915  def api_archive_extract_entry
+ 15954  def api_cleanup_archive
+ 15969  def get_slice_temp_dir
+ 15983  def _export_reoriented_mesh
+ 16015  def _slicer_reads_cad_natively
+ 16023  def _prepare_model_for_slicer
+ 16055  def _popen_kwargs_silent
+ 16061  def _slicer_search_roots
+ 16074  def _find_exe_by_glob
+ 16085  def _find_exe_in_registry
+ 16104  def _locate_slicer
+ 16110  def _macos_search_roots
+ 16115  def _macos_bundle_executable
+ 16144  def _find_app_bundle
+ 16157  def _locate_slicer_macos
+ 16352  def locate_slicer_by_id
+ 16378  def _detect_cura
+ 16416  def detect_installed_slicers
+ 16452  def get_cached_installed_slicers
+ 16459  def _parse_duration_to_seconds
+ 16474  def _seconds_to_result
+ 16491  def _extract_gcode_from_gcode3mf
+ 16521  def _filament_length_m_to_weight_g
+ 16526  def _extract_weight_time_from_gcode_text
+ 16563  def parse_bambu_orca_gcode3mf
+ 16570  def parse_slic3r_derived_gcode
+ 16586  def parse_cura_gcode
+ 16597  def parse_generic_output
+ 16607  def _json_profile_type
+ 16615  def run_silent_slice
+ 16747  def _slice_cache_set
+ 16753  def process_slice_estimate_queue
+ 16858  def detect_platform_from_path
+ 16870  def find_slicer_by_name
+ 16882  def _clean_scale_pct
+ 16890  def _slice_estimate_key
+ 16898  def _attached_gcode_estimate
+ 16917  def api_request_slice_estimate
+ 16953  def _get_cached_slice_estimate_seconds
+ 16962  def api_get_slice_estimate
+ 17006  def _resolve_slicer_family
+ 17026  def _profile_fits_family
+ 17035  def _normalize_hex_colour
+ 17042  def _assigned_spool_for_files
+ 17059  def _filament_profiles_with_colour
+ 17107  def _embed_profiles_for_slicer
+ 17141  def _resolve_slicer_profile_paths
+ 17206  def _is_resin_printer_row
+ 17211  def _installed_resin_slicer_value
+ 17224  def _slicer_for_printer
+ 17251  def api_slicer_process_profiles
+ 17284  def api_send_to_slicer
+ 17497  def api_slicer_send_batch
+ 17607  def api_pick_folder
+ 17627  def api_pick_file
+ 17652  def api_test_connection
+ 17717  def _find_covering_source
+ 17748  def api_create_download_folder
+ 17910  def api_download_progress
+ 17925  def api_download_cancel
+ 17943  def printables_get_model_files
+ 17981  def printables_get_download_link
+ 18031  class NexprintError
+ 18037  def _nexprint_clean_token
+ 18047  def _nexprint_json
+ 18071  def _nexprint_auth_strategies
+ 18081  def nexprint_get_model_files
+ 18235  def makerworld_get_model_files
+ 18446  def _makerworld_save_token
+ 18465  def makerworld_login_step1
+ 18498  def makerworld_login_step2
+ 18527  def makerworld_disconnect
+ 18545  class ModelPageError
+ 18551  def _is_public_http_url
+ 18569  def model_page_get_files
+ 18632  def _cookie_header_to_dict
+ 18641  def crealitycloud_get_model_files
+ 18713  def snapmaker_get_model_files
+ 18784  def _download_model_page_platform
+ 18890  def _makerworld_token_for_user
+ 18902  def _makerworld_url_parts
+ 18917  def _dl_tag
+ 18925  def _dl_select
+ 18930  def _dl_target_dir
+ 18952  def _dl_existing_names
+ 18960  def _dl_file_name
+ 18964  def _dl_choices
+ 18988  def _thingiverse_list_files
+ 19008  def _dl_account_secret
+ 19020  def _dl_listing
+ 19053  def _normalize_download_url
+ 19063  def api_download_preview
+ 19108  def api_download_file
+ 19809  def _ensure_download_folder_registered
+ 19844  def save_download_history
+ 19860  def api_get_download_history
+ 19879  def api_clear_download_history
+ 19895  def api_get_file_data
+ 19928  def _follow_model_notes
+ 19951  def api_model_notes_get
+ 19966  def api_model_notes_put
+ 19991  def api_get_favorites
+ 20011  def api_toggle_favorite
+ 20049  def api_get_print_queue
+ 20067  def api_add_to_print_queue
+ 20102  def api_remove_from_print_queue
+ 20125  def api_reorder_print_queue
+ 20149  def api_presence_heartbeat
+ 20175  def api_presence_active
+ 20195  def _notif_kind
+ 20203  def api_get_notifications
+ 20231  def _register_toast_identity
+ 20249  def _send_windows_toast
+ 20274  def _toast_worker
+ 20284  def _send_native_notification
+ 20300  def _send_native_notification_now
+ 20329  def _server_t
+ 20344  def _webhook_emit
+ 20365  def _webhook_active
+ 20376  def _push_notify_async
+ 20383  def _push_wanted
+ 20397  def _normalize_dedup_key
+ 20402  def _dedupe_notifications_once
+ 20431  def api_create_notification
+ 20473  def api_mark_notification_read
+ 20493  def _notif_category
+ 20515  def _notif_source
+ 20539  def api_notifications_all
+ 20572  def api_notifications_clear_read
+ 20584  def api_mark_all_notifications_read
+ 20603  def api_delete_notification
+ 20620  def _project_effective_status
+ 20632  def api_get_projects
+ 20674  def api_create_project
+ 20707  def api_get_project
+ 20753  def api_update_project
+ 20784  def api_delete_project
+ 20820  def api_restore_project
+ 20853  def api_add_project_files
+ 20887  def api_update_project_file
+ 20960  def _acct_redact
+ 20969  def _acct_log
+ 20975  def _acct_json_shape
+ 20983  def _acct_probe
+ 21015  def _acct_extract_list
+ 21033  def _acct_deep_items
+ 21055  def _acct_ts
+ 21060  def _acct_first
+ 21068  def _acct_norm_thingiverse
+ 21086  def _acct_norm_makerworld
+ 21113  def _acct_norm_generic
+ 21164  def _acct_token_for
+ 21185  def _acct_run_candidates
+ 21223  def _acct_cands
+ 21271  def _load_mesh_for_conversion
+ 21369  def _feedback_repo
+ 21373  def _feedback_relay
+ 21379  def _feedback_load
+ 21391  def _feedback_save
+ 21398  def _feedback_status
+ 21411  def _feedback_public
+ 21425  def _gh_headers
+ 21433  def _feedback_refresh
+ 21467  def _feedback_find
+ 21473  def api_feedback_config
+ 21484  def api_system_modules
+ 21513  def _redact_secrets
+ 21527  def _get_ram_info
+ 21553  def _printers_tech_summary
+ 21576  def _collect_diagnostic_info
+ 21660  def build_diagnostic_zip_bytes
+ 21676  def _log_tail_counts
+ 21699  def _collect_health_info
+ 21771  def api_diagnostic_health
+ 21783  def api_export_logs
+ 21795  def api_export_logs_native
+ 21828  def api_logs_tail
+ 21868  def api_debug_session_status
+ 21874  def api_debug_session_enable
+ 21887  def api_get_settings
+ 21922  def api_undo_settings
+ 21936  def api_save_settings
+ 22056  def load_changelog
+ 22076  def api_get_suggestions
+ 22137  def api_onboarding_status
+ 22171  def api_onboarding_dismiss
+ 22184  def api_changelog_latest
+ 22210  def api_changelog_recent
+ 22231  def api_changelog_seen
+ 22245  def _fetch_expected_sha256
+ 22276  def _extract_release_notes_for_lang
+ 22296  def get_current_app_language
+ 22304  def get_current_version
+ 22310  def _release_age_minutes
+ 22319  def check_for_updates
+ 22410  def _find_real_content_dir
+ 22422  def _ps_quote
+ 22426  def _build_windows_relay_batch
+ 22488  def _unix_guard_prepare
+ 22500  def _sh_quote
+ 22504  def _unix_guard_check_block
+ 22534  def _version_from_name
+ 22539  def install_update
+ 22844  def _update_private_dir
+ 22854  def _update_url_allowed
+ 22862  def _update_forbidden
+ 22876  def _update_file_sha256
+ 22884  def download_update
+ 22943  def _check_for_updates_cached
+ 22958  def api_check_update
+ 22982  def api_get_version
+ 22991  def api_download_update
+ 23019  def api_install_update
+ 23048  def api_update_last_failure
+ 23057  def api_update_last_failure_dismiss
+ 23064  def api_get_printers
+ 23085  def _extract_bed_config
+ 23104  def api_add_printer
+ 23166  def api_discover_printers
+ 23209  def _klipper_fetch_job_thumbnail
+ 23229  def api_printer_job_thumb
+ 23257  def api_printer_status
+ 23312  def api_printer_upload
+ 23343  def api_printer_set_brand
+ 23367  def api_printer_set_power
+ 23396  def api_printer_camera_stream
+ 23441  def api_edit_printer
+ 23528  def api_delete_printer
+ 23551  def _bambuddy_base
+ 23565  def _bambuddy_get
+ 23572  def _bambuddy_clean_config
+ 23589  def _bambuddy_printer_id
+ 23596  def _bambuddy_status
+ 23650  def api_bambuddy_printers
+ 23683  def api_printer_camera_bambuddy
+ 23715  def _resolve_printer_camera
+ 23869  def _ensure_v086_tables
+ 23912  def _printer_status_cached
+ 23930  def _extract_jpeg
+ 23939  def _grab_mjpeg_frame
+ 23962  def _timelapse_grab_frame
+ 24032  def _compute_quality_drift
+ 24086  def api_printer_camera
+ 24103  def _fetch_moonraker_total_print_hours
+ 24117  def _serialize_maintenance_task
+ 24154  def api_printer_maintenance_list
+ 24211  def api_printer_maintenance_create
+ 24250  def api_printer_maintenance_reset
+ 24290  def api_printer_maintenance_update
+ 24329  def api_printer_maintenance_delete
+ 24347  def api_printer_add_hours
+ 24373  def api_printer_maintenance_due
+ 24422  def _ensure_workshop_tables
+ 24465  def _least_loaded_printer
+ 24479  def _num
+ 24504  def _cleanup_before_exit
+ 24532  def _desktop_relaunch_command
+ 24549  def _spawn_delayed_relaunch
+ 24570  def api_quit_app
+ 24598  def api_save_cache
+ 24644  def _visual_ollama_opts
+ 24649  def _visual_local_check
+ 24654  def _material_ref_block
+ 24659  def _autofill_actual_print_time
+ 24697  def _sosprint_status_with_timeout
+ 24711  def _sosprint_printer_env_block
+ 24834  def api_sos_print_gcode_analyze
+ 24872  def api_ollama_sos_print_questions
+ 24988  def api_ollama_sos_print_next_question
+ 25211  def _prepare_sosprint_photo_b64
+ 25223  def _save_sosprint_conversation_photo
+ 25241  def api_ollama_sos_print
+ 25469  def _sosprint_serialize_conversation
+ 25508  def api_sos_print_conversations_list
+ 25531  def api_sos_print_conversation_get
+ 25540  def api_sos_print_conversation_delete
+ 25568  def api_sos_print_conversation_photo
+ 25590  def api_sos_print_conversation_add_photo
+ 25615  def api_sos_print_conversation_resolve
+ 25647  def api_sos_print_conversation_reopen
+ 25657  def api_ollama_semantic_search
+ 25777  def _analyze_mesh_for_recommendation
+ 25811  def _get_profile_success_stats
+ 25853  def _build_slim_profiles_with_history
+ 25865  def _resolve_recommended_profile_id
+ 25875  def _profile_matches_printer
+ 25881  def _filter_profiles_by_selection
+ 25893  def _find_selected_filament_profile
+ 25904  def _build_filament_context_note
+ 25922  def _format_duration_fr
+ 25928  def _estimate_print_seconds
+ 25966  def _build_process_filament_note
+ 25985  def api_ollama_recommend_profile
+ 26106  def _pack_footprints_shelf
+ 26141  def _pack_footprints
+ 26169  def _get_polygon_footprint
+ 26178  def _pack_polygons
+ 26236  def api_nesting_arrange
+ 26339  def api_ollama_recommend_profile_batch
+ 26429  def _get_spoolman_slots
+ 26434  def _slot_usable_g
+ 26443  def _slot_needs_spool_change
+ 26449  def _get_spool_remaining_g
+ 26473  def _check_restock_for_files
+ 26514  def api_ai_restock_check
+ 26526  def _get_required_weight_for_file
+ 26562  def _compute_estimated_cost
+ 26639  def _get_material_for_file
+ 26660  def _compute_eco_estimate
+ 26702  def api_eco_estimate
+ 26713  def _get_bambu_ams_slots
+ 26752  def _get_manual_filament_slots
+ 26812  def _tigertag_lookup_email
+ 26854  def _tigertag_login_throttled
+ 26868  def tigertag_password_login
+ 26934  def _tigertag_server_extra_roots
+ 26958  def _tigertag_studio_platform_bases
+ 26968  def _tigertag_studio_candidate_roots
+ 26996  def _tigertag_studio_scan_tokens
+ 27077  def tigertag_auto_detect_studio
+ 27159  def api_filament_spools
+ 27218  def _shop_site_key
+ 27230  def _load_ofd_shops
+ 27244  def _merge_ofd_shops
+ 27268  def load_useful_links
+ 27272  def _load_useful_links_base
+ 27293  def api_links
+ 27312  def _low_stock_thresholds
+ 27326  def _is_low_stock
+ 27335  def _spool_search_query
+ 27346  def _brand_key
+ 27351  def _shop_brand_aliases
+ 27368  def _shop_matches_brand
+ 27386  def _brand_shop_query
+ 27401  def _spool_buy_info
+ 27436  def api_filament_buy_links
+ 27477  def _prev_month
+ 27485  def _report_period_bounds
+ 27503  def _monthly_report_data
+ 27511  def _report_data_range
+ 27574  def api_report_monthly
+ 27593  def api_report_period
+ 27619  def build_report_pdf_bytes
+ 27701  def api_report_export
+ 27714  def api_report_export_native
+ 27748  def api_spool_report
+ 27805  def _model_ref_from_url
+ 27820  def _parse_remote_dt
+ 27837  def _fingerprint
+ 27842  def _printables_fetch_state
+ 27876  def _makerworld_fetch_state
+ 27901  def _thingiverse_fetch_state
+ 27921  def _insert_notification_once
+ 27937  def _model_updates_collect
+ 27957  def _thingiverse_token_for
+ 27971  def _check_one_model_update
+ 28037  def _model_updates_run
+ 28068  def api_model_updates_check
+ 28082  def api_model_updates_list
+ 28109  def api_model_updates_dismiss
+ 28130  def _append_stock_aware_warnings
+ 28211  def _filament_info_for_file
+ 28276  def _shop_norm
+ 28281  def _shop_tokens
+ 28285  def _hex_to_color_group
+ 28317  def _build_spool_spec
+ 28346  def _eval_product
+ 28367  def _shop_http_get
+ 28378  def _shop_platform
+ 28392  def _shop_origin
+ 28398  def _shop_base
+ 28408  def _price_str
+ 28416  def _shop_search_shopify
+ 28449  def _html_text
+ 28454  def _prestashop_parse_html
+ 28476  def _page_availability
+ 28488  def _shop_search_prestashop
+ 28536  def _shop_search_woocommerce
+ 28561  def _check_shop
+ 28593  def load_filament_shops
+ 28606  def _search_spool_in_shops
+ 28735  def api_filament_shop_availability
+ 28749  def api_filament_low_stock
+ 28809  def _restock_threshold_g
+ 28817  def _restock_key
+ 28821  def _restock_collect_spools
+ 28866  def _restock_forecast_days
+ 28874  def _forecast_daily_use
+ 28913  def api_filament_restock
+ 28982  def api_filament_restock_flag
+ 29009  def api_filament_restock_snooze
+ 29036  def _bed_fit
+ 29054  def _append_bed_fit_warnings
+ 29108  def api_pre_print_check
+ 29201  def api_filament_compatibility
+ 29271  def _slot_matches_material
+ 29283  def api_filament_printable_files
+ 29333  def api_filament_printable_now
+ 29406  def api_list_tigertag_spools
+ 29454  def _spool_import_norm
+ 29460  def _spool_import_color_hex
+ 29485  def _spool_import_read_table
+ 29523  def _spool_import_to_float
+ 29536  def _spool_import_cell_text
+ 29546  def _spool_import_parse
+ 29613  def api_manual_spools_import_preview
+ 29635  def api_manual_spools_import
+ 29678  def _consume_filament_slot
+ 29701  def get_local_ip
+ 29752  def api_slicers_installed
+ 29766  def api_slicers_discover
+ 29800  def api_slicers_discover_decline
+ 29808  def pwa_manifest
+ 29843  def api_network_info
+ 29853  def api_ping
+ 29881  def get_remote_state
+ 29886  def _set_remote_state
+ 29891  def _get_cloudflared_path
+ 29924  def start_remote_access
+ 30027  def restart_remote_access
+ 30033  def _kill_orphan_cloudflared
+ 30056  def stop_remote_access
+ 30076  def api_qrcode
+ 30146  def api_remote_access
+ 30156  def api_remote_access_toggle
+ 30178  def _remote_start_kwargs
+ 30186  def _normalize_custom_remote_url
+ 30214  def api_remote_access_custom
+ 30236  def api_remote_access_disable_custom
+ 30253  def api_remote_access_configure
+ 30281  def api_remote_access_disable_fixed
 ```
 
 ## 4. `modules/` — modules Python séparés de `main.py`
@@ -1253,7 +1254,7 @@ Chaque module expose `init(globals())`, appelé par `main.py` une fois ses servi
 | `modules/ai_providers.py` | 366 | Stellio — hub des fournisseurs IA : registre, clés, aiguillage des appels (le code de chaque fournisseur est un plugin intégré) | `/api/ai/providers`, `/api/ai/provider-key`, `/api/ai/provider-key/delete`, `/api/ai/cloud-models` … (+1) |
 | `modules/audit_log.py` | 258 | Stellio — journal d'audit général (1.1.7). | `/api/audit`, `/api/audit/export.csv` |
 | `modules/auto_backup_routes.py` | 193 | Stellio — sauvegarde automatique : routes de configuration, liste, restauration | `/api/backup/auto/config`, `/api/backup/auto/config`, `/api/backup/auto/missed`, `/api/backup/auto/missed` … (+4) |
-| `modules/auto_organize.py` | 454 | Stellio — règles d'auto-organisation de la bibliothèque (1.1.7). | `/api/organize/rules`, `/api/organize/rules`, `/api/organize/rules/<int:rid>`, `/api/organize/preview` … (+3) |
+| `modules/auto_organize.py` | 486 | Stellio — règles d'auto-organisation de la bibliothèque (1.1.7). | `/api/organize/rules`, `/api/organize/rules`, `/api/organize/rules/<int:rid>`, `/api/organize/preview` … (+3) |
 | `modules/backup_restore.py` | 578 | Stellio — Sauvegarde : export, import, restauration, planification automatique (helpers) | `/api/backup/export`, `/api/backup/export-native`, `/api/backup/import` |
 | `modules/collections_sets.py` | 302 | Stellio — collections de modèles (v1.1.3) | `/api/collections`, `/api/collections/<int:cid>`, `/api/collections/save`, `/api/collections/delete` … (+5) |
 | `modules/compat.py` | 267 | Stellio — tests de compatibilité modèle ↔ imprimante (1.1.7). | `/api/compat/model`, `/api/compat/printers`, `/api/compat/printers/<int:pid>` |
@@ -1272,6 +1273,7 @@ Chaque module expose `init(globals())`, appelé par `main.py` une fois ses servi
 | `modules/login_log.py` | 151 | Stellio — journal des connexions (1.1.6) : qui s'est connecté, quand, depuis quelle adresse, et les tentatives échouées. | `/api/auth/log` |
 | `modules/migrations.py` | 224 | Stellio — migrations de base de données versionnées (1.1.7). | `/api/db/migrations` |
 | `modules/model_diff.py` | 326 | Stellio — diff 3D visuel entre deux versions d'un modèle (1.1.7). | `/api/model-diff` |
+| `modules/model_facts.py` | 328 | Stellio — faits sur chaque modèle (1.4.3). | `/api/facts/status`, `/api/facts/build`, `/api/facts/slicer-check` |
 | `modules/model_lighten.py` | 145 | Stellio — version allégée d'un STL volumineux (1.1.7). | `/api/files/lighten` |
 | `modules/model_versions.py` | 338 | Stellio — versions d'un modèle (v1.1.3) | `/api/versions`, `/api/versions/save`, `/api/versions/restore`, `/api/versions/delete` … (+2) |
 | `modules/open_filament_db.py` | 446 | Stellio — catalogue Open Filament Database (OFD) | `/api/ofd/status`, `/api/ofd/refresh`, `/api/ofd/import-file`, `/api/ofd/search` … (+4) |
@@ -1295,6 +1297,7 @@ Chaque module expose `init(globals())`, appelé par `main.py` une fois ses servi
 | `modules/shape_search.py` | 348 | Stellio — recherche géométrique « pièces similaires » (1.1.7). | `/api/similar`, `/api/similar/status`, `/api/similar/skipped`, `/api/similar/skipped/retry` … (+1) |
 | `modules/slicer_import.py` | 579 | Stellio — Profils de slicer : lecture, normalisation, import (base de slicer_profiles) | — |
 | `modules/slicer_profiles.py` | 421 | Stellio — profils de slicer (import, affectation, détection automatique, synchronisation) | `/api/slicer-profiles`, `/api/slicer-profiles/import`, `/api/slicer-profiles/import-json`, `/api/slicer-profiles/<profile_id>/printer` … (+4) |
+| `modules/slicer_project.py` | 196 | Stellio — projet 3MF temporaire pour l'envoi au slicer. | — |
 | `modules/sosprint_helpers.py` | 705 | Stellio — S.O.S Print : conversations, cas de référence, réglages | — |
 | `modules/svg_library.py` | 348 | Stellio — Bibliothèque SVG | `/api/svg-library/status`, `/api/svg-library`, `/api/svg-library/refresh`, `/api/svg-library/raw` … (+1) |
 | `modules/thumb_recent.py` | 54 | Dernières miniatures générées (fonction pure, v1.1.4 / publiée en 1.2.6). | — |
@@ -1337,14 +1340,14 @@ Chaque module expose `init(globals())`, appelé par `main.py` une fois ses servi
 | `interface/assistant.js` | 128 |
 | `interface/federation.html` | 57 |
 | `interface/filament_tags.js` | 216 |
-| `interface/index.html` | 6020 |
+| `interface/index.html` | 6070 |
 | `interface/loginlog.js` | 38 |
 | `interface/management.js` | 371 |
 | `interface/paged.js` | 217 |
 | `interface/planning.js` | 248 |
-| `interface/script.js` | 30116 |
-| `interface/style.css` | 11501 |
-| `interface/suite.js` | 1566 |
+| `interface/script.js` | 30234 |
+| `interface/style.css` | 11519 |
+| `interface/suite.js` | 1580 |
 | `interface/sw.js` | 72 |
 | `interface/trace.js` | 189 |
 | `interface/v113.js` | 580 |
@@ -1403,28 +1406,28 @@ Chaque module expose `init(globals())`, appelé par `main.py` une fois ses servi
   4534  modal-source-types
   4563  modal-rename-source
   4587  modal-filters
-  4731  modal-tag-manager
-  4781  modal-bulk-tag
-  4811  modal-download
-  5022  modal-add-remote-instance
-  5057  modal-add-printer
-  5334  modal-already-printed
-  5367  modal-file-actions
-  5488  modal-file-metadata
-  5498  modal-print-photos
-  5530  modal-photo-source
-  5553  modal-share-file
-  5590  modal-move-file
-  5619  modal-delete-file
-  5637  modal-rename-file
-  5659  modal-split-plates
-  5697  modal-duplicates
-  5732  modal-qrcode-remote
-  5785  modal-qrcode-apk
-  5831  modal-whats-new
-  5862  modal-bulk-rename
-  5933  modal-repair-diff
-  5998  modal-bp-picker
+  4781  modal-tag-manager
+  4831  modal-bulk-tag
+  4861  modal-download
+  5072  modal-add-remote-instance
+  5107  modal-add-printer
+  5384  modal-already-printed
+  5417  modal-file-actions
+  5538  modal-file-metadata
+  5548  modal-print-photos
+  5580  modal-photo-source
+  5603  modal-share-file
+  5640  modal-move-file
+  5669  modal-delete-file
+  5687  modal-rename-file
+  5709  modal-split-plates
+  5747  modal-duplicates
+  5782  modal-qrcode-remote
+  5835  modal-qrcode-apk
+  5881  modal-whats-new
+  5912  modal-bulk-rename
+  5983  modal-repair-diff
+  6048  modal-bp-picker
 ```
 
 ### Fonctions de premier niveau de `interface/script.js`
@@ -1438,1119 +1441,1126 @@ Chaque module expose `init(globals())`, appelé par `main.py` une fois ses servi
    346  _dedupeFilesByPath
    368  _fileCountLabel
    373  rebuildFilteredFiles
-   403  _typeFilterTotal
-   408  hasActiveFilters
-   414  clearSearchAndFilters
-   445  _hoverThrottleSet
-   452  translateSortOptions
-   460  translateAuthFields
-   504  loadAppConfig
-   521  _fetchServerBootId
-   529  _checkServerRestarted
-   540  startServerRestartWatcher
-   548  watchServerRestartFast
-   558  balanceSettingsColumns
-   579  applyServerEditionUI
-   597  applyAllowedSourceTypes
-   620  openLocalManualModal
-   653  exportBackup
-   671  runBackupExport
-   729  importBackup
-   769  showConfirmDialog
-   811  showUpdateFailureNotice
-   848  showBackupRestartPopup
-   869  initKofiButton
-   882  _fbT
-   888  _fbStatusLabel
-   893  _fbTypeLabel
-   898  _fbFmtDate
-   903  openFeedbackOnGithub
-   909  _fbNewReplyBadge
-   917  _fbUpdateBadge
-   925  _fbSaveDraft
-   936  _fbLoadDraft
-   947  _fbUpdateCounters
-   952  _fbShowError
-   958  switchFeedbackTab
-   966  openFeedbackModal
-  1005  _fbValidate
-  1016  _fbCodeTotal
-  1017  _fbCodeRender
-  1045  _fbCodeClear
-  1046  _fbCodeError
-  1047  openFeedbackCodeEditor
-  1064  saveFeedbackCode
-  1079  viewFeedbackCode
-  1087  copyFeedbackCode
-  1102  _fbMediaKind
-  1109  _fbMediaSize
-  1110  _fbMediaAdd
-  1124  _fbMediaRender
-  1154  _fbMediaClear
-  1155  _fbMediaWire
-  1170  _fbMediaUploadAll
-  1186  submitFeedback
-  1258  openPrefilledIssue
-  1267  loadFeedbackList
-  1304  closeFeedbackDetail
-  1310  openFeedbackDetail
-  1361  sendFeedbackReply
-  1401  closeFeedbackRequest
-  1417  removeFeedbackRequest
-  1433  checkFeedbackUpdatesOnStartup
-  1451  checkModulesOnStartup
-  1476  openBackupSettings
-  1488  _loadDashboardBackups
-  1536  dashboardBackupNow
-  1551  _loadDashboardIssues
-  1589  dashboardOpenIssue
-  1598  _abT
-  1604  _abFmtDate
-  1609  _abFmtSize
-  1614  autoBackupToggleFields
-  1623  _abFillWeekdays
-  1632  _abRenderFolder
-  1641  _abRenderStatus
-  1652  loadAutoBackupSettings
-  1672  _abCollectInclude
-  1678  saveAutoBackupSettings
-  1711  autoBackupBrowseFolder
-  1727  autoBackupResetFolder
-  1735  runBackupNow
-  1758  checkMissedBackupOnStartup
-  1795  loadBackupList
-  1841  restoreBackupFromList
-  1867  deleteBackupFromList
-  1889  startIntegrityCheck
-  1931  pollIntegrityProgress
-  1952  updateIntegrityUI
-  1967  renderIntegrityResults
-  1992  deleteFileFromIntegrity
-  2016  repairFileFromIntegrity
-  2056  isTypingContext
-  2063  _getGridColumnCount
-  2077  _updateKeyboardFocusVisual
-  2089  setupKeyboardShortcuts
-  2210  setupHoverDelegation
-  2262  populateLanguageSelectors
-  2293  window.handleThumbnailError
-  2322  generateVisibleThumbnails
-  2381  _applyTextSize
-  2386  _applyColorblind
-  2390  window.setTextSize
-  2395  window.setColorblindMode
-  2401  window.toggleHighContrast
-  2406  window.toggleReduceMotion
-  2411  _checkSettingsUndoAvailable
-  2421  window.undoLastSettingsChange
-  2438  window.requestThumbGeneration
-  2505  refreshFileThumbnail
-  2530  window.requestMetadataAnalysis
-  2572  _showStockWarningToast
-  2580  checkFavoritesRestock
-  2592  _refreshFavoritesRestockBadge
-  2606  loadFavorites
-  2619  loadSeenFiles
-  2630  _setFavoriteStarDom
-  2641  _removeCardFromFavoritesView
-  2647  _inFavoritesView
-  2648  window.toggleFavorite
-  2705  window.purgeDeletedFromLibrary
-  2720  loadPrintQueueSet
-  2733  updatePrintQueueCount
-  2743  window.togglePrintQueue
-  2775  loadPrintQueue
-  2784  renderPrintQueue
-  2822  setupPrintQueueDragDrop
-  2844  persistPrintQueueOrder
-  2868  updateFavoritesCount
-  2876  toggleFavoritesFilter
-  2923  window.toggleFavoritesFilterFromNav
-  2956  decompressFile
-  2979  extractArchiveEntry
-  3006  showDecompressConfirmToast
-  3021  window.dismissDecompressToast
-  3030  window.confirmArchiveCleanup
-  3062  _b64encodeUtf8
-  3065  _b64decodeUtf8
-  3069  prefillRememberedLogin
-  3086  _isSessionConfirmed
-  3089  _markSessionConfirmed
-  3092  _clearSessionConfirmed
-  3096  showAutoLoginConfirm
-  3118  checkAuth
-  3150  showPanel
-  3157  showApp
-  3235  checkWhatsNew
-  3251  dismissWhatsNew
-  3265  _syncAppHeight
-  3280  loadDashboard
-  3318  _loadOnboardingChecklist
-  3349  window._runOnboardingAction
-  3353  window.dismissOnboardingChecklist
-  3362  _getStoredDashboardConfig
-  3373  _normalizeDashboardConfig
-  3379  _paintDashboardConfig
-  3398  applyDashboardConfig
-  3436  _getCurrentDashboardOrder
-  3440  _getCurrentDashboardHidden
-  3446  _saveDashboardConfig
-  3465  _widgetLabel
-  3470  _renderHiddenWidgetsPanel
-  3489  window.hideDashboardWidget
-  3494  window.showDashboardWidget
-  3499  window.toggleDashboardEditMode
-  3521  _setupDashboardDragAndDrop
-  3561  _loadDashboardSos
-  3594  _loadDashboardFavorites
-  3627  _loadDashboardGcodes
-  3657  window.openGcodeDetails
-  3717  _loadDashboardProjects
-  3744  _isProjectDone
-  3748  _loadDashboardDoneProjects
-  3784  _dashGalleryStop
-  3788  _dashGalleryStart
-  3800  _dashGalleryGo
-  3811  window.dashboardGalleryStep
-  3817  window.dashboardGalleryOpen
-  3822  _loadDashboardGallery
-  3865  _quoteDateLabel
-  3871  _loadDashboardQuotes
-  3918  _quoteLabels
-  3946  _quoteDiscountCalc
-  3954  _quoteApplyTotals
-  3977  _quoteParseMoney
-  3982  _quoteLongDate
-  3986  _quoteFormOverlay
-  4008  _quoteFetchPayload
-  4014  _quoteBaseValues
-  4027  window.openQuoteEditModal
-  4096  window.openQuoteInvoiceModal
-  4174  _quoteStatusLabel
-  4175  _quoteTypeLabel
-  4176  _isoOffset
-  4180  _isoToLong
-  4181  _isoToShort
-  4184  _quoteClientsLoad
-  4197  _quoteClientDetails
-  4204  _quoteClientInfo
-  4211  _quotePost
-  4217  _quoteRefreshViews
-  4221  window.setQuoteStatus
-  4229  window.openQuoteRowMenu
-  4257  window.openQuoteDepositModal
-  4328  window.openQuoteCreditModal
-  4380  window.openQuoteEmailModal
-  4453  window.openClientsModal
-  4469  _clientsRenderList
-  4492  window._clientsImport
-  4498  window._clientsRenderForm
-  4554  window.openAccountingExportModal
-  4585  _collectSmtpSettings
-  4592  loadSmtpSettings
-  4605  window.saveSmtpSettings
-  4609  window.testSmtp
-  4618  _ordersApi
-  4624  _orderStatusLabel
-  4627  window.openOrdersModal
-  4642  _ordersRender
-  4690  _orderMarginHtml
-  4702  window._orderAdd
-  4713  window._orderSet
-  4718  window._orderTrack
-  4790  window._orderDelete
-  4797  loadWorkshopSettings
-  4806  window.saveWorkshopSettings
-  4816  _renderQuoteHistory
-  4860  window.openQuoteHistoryModal
-  4885  window.openQuotePdf
-  4910  window.downloadStoredQuote
-  4935  window.deleteStoredQuote
-  4953  _loadDashboardTimelapses
-  4992  _loadDashboardMqtt
-  5031  window.openMqttEntitiesModal
-  5087  _loadDashboardStats
-  5112  _loadDashboardMaintenance
-  5148  _loadDashboardQueue
-  5176  _loadDashboardDownloads
-  5209  _loadDashboardInstances
-  5241  _loadDashboardAccounts
-  5293  _loadDashboardUpdate
-  5312  _filamentSwatchStyle
-  5322  _renderDashboardUpdate
-  5338  _loadDashboardSuggestions
-  5394  goToFileInLibrary
-  5409  loadNotifications
-  5428  _updateNotifBadge
-  5435  _notifText
-  5451  _renderNotifList
-  5482  _formatRelativeTime
-  5490  window.toggleNotificationPanel
-  5514  window.handleNotificationClick
-  5527  window.openAllNotifications
-  5533  window.markAllNotificationsRead
-  5543  window.deleteNotificationItem
-  5553  createNotification
-  5568  startNotificationPolling
-  5575  _getPresenceClientId
-  5588  _currentPageName
-  5592  _sendPresenceHeartbeat
-  5613  _renderPresenceIndicator
-  5629  startPresence
-  5636  isFileViewedByOther
-  5643  updateBrowserNotifStatus
-  5661  window.requestBrowserNotifPermission
-  5669  maybeFireBrowserNotifications
-  5688  getTourSteps
-  5765  window.startTour
-  5773  _tourDemoThumb
-  5778  _tourDemoData
-  5794  _tourAddDemoCard
-  5813  _tourRemoveDemo
-  5820  _tourOpenDemoModal
-  5840  _showTourStepAt
-  5873  _isTourTargetVisible
-  5879  _positionTourStep
-  5921  window.nextTourStep
-  5925  window.prevTourStep
-  5929  window.skipTour
-  5933  endTour
-  5944  _markWhatsNewSeen
-  5953  maybePromptAddSource
-  5980  window.closeAddSourcePrompt
-  5981  window.confirmAddSourcePrompt
-  5986  maybeAutoStartTour
-  5995  _staticCommands
-  6009  _navCommands
-  6025  _fileCommands
-  6040  _tagCommands
-  6061  _filamentCommands
-  6075  _slicerProfileCommands
-  6089  _loadCommandPaletteCaches
-  6104  _filterAndScore
-  6112  _rebuildCommandResults
-  6159  _highlightSelectedCommand
-  6166  _executeCommand
-  6173  window.openCommandPalette
-  6183  window.closeCommandPalette
-  6206  _loadDashboardPrinters
-  6254  _stopDashboardCameras
-  6263  _renderDashboardCameras
-  6311  _ensureModal
-  6325  _closeCameraPopup
-  6331  openCameraPopup
-  6366  openCameraPicker
-  6402  _loadDashboardHistory
-  6431  _ensureLowStockThresholds
-  6448  _isLowStockUI
-  6455  loadLowStockSettings
-  6468  window.saveLowStockSettings
-  6497  _loadDashboardStock
-  6547  _restockKeyOf
-  6551  window.toggleRestockFlag
-  6568  _loadDashboardRestock
-  6620  _restockLabel
-  6625  window.restockOrder
-  6632  window.restockSnooze
-  6652  _recentAdded
-  6653  _recentRank
-  6654  _recentFilesTop
-  6655  _recentSignature
-  6656  _recentTrackNewFiles
-  6673  _loadDashboardRecentFiles
-  6705  showToast
-  6722  showProgressToast
-  6750  postFormWithProgress
-  6772  showUndoToast
-  6818  showGenericUndoToast
-  6915  checkSpoolmanAutoDiscovery
-  6947  checkSlicerDefaultDiscovery
-  6957  showSlicerDefaultPopup
-  7033  checkAccountsStatusOnStartup
-  7068  startAutoFileMonitor
-  7107  escapeHtml
-  7113  escapeJs
-  7123  formatSize
-  7129  openLinksModal
-  7166  openModal
-  7172  loadSourceSuggestions
-  7219  closeModal
-  7227  pickPhoto
-  7264  loadFileMetadata
-  7275  addSource
-  7294  loadRemoteInstances
-  7311  discoverRemoteInstances
-  7343  addDiscoveredRemoteInstance
-  7351  _renderRemoteInstances
-  7375  copyLocalPeerKey
-  7384  openAddRemoteInstanceModal
-  7429  pingRemoteInstance
-  7446  deleteRemoteInstance
-  7458  sendFileToRemoteInstance
-  7476  _openSendToInstancePicker
-  7508  _doSendToRemoteInstance
-  7512  _sendToRemoteInstanceNow
-  7528  _openRemoteFolderPicker
-  7618  loadSources
-  7630  renderSources
-  7641  window.openSourceTypes
-  7655  window.toggleAllSourceTypes
-  7660  window.saveSourceTypes
-  7685  window.editSourceName
-  7696  showConfirmModal
-  7709  deleteSource
-  7740  _kickFileAnalysis
-  7751  loadFiles
-  7827  warnUnavailableSources
-  7834  pollScanProgress
-  7908  updateScanBadge
-  7926  showScanBadge
-  7946  hideScanBadge
-  7958  updateFooterCounts
-  7983  _detailSortFn
-  8003  _folderFilesSort
-  8008  _headerSortValue
-  8012  refreshFilePrintColumns
-  8035  _detailDate
-  8040  _detailDuration
-  8057  buildDetailsHeader
-  8086  applySorting
-  8122  _applyThumbPausedUI
-  8136  toggleThumbPause
-  8147  startThumbProgressMonitor
-  8219  _applySourceMap
-  8229  _markNetworkSourcesDown
-  8235  loadSourceStatus
-  8257  _sourceStateHtml
-  8261  _refreshSourceBadges
-  8271  _loadDashboardSources
-  8279  _renderDashboardSources
-  8325  _fileInfoFetchMeta
-  8345  _fileInfoLoadCostSettings
-  8366  window.openFileInfoModal
-  8673  renderFileCard
-  8766  window.toggleSelectionMode
-  8781  window.toggleFileSelection
-  8803  window.selectAllFiles
-  8809  updateSelectionCount
-  8815  _stockConfirmMessage
-  8819  _batchSpoolStep
-  8889  _slicerBatchPost
-  8903  window.sendSelectedToSlicer
-  8930  window.deleteSelectedFiles
-  8973  _pollRegeneratedThumbs
-  9017  window.regenSelectedThumbnails
-  9050  buildLibraryEmptyStateHTML
-  9080  _libFolderCollapsed
-  9081  _libFolderSave
-  9101  renderFiles
-  9161  buildFolderBlock
-  9185  armMoreSentinel
-  9212  renderChunk
-  9252  window._libRenderEnsure
-  9268  startPendingThumbPolling
-  9314  startThumbnailGeneration
-  9320  processBatch
-  9361  updateFileThumbnail
-  9385  startThumbAutoRefresh
-  9421  startThumbFailureMonitor
-  9442  showThumbSummaryModal
-  9495  loadTags
-  9506  renderTagFilters
-  9517  updateSidebarCounts
-  9531  openTagModal
-  9534  openTagManagerModal
-  9593  createGlobalTag
-  9624  applyTagsToFile
-  9653  openBulkTagModal
-  9670  openBulkRenameModal
-  9689  _toggleBulkRenameFields
-  9695  _computeBulkRenameName
-  9723  window.updateBulkRenamePreview
-  9745  window.applyBulkRename
-  9791  applyTagsToSelection
-  9821  window.deleteTag
-  9849  window.editTag
-  9874  updateThingiverseFooterStatus
-  9881  _fillDownloadSources
-  9897  loadDownloadSources
-  9920  openDownloadModal
-  9933  chooseDownloadFiles
-  9975  handleDownload
- 10003  startDownload
- 10054  createDownloadToast
- 10067  updateDownloadToast
- 10084  removeDownloadToast
- 10094  reorganizeDownloadToasts
- 10105  cancelDownload
- 10118  window.openCreateFolderModal
- 10259  window.browseDownloadLocation
- 10273  _filterByAdvancedFilters
- 10291  applyFilters
- 10311  toggleAstuceSubmenu
- 10324  openFiltersModal
- 10344  applyFiltersFromModal
- 10382  resetFilters
- 10424  renderSmartCollections
- 10440  window.toggleSmartCollection
- 10447  _loadSavedFilters
- 10455  _persistSavedFilters
- 10459  renderSavedFiltersList
- 10476  window.saveCurrentFilterSet
- 10498  window.applySavedFilterSet
- 10521  window.deleteSavedFilterSet
- 10527  renderFilterTagsModal
- 10548  openFileWith
- 10574  _fillPrinterSlicerSelect
- 10587  _slicerLabelFor
- 10592  _refreshSlicerPrinterHint
- 10614  sendToSlicer
- 10633  _loadSlicerQuickEstimate
- 10674  _runPrePrintCheck
- 10698  _loadProcessProfileSelect
- 10736  _spoolDotHex
- 10740  _spoolDotGradient
- 10747  _spoolDotStyle
- 10754  _slicerSpoolRefresh
- 10780  _slicerSpoolRenderOptions
- 10789  window.filterSlicerSpools
- 10792  _loadSlicerSpoolBox
- 10825  window.onSlicerSpoolChange
- 10852  recenterViewerCamera
- 10861  disposeViewer3D
- 10921  _sourceUnavailableReason
- 10939  showSourceUnavailablePopup
- 10962  open3DViewer
- 10979  sendViewerFileToSlicer
- 10987  updatePlateNavUI
- 11004  goToPlate
- 11012  close3DViewer
- 11037  makeAxisLabelSprite
- 11059  buildAxisGizmo
- 11083  _getViewerOrientationMatrix
- 11095  setViewerOrientation
- 11125  computeOverhangVertexColors
- 11168  _scoreMeshOrientation
- 11218  computeOrientationSuggestions
- 11250  suggestBestOrientation
- 11287  _explainOrientationSuggestion
- 11313  _applySuggestedOrientation
- 11324  toggleOverhangView
- 11336  _viewerLiftRGB
- 11343  _viewerLiftColorArray
- 11354  _syncViewerColorAttr
- 11362  _createViewerRenderer
- 11382  load3DModel
- 11559  loadSlicerSettings
- 11600  _profileTypeMeta
- 11608  loadSlicerProfiles
- 11623  showSlicerAutoImportPopup
- 11669  filterSlicerProfiles
- 11674  filterSlicerProfilesByType
- 11679  _populatePrinterSelects
- 11705  _populateMaterialSelects
- 11740  renderSlicerProfiles
- 11813  reassignSlicerProfilePrinter
- 11827  confirmSlicerProfileMatch
- 11831  reassignSlicerProfileType
- 11846  importSlicerProfiles
- 11871  _confirmSlicerImportWithoutPrinters
- 11884  window.openSlicerProfileFilePicker
- 11892  window.openSlicerImportAssignModal
- 11916  confirmSlicerImportAssign
- 11966  autoDetectSlicerProfiles
- 11995  importSlicerProfileJson
- 12023  saveSlicerProfilesWatchDir
- 12057  refreshSlicerProfiles
- 12081  deleteSlicerProfile
- 12100  _t3
- 12108  requestProfileRecommendation
- 12146  _fmtDurationSec
- 12154  renderProfileSuggestions
- 12193  _useSuggestedProfile
- 12212  _refineSuggestionTime
- 12247  renderProfileRecommendation
- 12277  openNestingModal
- 12290  runNesting
- 12323  renderNestingPreview
- 12359  requestBatchProfileRecommendation
- 12398  sendNestedPlateToSlicer
- 12405  _hexToRgb
- 12409  _shadeColor
- 12416  applyCustomAccent
- 12423  clearCustomAccent
- 12429  _getPaletteId
- 12434  _getCustomColors
- 12442  _saveCustomColors
- 12448  applyCustomColors
- 12453  _syncThemeColorMeta
- 12459  applyPalette
- 12466  _rgb2hsl
- 12477  _hsl2hex
- 12483  _paletteFromPixels
- 12508  _buildPalette
- 12526  _getMatchedPalette
- 12533  _isMatchedActive
- 12538  _applyMatchedPalette
- 12545  _syncMatchedCard
- 12556  _matchColorsToBackground
- 12579  _cssColorToHex
- 12589  _currentBgUrl
- 12595  _getBgOpts
- 12603  _bgFocusX
- 12613  applyBackgroundImage
- 12636  _downscaleImageToDataUrl
- 12652  setBackgroundImageFromFile
- 12666  resetBackgroundImage
- 12670  removeBackgroundImage
- 12675  refreshBackgroundControls
- 12687  _wireBackgroundControls
- 12712  buildThemeEditor
- 12836  refreshThemeEditor
- 12854  applyTheme
- 12864  applyFabricant
- 12867  initSettings
- 12951  _accordIsPopup
- 12954  _accordPopupKey
- 12955  _accordClosePopup
- 12965  _accordOpenPopup
- 12978  toggleAccord
- 13005  normalizeSpoolmanUrl
- 13020  saveSpoolmanUrl
- 13046  loadSpoolmanSettings
- 13070  deleteSpoolmanUrl
- 13094  loadOllamaSettings
- 13122  applyAiEnabledUI
- 13152  applyOrientationSuggestAiState
- 13161  applyProfileRecommendAiState
- 13173  applySosprintAiState
- 13186  toggleAiEnabled
- 13205  applyAutoScanUI
- 13213  toggleAutoScanEnabled
- 13232  saveAutoScanInterval
- 13255  loadAutoScanSettings
- 13269  loadThumbColorSetting
- 13280  loadThumbPerfSetting
- 13290  window.applyThumbPerf
- 13303  _syncSplashTheme
- 13321  _thumbIsManual
- 13322  _syncThumbColorControls
- 13330  window.setThumbManual
- 13342  _followThumbColor
- 13354  resetThumbColor
- 13361  applyThumbColor
- 13394  loadManualInventorySettings
- 13406  toggleManualInventoryEnabled
- 13432  applyLaunchAtStartupUI
- 13441  toggleLaunchAtStartup
- 13467  toggleLaunchMinimized
- 13489  loadStartupSettings
- 13519  formatCost
- 13525  applyCurrencySymbols
- 13531  _sourceLabelFor
- 13538  renderSpoolsList
- 13569  loadCostSpoolsFromInventory
- 13603  updateSpoolPrice
- 13610  setDefaultSpool
- 13617  applyCommercialFlag
- 13630  window.onCommercialToggle
- 13640  onSettingsPrinterPowerSelectChange
- 13650  loadPrintCostSettings
- 13686  savePrintCostSettings
- 13752  _renderQuoteLogoPreview
- 13775  _fillQuoteSettingsForm
- 13791  onQuoteLogoSelected
- 13820  removeQuoteLogo
- 13826  window.fillQuoteTermsDefault
- 13828  saveQuoteSettings
- 13869  toggleOllamaGuide
- 13876  copyOllamaCmd
- 13887  copyOllamaGuideCmd
- 13893  ollamaErrorMessage
- 13907  _aiProviderInfo
- 13911  loadAiProviderSettings
- 13922  refreshAiProviderUI
- 13954  onAiProviderChange
- 13984  saveAiProviderKey
- 14005  deleteAiProviderKey
- 14019  saveAiProviderModel
- 14032  _aiCloudStatus
- 14042  listAiProviderModels
- 14062  testAiProvider
- 14086  testOllamaConnection
- 14136  recommendOllamaModel
- 14202  saveOllamaSettings
- 14218  ollamaAutoTag
- 14279  ollamaAddSuggestedTag
- 14324  mergeSosprintHypotheses
- 14334  getSosprintFormValues
- 14345  _sosprintSettingsMode
- 14350  _sosprintProfileState
- 14354  updateSosprintSettingsVisibility
- 14368  getSosprintPrintSettings
- 14393  renderSosprintGcode
- 14416  clearSosprintGcode
- 14423  setSosprintGcode
- 14428  analyzeSosprintGcode
- 14468  loadSosprintProfiles
- 14492  onSosprintProfileChange
- 14508  onSosprintProfileStateChange
- 14512  setSosprintPrintSettings
- 14544  setSosprintPhoto
- 14570  clearSosprintPhoto
- 14642  runSosprintDiagnosis
- 14787  renderSosprintSuspects
- 14816  renderSosprintQuestionStep
- 14844  resetSosprintInvestigation
- 14854  resetSosprintResolveBox
- 14980  loadSosprintHistory
- 15029  resumeSosprintConversation
- 15094  deleteSosprintConversation
- 15298  getSpoolmanUrl
- 15309  loadSpoolmanPage
- 15377  loadSpoolmanServer
- 15413  loadManualSpoolInventory
- 15447  _manualSpoolFilterValue
- 15455  _manualSpoolFilterState
- 15464  _populateManualSpoolFilterOptions
- 15484  _applyManualSpoolFiltersAndSort
- 15508  _bindManualSpoolFilterListeners
- 15534  renderManualSpoolGrid
- 15542  _renderManualSpoolCards
- 15636  openSpoolInventoryModal
- 15719  saveSpoolInventoryEntry
- 15754  openSpoolImportModal
- 15787  previewSpoolImport
- 15823  confirmSpoolImport
- 15845  toggleArchiveManualSpool
- 15858  deleteManualSpoolFromInventory
- 15875  _tf
- 15881  applyRoleUI
- 15901  _extrasGetPrinters
- 15910  _extrasPrinterOptions
- 15915  _extrasNumInput
- 15919  _initSpoolDetailExtras
- 15935  _extrasFmtDate
- 15939  _loadSpoolDrying
- 15950  _dryPost
- 15964  _renderSpoolDrying
- 16037  _calibSummary
- 16049  _loadSpoolCalib
- 16062  _renderSpoolCalib
- 16122  _loadSlicerCalibBox
- 16151  _partCatLabel
- 16156  openPartsModal
- 16186  loadParts
- 16234  _partsShowForm
- 16269  _maintenancePartOptions
- 16278  _maintenancePartOptionsHtml
- 16284  _refreshMaintenancePartSelect
- 16290  _handleMaintenanceResetPart
- 16300  checkPartsLowAlerts
- 16314  checkDryingDueAlerts
- 16329  checkStellioExtrasAlerts
- 16336  loadGuests
- 16374  loadAccounts
- 16390  createAccount
- 16415  createGuest
- 16433  _prePrintWarningHtml
- 16458  _pushShowProviderFields
- 16463  loadPushSettings
- 16478  _collectPushSettings
- 16488  savePushSettings
- 16496  testPush
- 16506  _collectMqttSettings
- 16522  loadMqttSettings
- 16542  refreshMqttStatus
- 16554  saveMqttSettings
- 16562  testMqtt
- 16580  _reportFmtGrams
- 16581  _reportFmtHours
- 16582  _reportDelta
- 16594  _reportTitle
- 16598  _reportLoadFreq
- 16601  _reportSaveFreq
- 16603  _reportIso
- 16604  _reportParseIso
- 16606  _reportModel
- 16632  _reportPeriodLabel
- 16648  openMonthlyReport
- 16698  _reportShift
- 16710  loadReport
- 16747  exportReportCsv
- 16760  exportReport
- 16798  _loadSpoolReport
- 16834  loadModelUpdates
- 16854  _renderModelUpdates
- 16906  autoCheckModelUpdates
- 16922  _detailFromSpoolman
- 16947  _detailFromManual
- 16966  _detailFromTigerTag
- 16988  _typicalTempsFor
- 16993  showSpoolDetailPopup
- 17103  renderSpoolmanGrid
- 17156  updateAccountBadge
- 17172  showAccountKeyConfigured
- 17178  showAccountKeyInput
- 17199  saveAccountKey
- 17224  nexprintBrowserLogin
- 17270  platformBrowserLogin
- 17320  makerWorldStep1
- 17350  makerWorldStep2
- 17372  makerWorldReset
- 17382  makerWorldShowLogin
- 17390  makerWorldOnConnected
- 17407  makerWorldDisconnect
- 17423  tigerTagAutoDetectStudio
- 17449  tigerTagPasswordLogin
- 17478  loadTigerTagStudioDir
- 17487  saveTigerTagStudioDir
- 17518  tigerTagOnConnected
- 17530  tigerTagShowLogin
- 17538  tigerTagDisconnect
- 17555  loadTigerTagSpools
- 17574  startTigerTagAutoRefresh
- 17589  _materialRank
- 17604  _materialSections
- 17626  _observeMaterialGrid
- 17637  _fitMaterialBodies
- 17671  _spoolGroupKey
- 17675  _spoolGroupBadge
- 17683  _openSpoolGroupPopup
- 17709  _deleteSpoolFromGroup
- 17725  renderTigerTagGrid
- 17776  loadAccountBadges
- 17823  setupNavDragAndDrop
- 17860  getNavOrderFromList
- 17863  applyNavOrderToSidebar
- 17871  applyNavOrderToList
- 17879  onNavOrderChanged
- 17893  loadNavOrder
- 17916  setupEventListeners
- 17977  loadSecurityQuestionFor
- 18058  showRecoveryCodeModal
- 18118  updateHeaderVisibilityForPage
- 18155  resetGlobalSearch
- 18220  openMobileSidebar
- 18225  closeMobileSidebar
- 18230  toggleMobileSidebar
- 18260  setPluginUpdatesBadge
- 18274  refreshPluginUpdatesBadge
- 18291  _pluginsSeenGet
- 18294  setPluginNewBadge
- 18302  _pluginsCheckNew
- 18308  markPluginsSeen
- 18324  applyLibraryView
- 18384  _uploadDroppedFiles
- 18421  window.__stellioHandleDroppedPaths
- 18575  handleFilePicker
- 18610  rebuildFilteredFiles
- 18641  _photoErr
- 18652  _photoResize
- 18660  _photoRefreshIndex
- 18682  window._photoIndexCtl
- 18687  window.openPhotoSearch
- 18748  cancelSemanticSearch
- 18770  isSemanticQuery
- 18778  setSearchMode
- 18803  runSemanticSearch
- 18880  handleSearchInput
- 18929  clearSearchInput
- 18941  getRecentSearches
- 18949  saveRecentSearch
- 18958  removeRecentSearch
- 18963  clearRecentSearches
- 18967  renderRecentSearchesDropdown
- 19005  setupRecentSearches
- 19034  openMobileSearch
- 19039  closeMobileSearch
- 19047  toggleNavItem
- 19138  _openInPcSlicer
- 19160  _confirmSendToSlicer
- 19321  window.selectFolderFiles
- 19338  updateFolderSelectionBar
- 19359  window.sendFolderSelectionToSlicer
- 19369  window.clearFolderSelection
- 19380  window.testFolderFiles
- 19381  window.testBatchSend
- 19382  window.testBatchPreview
- 19400  loadRepairFiles
- 19421  _repairCountLabel
- 19425  updateRepairHero
- 19442  renderRepairFiles
- 19460  scanUnanalyzedFiles
- 19510  updateRepairBadge
- 19518  showRepairDiff
- 19563  window.repairFile
- 19608  window.repairAndRegenThumb
- 19657  loadConverterFiles
- 19672  getConverterFilteredList
- 19687  renderConverterFiles
- 19719  window.toggleConverterFileSelection
- 19727  updateConverterActionState
- 19749  window.convertSingleFile
- 20132  checkPrinterCompatibility
- 20168  displayCompatibilityIndicator
- 20218  window.addPrinter
- 20313  window.loadBambuddyPrinters
- 20334  window.editPrinter
- 20402  window.loadStats
- 20521  _getRatingReasonLabels
- 20533  _renderHistoryCostBadge
- 20547  toggleCostEditor
- 20570  saveHistoryCost
- 20606  _renderHistoryRatingBlock
- 20629  _resetHistoryRating
- 20644  toggleFailureReasonPicker
- 20658  _onFailureReasonChange
- 20671  confirmFailureRating
- 20681  rateHistoryEntry
- 20703  _populateHistoryPlatformFilter
- 20716  window.applyHistoryFilters
- 20720  window.resetHistoryFilters
- 20732  _historyFilterParams
- 20745  _historyWeekLabel
- 20756  _renderHistoryPager
- 20769  window.historyGoToWeek
- 20775  window.loadHistory
- 20890  _refreshHistoryDay
- 20899  _historyTraceChip
- 20907  _historyTraceButton
- 20915  window.toggleHistoryDay
- 20923  _checkHistoryFileExists
- 20933  window.viewHistoryFile
- 20941  window.reprintHistoryFile
- 20950  loadDownloadHistory
- 20996  _blinkFileCard
- 21016  _resolveLibraryPath
- 21026  window.goToFileInLibrary
- 21094  window.clearDownloadHistory
- 21106  window.deleteHistoryEntry
- 21120  window.clearAllHistory
- 21137  loadPrinters
- 21148  formatDuration
- 21158  renderPrinters
- 21212  _setupPrinterCardCameras
- 21230  _startPrinterCardCamera
- 21247  _stopPrinterCardCamera
- 21260  _isResin
- 21261  _printerOfflineLogoHtml
- 21267  _setPrinterCardOffline
- 21288  stopAllPrinterCardCameras
- 21294  _costElecLabel
- 21296  getPrinterIcon
- 21304  _renderSpoolChips
- 21331  _miniWidgetSuppressed
- 21335  _applyMiniWidgetVisibility
- 21347  _updateMiniPrinterWidget
- 21374  window.dismissMiniPrinterWidget
- 21380  window._openMiniWidgetTarget
- 21390  _normalizePrintJobName
- 21400  _findLibraryFileForPrintJob
- 21415  _printJobThumbError
- 21421  _updatePrinterCardJob
- 21452  initAccountCardsCollapsible
- 21481  refreshAllPrinters
- 21568  _checkMaintenanceBadge
- 21591  openMaintenanceModal
- 21740  renderMaintenanceBrandRecommendations
- 21763  onMaintenanceBrandChange
- 21779  quickAddRecommendedTask
- 21796  loadMaintenanceTasks
- 21824  renderMaintenanceTasks
- 21867  toggleEditMaintenanceTask
- 21891  saveMaintenanceTaskEdit
- 21915  addMaintenanceTask
- 21939  resetMaintenanceTask
- 21953  deleteMaintenanceTask
- 21967  addManualHours
- 21989  startMaintenanceDueChecker
- 21995  checkMaintenanceDueGlobal
- 22012  showMaintenanceAlertPopup
- 22036  checkLowStockOnStartup
- 22048  showLowStockToast
- 22084  showLowStockListPopup
- 22118  _openShopUrl
- 22122  showLowStockShopPopup
- 22260  openPrinterMonitor
- 22284  initMonitorUI
- 22346  fetchAndUpdateMonitor
- 22353  updateMonitorUI
- 22428  _formatPrinterFinishedAt
- 22441  loadPrinterCamera
- 22475  closePrinterMonitor
- 22489  renderTempRow
- 22498  refreshPrinterStatus
- 22503  deletePrinter
- 22521  window.openAddPrinterModal
- 22538  _printerTypeLabel
- 22543  window.discoverPrinters
- 22583  window.applyDiscoveredPrinter
- 22609  window.togglePrinterFields
- 22658  window.manualCheckUpdate
- 22993  window.showQuitConfirmation
- 23040  loadAppVersion
- 23066  onDiagnosticAccordToggle
- 23081  refreshDebugSessionStatus
- 23095  enableDebugSessionAndRestart
- 23123  startDiagnosticConsolePoll
- 23133  stopDiagnosticConsolePoll
- 23139  pollDiagnosticConsole
- 23174  _journalFolder
- 23180  openJournalModal
- 23186  loadJournal
- 23217  undoJournalEntry
- 23229  _loadDashboardHealth
- 23250  openHealthAlertsPopup
- 23284  _trashKindLabel
- 23288  _trashLeft
- 23294  _trashSub
- 23303  _fetchTrashItems
- 23312  _updateTrashBadge
- 23318  refreshTrashBadge
- 23324  showTrashedToast
- 23339  _loadDashboardTrash
- 23359  _trashRefreshViews
- 23368  restoreTrashItem
- 23384  window.restoreTrashBatch
- 23386  purgeTrashItem
- 23399  emptyTrash
- 23412  saveTrashRetention
- 23420  openTrashModal
- 23426  loadTrashModal
- 23455  _loadDashboardChangelog
- 23475  _healthDuration
- 23480  _healthRows
- 23502  refreshDiagnosticHealth
- 23523  copyDiagnosticHealth
- 23541  cancelIntegrityCheck
- 23547  cancelThumbQueue
- 23559  clearDiagnosticConsole
- 23565  exportDiagnosticLogs
- 25517  _applyCostSpoolSelection
- 25529  _applyCostPrinterSelection
- 26422  _isHiddenPlatePath
- 26426  projectFileThumb
- 26437  window.openProjectFile3D
- 26452  window.openProjectFileInSlicer
- 26458  refreshProjectsViews
- 26467  _pickerShowError
- 26473  _pickerClearError
- 26485  renderProjectsGrid
- 26521  window.setProjectsFilter
- 26528  loadProjects
- 26548  renderProjectCard
- 26582  window.openProjectFormModal
- 26626  window.saveProjectForm
- 26664  window.deleteProjectConfirm
- 26678  window.openProjectDetailModal
- 26702  _gcodeItemHtml
- 26732  window.openProjectGcodeInSlicer
- 26745  window.downloadProjectGcode
- 26771  _projectGcodeSectionHtml
- 26784  window.uploadProjectGcodes
- 26805  window.openFileGcodesModal
- 26827  _renderFileGcodes
- 26845  window.uploadFileGcodes
- 26866  window.deleteFileGcode
- 26876  window.saveProjectGcodeNotes
- 26884  window.deleteProjectGcode
- 26893  refreshProjectDetail
- 26947  _scheduleProjectDetailRefresh
- 26976  window.updateProjectFileQty
- 26996  window.setProjectFileNeeded
- 27011  window.removeProjectFile
- 27025  window.openProjectFilePicker
- 27032  window.openAddToProjectModal
- 27111  window.openProjectFormForFile
- 27118  window.confirmAddFileToProjects
- 27138  window.confirmAddFilesToProject
- 27159  window.openSelectionProjectModal
- 27192  window.selectionOpenNewProject
- 27199  window.selectionOpenExistingProjectList
- 27228  window.confirmSendSelectionToProjects
- 27250  _detectMobileBrowserContext
- 27265  _renderPwaBrowserHint
- 27297  window.openRemoteQRModal
- 27303  window.openApkQRModal
- 27325  window.copyApkDownloadUrl
- 27336  window.setQrFormat
- 27348  _loadQrCode
- 27381  window.toggleRemoteAccessEnabled
- 27408  window.loadRemoteAccess
- 27487  window.saveFixedRemoteAccess
- 27519  window.disableFixedRemoteAccess
- 27540  window.saveCustomRemoteAccess
- 27573  window.disableCustomRemoteAccess
- 27594  window.copyRemoteUrl
- 27737  suggestBedSize
- 27747  applyBedSizeSuggestion
- 27774  _reportRoundRect
- 27778  _reportFit
- 27784  _reportLoadImage
- 27792  _renderPrintReportCanvas
- 27884  window.openPrintReport
- 27944  _workshopStatusInfo
- 27951  _workshopTileHtml
- 27978  _workshopRefresh
- 28000  _workshopTick
- 28004  _workshopKeepAwake
- 28007  window.openWorkshopMode
- 28064  window.onPrinterMeterKindChange
- 28077  _collectMeterConfig
- 28090  _fillMeterFields
- 28103  window.testPrinterMeter
- 28134  _refreshMeters
- 28151  _startMeterPolling
- 28156  window.openEnergyModal
- 28176  _renderEnergy
- 28209  window.deleteEnergySession
- 28218  _fmtBytes
- 28219  window.openTimelapseModal
- 28239  _renderTimelapseList
- 28274  window.saveTimelapseInterval
- 28282  window.deleteTimelapse
- 28290  loadTimelapsesPage
- 28319  window.openStatusLinksModal
- 28388  _acctCollapsedState
- 28389  _acctSaveCollapsed
- 28390  _acctResetOpen
- 28392  refreshAcctModelsNav
- 28419  _acctDate
- 28425  _acctCard
- 28453  loadAcctModels
- 28499  _acctDestPopup
- 28576  _acctDownloadUrls
- 28638  runAcctDiagnostic
- 28662  loadPrintablesAccount
- 28674  savePrintablesAccount
- 28687  disconnectPrintables
- 28697  exportSpoolTag
- 28710  _ofdLoadStatus
- 28734  _ofdSearch
- 28760  _ofdAdd
- 28775  _ofdRefresh
- 28787  _ofdImportFile
- 28802  _optPick
- 28821  _optImport
- 28836  _ofdTab
- 28847  openFilamentCatalogModal
- 29033  _fetchPrintedFiles
- 29039  _printedBaseName
- 29040  _printedBadges
- 29047  _printedWhen
- 29052  removePrintedFile
- 29068  loadPrintedPage
- 29075  renderPrintedPage
- 29119  _loadDashboardPrinted
- 29210  runMerge3mf
- 29286  _refreshLicenseBadge
- 29300  _initLicenseBadge
- 29395  _getUsageProfile
- 29396  applyUsageProfile
- 29580  window.StellioServerSlice
- 29726  window.StellioExt
- 30078  _collapseAllSections
+   404  _typeFilterTotal
+   409  hasActiveFilters
+   415  clearSearchAndFilters
+   446  _hoverThrottleSet
+   453  translateSortOptions
+   461  translateAuthFields
+   505  loadAppConfig
+   522  _fetchServerBootId
+   530  _checkServerRestarted
+   541  startServerRestartWatcher
+   549  watchServerRestartFast
+   559  balanceSettingsColumns
+   580  applyServerEditionUI
+   598  applyAllowedSourceTypes
+   621  openLocalManualModal
+   654  exportBackup
+   672  runBackupExport
+   730  importBackup
+   770  showConfirmDialog
+   812  showUpdateFailureNotice
+   849  showBackupRestartPopup
+   870  initKofiButton
+   883  _fbT
+   889  _fbStatusLabel
+   894  _fbTypeLabel
+   899  _fbFmtDate
+   904  openFeedbackOnGithub
+   910  _fbNewReplyBadge
+   918  _fbUpdateBadge
+   926  _fbSaveDraft
+   937  _fbLoadDraft
+   948  _fbUpdateCounters
+   953  _fbShowError
+   959  switchFeedbackTab
+   967  openFeedbackModal
+  1006  _fbValidate
+  1017  _fbCodeTotal
+  1018  _fbCodeRender
+  1046  _fbCodeClear
+  1047  _fbCodeError
+  1048  openFeedbackCodeEditor
+  1065  saveFeedbackCode
+  1080  viewFeedbackCode
+  1088  copyFeedbackCode
+  1103  _fbMediaKind
+  1110  _fbMediaSize
+  1111  _fbMediaAdd
+  1125  _fbMediaRender
+  1155  _fbMediaClear
+  1156  _fbMediaWire
+  1171  _fbMediaUploadAll
+  1187  submitFeedback
+  1259  openPrefilledIssue
+  1268  loadFeedbackList
+  1305  closeFeedbackDetail
+  1311  openFeedbackDetail
+  1362  sendFeedbackReply
+  1402  closeFeedbackRequest
+  1418  removeFeedbackRequest
+  1434  checkFeedbackUpdatesOnStartup
+  1452  checkModulesOnStartup
+  1477  openBackupSettings
+  1489  _loadDashboardBackups
+  1537  dashboardBackupNow
+  1552  _loadDashboardIssues
+  1590  dashboardOpenIssue
+  1599  _abT
+  1605  _abFmtDate
+  1610  _abFmtSize
+  1615  autoBackupToggleFields
+  1624  _abFillWeekdays
+  1633  _abRenderFolder
+  1642  _abRenderStatus
+  1653  loadAutoBackupSettings
+  1673  _abCollectInclude
+  1679  saveAutoBackupSettings
+  1712  autoBackupBrowseFolder
+  1728  autoBackupResetFolder
+  1736  runBackupNow
+  1759  checkMissedBackupOnStartup
+  1796  loadBackupList
+  1842  restoreBackupFromList
+  1868  deleteBackupFromList
+  1890  startIntegrityCheck
+  1932  pollIntegrityProgress
+  1953  updateIntegrityUI
+  1968  renderIntegrityResults
+  1993  deleteFileFromIntegrity
+  2017  repairFileFromIntegrity
+  2057  isTypingContext
+  2064  _getGridColumnCount
+  2078  _updateKeyboardFocusVisual
+  2090  setupKeyboardShortcuts
+  2211  setupHoverDelegation
+  2263  populateLanguageSelectors
+  2294  window.handleThumbnailError
+  2323  generateVisibleThumbnails
+  2382  _applyTextSize
+  2387  _applyColorblind
+  2391  window.setTextSize
+  2396  window.setColorblindMode
+  2402  window.toggleHighContrast
+  2407  window.toggleReduceMotion
+  2412  _checkSettingsUndoAvailable
+  2422  window.undoLastSettingsChange
+  2439  window.requestThumbGeneration
+  2506  refreshFileThumbnail
+  2531  window.requestMetadataAnalysis
+  2573  _showStockWarningToast
+  2581  checkFavoritesRestock
+  2593  _refreshFavoritesRestockBadge
+  2607  loadFavorites
+  2620  loadSeenFiles
+  2631  _setFavoriteStarDom
+  2642  _removeCardFromFavoritesView
+  2648  _inFavoritesView
+  2649  window.toggleFavorite
+  2706  window.purgeDeletedFromLibrary
+  2721  loadPrintQueueSet
+  2734  updatePrintQueueCount
+  2744  window.togglePrintQueue
+  2776  loadPrintQueue
+  2785  renderPrintQueue
+  2823  setupPrintQueueDragDrop
+  2845  persistPrintQueueOrder
+  2869  updateFavoritesCount
+  2877  toggleFavoritesFilter
+  2924  window.toggleFavoritesFilterFromNav
+  2957  decompressFile
+  2980  extractArchiveEntry
+  3007  showDecompressConfirmToast
+  3022  window.dismissDecompressToast
+  3031  window.confirmArchiveCleanup
+  3063  _b64encodeUtf8
+  3066  _b64decodeUtf8
+  3070  prefillRememberedLogin
+  3087  _isSessionConfirmed
+  3090  _markSessionConfirmed
+  3093  _clearSessionConfirmed
+  3097  showAutoLoginConfirm
+  3119  checkAuth
+  3151  showPanel
+  3158  showApp
+  3236  checkWhatsNew
+  3252  dismissWhatsNew
+  3266  _syncAppHeight
+  3281  loadDashboard
+  3319  _loadOnboardingChecklist
+  3350  window._runOnboardingAction
+  3354  window.dismissOnboardingChecklist
+  3363  _getStoredDashboardConfig
+  3374  _normalizeDashboardConfig
+  3380  _paintDashboardConfig
+  3399  applyDashboardConfig
+  3437  _getCurrentDashboardOrder
+  3441  _getCurrentDashboardHidden
+  3447  _saveDashboardConfig
+  3466  _widgetLabel
+  3471  _renderHiddenWidgetsPanel
+  3490  window.hideDashboardWidget
+  3495  window.showDashboardWidget
+  3500  window.toggleDashboardEditMode
+  3522  _setupDashboardDragAndDrop
+  3562  _loadDashboardSos
+  3595  _loadDashboardFavorites
+  3628  _loadDashboardGcodes
+  3658  window.openGcodeDetails
+  3718  _loadDashboardProjects
+  3745  _isProjectDone
+  3749  _loadDashboardDoneProjects
+  3785  _dashGalleryStop
+  3789  _dashGalleryStart
+  3801  _dashGalleryGo
+  3812  window.dashboardGalleryStep
+  3818  window.dashboardGalleryOpen
+  3823  _loadDashboardGallery
+  3866  _quoteDateLabel
+  3872  _loadDashboardQuotes
+  3919  _quoteLabels
+  3947  _quoteDiscountCalc
+  3955  _quoteApplyTotals
+  3978  _quoteParseMoney
+  3983  _quoteLongDate
+  3987  _quoteFormOverlay
+  4009  _quoteFetchPayload
+  4015  _quoteBaseValues
+  4028  window.openQuoteEditModal
+  4097  window.openQuoteInvoiceModal
+  4175  _quoteStatusLabel
+  4176  _quoteTypeLabel
+  4177  _isoOffset
+  4181  _isoToLong
+  4182  _isoToShort
+  4185  _quoteClientsLoad
+  4198  _quoteClientDetails
+  4205  _quoteClientInfo
+  4212  _quotePost
+  4218  _quoteRefreshViews
+  4222  window.setQuoteStatus
+  4230  window.openQuoteRowMenu
+  4258  window.openQuoteDepositModal
+  4329  window.openQuoteCreditModal
+  4381  window.openQuoteEmailModal
+  4454  window.openClientsModal
+  4470  _clientsRenderList
+  4493  window._clientsImport
+  4499  window._clientsRenderForm
+  4555  window.openAccountingExportModal
+  4586  _collectSmtpSettings
+  4593  loadSmtpSettings
+  4606  window.saveSmtpSettings
+  4610  window.testSmtp
+  4619  _ordersApi
+  4625  _orderStatusLabel
+  4628  window.openOrdersModal
+  4643  _ordersRender
+  4691  _orderMarginHtml
+  4703  window._orderAdd
+  4714  window._orderSet
+  4719  window._orderTrack
+  4791  window._orderDelete
+  4798  loadWorkshopSettings
+  4807  window.saveWorkshopSettings
+  4817  _renderQuoteHistory
+  4861  window.openQuoteHistoryModal
+  4886  window.openQuotePdf
+  4911  window.downloadStoredQuote
+  4936  window.deleteStoredQuote
+  4954  _loadDashboardTimelapses
+  4993  _loadDashboardMqtt
+  5032  window.openMqttEntitiesModal
+  5088  _loadDashboardStats
+  5113  _loadDashboardMaintenance
+  5149  _loadDashboardQueue
+  5177  _loadDashboardDownloads
+  5210  _loadDashboardInstances
+  5242  _loadDashboardAccounts
+  5294  _loadDashboardUpdate
+  5313  _filamentSwatchStyle
+  5323  _renderDashboardUpdate
+  5339  _loadDashboardSuggestions
+  5395  goToFileInLibrary
+  5410  loadNotifications
+  5429  _updateNotifBadge
+  5436  _notifText
+  5452  _renderNotifList
+  5483  _formatRelativeTime
+  5491  window.toggleNotificationPanel
+  5515  window.handleNotificationClick
+  5528  window.openAllNotifications
+  5534  window.markAllNotificationsRead
+  5544  window.deleteNotificationItem
+  5554  createNotification
+  5569  startNotificationPolling
+  5576  _getPresenceClientId
+  5589  _currentPageName
+  5593  _sendPresenceHeartbeat
+  5614  _renderPresenceIndicator
+  5630  startPresence
+  5637  isFileViewedByOther
+  5644  updateBrowserNotifStatus
+  5662  window.requestBrowserNotifPermission
+  5670  maybeFireBrowserNotifications
+  5689  getTourSteps
+  5766  window.startTour
+  5774  _tourDemoThumb
+  5779  _tourDemoData
+  5795  _tourAddDemoCard
+  5814  _tourRemoveDemo
+  5821  _tourOpenDemoModal
+  5841  _showTourStepAt
+  5874  _isTourTargetVisible
+  5880  _positionTourStep
+  5922  window.nextTourStep
+  5926  window.prevTourStep
+  5930  window.skipTour
+  5934  endTour
+  5945  _markWhatsNewSeen
+  5954  maybePromptAddSource
+  5981  window.closeAddSourcePrompt
+  5982  window.confirmAddSourcePrompt
+  5987  maybeAutoStartTour
+  5996  _staticCommands
+  6010  _navCommands
+  6026  _fileCommands
+  6041  _tagCommands
+  6062  _filamentCommands
+  6076  _slicerProfileCommands
+  6090  _loadCommandPaletteCaches
+  6105  _filterAndScore
+  6113  _rebuildCommandResults
+  6160  _highlightSelectedCommand
+  6167  _executeCommand
+  6174  window.openCommandPalette
+  6184  window.closeCommandPalette
+  6207  _loadDashboardPrinters
+  6255  _stopDashboardCameras
+  6264  _renderDashboardCameras
+  6312  _ensureModal
+  6326  _closeCameraPopup
+  6332  openCameraPopup
+  6367  openCameraPicker
+  6403  _loadDashboardHistory
+  6432  _ensureLowStockThresholds
+  6449  _isLowStockUI
+  6456  loadLowStockSettings
+  6469  window.saveLowStockSettings
+  6498  _loadDashboardStock
+  6548  _restockKeyOf
+  6552  window.toggleRestockFlag
+  6569  _loadDashboardRestock
+  6621  _restockLabel
+  6626  window.restockOrder
+  6633  window.restockSnooze
+  6653  _recentAdded
+  6654  _recentRank
+  6655  _recentFilesTop
+  6656  _recentSignature
+  6657  _recentTrackNewFiles
+  6674  _loadDashboardRecentFiles
+  6707  _ensureBigPrint
+  6725  showToast
+  6742  showProgressToast
+  6770  postFormWithProgress
+  6792  showUndoToast
+  6838  showGenericUndoToast
+  6934  checkSpoolmanAutoDiscovery
+  6966  checkSlicerDefaultDiscovery
+  6976  showSlicerDefaultPopup
+  7052  checkAccountsStatusOnStartup
+  7087  startAutoFileMonitor
+  7126  escapeHtml
+  7132  escapeJs
+  7142  formatSize
+  7148  openLinksModal
+  7185  openModal
+  7191  loadSourceSuggestions
+  7238  closeModal
+  7246  pickPhoto
+  7283  loadFileMetadata
+  7294  addSource
+  7313  loadRemoteInstances
+  7330  discoverRemoteInstances
+  7362  addDiscoveredRemoteInstance
+  7370  _renderRemoteInstances
+  7394  copyLocalPeerKey
+  7403  openAddRemoteInstanceModal
+  7448  pingRemoteInstance
+  7465  deleteRemoteInstance
+  7477  sendFileToRemoteInstance
+  7495  _openSendToInstancePicker
+  7527  _doSendToRemoteInstance
+  7531  _sendToRemoteInstanceNow
+  7547  _openRemoteFolderPicker
+  7637  loadSources
+  7649  renderSources
+  7660  window.openSourceTypes
+  7674  window.toggleAllSourceTypes
+  7679  window.saveSourceTypes
+  7704  window.editSourceName
+  7715  showConfirmModal
+  7728  deleteSource
+  7759  _kickFileAnalysis
+  7770  loadFiles
+  7846  warnUnavailableSources
+  7853  pollScanProgress
+  7927  updateScanBadge
+  7945  showScanBadge
+  7965  hideScanBadge
+  7977  updateFooterCounts
+  8002  _detailSortFn
+  8022  _folderFilesSort
+  8027  _headerSortValue
+  8031  refreshFilePrintColumns
+  8054  _detailDate
+  8059  _detailDuration
+  8076  buildDetailsHeader
+  8105  applySorting
+  8141  _applyThumbPausedUI
+  8155  toggleThumbPause
+  8166  startThumbProgressMonitor
+  8238  _applySourceMap
+  8248  _markNetworkSourcesDown
+  8254  loadSourceStatus
+  8276  _sourceStateHtml
+  8280  _refreshSourceBadges
+  8290  _loadDashboardSources
+  8298  _renderDashboardSources
+  8344  _fileInfoFetchMeta
+  8364  _fileInfoLoadCostSettings
+  8385  window.openFileInfoModal
+  8692  renderFileCard
+  8785  window.toggleSelectionMode
+  8800  window.toggleFileSelection
+  8822  window.selectAllFiles
+  8828  updateSelectionCount
+  8834  _stockConfirmMessage
+  8838  _batchSpoolStep
+  8908  _slicerBatchPost
+  8922  window.sendSelectedToSlicer
+  8949  window.deleteSelectedFiles
+  8992  _pollRegeneratedThumbs
+  9036  window.regenSelectedThumbnails
+  9069  buildLibraryEmptyStateHTML
+  9099  _libFolderCollapsed
+  9100  _libFolderSave
+  9120  renderFiles
+  9180  buildFolderBlock
+  9204  armMoreSentinel
+  9231  renderChunk
+  9271  window._libRenderEnsure
+  9287  startPendingThumbPolling
+  9333  startThumbnailGeneration
+  9339  processBatch
+  9380  updateFileThumbnail
+  9404  startThumbAutoRefresh
+  9440  startThumbFailureMonitor
+  9461  showThumbSummaryModal
+  9514  loadTags
+  9525  renderTagFilters
+  9536  updateSidebarCounts
+  9550  openTagModal
+  9553  openTagManagerModal
+  9612  createGlobalTag
+  9643  applyTagsToFile
+  9672  openBulkTagModal
+  9689  openBulkRenameModal
+  9708  _toggleBulkRenameFields
+  9714  _computeBulkRenameName
+  9742  window.updateBulkRenamePreview
+  9764  window.applyBulkRename
+  9810  applyTagsToSelection
+  9840  window.deleteTag
+  9868  window.editTag
+  9893  updateThingiverseFooterStatus
+  9900  _fillDownloadSources
+  9916  loadDownloadSources
+  9939  openDownloadModal
+  9952  chooseDownloadFiles
+  9994  handleDownload
+ 10022  startDownload
+ 10073  createDownloadToast
+ 10086  updateDownloadToast
+ 10103  removeDownloadToast
+ 10113  reorganizeDownloadToasts
+ 10124  cancelDownload
+ 10137  window.openCreateFolderModal
+ 10278  window.browseDownloadLocation
+ 10293  _factsFilterFromDom
+ 10300  _factsFilterToDom
+ 10308  _filterByFacts
+ 10328  refreshFactsStatus
+ 10336  runFactsIndex
+ 10359  _filterByAdvancedFilters
+ 10378  applyFilters
+ 10398  toggleAstuceSubmenu
+ 10411  openFiltersModal
+ 10433  applyFiltersFromModal
+ 10472  resetFilters
+ 10516  renderSmartCollections
+ 10532  window.toggleSmartCollection
+ 10539  _loadSavedFilters
+ 10547  _persistSavedFilters
+ 10551  renderSavedFiltersList
+ 10568  window.saveCurrentFilterSet
+ 10591  window.applySavedFilterSet
+ 10615  window.deleteSavedFilterSet
+ 10621  renderFilterTagsModal
+ 10642  openFileWith
+ 10668  _fillPrinterSlicerSelect
+ 10681  _slicerLabelFor
+ 10686  _refreshSlicerPrinterHint
+ 10708  sendToSlicer
+ 10727  _loadSlicerQuickEstimate
+ 10768  _runPrePrintCheck
+ 10792  _loadProcessProfileSelect
+ 10830  _spoolDotHex
+ 10834  _spoolDotGradient
+ 10841  _spoolDotStyle
+ 10848  _slicerSpoolRefresh
+ 10874  _slicerSpoolRenderOptions
+ 10883  window.filterSlicerSpools
+ 10886  _loadSlicerSpoolBox
+ 10919  window.onSlicerSpoolChange
+ 10946  recenterViewerCamera
+ 10955  disposeViewer3D
+ 11015  _sourceUnavailableReason
+ 11033  showSourceUnavailablePopup
+ 11056  open3DViewer
+ 11081  sendViewerFileToSlicer
+ 11089  updatePlateNavUI
+ 11106  goToPlate
+ 11114  close3DViewer
+ 11139  makeAxisLabelSprite
+ 11161  buildAxisGizmo
+ 11185  _getViewerOrientationMatrix
+ 11197  setViewerOrientation
+ 11227  computeOverhangVertexColors
+ 11270  _scoreMeshOrientation
+ 11320  computeOrientationSuggestions
+ 11352  suggestBestOrientation
+ 11389  _explainOrientationSuggestion
+ 11415  _applySuggestedOrientation
+ 11426  toggleOverhangView
+ 11438  _viewerLiftRGB
+ 11445  _viewerLiftColorArray
+ 11456  _syncViewerColorAttr
+ 11464  _createViewerRenderer
+ 11484  load3DModel
+ 11661  loadSlicerSettings
+ 11702  _profileTypeMeta
+ 11710  loadSlicerProfiles
+ 11725  showSlicerAutoImportPopup
+ 11771  filterSlicerProfiles
+ 11776  filterSlicerProfilesByType
+ 11781  _populatePrinterSelects
+ 11807  _populateMaterialSelects
+ 11842  renderSlicerProfiles
+ 11915  reassignSlicerProfilePrinter
+ 11929  confirmSlicerProfileMatch
+ 11933  reassignSlicerProfileType
+ 11948  importSlicerProfiles
+ 11973  _confirmSlicerImportWithoutPrinters
+ 11986  window.openSlicerProfileFilePicker
+ 11994  window.openSlicerImportAssignModal
+ 12018  confirmSlicerImportAssign
+ 12068  autoDetectSlicerProfiles
+ 12097  importSlicerProfileJson
+ 12125  saveSlicerProfilesWatchDir
+ 12159  refreshSlicerProfiles
+ 12183  deleteSlicerProfile
+ 12202  _t3
+ 12210  requestProfileRecommendation
+ 12248  _fmtDurationSec
+ 12256  renderProfileSuggestions
+ 12295  _useSuggestedProfile
+ 12314  _refineSuggestionTime
+ 12349  renderProfileRecommendation
+ 12379  openNestingModal
+ 12392  runNesting
+ 12425  renderNestingPreview
+ 12461  requestBatchProfileRecommendation
+ 12500  sendNestedPlateToSlicer
+ 12507  _hexToRgb
+ 12511  _shadeColor
+ 12518  applyCustomAccent
+ 12525  clearCustomAccent
+ 12531  _getPaletteId
+ 12536  _getCustomColors
+ 12544  _saveCustomColors
+ 12550  applyCustomColors
+ 12555  _syncThemeColorMeta
+ 12561  applyPalette
+ 12568  _rgb2hsl
+ 12579  _hsl2hex
+ 12585  _paletteFromPixels
+ 12610  _buildPalette
+ 12628  _getMatchedPalette
+ 12635  _isMatchedActive
+ 12640  _applyMatchedPalette
+ 12647  _syncMatchedCard
+ 12658  _matchColorsToBackground
+ 12681  _cssColorToHex
+ 12691  _currentBgUrl
+ 12697  _getBgOpts
+ 12705  _bgFocusX
+ 12715  applyBackgroundImage
+ 12738  _downscaleImageToDataUrl
+ 12754  setBackgroundImageFromFile
+ 12768  resetBackgroundImage
+ 12772  removeBackgroundImage
+ 12777  refreshBackgroundControls
+ 12789  _wireBackgroundControls
+ 12814  buildThemeEditor
+ 12938  refreshThemeEditor
+ 12956  applyTheme
+ 12966  applyFabricant
+ 12969  initSettings
+ 13053  _accordIsPopup
+ 13056  _accordPopupKey
+ 13057  _accordClosePopup
+ 13067  _accordOpenPopup
+ 13080  toggleAccord
+ 13107  normalizeSpoolmanUrl
+ 13122  saveSpoolmanUrl
+ 13148  loadSpoolmanSettings
+ 13172  deleteSpoolmanUrl
+ 13196  loadOllamaSettings
+ 13224  applyAiEnabledUI
+ 13254  applyOrientationSuggestAiState
+ 13263  applyProfileRecommendAiState
+ 13275  applySosprintAiState
+ 13288  toggleAiEnabled
+ 13307  applyAutoScanUI
+ 13315  toggleAutoScanEnabled
+ 13334  saveAutoScanInterval
+ 13357  loadAutoScanSettings
+ 13371  loadThumbColorSetting
+ 13382  loadThumbPerfSetting
+ 13392  window.applyThumbPerf
+ 13405  _syncSplashTheme
+ 13423  _thumbIsManual
+ 13424  _syncThumbColorControls
+ 13432  window.setThumbManual
+ 13444  _followThumbColor
+ 13456  resetThumbColor
+ 13463  applyThumbColor
+ 13496  loadManualInventorySettings
+ 13508  toggleManualInventoryEnabled
+ 13534  applyLaunchAtStartupUI
+ 13543  toggleLaunchAtStartup
+ 13569  toggleLaunchMinimized
+ 13591  loadStartupSettings
+ 13621  formatCost
+ 13627  applyCurrencySymbols
+ 13633  _sourceLabelFor
+ 13640  renderSpoolsList
+ 13671  loadCostSpoolsFromInventory
+ 13705  updateSpoolPrice
+ 13712  setDefaultSpool
+ 13719  applyCommercialFlag
+ 13732  window.onCommercialToggle
+ 13742  onSettingsPrinterPowerSelectChange
+ 13752  loadPrintCostSettings
+ 13788  savePrintCostSettings
+ 13854  _renderQuoteLogoPreview
+ 13877  _fillQuoteSettingsForm
+ 13893  onQuoteLogoSelected
+ 13922  removeQuoteLogo
+ 13928  window.fillQuoteTermsDefault
+ 13930  saveQuoteSettings
+ 13971  toggleOllamaGuide
+ 13978  copyOllamaCmd
+ 13989  copyOllamaGuideCmd
+ 13995  ollamaErrorMessage
+ 14009  _aiProviderInfo
+ 14013  loadAiProviderSettings
+ 14024  refreshAiProviderUI
+ 14056  onAiProviderChange
+ 14086  saveAiProviderKey
+ 14107  deleteAiProviderKey
+ 14121  saveAiProviderModel
+ 14134  _aiCloudStatus
+ 14144  listAiProviderModels
+ 14164  testAiProvider
+ 14188  testOllamaConnection
+ 14238  recommendOllamaModel
+ 14304  saveOllamaSettings
+ 14320  ollamaAutoTag
+ 14381  ollamaAddSuggestedTag
+ 14426  mergeSosprintHypotheses
+ 14436  getSosprintFormValues
+ 14447  _sosprintSettingsMode
+ 14452  _sosprintProfileState
+ 14456  updateSosprintSettingsVisibility
+ 14470  getSosprintPrintSettings
+ 14495  renderSosprintGcode
+ 14518  clearSosprintGcode
+ 14525  setSosprintGcode
+ 14530  analyzeSosprintGcode
+ 14570  loadSosprintProfiles
+ 14594  onSosprintProfileChange
+ 14610  onSosprintProfileStateChange
+ 14614  setSosprintPrintSettings
+ 14646  setSosprintPhoto
+ 14672  clearSosprintPhoto
+ 14744  runSosprintDiagnosis
+ 14889  renderSosprintSuspects
+ 14918  renderSosprintQuestionStep
+ 14946  resetSosprintInvestigation
+ 14956  resetSosprintResolveBox
+ 15082  loadSosprintHistory
+ 15131  resumeSosprintConversation
+ 15196  deleteSosprintConversation
+ 15400  getSpoolmanUrl
+ 15411  loadSpoolmanPage
+ 15479  loadSpoolmanServer
+ 15515  loadManualSpoolInventory
+ 15549  _manualSpoolFilterValue
+ 15557  _manualSpoolFilterState
+ 15566  _populateManualSpoolFilterOptions
+ 15586  _applyManualSpoolFiltersAndSort
+ 15610  _bindManualSpoolFilterListeners
+ 15636  renderManualSpoolGrid
+ 15644  _renderManualSpoolCards
+ 15738  openSpoolInventoryModal
+ 15821  saveSpoolInventoryEntry
+ 15856  openSpoolImportModal
+ 15889  previewSpoolImport
+ 15925  confirmSpoolImport
+ 15947  toggleArchiveManualSpool
+ 15960  deleteManualSpoolFromInventory
+ 15977  _tf
+ 15983  applyRoleUI
+ 16003  _extrasGetPrinters
+ 16012  _extrasPrinterOptions
+ 16017  _extrasNumInput
+ 16021  _initSpoolDetailExtras
+ 16037  _extrasFmtDate
+ 16041  _loadSpoolDrying
+ 16052  _dryPost
+ 16066  _renderSpoolDrying
+ 16139  _calibSummary
+ 16151  _loadSpoolCalib
+ 16164  _renderSpoolCalib
+ 16224  _loadSlicerCalibBox
+ 16253  _partCatLabel
+ 16258  openPartsModal
+ 16288  loadParts
+ 16336  _partsShowForm
+ 16371  _maintenancePartOptions
+ 16380  _maintenancePartOptionsHtml
+ 16386  _refreshMaintenancePartSelect
+ 16392  _handleMaintenanceResetPart
+ 16402  checkPartsLowAlerts
+ 16416  checkDryingDueAlerts
+ 16431  checkStellioExtrasAlerts
+ 16438  loadGuests
+ 16476  loadAccounts
+ 16492  createAccount
+ 16517  createGuest
+ 16535  _prePrintWarningHtml
+ 16560  _pushShowProviderFields
+ 16565  loadPushSettings
+ 16580  _collectPushSettings
+ 16590  savePushSettings
+ 16598  testPush
+ 16608  _collectMqttSettings
+ 16624  loadMqttSettings
+ 16644  refreshMqttStatus
+ 16656  saveMqttSettings
+ 16664  testMqtt
+ 16682  _reportFmtGrams
+ 16683  _reportFmtHours
+ 16684  _reportDelta
+ 16696  _reportTitle
+ 16700  _reportLoadFreq
+ 16703  _reportSaveFreq
+ 16705  _reportIso
+ 16706  _reportParseIso
+ 16708  _reportModel
+ 16734  _reportPeriodLabel
+ 16750  openMonthlyReport
+ 16800  _reportShift
+ 16812  loadReport
+ 16849  exportReportCsv
+ 16862  exportReport
+ 16900  _loadSpoolReport
+ 16936  loadModelUpdates
+ 16956  _renderModelUpdates
+ 17008  autoCheckModelUpdates
+ 17024  _detailFromSpoolman
+ 17049  _detailFromManual
+ 17068  _detailFromTigerTag
+ 17090  _typicalTempsFor
+ 17095  showSpoolDetailPopup
+ 17205  renderSpoolmanGrid
+ 17258  updateAccountBadge
+ 17274  showAccountKeyConfigured
+ 17280  showAccountKeyInput
+ 17301  saveAccountKey
+ 17326  nexprintBrowserLogin
+ 17372  platformBrowserLogin
+ 17422  makerWorldStep1
+ 17452  makerWorldStep2
+ 17474  makerWorldReset
+ 17484  makerWorldShowLogin
+ 17492  makerWorldOnConnected
+ 17509  makerWorldDisconnect
+ 17525  tigerTagAutoDetectStudio
+ 17551  tigerTagPasswordLogin
+ 17580  loadTigerTagStudioDir
+ 17589  saveTigerTagStudioDir
+ 17620  tigerTagOnConnected
+ 17632  tigerTagShowLogin
+ 17640  tigerTagDisconnect
+ 17657  loadTigerTagSpools
+ 17676  startTigerTagAutoRefresh
+ 17691  _materialRank
+ 17706  _materialSections
+ 17728  _observeMaterialGrid
+ 17739  _fitMaterialBodies
+ 17773  _spoolGroupKey
+ 17777  _spoolGroupBadge
+ 17785  _openSpoolGroupPopup
+ 17811  _deleteSpoolFromGroup
+ 17827  renderTigerTagGrid
+ 17878  loadAccountBadges
+ 17925  setupNavDragAndDrop
+ 17962  getNavOrderFromList
+ 17965  applyNavOrderToSidebar
+ 17973  applyNavOrderToList
+ 17981  onNavOrderChanged
+ 17995  loadNavOrder
+ 18018  setupEventListeners
+ 18079  loadSecurityQuestionFor
+ 18160  showRecoveryCodeModal
+ 18220  updateHeaderVisibilityForPage
+ 18257  resetGlobalSearch
+ 18322  openMobileSidebar
+ 18327  closeMobileSidebar
+ 18332  toggleMobileSidebar
+ 18362  setPluginUpdatesBadge
+ 18376  refreshPluginUpdatesBadge
+ 18393  _pluginsSeenGet
+ 18396  setPluginNewBadge
+ 18404  _pluginsCheckNew
+ 18410  markPluginsSeen
+ 18426  applyLibraryView
+ 18486  _uploadDroppedFiles
+ 18523  window.__stellioHandleDroppedPaths
+ 18677  handleFilePicker
+ 18712  rebuildFilteredFiles
+ 18743  _photoErr
+ 18754  _photoResize
+ 18762  _photoRefreshIndex
+ 18784  window._photoIndexCtl
+ 18789  window.openPhotoSearch
+ 18850  cancelSemanticSearch
+ 18872  isSemanticQuery
+ 18880  setSearchMode
+ 18905  runSemanticSearch
+ 18982  handleSearchInput
+ 19031  clearSearchInput
+ 19043  getRecentSearches
+ 19051  saveRecentSearch
+ 19060  removeRecentSearch
+ 19065  clearRecentSearches
+ 19069  renderRecentSearchesDropdown
+ 19107  setupRecentSearches
+ 19136  openMobileSearch
+ 19141  closeMobileSearch
+ 19149  toggleNavItem
+ 19240  _openInPcSlicer
+ 19263  _slicerLabel
+ 19265  _confirmSendToSlicer
+ 19432  window.selectFolderFiles
+ 19449  updateFolderSelectionBar
+ 19470  window.sendFolderSelectionToSlicer
+ 19480  window.clearFolderSelection
+ 19491  window.testFolderFiles
+ 19492  window.testBatchSend
+ 19493  window.testBatchPreview
+ 19511  loadRepairFiles
+ 19532  _repairCountLabel
+ 19536  updateRepairHero
+ 19553  renderRepairFiles
+ 19571  scanUnanalyzedFiles
+ 19621  updateRepairBadge
+ 19629  showRepairDiff
+ 19674  window.repairFile
+ 19719  window.repairAndRegenThumb
+ 19768  loadConverterFiles
+ 19783  getConverterFilteredList
+ 19798  renderConverterFiles
+ 19830  window.toggleConverterFileSelection
+ 19838  updateConverterActionState
+ 19860  window.convertSingleFile
+ 20243  checkPrinterCompatibility
+ 20279  displayCompatibilityIndicator
+ 20329  window.addPrinter
+ 20424  window.loadBambuddyPrinters
+ 20445  window.editPrinter
+ 20513  window.loadStats
+ 20632  _getRatingReasonLabels
+ 20644  _renderHistoryCostBadge
+ 20658  toggleCostEditor
+ 20681  saveHistoryCost
+ 20717  _renderHistoryRatingBlock
+ 20740  _resetHistoryRating
+ 20755  toggleFailureReasonPicker
+ 20769  _onFailureReasonChange
+ 20782  confirmFailureRating
+ 20792  rateHistoryEntry
+ 20814  _populateHistoryPlatformFilter
+ 20827  window.applyHistoryFilters
+ 20831  window.resetHistoryFilters
+ 20843  _historyFilterParams
+ 20856  _historyWeekLabel
+ 20867  _renderHistoryPager
+ 20880  window.historyGoToWeek
+ 20886  window.loadHistory
+ 21001  _refreshHistoryDay
+ 21010  _historyTraceChip
+ 21018  _historyTraceButton
+ 21026  window.toggleHistoryDay
+ 21034  _checkHistoryFileExists
+ 21044  window.viewHistoryFile
+ 21052  window.reprintHistoryFile
+ 21061  loadDownloadHistory
+ 21107  _blinkFileCard
+ 21127  _resolveLibraryPath
+ 21137  window.goToFileInLibrary
+ 21206  window.clearDownloadHistory
+ 21218  window.deleteHistoryEntry
+ 21232  window.clearAllHistory
+ 21249  loadPrinters
+ 21260  formatDuration
+ 21270  renderPrinters
+ 21324  _setupPrinterCardCameras
+ 21342  _startPrinterCardCamera
+ 21359  _stopPrinterCardCamera
+ 21372  _isResin
+ 21373  _printerOfflineLogoHtml
+ 21379  _setPrinterCardOffline
+ 21400  stopAllPrinterCardCameras
+ 21406  _costElecLabel
+ 21408  getPrinterIcon
+ 21416  _renderSpoolChips
+ 21443  _miniWidgetSuppressed
+ 21447  _applyMiniWidgetVisibility
+ 21459  _updateMiniPrinterWidget
+ 21486  window.dismissMiniPrinterWidget
+ 21492  window._openMiniWidgetTarget
+ 21502  _normalizePrintJobName
+ 21512  _findLibraryFileForPrintJob
+ 21527  _printJobThumbError
+ 21533  _updatePrinterCardJob
+ 21564  initAccountCardsCollapsible
+ 21593  refreshAllPrinters
+ 21680  _checkMaintenanceBadge
+ 21703  openMaintenanceModal
+ 21852  renderMaintenanceBrandRecommendations
+ 21875  onMaintenanceBrandChange
+ 21891  quickAddRecommendedTask
+ 21908  loadMaintenanceTasks
+ 21936  renderMaintenanceTasks
+ 21979  toggleEditMaintenanceTask
+ 22003  saveMaintenanceTaskEdit
+ 22027  addMaintenanceTask
+ 22051  resetMaintenanceTask
+ 22065  deleteMaintenanceTask
+ 22079  addManualHours
+ 22101  startMaintenanceDueChecker
+ 22107  checkMaintenanceDueGlobal
+ 22124  showMaintenanceAlertPopup
+ 22148  checkLowStockOnStartup
+ 22160  showLowStockToast
+ 22196  showLowStockListPopup
+ 22230  _openShopUrl
+ 22234  showLowStockShopPopup
+ 22372  openPrinterMonitor
+ 22396  initMonitorUI
+ 22458  fetchAndUpdateMonitor
+ 22465  updateMonitorUI
+ 22540  _formatPrinterFinishedAt
+ 22553  loadPrinterCamera
+ 22587  closePrinterMonitor
+ 22601  renderTempRow
+ 22610  refreshPrinterStatus
+ 22615  deletePrinter
+ 22633  window.openAddPrinterModal
+ 22650  _printerTypeLabel
+ 22655  window.discoverPrinters
+ 22695  window.applyDiscoveredPrinter
+ 22721  window.togglePrinterFields
+ 22770  window.manualCheckUpdate
+ 23105  window.showQuitConfirmation
+ 23152  loadAppVersion
+ 23178  onDiagnosticAccordToggle
+ 23193  refreshDebugSessionStatus
+ 23207  enableDebugSessionAndRestart
+ 23235  startDiagnosticConsolePoll
+ 23245  stopDiagnosticConsolePoll
+ 23251  pollDiagnosticConsole
+ 23286  _journalFolder
+ 23292  openJournalModal
+ 23298  loadJournal
+ 23329  undoJournalEntry
+ 23341  _loadDashboardHealth
+ 23362  openHealthAlertsPopup
+ 23396  _trashKindLabel
+ 23400  _trashLeft
+ 23406  _trashSub
+ 23415  _fetchTrashItems
+ 23424  _updateTrashBadge
+ 23430  refreshTrashBadge
+ 23436  showTrashedToast
+ 23451  _loadDashboardTrash
+ 23471  _trashRefreshViews
+ 23480  restoreTrashItem
+ 23496  window.restoreTrashBatch
+ 23498  purgeTrashItem
+ 23511  emptyTrash
+ 23524  saveTrashRetention
+ 23532  openTrashModal
+ 23538  loadTrashModal
+ 23567  _loadDashboardChangelog
+ 23587  _healthDuration
+ 23592  _healthRows
+ 23614  refreshDiagnosticHealth
+ 23635  copyDiagnosticHealth
+ 23653  cancelIntegrityCheck
+ 23659  cancelThumbQueue
+ 23671  clearDiagnosticConsole
+ 23677  exportDiagnosticLogs
+ 25635  _applyCostSpoolSelection
+ 25647  _applyCostPrinterSelection
+ 26540  _isHiddenPlatePath
+ 26544  projectFileThumb
+ 26555  window.openProjectFile3D
+ 26570  window.openProjectFileInSlicer
+ 26576  refreshProjectsViews
+ 26585  _pickerShowError
+ 26591  _pickerClearError
+ 26603  renderProjectsGrid
+ 26639  window.setProjectsFilter
+ 26646  loadProjects
+ 26666  renderProjectCard
+ 26700  window.openProjectFormModal
+ 26744  window.saveProjectForm
+ 26782  window.deleteProjectConfirm
+ 26796  window.openProjectDetailModal
+ 26820  _gcodeItemHtml
+ 26850  window.openProjectGcodeInSlicer
+ 26863  window.downloadProjectGcode
+ 26889  _projectGcodeSectionHtml
+ 26902  window.uploadProjectGcodes
+ 26923  window.openFileGcodesModal
+ 26945  _renderFileGcodes
+ 26963  window.uploadFileGcodes
+ 26984  window.deleteFileGcode
+ 26994  window.saveProjectGcodeNotes
+ 27002  window.deleteProjectGcode
+ 27011  refreshProjectDetail
+ 27065  _scheduleProjectDetailRefresh
+ 27094  window.updateProjectFileQty
+ 27114  window.setProjectFileNeeded
+ 27129  window.removeProjectFile
+ 27143  window.openProjectFilePicker
+ 27150  window.openAddToProjectModal
+ 27229  window.openProjectFormForFile
+ 27236  window.confirmAddFileToProjects
+ 27256  window.confirmAddFilesToProject
+ 27277  window.openSelectionProjectModal
+ 27310  window.selectionOpenNewProject
+ 27317  window.selectionOpenExistingProjectList
+ 27346  window.confirmSendSelectionToProjects
+ 27368  _detectMobileBrowserContext
+ 27383  _renderPwaBrowserHint
+ 27415  window.openRemoteQRModal
+ 27421  window.openApkQRModal
+ 27443  window.copyApkDownloadUrl
+ 27454  window.setQrFormat
+ 27466  _loadQrCode
+ 27499  window.toggleRemoteAccessEnabled
+ 27526  window.loadRemoteAccess
+ 27605  window.saveFixedRemoteAccess
+ 27637  window.disableFixedRemoteAccess
+ 27658  window.saveCustomRemoteAccess
+ 27691  window.disableCustomRemoteAccess
+ 27712  window.copyRemoteUrl
+ 27855  suggestBedSize
+ 27865  applyBedSizeSuggestion
+ 27892  _reportRoundRect
+ 27896  _reportFit
+ 27902  _reportLoadImage
+ 27910  _renderPrintReportCanvas
+ 28002  window.openPrintReport
+ 28062  _workshopStatusInfo
+ 28069  _workshopTileHtml
+ 28096  _workshopRefresh
+ 28118  _workshopTick
+ 28122  _workshopKeepAwake
+ 28125  window.openWorkshopMode
+ 28182  window.onPrinterMeterKindChange
+ 28195  _collectMeterConfig
+ 28208  _fillMeterFields
+ 28221  window.testPrinterMeter
+ 28252  _refreshMeters
+ 28269  _startMeterPolling
+ 28274  window.openEnergyModal
+ 28294  _renderEnergy
+ 28327  window.deleteEnergySession
+ 28336  _fmtBytes
+ 28337  window.openTimelapseModal
+ 28357  _renderTimelapseList
+ 28392  window.saveTimelapseInterval
+ 28400  window.deleteTimelapse
+ 28408  loadTimelapsesPage
+ 28437  window.openStatusLinksModal
+ 28506  _acctCollapsedState
+ 28507  _acctSaveCollapsed
+ 28508  _acctResetOpen
+ 28510  refreshAcctModelsNav
+ 28537  _acctDate
+ 28543  _acctCard
+ 28571  loadAcctModels
+ 28617  _acctDestPopup
+ 28694  _acctDownloadUrls
+ 28756  runAcctDiagnostic
+ 28780  loadPrintablesAccount
+ 28792  savePrintablesAccount
+ 28805  disconnectPrintables
+ 28815  exportSpoolTag
+ 28828  _ofdLoadStatus
+ 28852  _ofdSearch
+ 28878  _ofdAdd
+ 28893  _ofdRefresh
+ 28905  _ofdImportFile
+ 28920  _optPick
+ 28939  _optImport
+ 28954  _ofdTab
+ 28965  openFilamentCatalogModal
+ 29151  _fetchPrintedFiles
+ 29157  _printedBaseName
+ 29158  _printedBadges
+ 29165  _printedWhen
+ 29170  removePrintedFile
+ 29186  loadPrintedPage
+ 29193  renderPrintedPage
+ 29237  _loadDashboardPrinted
+ 29328  runMerge3mf
+ 29404  _refreshLicenseBadge
+ 29418  _initLicenseBadge
+ 29513  _getUsageProfile
+ 29514  applyUsageProfile
+ 29698  window.StellioServerSlice
+ 29844  window.StellioExt
+ 30196  _collapseAllSections
 ```
 
 ### `interface/management.js` (20 fonctions de premier niveau)
@@ -2578,7 +2588,7 @@ Chaque module expose `init(globals())`, appelé par `main.py` une fois ses servi
    362  load
 ```
 
-### `interface/suite.js` (40 fonctions de premier niveau)
+### `interface/suite.js` (41 fonctions de premier niveau)
 
 ```
      7  api
@@ -2594,33 +2604,34 @@ Chaque module expose `init(globals())`, appelé par `main.py` une fois ses servi
    213  cloudView
    379  bigprintGroups
    418  refreshBigPrintNav
-   554  openSkipped
-   600  installFlow
-   886  plateEditor
-  1124  refreshSvgLibNav
-  1133  svglFiltered
-  1138  svglCard
-  1148  svglPaint
-  1158  svglOpenInPlugin
-  1165  svglEditName
-  1185  svglEditTags
-  1341  serverEdition
-  1343  build
-  1346  addReset
-  1361  show
-  1376  onShow
-  1385  onShowPlugins
-  1394  open
-  1410  pvTheme
-  1415  pvPost
-  1416  pvApi
-  1464  busyRunning
-  1494  openPluginView
-  1510  paintPluginNav
-  1516  refreshPluginNav
-  1525  wirePluginNav
-  1537  applyHostFeatures
-  1563  registerTab
+   556  openSkipped
+   602  installFlow
+   888  plateEditor
+  1126  refreshSvgLibNav
+  1135  svglFiltered
+  1140  svglCard
+  1150  svglPaint
+  1160  svglOpenInPlugin
+  1167  svglEditName
+  1187  svglEditTags
+  1343  serverEdition
+  1345  build
+  1348  addReset
+  1363  show
+  1378  onShow
+  1387  onShowPlugins
+  1396  open
+  1413  pvTheme
+  1418  pvPost
+  1419  pvApi
+  1441  pvOpenPlugin
+  1478  busyRunning
+  1508  openPluginView
+  1524  paintPluginNav
+  1530  refreshPluginNav
+  1539  wirePluginNav
+  1551  applyHostFeatures
+  1577  registerTab
 ```
 
 ### `interface/v113.js` (42 fonctions de premier niveau)
@@ -2729,21 +2740,21 @@ Chaque module expose `init(globals())`, appelé par `main.py` une fois ses servi
 
 | Langue | Clés |
 |---|---|
-| `de.json` | 4323 |
-| `en.json` | 4323 |
-| `es.json` | 4323 |
-| `fr.json` | 4323 |
-| `it.json` | 4323 |
-| `ja.json` | 4323 |
-| `pt.json` | 4323 |
-| `zh.json` | 4323 |
+| `de.json` | 4344 |
+| `en.json` | 4344 |
+| `es.json` | 4344 |
+| `fr.json` | 4344 |
+| `it.json` | 4344 |
+| `ja.json` | 4344 |
+| `pt.json` | 4344 |
+| `zh.json` | 4344 |
 
 ## 8. Autres dossiers
 
 | Dossier | Contenu | Fichiers |
 |---|---|---|
-| `tests/` | tests Pytest (API, navigateur avec Playwright) et vérifications du relais en Node (`*.mjs`) | 144 |
-| `tools/` | outils de maintenance (génération de cartes, signature de plugins, notes de version, démarrage à blanc) | 450 |
+| `tests/` | tests Pytest (API, navigateur avec Playwright) et vérifications du relais en Node (`*.mjs`) | 147 |
+| `tools/` | outils de maintenance (génération de cartes, signature de plugins, notes de version, démarrage à blanc) | 451 |
 | `sdk/` | SDK Python et JavaScript de l'API publique | 15 |
 | `browser-extension/` | extension « Envoyer vers Stellio » (Chrome, Edge, Firefox) | 9 |
 | `relay/` | relais Cloudflare Worker des signalements (issues GitHub) et nettoyage des pièces jointes | 5 |
@@ -2752,4 +2763,4 @@ Chaque module expose `init(globals())`, appelé par `main.py` une fois ses servi
 | `docs/` | documentation (architecture, sécurité, API, plugins, confidentialité, traductions du README) | 265 |
 | `.github/` | workflows de construction, de signature et de publication | 14 |
 
-Tests : 133 fichiers `tests/test_*.py`. Instantané des routes : `docs/routes.json` (`python tests/route_contract.py --update` après un ajout de route).
+Tests : 136 fichiers `tests/test_*.py`. Instantané des routes : `docs/routes.json` (`python tests/route_contract.py --update` après un ajout de route).

@@ -3268,6 +3268,15 @@ body {
 }
 
 .viewer-header .viewer-controls {
+    flex-shrink: 0;
+}
+
+.viewer-header h3 i {
+    color: var(--accent);
+    transition: color 0.2s ease;
+}
+
+.viewer-controls {
     display: flex;
     gap: 6px;
 }

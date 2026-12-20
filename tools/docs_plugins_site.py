@@ -7,6 +7,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import docs_plugins_content as C  # noqa: E402
 import docs_plugins_tr  # noqa: E402
+from docs_plugins_extra import EXTRA  # noqa: E402
 
 SHOTS = os.environ.get('STELLIO_DOC_SHOTS', os.path.join(HERE, 'docs_plugins_shots'))
 META = json.load(open(os.path.join(HERE, 'docs_plugins_meta.json'), encoding='utf-8'))
@@ -57,6 +58,10 @@ def merged(pid, L):
     p = dict(C.PLUGINS[pid])
     if L != 'fr':
         p.update(docs_plugins_tr.TR[L].get(pid, {}))
+    add = EXTRA.get(pid, {}).get(L)
+    if add and p.get('sections'):
+        t, items = p['sections'][0]
+        p['sections'] = [(t, list(items) + list(add))] + list(p['sections'][1:])
     return p
 
 
@@ -110,7 +115,7 @@ def plugin_body(pid, L, base, used):
     p = merged(pid, L)
     U = docs_plugins_tr.UI[L]
     name = pname(pid, L)
-    badges = [U['b_catalog'] if p['kind'] == 'catalogue' else U['b_builtin']]
+    badges = [U['b_catalog'] if p['kind'] in ('catalogue', 'guide') else U['b_builtin']]
     if p.get('server'):
         badges.append(U['b_server'])
     if p.get('default_on'):

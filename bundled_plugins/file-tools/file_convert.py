@@ -5,6 +5,7 @@ toutes ses fonctions définies ; init() reçoit les services de main.py puis enr
 Généré avec tools/split_module.py ; les tests importent ce module directement avec de faux services.
 """
 import hashlib
+import numpy as np
 
 def _hl_md5(data=b''):
     try:
@@ -79,6 +80,101 @@ session = None
 trimesh = None
 
 
+_REPAIR_PRINTER_KEYS = ('printer_model', 'printer_settings_id', 'printer_variant', 'nozzle_diameter', 'curr_bed_type', 'printer_technology', 'printable_area')
+
+
+def _repair_paint_code(state):
+    if state < 3:
+        return '%X' % (state << 2)
+    return '%XC' % (state - 3)
+
+
+def _repair_source_settings(path):
+    """Réglages d'imprimante et couleurs de filaments du 3MF d'origine ({} si absents)."""
+    import json
+    import zipfile
+    try:
+        with zipfile.ZipFile(path) as zf:
+            name = next((n for n in zf.namelist() if n.lower().endswith('project_settings.config')), None)
+            if not name:
+                return {}
+            data = json.loads(zf.read(name).decode('utf-8', 'ignore'))
+        out = {k: data[k] for k in _REPAIR_PRINTER_KEYS if k in data}
+        for k in ('filament_colour', 'filament_type'):
+            if k in data:
+                out[k] = data[k]
+        return out
+    except Exception:
+        return {}
+
+
+def _transfer_face_rgb(src_v, src_f, src_rgb, v, f):
+    """Couleur de chaque face réparée = couleur de la face d'origine dont le centre est le plus proche."""
+    from scipy.spatial import cKDTree
+    sc = np.asarray(src_v, dtype=float)[np.asarray(src_f)].mean(axis=1)
+    dc = np.asarray(v, dtype=float)[np.asarray(f)].mean(axis=1)
+    _d, idx = cKDTree(sc).query(dc)
+    return np.asarray(src_rgb)[idx]
+
+
+def _write_repaired_3mf(out_path, v, f, rgb, name, settings):
+    """3MF d'un seul objet, un triangle par ligne ; si `rgb` est fourni : attribut paint_color par face et couleurs de filaments (16 au plus)."""
+    import io
+    import json
+    import zipfile
+    from xml.sax.saxutils import quoteattr
+    v = np.asarray(v, dtype=float)
+    f = np.asarray(f, dtype=np.int64).reshape(-1, 3)
+    palette, states = [], None
+    if rgb is not None and len(rgb) == len(f):
+        arr = np.asarray(rgb, dtype=np.int64)[:, :3]
+        uniq, inv, cnt = np.unique(arr, axis=0, return_inverse=True, return_counts=True)
+        order = np.argsort(-cnt)
+        palette = [tuple(int(x) for x in uniq[i]) for i in order[:16]]
+        if len(palette) > 1:
+            pal = np.asarray(palette, dtype=np.int64)
+            d = ((uniq[:, None, :] - pal[None, :, :]) ** 2).sum(axis=2)
+            states = (d.argmin(axis=1) + 1)[np.asarray(inv).reshape(-1)]
+    verts = ''.join(f'<vertex x="{x:.6f}" y="{y:.6f}" z="{z:.6f}"/>' for x, y, z in v.tolist())
+    if states is None:
+        tris = '\n'.join(f'<triangle v1="{a}" v2="{b}" v3="{c}"/>' for a, b, c in f.tolist())
+    else:
+        tris = '\n'.join((f'<triangle v1="{a}" v2="{b}" v3="{c}" paint_color="{_repair_paint_code(s)}"/>' if s >= 2 else f'<triangle v1="{a}" v2="{b}" v3="{c}"/>')
+                          for (a, b, c), s in zip(f.tolist(), states.tolist()))
+    nm = quoteattr(name)
+    model = ('<?xml version="1.0" encoding="UTF-8"?>\n'
+             '<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" '
+             'xmlns:BambuStudio="http://schemas.bambulab.com/package/2021" requiredextensions="">\n'
+             '<metadata name="Application">Stellio</metadata>\n<metadata name="BambuStudio:3mfVersion">1</metadata>\n'
+             f'<resources><object id="1" name={nm} type="model"><mesh><vertices>{verts}</vertices><triangles>{tris}</triangles></mesh></object></resources>\n'
+             '<build><item objectid="1" transform="1 0 0 0 1 0 0 0 1 0 0 0" printable="1"/></build>\n</model>')
+    config = ('<?xml version="1.0" encoding="UTF-8"?>\n<config><object id="1"><metadata key="name" value=' + nm + '/><metadata key="extruder" value="1"/></object>'
+              '<plate><metadata key="plater_id" value="1"/><metadata key="plater_name" value=""/><metadata key="locked" value="false"/>'
+              '<model_instance><metadata key="object_id" value="1"/><metadata key="instance_id" value="0"/><metadata key="identify_id" value="1"/></model_instance></plate></config>')
+    content_types = ('<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                     '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                     '<Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>'
+                     '<Default Extension="config" ContentType="text/xml"/></Types>')
+    rels = ('<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>')
+    proj = {'from': 'project'}
+    proj.update({k: val for k, val in (settings or {}).items() if k in _REPAIR_PRINTER_KEYS})
+    if palette:
+        proj['filament_colour'] = ['#%02X%02X%02X' % c for c in palette]
+        proj['filament_type'] = ['PLA'] * len(palette)
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr('[Content_Types].xml', content_types)
+        zf.writestr('_rels/.rels', rels)
+        zf.writestr('3D/3dmodel.model', model)
+        zf.writestr('Metadata/model_settings.config', config)
+        zf.writestr('Metadata/project_settings.config', json.dumps(proj, indent=2))
+    tmp = out_path + '.tmp'
+    with open(tmp, 'wb') as fh:
+        fh.write(buf.getvalue())
+    os.replace(tmp, out_path)
+
+
 def api_repair_file():
     data = request.json
     file_path = data.get('path')
@@ -91,7 +187,7 @@ def api_repair_file():
     def _load_mesh_to_repair():
         ext = os.path.splitext(file_path)[1].lower()
         if ext == '.3mf':
-            return load_3mf_mesh(file_path)
+            return load_3mf_mesh(file_path, None, True, None)
         else:
             return load_model_mesh(file_path, ext)
 
@@ -110,10 +206,19 @@ def api_repair_file():
         finally:
             _load_pool.shutdown(wait=False)
 
+        src_rgb = None
         if isinstance(mesh, trimesh.Scene):
             geoms = [m for m in mesh.geometry.values() if hasattr(m, 'vertices') and len(m.vertices) > 0]
             if not geoms: return jsonify({"error": "Maillage vide"}), 400
+            cols = [(getattr(m, 'metadata', None) or {}).get('stellio_face_rgb') for m in geoms]
+            if all(c is not None and len(c) == len(m.faces) for c, m in zip(cols, geoms)):
+                src_rgb = np.vstack(cols)
             mesh = trimesh.util.concatenate(geoms)
+        else:
+            src_rgb = (getattr(mesh, 'metadata', None) or {}).get('stellio_face_rgb')
+            if src_rgb is not None and len(src_rgb) != len(mesh.faces):
+                src_rgb = None
+        src_v, src_f = np.asarray(mesh.vertices).copy(), np.asarray(mesh.faces).copy()
 
         def _winding_ok(m):
             try:
@@ -152,8 +257,12 @@ def api_repair_file():
                         fixer.repair(verbose=False)
                     except TypeError:
                         fixer.repair()
-                    if fixer.v is not None and len(fixer.v) > 0:
-                        mesh = trimesh.Trimesh(vertices=fixer.v, faces=fixer.f, process=True)
+                    fx_v = getattr(fixer, 'v', None)
+                    fx_f = getattr(fixer, 'f', None)
+                    if fx_v is None:
+                        fx_v, fx_f = getattr(fixer, 'points', None), getattr(fixer, 'faces', None)
+                    if fx_v is not None and len(fx_v) > 0:
+                        mesh = trimesh.Trimesh(vertices=np.asarray(fx_v), faces=np.asarray(fx_f).reshape(-1, 3), process=True)
                 except Exception as e:
                     app_logger.warning(f"[Repair] Passe pymeshfix échouée pour {file_path}: {e}")
 
@@ -168,6 +277,11 @@ def api_repair_file():
 
         if ext in ['.stl', '.obj']:
             mesh.export(file_path, file_type=ext[1:])
+        elif ext == '.3mf':
+            new_rgb = None
+            if src_rgb is not None:
+                new_rgb = _transfer_face_rgb(src_v, src_f, src_rgb, mesh.vertices, mesh.faces)
+            _write_repaired_3mf(file_path, mesh.vertices, mesh.faces, new_rgb, os.path.splitext(os.path.basename(file_path))[0], _repair_source_settings(backup_path))
         else:
             out_path = os.path.splitext(file_path)[0] + "_repaired.stl"
             mesh.export(out_path, file_type='stl')
@@ -226,7 +340,6 @@ def _write_step_faceted(mesh, out_path, name):
     Ce n'est PAS un solide paramétrique : pas de cylindres, de congés ni de cotes, seulement des facettes. Utilisable pour
     l'échange, la mesure et l'impression ; la modification de fonctions, elle, n'est pas possible."""
     import datetime
-    import numpy as np
     verts = np.asarray(mesh.vertices, dtype=float)
     faces = np.asarray(mesh.faces, dtype=np.int64)
     tri = verts[faces]

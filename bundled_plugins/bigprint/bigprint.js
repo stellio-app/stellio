@@ -28,7 +28,16 @@ let lastKind = null;
 async function api(path, body, opts) {
     const init = body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
     Object.assign(init, opts || {});
-    const r = await fetch(API + path, init);
+    let timer = null;
+    if (!init.signal && typeof AbortController === 'function' && (init.method || 'GET') === 'GET') {
+        const ac = new AbortController();
+        init.signal = ac.signal;
+        timer = setTimeout(() => ac.abort(), 30000);
+    }
+    let r;
+    try { r = await fetch(API + path, init); } catch (e) {
+        throw new Error(e && e.name === 'AbortError' ? T('timeout', 'Stellio ne répond pas (délai dépassé). Réessayez.') : (T('net_error', 'Requête impossible') + ' : ' + ((e && e.message) || e)));
+    } finally { if (timer) clearTimeout(timer); }
     const data = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(data.error || ('HTTP ' + r.status));
     return data;
@@ -268,7 +277,7 @@ async function chooseFromLibrary(path) {
     try {
         showModel(await api('/api/bigprint/model', { path }));
         setStatus('');
-    } catch (e) { setStatus(e.message, 'err'); }
+    } catch (e) { setStatus(e.message, 'err'); showHostToast(e.message); }
 }
 
 const PICK_PER_PAGE = 10;
@@ -320,25 +329,44 @@ async function uploadFile(file) {
     } catch (e) { setStatus(e.message, 'err'); }
 }
 
+function showHostToast(text) {
+    try { if (typeof showToast === 'function') showToast(String(text || ''), 'error'); } catch (e) { }
+}
+
+function openPicker() {
+    try {
+        $('bp-picker-search').value = '';
+        renderPicker();
+    } catch (e) {
+        setStatus(e.message, 'err');
+        showHostToast(e.message);
+    }
+    openModal('modal-bp-picker');
+    setTimeout(() => $('bp-picker-search').focus(), 80);
+}
+
 function wire() {
     if (wired) return;
     wired = true;
-    if (isViewer()) $('bp-viewer-note').hidden = false;
-    [...FIELDS, ...CHECKS].forEach(f => {
-        const el = $('bp-' + f);
-        el.addEventListener('input', updateDerived);
-        el.addEventListener('change', () => {
-            if (f === 'printer') { try { localStorage.setItem('bp_printer', el.value); } catch (e) { } }
-            updateDerived();
+    $('bp-pick-library').addEventListener('click', openPicker);
+    try {
+        if (isViewer()) $('bp-viewer-note').hidden = false;
+        [...FIELDS, ...CHECKS].forEach(f => {
+            const el = $('bp-' + f);
+            if (!el) return;
+            el.addEventListener('input', updateDerived);
+            el.addEventListener('change', () => {
+                if (f === 'printer') { try { localStorage.setItem('bp_printer', el.value); } catch (e) { } }
+                updateDerived();
+            });
         });
-    });
-    ['bed_w', 'bed_d', 'bed_h'].forEach(f => $('bp-' + f).addEventListener('input', updateDerived));
-    $('bp-folder-name').addEventListener('input', () => { $('bp-folder-name').dataset.auto = '0'; });
-    $('bp-folder-name').addEventListener('blur', () => {
-        const el = $('bp-folder-name'); const v = el.value.trim();
-        if (v && !/_bigprint$/i.test(v)) el.value = v + '_bigprint';
-    });
-    $('bp-pick-library').addEventListener('click', () => { $('bp-picker-search').value = ''; renderPicker(); openModal('modal-bp-picker'); setTimeout(() => $('bp-picker-search').focus(), 80); });
+        ['bed_w', 'bed_d', 'bed_h'].forEach(f => { const el = $('bp-' + f); if (el) el.addEventListener('input', updateDerived); });
+        $('bp-folder-name').addEventListener('input', () => { $('bp-folder-name').dataset.auto = '0'; });
+        $('bp-folder-name').addEventListener('blur', () => {
+            const el = $('bp-folder-name'); const v = el.value.trim();
+            if (v && !/_bigprint$/i.test(v)) el.value = v + '_bigprint';
+        });
+    } catch (e) { setStatus(e.message, 'err'); }
     $('bp-picker-search').addEventListener('input', () => renderPicker());
     $('bp-pick-upload').addEventListener('click', () => $('bp-file').click());
     $('bp-file').addEventListener('change', (e) => { uploadFile(e.target.files[0]); e.target.value = ''; });
@@ -352,7 +380,7 @@ function wire() {
 
 async function onShow() {
     wire();
-    try { await loadConfig(); } catch (e) { setStatus(e.message, 'err'); }
+    try { await loadConfig(); } catch (e) { setStatus(e.message, 'err'); showHostToast(e.message); }
     if (typeof loadDownloadSources === 'function') {
         try { await loadDownloadSources('bp-source', T('dest_default', 'Dossier de données de Stellio')); } catch (e) { }
     }
@@ -362,8 +390,9 @@ async function onShow() {
 
 async function loadPath(path) {
     wire();
-    try { await loadConfig(); } catch (e) { }
-    if (cfg) await chooseFromLibrary(path);
+    try { await loadConfig(); } catch (e) { setStatus(e.message, 'err'); showHostToast(e.message); return; }
+    if (!cfg) { showHostToast($('bp-unavailable').textContent || T('unavailable', 'Le moteur BigPrint n\'est pas disponible sur cette installation.')); return; }
+    await chooseFromLibrary(path);
 }
 
 window.StellioBigPrint = { onShow, loadPath, _settings: settings, _keyOf: keyOf };

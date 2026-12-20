@@ -432,10 +432,12 @@ TABS.compat = { fb: 'Compatibilité', icon: 'print', async render(box) {
     });
 } };
 const ORG_FIELD = { ext: ['Extension', 'stl  ou  stl, 3mf'], name: ['Nom du fichier', 'boîte'], license_commercial: ['Usage commercial', ''], material: ['Matière', 'PLA'], printer: ['Imprimante', 'Ender'],
-    size_mb: ['Taille (Mo)', '50'], printed: ['Déjà imprimé', ''], author: ['Auteur', 'nom'], category: ['Catégorie (étiquette existante)', 'Figurines'], age_days: ['Ancienneté (jours)', '90'] };
+    size_mb: ['Taille (Mo)', '50'], printed: ['Déjà imprimé', ''], author: ['Auteur', 'nom'], category: ['Catégorie (étiquette existante)', 'Figurines'], age_days: ['Ancienneté (jours)', '90'], dim_max_mm: ['Plus grande dimension (mm)', '200'], colors: ['Nombre de couleurs', '2'], triangles: ['Nombre de triangles', '500000'],
+    print_hours: ['Temps d\'impression estimé (h)', '8'], slicer_origin: ['Slicer d\'origine (3MF)', ''], mesh_issues: ['Maillage défectueux', ''] };
 const ORG_OP = { is: 'est', in: 'est parmi', contains: 'contient', not_contains: 'ne contient pas', gt: 'est supérieur à', lt: 'est inférieur à' };
 const ORG_ACTION = { tag: ['Poser l\'étiquette', 'Nom de l\'étiquette'], collection: ['Ajouter à la collection', 'Nom de la collection'], suggest_folder: ['Suggérer le dossier', 'Dossier (relatif), ex. Figurines/Dragons'] };
-const ORG_CHOICES = { license_commercial: [['yes', 'Oui'], ['no', 'Non'], ['unknown', 'Inconnu']], printed: [['yes', 'Oui'], ['no', 'Non']] };
+const ORG_CHOICES = { license_commercial: [['yes', 'Oui'], ['no', 'Non'], ['unknown', 'Inconnu']], printed: [['yes', 'Oui'], ['no', 'Non']], mesh_issues: [['yes', 'Oui'], ['no', 'Non']],
+    slicer_origin: [['bambustudio', 'Bambu Studio'], ['orcaslicer', 'OrcaSlicer'], ['snapmakerorca', 'Snapmaker Orca'], ['sovolslicer', 'Sovol Slicer'], ['prusaslicer', 'PrusaSlicer'], ['superslicer', 'SuperSlicer'], ['cura', 'Cura'], ['unknown', 'Inconnu']] };
 TABS.organize = { fb: 'Organisation', icon: 'folder-tree', async render(box) {
     const d = await api('/api/organize/rules');
     const fl = (k) => tr('org_f_' + k, (ORG_FIELD[k] || [k])[0]), ol = (k) => tr('org_o_' + k, ORG_OP[k] || k), al = (k) => tr('org_a_' + k, (ORG_ACTION[k] || [k])[0]);
@@ -1401,9 +1403,10 @@ function open(tab) {
 
 const PV_DENY = ['plugins', 'auth', 'settings', 'accounts', 'account-models', 'security', 'sessions', 'guests', 'backup', 'audit', 'diagnostic', 'update', 'smtp', 'mqtt', 'push', 'users', 'tokens', 'api-keys'].map(d => '/api/' + d);
 const PV_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'";
-const PV_CLIENT = "(function(){var n=0,w={};var S=window.stellio={theme:{},lang:'fr',ready:false,api:function(p,as,o){return new Promise(function(ok,ko){var i=++n;w[i]={ok:ok,ko:ko};parent.postMessage({type:'stellio.api',id:i,path:p,as:as||'json',method:(o&&o.method)||'GET',body:(o&&o.body)},'*');});}};" +
+const PV_CLIENT = "(function(){var n=0,w={};var S=window.stellio={theme:{},lang:'fr',ready:false,api:function(p,as,o){return new Promise(function(ok,ko){var i=++n;w[i]={ok:ok,ko:ko};parent.postMessage({type:'stellio.api',id:i,path:p,as:as||'json',method:(o&&o.method)||'GET',body:(o&&o.body)},'*');});},openPlugin:function(id,open){parent.postMessage({type:'stellio.openPlugin',id:String(id||''),open:open||null},'*');}};" +
     "function th(t){var r=document.documentElement.style;for(var k in t)r.setProperty('--st-'+k,t[k]);}" +
     "window.addEventListener('message',function(e){var d=e.data||{};if(d.type==='stellio.reply'&&w[d.id]){var f=w[d.id];delete w[d.id];if(d.ok)f.ok(d.data);else f.ko(new Error(d.error||('HTTP '+d.status)));}" +
+    "else if(d.type==='stellio.openResult'){document.dispatchEvent(new CustomEvent('stellio-open-result',{detail:{id:d.id,ok:!!d.ok}}));}" +
     "else if(d.type==='stellio.init'){S.theme=d.theme||{};S.lang=d.lang||'fr';S.open=d.open||null;S.ready=true;th(S.theme);document.dispatchEvent(new Event('stellio-ready'));}});})();";
 const PV = { id: '', plugin: null, loaded: 0, open: null };
 const PV_VARS = { bg: '--bg-primary', panel: '--bg-secondary', card: '--bg-card', hover: '--bg-hover', text: '--text-primary', muted: '--text-secondary', border: '--border', accent: '--accent', success: '--success', warning: '--warning', danger: '--danger' };
@@ -1432,8 +1435,19 @@ async function pvApi(m) {
 }
 window.addEventListener('message', (e) => {
     const f = $('pv-frame'); if (!f || e.source !== f.contentWindow) return;
-    const m = e.data || {}; if (m.type === 'stellio.api') pvApi(m);
+    const m = e.data || {}; if (m.type === 'stellio.api') pvApi(m); else if (m.type === 'stellio.openPlugin') pvOpenPlugin(m);
 });
+
+async function pvOpenPlugin(m) {
+    const id = String(m.id || ''), o = m.open;
+    const done = (ok) => pvPost({ type: 'stellio.openResult', id, ok });
+    if (!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(id) || id === PV.id) return done(false);
+    let b = document.querySelector(`[data-plugin-ui="${id}"]`);
+    if (!b) { await refreshPluginNav(); b = document.querySelector(`[data-plugin-ui="${id}"]`); }
+    if (!b || b.classList.contains('plugin-off')) return done(false);
+    PV.open = (o && typeof o.path === 'string' && o.path.length < 2048) ? { path: o.path, name: String(o.name || '').slice(0, 255) } : null;
+    b.click();
+}
 
 const BUSY = new Map();
 const BUSY_REQ = new Set();

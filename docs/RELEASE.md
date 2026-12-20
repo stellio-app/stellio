@@ -1,3 +1,141 @@
+## Stellio v1.4.3
+<details>
+<summary><b>🇫🇷 Français</b></summary>
+
+✓ Bibliothèque : nouveaux filtres par dimensions (boîte L × l × H), nombre de couleurs, temps d'impression estimé, slicer d'origine du 3MF et maillage défectueux ; un bouton « Analyser la bibliothèque » calcule ces informations en arrière-plan (les fichiers non encore analysés sont exclus tant qu'un de ces filtres est actif)
+
+✓ Slicers : la fiche d'un fichier indique le nombre de couleurs et le slicer d'origine d'un 3MF, et Stellio prévient avant de l'ouvrir dans un slicer qui perdrait les couleurs ou les réglages (ex. 3MF Bambu Studio vers PrusaSlicer ou Cura), avec possibilité de continuer
+
+✓ Organisation automatique : nouveaux critères de règles : plus grande dimension, nombre de couleurs, nombre de triangles, temps d'impression estimé, slicer d'origine et maillage défectueux
+
+✓ Réparation de maillage : un 3MF reste un 3MF après réparation, avec ses couleurs (il n'est plus exporté en STL), et le comblement avancé des trous fonctionne aussi avec les versions récentes de pymeshfix
+
+✓ Redémarrage : sous Windows, « Redémarrer Stellio » (par exemple après une mise à jour de plugin) rouvre bien Stellio au lieu de seulement le fermer
+✓ Plugins : un plugin peut maintenant en ouvrir un autre avec un fichier (par exemple Filament painter vers 3D cutter), à condition que ce dernier soit installé et activé
+✓ Envoi au slicer : Stellio crée maintenant une copie temporaire du modèle (3MF) qui embarque les réglages imprimante, process et filament choisis, pour que le slicer les prenne en compte ; la copie est supprimée automatiquement et n'apparaît jamais dans la bibliothèque (le fichier d'origine n'est pas modifié) ; l'envoi groupé de plusieurs fichiers en profite aussi
+✓ BigPrint : « Choisir dans la bibliothèque » et « Envoyer à BigPrint » affichent désormais un message clair au lieu de ne rien faire quand BigPrint ne se charge pas ou que le modèle est refusé ; la lecture de la configuration a désormais un délai maximal de 30 s et son échec est signalé
+
+</details>
+<details>
+<summary><b>🇬🇧 English</b></summary>
+
+✓ Library: new filters by dimensions (L × W × H box), number of colours, estimated print time, source slicer of the 3MF and defective mesh; an "Analyse the library" button computes this information in the background (files not yet analysed are excluded while one of these filters is active)
+
+✓ Slicers: the file details show the number of colours and the source slicer of a 3MF, and Stellio warns before opening it in a slicer that would lose the colours or settings (e.g. a Bambu Studio 3MF into PrusaSlicer or Cura), with the option to continue
+
+✓ Auto-organize: new rule criteria: largest dimension, number of colours, number of triangles, estimated print time, source slicer and defective mesh
+
+✓ Mesh repair: a 3MF stays a 3MF after repair, with its colours (it is no longer exported as an STL), and the advanced hole filling also works with recent pymeshfix versions
+
+✓ Restart: on Windows, “Restart Stellio” (for example after a plugin update) now reopens Stellio instead of only closing it
+✓ Plugins: a plugin can now open another one with a file (for example Filament painter to 3D cutter), as long as the latter is installed and enabled
+✓ Send to slicer: Stellio now creates a temporary copy of the model (3MF) that embeds the selected printer, process and filament settings so the slicer applies them; the copy is deleted automatically and never shows up in the library (the original file is not modified); sending several files at once benefits too
+✓ BigPrint: "Choose from library" and "Send to BigPrint" now show a clear message instead of doing nothing when BigPrint fails to load or the model is rejected; reading the configuration now times out after 30 s and the failure is reported
+
+</details>
+<details>
+<summary><b>🇩🇪 Deutsch</b></summary>
+
+✓ Bibliothek: neue Filter nach Abmessungen (Box L × B × H), Anzahl der Farben, geschätzter Druckzeit, Ursprungs-Slicer der 3MF und fehlerhaftem Netz; die Schaltfläche „Bibliothek analysieren“ berechnet diese Angaben im Hintergrund (noch nicht analysierte Dateien werden ausgeschlossen, solange einer dieser Filter aktiv ist)
+
+✓ Slicer: Die Dateidetails zeigen die Anzahl der Farben und den Ursprungs-Slicer einer 3MF, und Stellio warnt vor dem Öffnen in einem Slicer, der Farben oder Einstellungen verlieren würde (z. B. eine Bambu-Studio-3MF in PrusaSlicer oder Cura), mit der Möglichkeit fortzufahren
+
+✓ Automatisch organisieren: neue Regelkriterien: größte Abmessung, Anzahl der Farben, Anzahl der Dreiecke, geschätzte Druckzeit, Ursprungs-Slicer und fehlerhaftes Netz
+
+✓ Netzreparatur: Eine 3MF bleibt nach der Reparatur eine 3MF, mit ihren Farben (kein STL-Export mehr); die erweiterte Lochfüllung funktioniert auch mit neueren pymeshfix-Versionen
+
+✓ Neustart: Unter Windows öffnet „Stellio neu starten“ (z. B. nach einem Plugin-Update) Stellio jetzt wieder, statt es nur zu schließen
+✓ Plugins: Ein Plugin kann jetzt ein anderes mit einer Datei öffnen (z. B. Filament painter zu 3D cutter), sofern dieses installiert und aktiviert ist
+✓ An Slicer senden: Stellio erstellt jetzt eine temporäre Kopie des Modells (3MF) mit den gewählten Drucker-, Prozess- und Filamenteinstellungen, damit der Slicer sie übernimmt; die Kopie wird automatisch gelöscht und erscheint nie in der Bibliothek (die Originaldatei bleibt unverändert); auch das gleichzeitige Senden mehrerer Dateien nutzt dies
+✓ BigPrint: „Aus Bibliothek wählen“ und „An BigPrint senden“ zeigen jetzt eine klare Meldung, statt nichts zu tun, wenn BigPrint nicht lädt oder das Modell abgelehnt wird; das Lesen der Konfiguration bricht nach 30 s ab und der Fehler wird gemeldet
+
+</details>
+<details>
+<summary><b>🇪🇸 Español</b></summary>
+
+✓ Biblioteca: nuevos filtros por dimensiones (caja L × An × Al), número de colores, tiempo de impresión estimado, slicer de origen del 3MF y malla defectuosa; un botón «Analizar la biblioteca» calcula esta información en segundo plano (los archivos aún no analizados se excluyen mientras haya un filtro de este tipo activo)
+
+✓ Slicers: la ficha de un archivo muestra el número de colores y el slicer de origen de un 3MF, y Stellio avisa antes de abrirlo en un slicer que perdería los colores o los ajustes (p. ej. un 3MF de Bambu Studio en PrusaSlicer o Cura), con la posibilidad de continuar
+
+✓ Organización automática: nuevos criterios de reglas: dimensión mayor, número de colores, número de triángulos, tiempo de impresión estimado, slicer de origen y malla defectuosa
+
+✓ Reparación de malla: un 3MF sigue siendo 3MF tras repararlo, con sus colores (ya no se exporta a STL), y el relleno avanzado de agujeros también funciona con las versiones recientes de pymeshfix
+
+✓ Reinicio: en Windows, «Reiniciar Stellio» (por ejemplo tras actualizar un plugin) vuelve a abrir Stellio en lugar de solo cerrarlo
+✓ Plugins: un plugin ahora puede abrir otro con un archivo (por ejemplo, Filament painter hacia 3D cutter), siempre que este esté instalado y activado
+✓ Envío al slicer: Stellio crea ahora una copia temporal del modelo (3MF) que incluye los ajustes de impresora, proceso y filamento elegidos para que el slicer los aplique; la copia se elimina automáticamente y nunca aparece en la biblioteca (el archivo original no se modifica); el envío de varios archivos a la vez también se beneficia
+✓ BigPrint: «Elegir de la biblioteca» y «Enviar a BigPrint» muestran ahora un mensaje claro en lugar de no hacer nada cuando BigPrint no se carga o el modelo es rechazado; la lectura de la configuración tiene ahora un tiempo máximo de 30 s y el fallo se notifica
+
+</details>
+<details>
+<summary><b>🇵🇹 Português</b></summary>
+
+✓ Biblioteca: novos filtros por dimensões (caixa C × L × A), número de cores, tempo de impressão estimado, slicer de origem do 3MF e malha defeituosa; um botão «Analisar a biblioteca» calcula estas informações em segundo plano (os ficheiros ainda não analisados ficam excluídos enquanto um destes filtros estiver ativo)
+
+✓ Slicers: a ficha de um ficheiro mostra o número de cores e o slicer de origem de um 3MF, e o Stellio avisa antes de o abrir num slicer que perderia as cores ou as definições (ex. um 3MF do Bambu Studio no PrusaSlicer ou Cura), com a possibilidade de continuar
+
+✓ Organização automática: novos critérios de regras: maior dimensão, número de cores, número de triângulos, tempo de impressão estimado, slicer de origem e malha defeituosa
+
+✓ Reparação de malha: um 3MF continua 3MF após a reparação, com as suas cores (já não é exportado para STL), e o preenchimento avançado de buracos também funciona com as versões recentes do pymeshfix
+
+✓ Reinício: no Windows, «Reiniciar o Stellio» (por exemplo após atualizar um plugin) volta a abrir o Stellio em vez de apenas o fechar
+✓ Plugins: um plugin pode agora abrir outro com um ficheiro (por exemplo, Filament painter para 3D cutter), desde que este esteja instalado e ativado
+✓ Envio para o slicer: o Stellio cria agora uma cópia temporária do modelo (3MF) com as definições de impressora, processo e filamento escolhidas, para que o slicer as aplique; a cópia é apagada automaticamente e nunca aparece na biblioteca (o ficheiro original não é alterado); o envio de vários ficheiros de uma só vez também beneficia
+✓ BigPrint: «Escolher da biblioteca» e «Enviar para o BigPrint» mostram agora uma mensagem clara em vez de não fazer nada quando o BigPrint não carrega ou o modelo é recusado; a leitura da configuração tem agora um tempo limite de 30 s e a falha é indicada
+
+</details>
+<details>
+<summary><b>🇮🇹 Italiano</b></summary>
+
+✓ Libreria: nuovi filtri per dimensioni (box L × P × A), numero di colori, tempo di stampa stimato, slicer di origine del 3MF e mesh difettosa; un pulsante «Analizza la libreria» calcola queste informazioni in background (i file non ancora analizzati vengono esclusi finché è attivo uno di questi filtri)
+
+✓ Slicer: la scheda di un file mostra il numero di colori e lo slicer di origine di un 3MF, e Stellio avvisa prima di aprirlo in uno slicer che perderebbe i colori o le impostazioni (es. un 3MF di Bambu Studio in PrusaSlicer o Cura), con la possibilità di continuare
+
+✓ Organizzazione automatica: nuovi criteri per le regole: dimensione maggiore, numero di colori, numero di triangoli, tempo di stampa stimato, slicer di origine e mesh difettosa
+
+✓ Riparazione della mesh: un 3MF resta un 3MF dopo la riparazione, con i suoi colori (non viene più esportato in STL), e il riempimento avanzato dei buchi funziona anche con le versioni recenti di pymeshfix
+
+✓ Riavvio: su Windows, «Riavvia Stellio» (ad esempio dopo l'aggiornamento di un plugin) riapre Stellio invece di limitarsi a chiuderlo
+✓ Plugin: un plugin può ora aprirne un altro con un file (ad esempio da Filament painter a 3D cutter), purché quest'ultimo sia installato e attivo
+✓ Invio allo slicer: Stellio crea ora una copia temporanea del modello (3MF) che incorpora le impostazioni di stampante, processo e filamento scelte, così lo slicer le applica; la copia viene eliminata automaticamente e non compare mai nella libreria (il file originale non viene modificato); ne beneficia anche l'invio di più file insieme
+✓ BigPrint: «Scegli dalla libreria» e «Invia a BigPrint» ora mostrano un messaggio chiaro invece di non fare nulla quando BigPrint non si carica o il modello viene rifiutato; la lettura della configurazione ha ora un timeout di 30 s e l'errore viene segnalato
+
+</details>
+<details>
+<summary><b>🇨🇳 中文</b></summary>
+
+✓ 资料库:新增按尺寸(长 × 宽 × 高包围盒)、颜色数量、预计打印时间、3MF 来源切片软件和网格缺陷进行筛选;“分析资料库”按钮会在后台计算这些信息(筛选条件启用期间,尚未分析的文件会被排除)
+
+✓ 切片软件:文件详情显示 3MF 的颜色数量和来源切片软件,在用会丢失颜色或设置的切片软件打开前(例如将 Bambu Studio 的 3MF 用 PrusaSlicer 或 Cura 打开),Stellio 会先发出警告,并可选择继续
+
+✓ 自动整理:规则新增条件:最大尺寸、颜色数量、三角形数量、预计打印时间、来源切片软件和网格缺陷
+
+✓ 网格修复：3MF 修复后仍保持 3MF 格式并保留颜色（不再导出为 STL），高级补洞功能也支持较新版本的 pymeshfix
+
+✓ 重启：在 Windows 上，“重启 Stellio”（例如更新插件后）现在会重新打开 Stellio，而不是只关闭它
+✓ 插件：插件现在可以带着文件打开另一个插件（例如从 Filament painter 打开 3D cutter），前提是后者已安装并启用
+✓ 发送到切片软件：Stellio 现在会创建模型的临时副本（3MF），其中嵌入所选的打印机、工艺和耗材设置，使切片软件能够应用这些设置；该副本会自动删除，也不会出现在库中（原文件不会被修改）；一次发送多个文件时同样适用
+✓ BigPrint：当 BigPrint 无法加载或模型被拒绝时，“从库中选择”和“发送到 BigPrint”现在会显示明确的提示，而不是毫无反应；读取配置现在最长等待 30 秒，失败时会给出提示
+
+</details>
+<details>
+<summary><b>🇯🇵 日本語</b></summary>
+
+✓ ライブラリ:寸法(縦 × 横 × 高さのボックス)、色数、推定印刷時間、3MF の元スライサー、不良メッシュによる絞り込みを追加。「ライブラリを分析」ボタンでバックグラウンドで情報を計算します(これらのフィルターが有効な間、未分析のファイルは除外されます)
+
+✓ スライサー:ファイル詳細に 3MF の色数と元スライサーを表示し、色や設定が失われるスライサー(例:Bambu Studio の 3MF を PrusaSlicer や Cura で開く場合)で開く前に警告します。続行も可能です
+
+✓ 自動整理:ルールの条件を追加:最大寸法、色数、三角形の数、推定印刷時間、元スライサー、不良メッシュ
+
+✓ メッシュ修復：3MF は修復後も 3MF のまま色を保持します（STL への書き出しは行いません）。高度な穴埋めは新しい pymeshfix でも動作します
+
+✓ 再起動：Windows で「Stellio を再起動」（プラグイン更新後など）を押すと、閉じるだけでなく Stellio が再び開くようになりました
+✓ プラグイン：プラグインから別のプラグインをファイル付きで開けるようになりました（例：Filament painter から 3D cutter）。相手側がインストール済みで有効である必要があります
+✓ スライサーへの送信：選択したプリンター・プロセス・フィラメントの設定を埋め込んだモデルの一時コピー（3MF）を Stellio が作成し、スライサーが設定を反映するようになりました。コピーは自動的に削除され、ライブラリには表示されません（元のファイルは変更されません）。複数ファイルの一括送信にも対応します
+✓ BigPrint：BigPrint が読み込めない場合やモデルが拒否された場合に、「ライブラリから選択」と「BigPrint に送信」が何も起きない代わりに明確なメッセージを表示するようになりました。設定の読み込みは 30 秒でタイムアウトし、失敗時に通知されます
+
+</details>
+
 ## Stellio v1.4.2
 <details>
 <summary><b>🇫🇷 Français</b></summary>

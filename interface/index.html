@@ -4668,6 +4668,56 @@
                 </div>
 
                 <div class="filter-group" style="margin-bottom: 20px;">
+                    <h3><i class="fa-solid fa-ruler-combined"></i> <span data-i18n="filters.dims">Dimensions (mm) : doit tenir dans</span></h3>
+                    <div style="display: flex; gap: 8px;">
+                        <input type="number" id="dim-x" min="0" step="1" placeholder="X" style="width: 100%;">
+                        <input type="number" id="dim-y" min="0" step="1" placeholder="Y" style="width: 100%;">
+                        <input type="number" id="dim-z" min="0" step="1" placeholder="Z" style="width: 100%;">
+                    </div>
+                    <p class="settings-hint" style="margin-top:4px;" data-i18n="filters.dims_hint">Le modèle doit tenir dans cette boîte, dans n'importe quelle orientation.</p>
+                </div>
+
+                <div class="filter-group" style="margin-bottom: 20px;">
+                    <h3><i class="fa-solid fa-palette"></i> <span data-i18n="filters.colors">Nombre de couleurs</span></h3>
+                    <div style="display: flex; gap: 8px;">
+                        <input type="number" id="colors-min" min="1" step="1" data-i18n-placeholder="filters.min_placeholder" placeholder="0" style="width: 100%;">
+                        <input type="number" id="colors-max" min="1" step="1" data-i18n-placeholder="filters.max_placeholder" placeholder="∞" style="width: 100%;">
+                    </div>
+                </div>
+
+                <div class="filter-group" style="margin-bottom: 20px;">
+                    <h3><i class="fa-solid fa-clock"></i> <span data-i18n="filters.time_h">Temps d'impression estimé (h)</span></h3>
+                    <div style="display: flex; gap: 8px;">
+                        <input type="number" id="time-min" min="0" step="0.5" data-i18n-placeholder="filters.min_placeholder" placeholder="0" style="width: 100%;">
+                        <input type="number" id="time-max" min="0" step="0.5" data-i18n-placeholder="filters.max_placeholder" placeholder="∞" style="width: 100%;">
+                    </div>
+                </div>
+
+                <div class="filter-group" style="margin-bottom: 20px;">
+                    <h3><i class="fa-solid fa-scissors"></i> <span data-i18n="filters.slicer">Slicer d'origine (3MF)</span></h3>
+                    <select id="filter-slicer" class="settings-select" style="width:100%;">
+                        <option value="" data-i18n="filters.slicer_any">Tous</option>
+                        <option value="bambustudio">Bambu Studio</option>
+                        <option value="orcaslicer">OrcaSlicer</option>
+                        <option value="snapmakerorca">Snapmaker Orca</option>
+                        <option value="sovolslicer">Sovol Slicer</option>
+                        <option value="prusaslicer">PrusaSlicer</option>
+                        <option value="superslicer">SuperSlicer</option>
+                        <option value="cura">Cura</option>
+                        <option value="unknown" data-i18n="filters.slicer_unknown">Inconnu / autre</option>
+                    </select>
+                    <label class="checkbox-label" style="margin-top: 8px;">
+                        <input type="checkbox" id="filter-mesh-issues">
+                        <i class="fa-solid fa-triangle-exclamation" style="color: var(--accent)"></i>
+                        <span data-i18n="filters.mesh_issues">Maillage défectueux uniquement</span>
+                    </label>
+                    <p class="settings-hint" id="facts-status" style="margin-top:8px;"></p>
+                    <button type="button" id="facts-run-btn" class="btn btn-ghost btn-sm btn-block" style="margin-top: 4px; border: 1px dashed var(--border);" onclick="runFactsIndex()">
+                        <i class="fa-solid fa-magnifying-glass-chart"></i> <span data-i18n="filters.facts_run">Analyser la bibliothèque</span>
+                    </button>
+                </div>
+
+                <div class="filter-group" style="margin-bottom: 20px;">
                     <h3><i class="fa-solid fa-print"></i> <span data-i18n="filters.print_status">Statut d'impression</span></h3>
                     <select id="filter-print-status" class="settings-select" style="width:100%;">
                         <option value="" data-i18n="filters.print_status_all">Tous</option>
