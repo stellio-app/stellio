@@ -437,7 +437,6 @@ _MODULES_STARTUP_REPORT = {'repaired': [], 'still_missing': [], 'checked_version
 
 
 def _frozen_install_wheel(dist, version, expected_sha256):
-    """Télécharge une roue pure-Python depuis PyPI, vérifie son SHA-256 et l'extrait dans extra_libs."""
     import json as _json
     import hashlib
     import zipfile
