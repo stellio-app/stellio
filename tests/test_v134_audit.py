@@ -175,10 +175,10 @@ LANGS = ['fr', 'en', 'de', 'es', 'pt', 'it', 'zh', 'ja']
 def test_changelog_134_in_all_languages_and_four_places():
     for f in ('changelog.json', os.path.join('languages', 'changelog.json')):
         d = json.load(open(os.path.join(ROOT, f), encoding='utf-8'))
-        assert d[10]['version'] == '1.3.4'
-        assert set(d[10]['items']) == set(LANGS)
+        assert d[11]['version'] == '1.3.4'
+        assert set(d[11]['items']) == set(LANGS)
         for lang in LANGS:
-            assert len(d[10]['items'][lang]) == 20, (f, lang)
+            assert len(d[11]['items'][lang]) == 20, (f, lang)
     rel = open(os.path.join(ROOT, 'docs', 'RELEASE.md'), encoding='utf-8').read()
     assert '## Stellio v1.3.4' in rel
     notes = open(os.path.join(ROOT, 'release-notes', 'notes.txt'), encoding='utf-8').read()

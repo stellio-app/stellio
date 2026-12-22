@@ -129,6 +129,40 @@ def options_from_settings(s: dict) -> tuple[Options, float | None]:
     return opt, price
 
 
+def _piece_volume(final) -> float:
+    try:
+        return float(final.volume())
+    except Exception:
+        try:
+            return float(final.get_properties().volume)
+        except Exception:
+            return 0.0
+
+
+def quality_report(result: Result) -> dict:
+    """Compteurs mesurés sur le résultat : aucune valeur n'est estimée à la place d'un contrôle non fait."""
+    bed = result.options.bed
+    volumes = [_piece_volume(fp.final) for fp in result.pieces]
+    fits = 0
+    for fp in result.pieces:
+        size = fp.placement.size
+        if all(size[i] <= bed[i] + 1e-6 for i in range(3)):
+            fits += 1
+    with_pins = sum(1 for j in result.joints if j.dowels)
+    return {
+        "pieces": len(result.pieces),
+        "pieces_valid": sum(1 for v in volumes if v > 0),
+        "pieces_fit_bed": fits,
+        "volume_cm3": round(sum(volumes) / 1000, 1),
+        "interfaces": len(result.joints),
+        "interfaces_pinned": with_pins if result.options.dowels else None,
+        "interfaces_unpinned": (len(result.joints) - with_pins) if result.options.dowels else None,
+        "dowels": sum(len(j.dowels) for j in result.joints),
+        "dropped_cells": result.dropped_cells,
+        "warnings": len(result.warnings),
+    }
+
+
 def summarize(result: Result, price: float | None) -> dict:
     grams = sum(fp.fill.grams for fp in result.pieces)
     solid = sum(fp.fill.grams_solid for fp in result.pieces)
@@ -151,6 +185,7 @@ def summarize(result: Result, price: float | None) -> dict:
         "dowels": sum(len(j.dowels) for j in result.joints),
         "pins": [{"length": 2 * d, "count": n} for d, n in sorted(result.pin_counts.items())],
         "dropped": result.dropped_cells,
+        "quality": quality_report(result),
         "warnings": result.warnings,
         "table": [
             {

@@ -12,6 +12,33 @@ async function api(url, body, method) {
     if (!r.ok) { const e = new Error(d.error || r.status); e.data = d; throw e; }
     return d;
 }
+const StellioWork = (function () {
+    function history(limit) {
+        const max = limit || 60;
+        let past = [], future = [];
+        return {
+            push(snap) { past.push(snap); if (past.length > max) past.shift(); future = []; },
+            undo(cur) { if (!past.length) return null; future.push(cur); return past.pop(); },
+            redo(cur) { if (!future.length) return null; past.push(cur); return future.pop(); },
+            canUndo() { return past.length > 0; },
+            canRedo() { return future.length > 0; },
+            clear() { past = []; future = []; },
+        };
+    }
+    function draft(kind, delayMs) {
+        const url = '/api/work/draft/' + kind;
+        let timer = null, pending = null;
+        const send = async () => { timer = null; const d = pending; pending = null; if (d === null) return; try { await api(url, d, 'PUT'); } catch (e) { return; } };
+        return {
+            save(data) { pending = data; if (timer) clearTimeout(timer); timer = setTimeout(send, delayMs === undefined ? 15000 : delayMs); },
+            flush() { if (timer) { clearTimeout(timer); send(); } },
+            async load() { try { const r = await api(url); return r.draft ? { data: r.draft, saved: r.saved } : null; } catch (e) { return null; } },
+            async clear() { pending = null; if (timer) { clearTimeout(timer); timer = null; } try { await api(url, undefined, 'DELETE'); } catch (e) { return; } },
+        };
+    }
+    return { history, draft };
+})();
+window.StellioWork = StellioWork;
 const fmt = (ts) => { try { return new Date(ts * 1000).toLocaleString(); } catch (e) { return ''; } };
 const cell = (v) => `<td>${esc(v == null || v === '' ? '—' : (typeof v === 'object' ? JSON.stringify(v) : v))}</td>`;
 function table(rows, cols) {
@@ -877,6 +904,24 @@ TABS.plate = { fb: 'Plateau', icon: 'table-cells-large', async render(box) {
         const d = await api('/api/plate/arrange', Object.assign(body(), { paths: order, counts }));
         return { plate: d.plate, plates: d.plates.map(p => ({ index: p.index, placements: p.placements.map(a => Object.assign({}, a)) })), cur: 1, sel: -1, snap: 1, mode: d.mode || 'box', unplaced: d.unplaced || [] };
     };
+    (async () => {
+        const dr = await _plateDraft.load();
+        const ok = dr && dr.data && Array.isArray(dr.data.plates) && dr.data.plates.some(p => p.placements && p.placements.length) && dr.data.plate;
+        if (!ok || !$('su-pout')) return;
+        const n = dr.data.plates.reduce((a, p) => a + p.placements.length, 0);
+        const bar = document.createElement('div');
+        bar.className = 'settings-hint su-draft-bar';
+        bar.innerHTML = `<i class="fa-solid fa-life-ring"></i> ${esc(tr('draft_plate', 'Un brouillon de plateau existe'))} (${esc(n)} ${esc(tr('draft_parts', 'pièce(s)'))}, ${esc(fmt(dr.saved))}) <button type="button" class="btn btn-secondary btn-sm" data-d="restore">${esc(tr('draft_restore', 'Restaurer'))}</button> <button type="button" class="btn btn-ghost btn-sm" data-d="drop">${esc(tr('draft_drop', 'Ignorer'))}</button>`;
+        $('su-pout').insertAdjacentElement('beforebegin', bar);
+        bar.onclick = (e) => {
+            const b = e.target.closest('[data-d]'); if (!b) return;
+            if (b.dataset.d === 'restore') {
+                const d = dr.data;
+                plateEditor($('su-pout'), { plate: d.plate, plates: d.plates, cur: d.cur || 1, sel: -1, snap: d.snap || 1, mode: d.mode || 'box' }, [], rearrange);
+            } else _plateDraft.clear();
+            bar.remove();
+        };
+    })();
     wire(box, 'su-pgo', async () => {
         $('su-pbusy').hidden = false; $('su-pout').innerHTML = '';
         try {
@@ -886,8 +931,35 @@ TABS.plate = { fb: 'Plateau', icon: 'table-cells-large', async render(box) {
         } finally { $('su-pbusy').hidden = true; }
     });
 } };
+const _plateDraft = StellioWork.draft('plate');
 function plateEditor(host, st, unplaced, rearrange) {
     const cur = () => st.plates.find(p => p.index === st.cur) || st.plates[0];
+    const snap = () => JSON.stringify({ plates: st.plates, cur: st.cur });
+    st.hist = st.hist || StellioWork.history();
+    if (st._base === undefined) st._base = snap();
+    const commit = () => {
+        const now = snap();
+        if (now === st._base) return;
+        st.hist.push(st._base); st._base = now;
+        _plateDraft.save({ plate: st.plate, plates: st.plates, cur: st.cur, mode: st.mode, snap: st.snap });
+        syncUndo();
+    };
+    const syncUndo = () => { const u = $('su-pundo'), r = $('su-predo'); if (u) u.disabled = !st.hist.canUndo(); if (r) r.disabled = !st.hist.canRedo(); };
+    const travel = (prev) => {
+        if (!prev) return;
+        const o = JSON.parse(prev); st.plates = o.plates; st.cur = o.cur; st.sel = -1; st._base = prev;
+        _plateDraft.save({ plate: st.plate, plates: st.plates, cur: st.cur, mode: st.mode, snap: st.snap });
+        plateEditor(host, st, unplaced, rearrange);
+    };
+    const undo = () => travel(st.hist.undo(st._base));
+    const redo = () => travel(st.hist.redo(st._base));
+    if (window._plateKeys) document.removeEventListener('keydown', window._plateKeys);
+    window._plateKeys = (e) => {
+        if (!document.body.contains(host) || !(e.ctrlKey || e.metaKey) || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName || '')) return;
+        const k = String(e.key).toLowerCase();
+        if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); } else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redo(); }
+    };
+    document.addEventListener('keydown', window._plateKeys);
     host.innerHTML = `<div class="suite-plate">
         <div class="suite-plate-tabs">${st.plates.map(p => `<button type="button" class="btn btn-ghost btn-sm" data-plate="${p.index}">${esc(tr('plate_n', 'Plateau'))} ${p.index}</button>`).join('')}</div>
         <div class="suite-plate-main"><div class="suite-plate-view">
@@ -895,7 +967,7 @@ function plateEditor(host, st, unplaced, rearrange) {
         <canvas class="suite-cloud suite-bed3d" id="su-bed3d" width="720" height="440" hidden aria-label="${esc(tr('plate_3d_label', 'Plateau en vue 3D'))}"></canvas></div>
         <aside class="suite-plate-legend" id="su-plegend" aria-label="${esc(tr('plate_legend', 'Pièces du plateau'))}"></aside></div>
         <div class="suite-plate-tools">
-            ${btn('su-prot', tr('rotate', 'Pivoter de'), 'btn-ghost')} <input type="number" id="su-pang" class="settings-select" value="90" min="-359" max="359" step="5" style="width:5em" aria-label="${esc(tr('angle', 'Angle (°)'))}"> °
+            ${btn('su-pundo', tr('undo_step', 'Annuler'), 'btn-ghost')} ${btn('su-predo', tr('redo_step', 'Rétablir'), 'btn-ghost')} ${btn('su-prot', tr('rotate', 'Pivoter de'), 'btn-ghost')} <input type="number" id="su-pang" class="settings-select" value="90" min="-359" max="359" step="5" style="width:5em" aria-label="${esc(tr('angle', 'Angle (°)'))}"> °
             <select id="su-palign" class="settings-select"><option value="">${esc(tr('align', 'Aligner…'))}</option>${['left', 'right', 'front', 'back', 'center-x', 'center-y'].map(m => `<option value="${m}">${esc(tr('al_' + m, { left: 'À gauche', right: 'À droite', front: 'Devant', back: 'Derrière', 'center-x': 'Centrer en X', 'center-y': 'Centrer en Y' }[m]))}</option>`).join('')}</select>
             <label class="suite-inline">${esc(tr('snap', 'Pas (mm)'))} <input type="number" id="su-psnap" class="settings-select" value="1" min="0.1" step="0.5" style="width:5em"></label>
             ${btn('su-pauto', tr('auto_organize', 'Organisation automatique'), 'btn-secondary')} ${btn('su-pdel', tr('remove_part', 'Retirer la pièce'), 'btn-ghost')} ${btn('su-p3d', tr('view3d_plate', 'Vue 3D'), 'btn-ghost')} ${btn('su-pcheck', tr('check_layout', 'Contrôler'), 'btn-ghost')} ${btn('su-pex', tr('export3mf', 'Exporter ce plateau (3MF)'))}
@@ -948,21 +1020,21 @@ function plateEditor(host, st, unplaced, rearrange) {
         if (!drag) return; const a = cur().placements[st.sel], p = mm(e), step = Number($('su-psnap').value) || 1;
         a.x = H.snap(drag.x + p[0] - drag.p0[0], step); a.y = H.snap(drag.y + p[1] - drag.p0[1], step); draw();
     };
-    svg.onpointerup = svg.onpointercancel = () => { if (drag) { drag = null; serverCheck(); } };
+    svg.onpointerup = svg.onpointercancel = () => { if (drag) { drag = null; commit(); serverCheck(); } };
     svg.tabIndex = 0;
     svg.onkeydown = (e) => {
         const a = cur().placements[st.sel], k = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (!a || !k) return;
-        e.preventDefault(); const step = (Number($('su-psnap').value) || 1) * (e.shiftKey ? 10 : 1); a.x += k[0] * step; a.y += k[1] * step; draw(); serverCheck();
+        e.preventDefault(); const step = (Number($('su-psnap').value) || 1) * (e.shiftKey ? 10 : 1); a.x += k[0] * step; a.y += k[1] * step; draw(); commit(); serverCheck();
     };
     host.onclick = (e) => { const lg = e.target.closest('.suite-legend-item'); if (lg) { st.sel = Number(lg.dataset.i); draw(); return; } const b = e.target.closest('[data-plate]'); if (b) { st.cur = Number(b.dataset.plate); st.sel = -1; draw(); serverCheck(); } };
-    const edit = (fn) => { const l = cur().placements; if (st.sel < 0 || !l[st.sel]) throw new Error(tr('select_hint', 'Sélectionnez une pièce.')); l[st.sel] = fn(l[st.sel]); draw(); return serverCheck(); };
+    const edit = (fn) => { const l = cur().placements; if (st.sel < 0 || !l[st.sel]) throw new Error(tr('select_hint', 'Sélectionnez une pièce.')); l[st.sel] = fn(l[st.sel]); draw(); commit(); return serverCheck(); };
     wire(host, 'su-prot', async () => {
         const l = cur().placements, a0 = l[st.sel]; if (st.sel < 0 || !a0) throw new Error(tr('select_hint', 'Sélectionnez une pièce.'));
         const ang = Number($('su-pang').value); if (!Number.isFinite(ang) || !ang) throw new Error(tr('angle_bad', 'Angle invalide.'));
         const rot = ((a0.rot || 0) + ang) % 360, r = await api('/api/plate/rotate', { id: a0.id, rot: rot < 0 ? rot + 360 : rot });
         const cx = a0.x + a0.w / 2, cy = a0.y + a0.d / 2;
         const n = H.clamp(Object.assign({}, a0, { rot: r.rot, w: r.w, d: r.d, h: r.h, x: cx - r.w / 2, y: cy - r.d / 2 }, st.mode === 'shape' || a0.outline ? { outline: r.outline } : {}), st.plate);
-        l[st.sel] = n; draw(); await serverCheck();
+        l[st.sel] = n; draw(); commit(); await serverCheck();
     });
     $('su-palign').onchange = async (e) => { const m = e.target.value; e.target.value = ''; if (m) { try { await edit(a => H.align(a, st.plate, m)); } catch (x) { note(host, x.message, true); } } };
     const layoutBody = () => ({ layout: { plate: st.plate, plates: st.plates }, plate_index: st.cur });
@@ -984,18 +1056,26 @@ function plateEditor(host, st, unplaced, rearrange) {
         if (!r.ok) { const d = await r.json().catch(() => ({})); await serverCheck(); throw new Error(d.error || r.status); }
         const nm = `plateau-${st.cur}.3mf`, a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(await r.blob()), download: nm }); a.click();
         note(host, '✓ ' + nm + ' — ' + tr('exported', 'exporté'));
+        _plateDraft.clear();
     }));
     wire(host, 'su-pdel', async () => {
         const l = cur().placements; if (st.sel < 0 || !l[st.sel]) throw new Error(tr('select_hint', 'Sélectionnez une pièce.'));
         l.splice(st.sel, 1); st.sel = -1;
         if (!l.length && st.plates.length > 1) { st.plates = st.plates.filter(p => p !== cur()); st.plates.forEach((p, i) => { p.index = i + 1; }); st.cur = 1; }
+        commit();
         plateEditor(host, st, unplaced, rearrange);
     });
     wire(host, 'su-pauto', async () => {
         const all = st.plates.flatMap(p => p.placements); if (!all.length || !rearrange) return;
         const n = await working('su-pauto', tr('computing', 'Calcul de la disposition…'), () => rearrange(all));
+        n.hist = st.hist; n.snap = st.snap;
+        n.hist.push(st._base); n._base = JSON.stringify({ plates: n.plates, cur: n.cur });
+        _plateDraft.save({ plate: n.plate, plates: n.plates, cur: n.cur, mode: n.mode, snap: n.snap });
         plateEditor(host, n, n.unplaced, rearrange);
     });
+    wire(host, 'su-pundo', async () => undo());
+    wire(host, 'su-predo', async () => redo());
+    syncUndo();
     draw(); serverCheck();
 }
 TABS.community = { fb: 'Communauté', icon: 'people-group', async render(box) {

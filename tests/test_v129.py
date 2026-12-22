@@ -196,16 +196,16 @@ def test_bench_tool_runs_small():
     r = subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'bench_library.py'), '300', '--json'], capture_output=True, text=True, timeout=300)
     assert r.returncode == 0, r.stderr[-500:]
     d = json.loads(r.stdout[r.stdout.index('[\n'):])
-    d = d[1] if isinstance(d, list) else d
+    d = d[-1] if isinstance(d, list) else d
     assert d['files'] == 300 and d['full_ms'] > 0 and d['page1_ms'] > 0
 
 
 def test_version_129():
-    assert 'CURRENT_VERSION = "1.4.4"' in _read('main.py')
+    assert 'CURRENT_VERSION = "1.4.5"' in _read('main.py')
     for p in ('changelog.json', 'languages/changelog.json'):
         d = json.load(open(os.path.join(ROOT, p), encoding='utf-8'))
-        assert d[15]['version'] == '1.2.9' and set(d[15]['items']) == set(LANGS) and len({len(v) for v in d[15]['items'].values()}) == 1
-    assert "versionName \'1.4.4\'" in _read('apk-src/app/build.gradle')
+        assert d[16]['version'] == '1.2.9' and set(d[16]['items']) == set(LANGS) and len({len(v) for v in d[16]['items'].values()}) == 1
+    assert "versionName \'1.4.5\'" in _read('apk-src/app/build.gradle')
     assert os.path.exists(os.path.join(ROOT, 'docs', 'RELEASE.md'))
     for l in ['README.md'] + [f'docs/readme/README_{x}.md' for x in LANGS if x != 'en']:
         assert '1.2.9' in _read(l)

@@ -11516,3 +11516,9 @@ details.su-fold > summary h4 { flex: 1; min-width: 0; }
 #modal-add-printer #add-printer-form > [id^="group-"][style*="block"]:not(.input-group):not([id$="-hint"]) > :not(.input-group) {
     grid-column: 1 / -1;
 }
+
+.converter-embed { flex: 1 1 100%; }
+.converter-embed-fields { display: none; flex-wrap: wrap; gap: 8px; align-items: center; }
+.converter-embed.on .converter-embed-fields { display: flex; }
+.converter-embed-fields select { flex: 1 1 200px; min-width: 160px; max-width: none; }
+.converter-embed-fields input[type=color] { width: 34px; height: 28px; padding: 0; border: 1px solid var(--border); border-radius: 6px; background: none; }

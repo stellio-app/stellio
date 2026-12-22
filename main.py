@@ -2221,6 +2221,67 @@ try:
 except Exception as _ug_ex:
     _ug_state = 'none'
     app_logger.warning(f"[UPDATE] Contrôle de démarrage impossible : {_ug_ex}")
+CURRENT_VERSION = "1.4.5"
+_SYNC_RESULT = None
+try:
+    if not getattr(sys, 'frozen', False) and 'pytest' not in sys.modules:
+        from modules import install_sync as _install_sync
+        _SYNC_RESULT = _install_sync.sync_stale(BASE_DIR, str(DATA_DIR), CURRENT_VERSION, log=app_logger.info)
+except Exception as _sync_ex:
+    app_logger.warning(f"[SYNC] Contrôle de l'installation impossible : {_sync_ex}")
+
+
+def _install_sync_fetch_zip():
+    """Télécharge l'archive « patch » publiée pour la version courante (octets) ou None."""
+    import requests as _rq
+    tag = f"v{CURRENT_VERSION}"
+    r = _rq.get(f"https://api.github.com/repos/{GITHUB_REPO}/releases/tags/{tag}", timeout=20)
+    if r.status_code == 404:
+        r = _rq.get(f"https://api.github.com/repos/{GITHUB_REPO}/releases/tags/{CURRENT_VERSION}", timeout=20)
+    r.raise_for_status()
+    for a in r.json().get('assets', []):
+        if '-patch' in a['name'] and a['name'].endswith('.zip'):
+            d = _rq.get(a['browser_download_url'], timeout=300)
+            d.raise_for_status()
+            return d.content
+    return None
+
+
+def _install_sync_repair_async():
+    """Restaure en arrière-plan les fichiers manquants ou modifiés avec l'archive « patch » de la version courante (une tentative par jour)."""
+    res = _SYNC_RESULT
+    if not res or not (res.get('missing') or res.get('modified')):
+        return
+    stamp_path = os.path.join(str(DATA_DIR), 'install_sync_repair.json')
+    try:
+        with open(stamp_path, 'r', encoding='utf-8') as f:
+            last = json.load(f)
+        if last.get('version') == CURRENT_VERSION and time.time() - float(last.get('at', 0)) < 86400:
+            return
+    except Exception:
+        pass
+
+    def _run():
+        try:
+            app_logger.info(f"[SYNC] {len(res.get('missing', []))} fichier(s) manquant(s), {len(res.get('modified', []))} modifié(s) : restauration depuis l'archive de la version")
+            _install_sync.sync_repair(BASE_DIR, str(DATA_DIR), res, _install_sync_fetch_zip, log=app_logger.info)
+        except Exception as e:
+            app_logger.warning(f"[SYNC] Restauration impossible : {e}")
+        try:
+            with open(stamp_path, 'w', encoding='utf-8') as f:
+                json.dump({'version': CURRENT_VERSION, 'at': int(time.time())}, f)
+        except OSError:
+            pass
+
+    threading.Thread(target=_run, name='install-sync-repair', daemon=True).start()
+
+
+if _SYNC_RESULT and (_SYNC_RESULT.get('missing') or _SYNC_RESULT.get('modified')):
+    _sync_timer = threading.Timer(45, _install_sync_repair_async)
+    _sync_timer.daemon = True
+    _sync_timer.start()
+
+
 if _ug_state == 'rolled_back':
     app_logger.error("[UPDATE] ⏪ La nouvelle version ne démarre pas : retour à la version précédente (voir update-failed.json)")
     _update_guard_restart()
@@ -17124,12 +17185,31 @@ def _filament_profiles_with_colour(filament_paths, slicer_family, colour_hex):
 
 
 
-def _embed_profiles_for_slicer(path_to_open, slicer_family, settings_paths, filament_paths):
+def _load_template_3mf_cfg(template_path, user_id):
+    template_path = (str(template_path).strip() if template_path else '')
+    if not template_path:
+        return None, ''
+    if not _is_path_within_sources(template_path, user_id):
+        return None, "le 3MF modèle n'appartient à aucune source configurée"
+    try:
+        with zipfile.ZipFile(template_path) as tz:
+            cfg_name = next((n for n in tz.namelist() if n.lower().endswith('project_settings.config')), None)
+            if not cfg_name:
+                return None, "le 3MF modèle ne contient aucun réglage"
+            loaded = json.loads(tz.read(cfg_name).decode('utf-8', 'ignore'))
+    except Exception:
+        return None, "réglages du 3MF modèle illisibles"
+    if not isinstance(loaded, dict) or not loaded:
+        return None, "réglages du 3MF modèle illisibles"
+    return loaded, ''
+
+
+def _embed_profiles_for_slicer(path_to_open, slicer_family, settings_paths, filament_paths, slicer_path=None, base_cfg=None):
     """Copie temporaire 3MF du modèle avec les réglages imprimante / process / filament embarqués (le slicer ignore souvent
     --load-settings à l'ouverture d'un fichier). Renvoie son chemin, ou None pour ouvrir le fichier tel quel."""
     from modules import slicer_project
     ext = os.path.splitext(path_to_open)[1].lower()
-    if ext not in ('.3mf', '.stl', '.obj', '.ply'):
+    if ext not in ('.3mf', '.stl', '.obj', '.ply', '.amf', '.step', '.stp'):
         return None
     if slicer_family in _SLICER_LOAD_SETTINGS_FAMILIES:
         kind = 'json'
@@ -17137,7 +17217,7 @@ def _embed_profiles_for_slicer(path_to_open, slicer_family, settings_paths, fila
         kind = 'ini'
     else:
         return None
-    if not settings_paths and not filament_paths:
+    if not settings_paths and not filament_paths and base_cfg is None:
         return None
 
     def _to_3mf(p):
@@ -17146,16 +17226,103 @@ def _embed_profiles_for_slicer(path_to_open, slicer_family, settings_paths, fila
             mesh = trimesh.util.concatenate([g for g in mesh.geometry.values() if hasattr(g, 'vertices') and len(g.vertices) > 0])
         return mesh.export(file_type='3mf')
 
+    def _load_vertices_faces(p):
+        mesh = load_model_mesh(p, os.path.splitext(p)[1].lower())
+        if isinstance(mesh, trimesh.Scene):
+            mesh = trimesh.util.concatenate([g for g in mesh.geometry.values() if hasattr(g, 'vertices') and len(g.vertices) > 0])
+        return mesh.vertices, mesh.faces
+
     try:
         out_dir = get_slice_temp_dir()
         slicer_project.sweep(out_dir)
-        out = slicer_project.build_project_3mf(path_to_open, out_dir, kind, settings_paths, filament_paths, _to_3mf)
+        extra_roots = []
+        if slicer_path:
+            extra_roots.append(os.path.join(os.path.dirname(slicer_path), 'resources', 'profiles'))
+        notes = []
+        out = slicer_project.build_project_3mf(path_to_open, out_dir, kind, settings_paths, filament_paths, _to_3mf, extra_roots, notes, _load_vertices_faces, base_cfg)
         slicer_project.schedule_removal(out)
+        app_logger.info(f"[Slicer] Profils embarqués : {[os.path.basename(x) for x in list(settings_paths) + list(filament_paths)]}")
+        for note in dict.fromkeys(notes):
+            app_logger.warning(f"[Slicer] {note}")
         app_logger.info(f"[Slicer] Réglages embarqués dans une copie temporaire : {os.path.basename(out)}")
         return out
     except Exception as e:
         app_logger.warning(f"[Slicer] Copie temporaire avec réglages impossible, ouverture du fichier tel quel : {e}")
         return None
+
+
+def _build_3mf_with_settings(mesh_path, out_path, user_id, printer_id=None, process_profile_id=None, material_type=None, filament_colour=None, printer_profile_id=None, filament_profile_id=None, template_path=None):
+    """Écrit out_path (3MF) à partir du maillage mesh_path avec les profils imprimante / process / filament de Stellio embarqués.
+    Renvoie {'ok': bool, 'note': str, 'profiles': [ids]} ; le fichier n'est écrit que si ok."""
+    from modules import slicer_project
+    try:
+        printer_id = _safe_int(printer_id)
+        process_profile_id = (str(process_profile_id).strip() if process_profile_id else '') or None
+        material_type = (str(material_type).strip() if material_type else '') or None
+        printer_profile_id = (str(printer_profile_id).strip() if printer_profile_id else '') or None
+        filament_profile_id = (str(filament_profile_id).strip() if filament_profile_id else '') or None
+        base_cfg = None
+        if template_path:
+            base_cfg, terr = _load_template_3mf_cfg(template_path, user_id)
+            if base_cfg is None:
+                return {'ok': False, 'note': terr, 'profiles': []}
+        if base_cfg is None and printer_id is None and not process_profile_id and not printer_profile_id and not filament_profile_id:
+            return {'ok': False, 'note': "aucune imprimante ni profil choisi", 'profiles': []}
+        if printer_id is None and process_profile_id:
+            linked = next((p.get('printer_id') for p in load_slicer_profiles() if p.get('id') == process_profile_id), None)
+            printer_id = _safe_int(linked)
+        settings = load_settings() or {}
+        slicer_name = _slicer_for_printer(user_id, printer_id, settings.get('default_slicer', 'system_default'))
+        slicer_path = find_slicer_by_name(slicer_name)
+        family = _resolve_slicer_family(slicer_path, slicer_name) if slicer_path else None
+        if family not in _SLICER_LOAD_SETTINGS_FAMILIES and family not in _SLICER_LOAD_INI_FAMILIES:
+            family = 'orcaslicer'
+        kind = 'json' if family in _SLICER_LOAD_SETTINGS_FAMILIES else 'ini'
+        settings_paths, filament_paths, matched_ids = _resolve_slicer_profile_paths(family, printer_id, material_type, process_profile_id)
+        if printer_profile_id or filament_profile_id:
+            known = load_slicer_profiles()
+
+            def _pick(pid, ptype):
+                return next((p for p in known if str(p.get('id')) == pid and p.get('profile_type') == ptype
+                             and p.get('source_path') and os.path.exists(p['source_path'])), None)
+            machine = _pick(printer_profile_id, 'printer') if printer_profile_id else None
+            if machine:
+                machine_paths = {p['source_path'] for p in known if p.get('profile_type') == 'printer' and p.get('source_path')}
+                settings_paths = [machine['source_path']] + [x for x in settings_paths if x not in machine_paths]
+            fil = _pick(filament_profile_id, 'filament') if filament_profile_id else None
+            if fil:
+                filament_paths = [fil['source_path']]
+        filament_paths = _filament_profiles_with_colour(filament_paths, family, filament_colour)
+        if not settings_paths and not filament_paths and base_cfg is None:
+            return {'ok': False, 'note': "aucun profil importé n'est rattaché à ce choix (Réglages › Profils du slicer)", 'profiles': []}
+
+        def _to_3mf(p):
+            mesh = load_model_mesh(p, os.path.splitext(p)[1].lower())
+            if isinstance(mesh, trimesh.Scene):
+                mesh = trimesh.util.concatenate([g for g in mesh.geometry.values() if hasattr(g, 'vertices') and len(g.vertices) > 0])
+            return mesh.export(file_type='3mf')
+
+        def _load_vertices_faces(p):
+            mesh = load_model_mesh(p, os.path.splitext(p)[1].lower())
+            if isinstance(mesh, trimesh.Scene):
+                mesh = trimesh.util.concatenate([g for g in mesh.geometry.values() if hasattr(g, 'vertices') and len(g.vertices) > 0])
+            return mesh.vertices, mesh.faces
+
+        extra_roots = []
+        if slicer_path:
+            extra_roots.append(os.path.join(os.path.dirname(slicer_path), 'resources', 'profiles'))
+        notes = []
+        out_dir = get_slice_temp_dir()
+        slicer_project.sweep(out_dir)
+        built = slicer_project.build_project_3mf(mesh_path, out_dir, kind, settings_paths, filament_paths, _to_3mf, extra_roots, notes, _load_vertices_faces, base_cfg)
+        try:
+            shutil.move(built, out_path)
+        finally:
+            slicer_project.remove_temp(built)
+        return {'ok': True, 'note': '; '.join(dict.fromkeys(notes)), 'profiles': matched_ids}
+    except Exception as e:
+        app_logger.warning(f"[Convert] Réglages non embarqués dans le 3MF : {e}")
+        return {'ok': False, 'note': str(e)[:160], 'profiles': []}
 
 
 def _resolve_slicer_profile_paths(slicer_family, printer_id, material_type=None, process_profile_id=None):
@@ -17201,7 +17368,11 @@ def _resolve_slicer_profile_paths(slicer_family, printer_id, material_type=None,
                                and p.get('source_path') and os.path.exists(p['source_path'])
                                and _profile_fits_family(p.get('slicer'), slicer_family)]
         if confirmed_settings:
-            settings_paths = confirmed_settings
+            printer_paths = [p['source_path'] for p in profiles
+                             if p.get('printer_id') == printer_id_int and p.get('profile_type') == 'printer'
+                             and p.get('source_path') and os.path.exists(p['source_path'])
+                             and _profile_fits_family(p.get('slicer'), slicer_family)]
+            settings_paths = list(dict.fromkeys(printer_paths + confirmed_settings))
 
     if process_profile_id:
         chosen = next((p for p in profiles
@@ -17410,7 +17581,7 @@ def api_send_to_slicer():
             cmd = [slicer_path]
             settings_paths, filament_paths = [], []
 
-            if slicer_family and (printer_id or process_profile_id):
+            if slicer_family and (printer_id or process_profile_id) and not data.get('template_path'):
                 _spool_material, _spool_colour = _assigned_spool_for_files([file_path], session['user_id'])
                 if not material_type and _spool_material:
                     material_type = _spool_material
@@ -17432,8 +17603,13 @@ def api_send_to_slicer():
                 if not settings_paths and not filament_paths:
                     app_logger.info(f"[Slicer] Aucun profil importé rattaché à l'imprimante {printer_id} pour {slicer_family}, ouverture sans --load-settings")
 
-            if slicer_family and (settings_paths or filament_paths) and data.get('embed_profiles') is not False:
-                embedded_path = _embed_profiles_for_slicer(path_to_open, slicer_family, settings_paths, filament_paths)
+            tpl_cfg = None
+            if slicer_family and data.get('template_path'):
+                tpl_cfg, tpl_err = _load_template_3mf_cfg(data.get('template_path'), session['user_id'])
+                if tpl_cfg is None:
+                    app_logger.warning(f"[Slicer] 3MF modèle ignoré : {tpl_err}")
+            if slicer_family and (settings_paths or filament_paths or tpl_cfg is not None) and data.get('embed_profiles') is not False:
+                embedded_path = _embed_profiles_for_slicer(path_to_open, slicer_family, settings_paths, filament_paths, slicer_path, tpl_cfg)
                 if embedded_path:
                     path_to_open = embedded_path
             cmd.append(path_to_open)
@@ -17556,7 +17732,7 @@ def api_slicer_send_batch():
         printer_id = data.get('printer_id')
         material_type = data.get('material_type')
         settings_paths, filament_paths = [], []
-        if slicer_family and printer_id:
+        if slicer_family and printer_id and not data.get('template_path'):
             _spool_material, _spool_colour = _assigned_spool_for_files(file_paths, session['user_id'])
             if not material_type and _spool_material:
                 material_type = _spool_material
@@ -17576,8 +17752,13 @@ def api_slicer_send_batch():
 
         app_logger.info(f"[Slicer] Lancement avec {len(file_paths)} fichiers...")
         open_paths = [(_prepare_model_for_slicer(fp, slicer_name, slicer_path) or fp) for fp in file_paths]
-        if slicer_family and (settings_paths or filament_paths) and data.get('embed_profiles') is not False:
-            open_paths = [(_embed_profiles_for_slicer(p, slicer_family, settings_paths, filament_paths) or p) for p in open_paths]
+        tpl_cfg = None
+        if slicer_family and data.get('template_path'):
+            tpl_cfg, tpl_err = _load_template_3mf_cfg(data.get('template_path'), session['user_id'])
+            if tpl_cfg is None:
+                app_logger.warning(f"[Slicer] 3MF modèle ignoré : {tpl_err}")
+        if slicer_family and (settings_paths or filament_paths or tpl_cfg is not None) and data.get('embed_profiles') is not False:
+            open_paths = [(_embed_profiles_for_slicer(p, slicer_family, settings_paths, filament_paths, slicer_path, tpl_cfg) or p) for p in open_paths]
         try:
             subprocess.Popen(cmd + open_paths)
         except Exception as e:
@@ -21798,6 +21979,117 @@ def api_diagnostic_health():
         return jsonify({"error": "Une erreur interne est survenue lors du traitement de la requête"}), 500
 
 
+_WORK_DRAFT_KINDS = ('plate', 'bigprint')
+_WORK_DRAFT_MAX = 1500000
+
+
+def _work_draft_path(kind):
+    uid = re.sub(r'[^0-9A-Za-z_-]', '', str(session.get('user_id', '0'))) or '0'
+    folder = os.path.join(str(DATA_DIR), 'work_drafts')
+    os.makedirs(folder, exist_ok=True)
+    return os.path.join(folder, f"{uid}-{kind}.json")
+
+
+@app.route('/api/work/draft/<kind>', methods=['GET', 'PUT', 'DELETE'])
+@login_required
+def api_work_draft(kind):
+    if kind not in _WORK_DRAFT_KINDS:
+        return jsonify({"error": "Type de brouillon inconnu"}), 404
+    path = _work_draft_path(kind)
+    if request.method == 'GET':
+        try:
+            with open(path, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+            return jsonify({"draft": data.get('data'), "saved": data.get('saved')})
+        except (OSError, ValueError):
+            return jsonify({"draft": None, "saved": None})
+    if _is_viewer():
+        return jsonify({"error": "Accès refusé"}), 403
+    if request.method == 'DELETE':
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+        return jsonify({"ok": True})
+    raw = request.get_data(cache=False)
+    if len(raw) > _WORK_DRAFT_MAX:
+        return jsonify({"error": "Brouillon trop volumineux"}), 413
+    try:
+        payload = json.loads(raw.decode('utf-8'))
+    except (ValueError, UnicodeDecodeError):
+        return jsonify({"error": "Brouillon invalide"}), 400
+    if not isinstance(payload, dict):
+        return jsonify({"error": "Brouillon invalide"}), 400
+    tmp = path + '.tmp'
+    try:
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump({"saved": time.time(), "data": payload}, f, ensure_ascii=False)
+        os.replace(tmp, path)
+    except OSError as e:
+        app_logger.warning(f"[Brouillon] écriture impossible : {e}")
+        return jsonify({"error": "Écriture impossible"}), 500
+    return jsonify({"ok": True})
+
+
+_FILES_LOCK = threading.Lock()
+
+
+def _files_manifest():
+    from modules import install_sync as _is
+    return _is, _is.load_manifest(BASE_DIR)
+
+
+@app.route('/api/diagnostic/files', methods=['GET'])
+@login_required
+def api_diagnostic_files():
+    if _is_viewer():
+        return jsonify({"error": "Accès refusé"}), 403
+    try:
+        _is, manifest = _files_manifest()
+        if not manifest:
+            return jsonify({"available": False, "reason": "no_manifest", "version": CURRENT_VERSION})
+        cache_path = os.path.join(str(DATA_DIR), 'install_sync_cache.json')
+        cache = {}
+        try:
+            with open(cache_path, 'r', encoding='utf-8') as f:
+                cache = json.load(f)
+        except (OSError, ValueError):
+            cache = {}
+        with _FILES_LOCK:
+            rows = _is.report(BASE_DIR, manifest, cache)
+        return jsonify({"available": True, "version": CURRENT_VERSION, "manifest_version": manifest.get('version'),
+                        "mismatch": str(manifest.get('version')) != str(CURRENT_VERSION),
+                        "summary": _is.summarize(rows), "files": rows})
+    except Exception as e:
+        app_logger.error(f"[SYNC] rapport impossible : {e}")
+        return jsonify({"error": "Une erreur interne est survenue lors du traitement de la requête"}), 500
+
+
+@app.route('/api/diagnostic/files/repair', methods=['POST'])
+@login_required
+def api_diagnostic_files_repair():
+    if _is_viewer():
+        return jsonify({"error": "Accès refusé"}), 403
+    try:
+        _is, manifest = _files_manifest()
+        if not manifest:
+            return jsonify({"error": "no_manifest"}), 400
+        if str(manifest.get('version')) != str(CURRENT_VERSION):
+            return jsonify({"error": "manifest_mismatch"}), 409
+        if not _FILES_LOCK.acquire(blocking=False):
+            return jsonify({"error": "busy"}), 409
+        try:
+            res = _is.repair_all(BASE_DIR, str(DATA_DIR), manifest, _install_sync_fetch_zip, log=app_logger.info)
+            rows = _is.report(BASE_DIR, manifest)
+        finally:
+            _FILES_LOCK.release()
+        return jsonify({"result": res, "summary": _is.summarize(rows), "files": rows,
+                        "restart_advised": bool(res['moved'] or res['removed'] or res['restored'])})
+    except Exception as e:
+        app_logger.error(f"[SYNC] réparation impossible : {e}")
+        return jsonify({"error": "Une erreur interne est survenue lors du traitement de la requête"}), 500
+
+
 @app.route('/api/logs/export', methods=['GET'])
 @login_required
 def api_export_logs():
@@ -22069,7 +22361,6 @@ from packaging import version
 
 GITHUB_REPO = "stellio-app/stellio"
 GITHUB_API_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
-CURRENT_VERSION = "1.4.4"
 
 CHANGELOG_FILE = os.path.join(BASE_DIR, 'languages', 'changelog.json')
 

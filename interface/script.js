@@ -19281,6 +19281,8 @@ async function _confirmSendToSlicer(force, ignoreStock, ignoreSlicerWarn) {
             ignore_stock: !!ignoreStock,
             ignore_slicer_warning: !!ignoreSlicerWarn,
         };
+        const _tplId = document.getElementById('slicer-template-select')?.value || '';
+        if (_tplId) body.template_path = _tplId;
         const _processSel = document.getElementById('slicer-process-select');
         const _processId = _processSel?.value || '';
         if (_processId) {
@@ -19850,9 +19852,105 @@ document.getElementById('converter-input-format')?.addEventListener('change', ()
 document.getElementById('converter-output-format')?.addEventListener('change', () => {
     const _of = document.getElementById('converter-output-format')?.value;
     document.getElementById('converter-step-note')?.classList.toggle('hidden', !(_of === 'step' || _of === 'stp'));
+    document.getElementById('converter-embed-box')?.classList.toggle('hidden', _of !== '3mf');
+    if (_of === '3mf') _converterEmbedInit();
     converterSelectedFiles.clear(); renderConverterFiles();
 });
 document.getElementById('converter-search')?.addEventListener('input', renderConverterFiles);
+
+function _converterFillTemplates() {
+    const sel = document.getElementById('converter-embed-template');
+    if (!sel) return;
+    const cur = sel.value;
+    sel.querySelectorAll('option[data-dynamic]').forEach(o => o.remove());
+    (converterAllFiles || []).filter(f => (f.extension || '').toLowerCase() === '.3mf').forEach(f => {
+        const o = document.createElement('option');
+        o.value = f.path; o.textContent = f.name || f.path; o.setAttribute('data-dynamic', '1');
+        sel.appendChild(o);
+    });
+    if ([...sel.options].some(o => o.value === cur)) sel.value = cur;
+}
+
+document.getElementById('converter-embed-template')?.addEventListener('mousedown', _converterFillTemplates);
+document.getElementById('converter-embed-template')?.addEventListener('focus', _converterFillTemplates);
+
+async function _converterEmbedInit() {
+    _converterFillTemplates();
+    if (!printersList || !printersList.length) {
+        try { const r = await fetch(`${API}/api/printers`); if (r.ok) printersList = await r.json(); } catch (_) {}
+    }
+    if (!_lastSlicerProfiles || !_lastSlicerProfiles.length) {
+        try { const r = await fetch(`${API}/api/slicer-profiles`); if (r.ok) { const d = await r.json(); _lastSlicerProfiles = Array.isArray(d) ? d : (d.profiles || []); } } catch (_) {}
+    }
+    const pSel = document.getElementById('converter-embed-printer');
+    if (pSel) {
+        const cur = pSel.value;
+        pSel.querySelectorAll('option[data-dynamic]').forEach(o => o.remove());
+        (printersList || []).forEach(p => {
+            const o = document.createElement('option');
+            o.value = p.id; o.textContent = p.name; o.setAttribute('data-dynamic', '1');
+            pSel.appendChild(o);
+        });
+        if ([...pSel.options].some(o => o.value === cur)) pSel.value = cur;
+    }
+    const mSel = document.getElementById('converter-embed-material');
+    if (mSel) {
+        const cur = mSel.value;
+        mSel.querySelectorAll('option[data-dynamic]').forEach(o => o.remove());
+        [...new Set((_lastSlicerProfiles || []).map(p => p.material_type).filter(Boolean))].sort().forEach(m => {
+            const o = document.createElement('option');
+            o.value = m; o.textContent = m; o.setAttribute('data-dynamic', '1');
+            mSel.appendChild(o);
+        });
+        if ([...mSel.options].some(o => o.value === cur)) mSel.value = cur;
+    }
+    [['converter-embed-machine', 'printer'], ['converter-embed-filprofile', 'filament']].forEach(([id, type]) => {
+        const sel = document.getElementById(id);
+        if (!sel) return;
+        const cur = sel.value;
+        sel.querySelectorAll('option[data-dynamic]').forEach(o => o.remove());
+        (_lastSlicerProfiles || []).filter(p => p.profile_type === type).forEach(p => {
+            const o = document.createElement('option');
+            o.value = p.id; o.textContent = p.name || p.source_filename || 'Profil'; o.setAttribute('data-dynamic', '1');
+            sel.appendChild(o);
+        });
+        if ([...sel.options].some(o => o.value === cur)) sel.value = cur;
+    });
+    _loadProcessProfileSelect('converter-embed-process', pSel?.value || null);
+}
+
+document.getElementById('converter-embed')?.addEventListener('change', (e) => {
+    document.getElementById('converter-embed-box')?.classList.toggle('on', e.target.checked);
+});
+document.getElementById('converter-embed-printer')?.addEventListener('change', (e) => {
+    _loadProcessProfileSelect('converter-embed-process', e.target.value || null);
+});
+
+function _converterEmbedPayload() {
+    const targetFormat = document.getElementById('converter-output-format')?.value;
+    if (targetFormat !== '3mf' || !document.getElementById('converter-embed')?.checked) return { ok: true, value: null };
+    const printer = document.getElementById('converter-embed-printer')?.value || '';
+    const proc = document.getElementById('converter-embed-process')?.value || '';
+    const machine = document.getElementById('converter-embed-machine')?.value || '';
+    const filprofile = document.getElementById('converter-embed-filprofile')?.value || '';
+    const template = document.getElementById('converter-embed-template')?.value || '';
+    if (!printer && !proc && !machine && !filprofile && !template) return { ok: false, value: null };
+    return { ok: true, value: {
+        enabled: true,
+        printer_id: printer || null,
+        process_profile_id: proc || null,
+        printer_profile_id: machine || null,
+        filament_profile_id: filprofile || null,
+        template_path: template || null,
+        material_type: document.getElementById('converter-embed-material')?.value || null,
+        filament_colour: document.getElementById('converter-embed-colour-on')?.checked ? (document.getElementById('converter-embed-colour')?.value || null) : null,
+    } };
+}
+
+function _converterEmbedNote(data) {
+    if (data && data.settings_applied === false) showToast(I18N.t('converter.embed_not_applied', { note: data.settings_note || '' }), 'warning');
+    else if (data && data.settings_applied === true && data.settings_note) showToast(I18N.t('converter.embed_applied_note', { note: data.settings_note }), 'info');
+}
 
 document.getElementById('converter-select-all-btn')?.addEventListener('click', () => {
 const list = getConverterFilteredList();
@@ -19866,6 +19964,8 @@ const targetFormat = document.getElementById('converter-output-format')?.value |
 const deleteOriginal = document.getElementById('converter-delete-original')?.checked || false;
 const repair = document.getElementById('converter-repair')?.checked || false;
 const sourceUnit = document.getElementById('converter-source-unit')?.value || 'mm';
+const embedCheck = _converterEmbedPayload();
+if (!embedCheck.ok) { showToast(I18N.t('converter.embed_need_choice'), 'warning'); return; }
 const originalHtml = btn.innerHTML;
 btn.disabled = true;
 btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> ${I18N.t('converter.converting')}`;
@@ -19873,7 +19973,7 @@ try {
     const res = await fetch(`${API}/api/files/convert`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ path: filePath, target_format: targetFormat, delete_original: deleteOriginal, repair, source_unit: sourceUnit })
+        body: JSON.stringify({ path: filePath, target_format: targetFormat, delete_original: deleteOriginal, repair, source_unit: sourceUnit, embed_settings: embedCheck.value })
     });
     const data = await res.json();
     if (res.ok && data.success) {
@@ -19882,6 +19982,7 @@ try {
             msg += I18N.t('converter.size_reduction_suffix', { newSize: formatSize(data.new_size), oldSize: formatSize(data.original_size), pct: data.size_reduction_pct });
         }
         showToast(msg, 'success');
+        _converterEmbedNote(data);
         converterSelectedFiles.delete(filePath);
         converterAllFiles = converterAllFiles.filter(f => f.path !== filePath);
         renderConverterFiles();
@@ -19904,6 +20005,8 @@ const targetFormat = document.getElementById('converter-output-format')?.value |
 const deleteOriginal = document.getElementById('converter-delete-original')?.checked || false;
 const repair = document.getElementById('converter-repair')?.checked || false;
 const sourceUnit = document.getElementById('converter-source-unit')?.value || 'mm';
+const embedCheck = _converterEmbedPayload();
+if (!embedCheck.ok) { showToast(I18N.t('converter.embed_need_choice'), 'warning'); return; }
 const paths = [...converterSelectedFiles];
 const btn = document.getElementById('converter-convert-btn');
 const originalHtml = btn.innerHTML;
@@ -19918,7 +20021,7 @@ try {
     const startRes = await fetch(`${API}/api/files/convert-batch`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ paths, target_format: targetFormat, delete_original: deleteOriginal, repair, source_unit: sourceUnit, async: true })
+        body: JSON.stringify({ paths, target_format: targetFormat, delete_original: deleteOriginal, repair, source_unit: sourceUnit, embed_settings: embedCheck.value, async: true })
     });
     const start = await startRes.json().catch(() => ({}));
     if (!startRes.ok || !start.job_id) {
@@ -19961,6 +20064,8 @@ try {
                 if (avgReduction > 0) msg += I18N.t('converter.avg_reduction_suffix', { pct: avgReduction.toFixed(1) });
             }
             showToast(msg, failCount ? 'warning' : 'success');
+            const noEmbed = (data.results || []).find(r => r.success && (r.settings_applied === false || (r.settings_applied === true && r.settings_note)));
+            if (noEmbed) _converterEmbedNote(noEmbed);
         }
     }
 } catch (err) {
@@ -23635,6 +23740,72 @@ async function refreshDiagnosticHealth() {
     } catch (_) { }
 }
 window.refreshDiagnosticHealth = refreshDiagnosticHealth;
+
+let _diagFilesData = null;
+
+function _diagFileStatusLabel(st) {
+    return _t3('settings.files_st_' + st, st);
+}
+
+function renderDiagnosticFiles() {
+    const box = document.getElementById('diag-files-list');
+    const sum = document.getElementById('diag-files-summary');
+    const btn = document.getElementById('diag-files-repair');
+    if (!box) return;
+    const d = _diagFilesData;
+    if (!d) { box.innerHTML = ''; return; }
+    if (!d.available) {
+        box.innerHTML = `<span class="settings-hint">${escapeHtml(_t3('settings.files_unavailable', 'Carte des fichiers absente de cette installation.'))}</span>`;
+        if (sum) sum.classList.add('hidden');
+        if (btn) btn.style.display = 'none';
+        return;
+    }
+    const s = d.summary || {};
+    const showOk = !!(document.getElementById('diag-files-showok') || {}).checked;
+    const colors = { ok: 'var(--success)', stale: 'var(--danger, #e5484d)', moved: 'var(--warning, #f5a524)', modified: 'var(--warning, #f5a524)', missing: 'var(--danger, #e5484d)' };
+    const rows = (d.files || []).filter(r => showOk || r.status !== 'ok');
+    box.innerHTML = rows.map(r => {
+        const tgt = r.target ? ` → ${escapeHtml(r.target)}` : '';
+        return `<div style="display:flex; gap:8px; padding:2px 0;"><strong style="min-width:110px; color:${colors[r.status] || 'inherit'};">${escapeHtml(_diagFileStatusLabel(r.status))}</strong><span style="word-break:break-all;">${escapeHtml(r.path)}${tgt}</span></div>`;
+    }).join('') || `<span class="settings-hint">${escapeHtml(_t3('settings.files_all_ok', 'Tous les fichiers sont conformes.'))}</span>`;
+    if (sum) {
+        const parts = [`${s.ok || 0} ${_diagFileStatusLabel('ok')}`, `${s.moved || 0} ${_diagFileStatusLabel('moved')}`, `${s.stale || 0} ${_diagFileStatusLabel('stale')}`, `${s.modified || 0} ${_diagFileStatusLabel('modified')}`, `${s.missing || 0} ${_diagFileStatusLabel('missing')}`];
+        sum.classList.remove('hidden');
+        sum.textContent = parts.join(' · ') + (d.mismatch ? ' — ' + _t3('settings.files_mismatch', 'la carte ne correspond pas à la version installée') : '');
+    }
+    if (btn) btn.style.display = (s.defects > 0 && !d.mismatch) ? '' : 'none';
+}
+window.renderDiagnosticFiles = renderDiagnosticFiles;
+
+async function scanDiagnosticFiles(btn) {
+    if (btn) btn.disabled = true;
+    try {
+        const res = await fetch(`${API}/api/diagnostic/files`);
+        if (!res.ok) { showToast(_t3('settings.files_error', 'Analyse impossible'), 'error'); return; }
+        _diagFilesData = await res.json();
+        renderDiagnosticFiles();
+    } catch (_) {
+        showToast(_t3('settings.files_error', 'Analyse impossible'), 'error');
+    } finally { if (btn) btn.disabled = false; }
+}
+window.scanDiagnosticFiles = scanDiagnosticFiles;
+
+async function repairDiagnosticFiles(btn) {
+    if (btn) btn.disabled = true;
+    try {
+        const res = await fetch(`${API}/api/diagnostic/files/repair`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) { showToast(_t3('settings.files_repair_error', 'Réparation impossible') + (d.error ? ' (' + d.error + ')' : ''), 'error'); return; }
+        _diagFilesData = { available: true, mismatch: false, summary: d.summary, files: d.files };
+        renderDiagnosticFiles();
+        const r = d.result || {};
+        const msg = _t3('settings.files_repair_done', 'Réparation : {moved} déplacé(s), {removed} mis de côté, {restored} restauré(s), {failed} échec(s).', { moved: r.moved || 0, removed: r.removed || 0, restored: r.restored || 0, failed: (r.failed || []).length });
+        showToast(msg + (d.restart_advised ? ' ' + _t3('settings.files_restart', 'Redémarrez Stellio pour tout recharger.') : ''), (r.failed || []).length ? 'error' : 'success');
+    } catch (_) {
+        showToast(_t3('settings.files_repair_error', 'Réparation impossible'), 'error');
+    } finally { if (btn) btn.disabled = false; }
+}
+window.repairDiagnosticFiles = repairDiagnosticFiles;
 
 async function copyDiagnosticHealth(btn) {
     if (!_diagHealthLast) await refreshDiagnosticHealth();
@@ -29447,11 +29618,13 @@ function _initLicenseBadge() {
     };
     const layout = () => {
         const grid = document.getElementById('dashboard-grid'); if (!grid) return;
+        const items = grid.querySelectorAll(':scope > .dashboard-widget');
+        items.forEach(w => { if (w.style.gridColumnStart) w.style.removeProperty('grid-column-start'); });
         const cols = getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean);
         const ready = grid.offsetWidth > 0 && cols.length && cols.every(c => /^[\d.]+px$/.test(c));
         const n = ready ? cols.length : 0;
         let i = 0;
-        grid.querySelectorAll(':scope > .dashboard-widget').forEach(w => {
+        items.forEach(w => {
             let c = '';
             if (n > 1 && getComputedStyle(w).display !== 'none') c = String((i++ % n) + 1);
             if (w.style.gridColumnStart !== c) w.style.gridColumnStart = c;
@@ -30235,3 +30408,24 @@ document.addEventListener('click', (ev) => {
     const nav = ev.target.closest?.('.nav-btn');
     if (nav && !nav.classList.contains('active')) _collapseAllSections();
 }, true);
+
+
+async function _slicerFillTemplates() {
+    const sel = document.getElementById('slicer-template-select');
+    if (!sel) return;
+    const cur = sel.value;
+    try {
+        const res = await fetch(`${API}/api/files`);
+        if (!res.ok) return;
+        const files = await res.json();
+        sel.querySelectorAll('option[data-dynamic]').forEach(o => o.remove());
+        (files || []).filter(f => (f.extension || '').toLowerCase() === '.3mf').forEach(f => {
+            const o = document.createElement('option');
+            o.value = f.path; o.textContent = f.name || f.path; o.setAttribute('data-dynamic', '1');
+            sel.appendChild(o);
+        });
+        if ([...sel.options].some(o => o.value === cur)) sel.value = cur;
+    } catch (e) {}
+}
+
+document.getElementById('slicer-template-select')?.addEventListener('focus', _slicerFillTemplates, { once: true });

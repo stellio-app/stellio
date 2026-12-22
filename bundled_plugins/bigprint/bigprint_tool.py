@@ -558,6 +558,30 @@ def api_bigprint_save():
     return jsonify({"ok": True, "folder": folder})
 
 
+def api_bigprint_precheck():
+    """Alerte avant un calcul lourd : mémoire libre, taille estimée et limite de triangles choisie par l'utilisateur."""
+    data = request.json or {}
+    try:
+        bp_gui, _s, _p = _engine()
+    except RuntimeError as e:
+        return jsonify({"error": str(e)}), 503
+    import importlib
+    res = importlib.import_module(bp_gui.__package__ + '.resources')
+    try:
+        sess = _get_session()
+        model = sess.models.get(str((data.get('settings') or {}).get('model_id', '')))
+    except RuntimeError as e:
+        return jsonify({"error": str(e)}), 429
+    if not model:
+        return jsonify({"error": "Modèle introuvable : rechargez-le"}), 404
+    try:
+        limit = float(data.get('limit_mtri')) if data.get('limit_mtri') not in (None, '') else None
+    except (TypeError, ValueError):
+        limit = None
+    smooth = bool((data.get('settings') or {}).get('smooth'))
+    return jsonify(res.precheck(int(model.get('triangles', 0)), smooth, limit))
+
+
 def api_bigprint_close():
     uid = _sess_key()
     with _SESSIONS_LOCK:
@@ -585,6 +609,7 @@ _ROUTES = (
     ('/api/bigprint/cancel', ['POST'], 'api_bigprint_cancel', ('login_required', )),
     ('/api/bigprint/preview.html', ['GET'], 'api_bigprint_preview_html', ('login_required', )),
     ('/api/bigprint/save', ['POST'], 'api_bigprint_save', ('login_required', )),
+    ('/api/bigprint/precheck', ['POST'], 'api_bigprint_precheck', ('login_required', )),
     ('/api/bigprint/close', ['POST'], 'api_bigprint_close', ('login_required', )),
 )
 

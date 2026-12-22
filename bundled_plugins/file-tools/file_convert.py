@@ -47,11 +47,12 @@ _REQUIRED = (
     'session',
     'trimesh',
 )
-_OPTIONAL = ('pymeshfix', )
+_OPTIONAL = ('pymeshfix', '_build_3mf_with_settings', )
 _OVERRIDABLE = ('hashlib', 'os', 'shutil', 'threading', 'time', 'uuid', )
 
 _MAIN = {}
 pymeshfix = None
+_build_3mf_with_settings = None
 FuturesTimeoutError = None
 HAS_PYMESHFIX = None
 SUPPORTED_EXTENSIONS = None
@@ -475,7 +476,48 @@ def _repair_mesh_inplace(mesh):
     return repaired
 
 
-def _convert_single_file(file_path, target_format, delete_original, repair=False, source_unit='mm'):
+def _clean_embed(raw, user_id):
+    """Réglages à embarquer dans un 3MF (imprimante, profil de réglages, matière, couleur) ; None si non demandés."""
+    import re
+    if not isinstance(raw, dict) or not raw.get('enabled'):
+        return None
+    colour = str(raw.get('filament_colour') or '').strip()
+    return {
+        'user_id': user_id,
+        'printer_id': raw.get('printer_id') or None,
+        'process_profile_id': str(raw.get('process_profile_id') or '').strip()[:120] or None,
+        'material_type': str(raw.get('material_type') or '').strip()[:40] or None,
+        'printer_profile_id': str(raw.get('printer_profile_id') or '').strip()[:120] or None,
+        'template_path': str(raw.get('template_path') or '').strip()[:1024] or None,
+        'filament_profile_id': str(raw.get('filament_profile_id') or '').strip()[:120] or None,
+        'filament_colour': colour if re.fullmatch(r'#[0-9a-fA-F]{6}', colour) else None,
+    }
+
+
+def _export_3mf_with_settings(mesh, out_path, base_name, embed):
+    """3MF avec les profils de Stellio embarqués ; à défaut de profil exploitable, 3MF classique et motif renvoyé."""
+    import re
+    import tempfile
+    if _build_3mf_with_settings is None:
+        mesh.export(out_path, file_type='3mf')
+        return False, "fonction indisponible"
+    tmp_dir = tempfile.mkdtemp(prefix='conv3mf_')
+    try:
+        stl_path = os.path.join(tmp_dir, (re.sub(r'[\\/:*?"<>|]+', '_', base_name) or 'modele') + '.stl')
+        mesh.export(stl_path, file_type='stl')
+        res = _build_3mf_with_settings(stl_path, out_path, embed['user_id'], printer_id=embed['printer_id'],
+                                       process_profile_id=embed['process_profile_id'], material_type=embed['material_type'],
+                                       filament_colour=embed['filament_colour'], printer_profile_id=embed.get('printer_profile_id'),
+                                       filament_profile_id=embed.get('filament_profile_id'), template_path=embed.get('template_path'))
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+    if res.get('ok'):
+        return True, res.get('note') or ''
+    mesh.export(out_path, file_type='3mf')
+    return False, res.get('note') or ''
+
+
+def _convert_single_file(file_path, target_format, delete_original, repair=False, source_unit='mm', embed=None):
     target_format = (target_format or '').lower().lstrip('.')
     if target_format not in CONVERT_TARGET_FORMATS:
         return {"success": False, "path": file_path, "error": "Format de sortie non supporté"}
@@ -512,8 +554,11 @@ def _convert_single_file(file_path, target_format, delete_original, repair=False
             out_path = os.path.join(base_dir, f"{base_name} ({counter}).{target_ext}")
             counter += 1
 
+        settings_applied, settings_note = None, ''
         if export_type == 'step':
             _write_step_faceted(mesh, out_path, base_name)
+        elif target_format == '3mf' and embed:
+            settings_applied, settings_note = _export_3mf_with_settings(mesh, out_path, base_name, embed)
         else:
             mesh.export(out_path, file_type=export_type)
 
@@ -551,6 +596,7 @@ def _convert_single_file(file_path, target_format, delete_original, repair=False
             "original_size": original_size, "new_size": new_size,
             "size_reduction_pct": size_reduction_pct,
             "repaired": repaired_info,
+            "settings_applied": settings_applied, "settings_note": settings_note,
         }
 
     except Exception as e:
@@ -564,12 +610,13 @@ def api_convert_file():
     delete_original = bool(data.get('delete_original', False))
     repair = bool(data.get('repair', False))
     source_unit = data.get('source_unit', 'mm')
+    embed = _clean_embed(data.get('embed_settings'), session['user_id'])
 
     if not file_path or not _is_path_within_sources(file_path, session['user_id']):
         app_logger.warning(f"[SECURITY] Tentative de conversion hors sources: {file_path}")
         return jsonify({"error": "Ce fichier n'appartient à aucune source configurée"}), 403
 
-    result = _convert_single_file(file_path, target_format, delete_original, repair=repair, source_unit=source_unit)
+    result = _convert_single_file(file_path, target_format, delete_original, repair=repair, source_unit=source_unit, embed=embed)
     if result.get('success'):
         return jsonify(result)
     return jsonify({"error": result.get('error', 'Échec de la conversion')}), 400
@@ -581,6 +628,7 @@ def api_convert_file_batch():
     delete_original = bool(data.get('delete_original', False))
     repair = bool(data.get('repair', False))
     source_unit = data.get('source_unit', 'mm')
+    embed = _clean_embed(data.get('embed_settings'), session['user_id'])
 
     if not paths or not isinstance(paths, list):
         return jsonify({"error": "Liste de chemins requise"}), 400
@@ -605,7 +653,7 @@ def api_convert_file_batch():
                         if job.get('cancel'):
                             raise _JobCancelled()
                         job['current'] = idx
-                    r = _convert_single_file(p, target_format, delete_original, repair=repair, source_unit=source_unit)
+                    r = _convert_single_file(p, target_format, delete_original, repair=repair, source_unit=source_unit, embed=embed)
                     _journal_convert_results([r], user_id=job['user_id'])
                     with _split_jobs_lock:
                         job['results'].append(r)
@@ -631,7 +679,7 @@ def api_convert_file_batch():
         threading.Thread(target=_run_convert_job, daemon=True, name='convert-batch').start()
         return jsonify({"job_id": job_id, "total": len(paths)}), 202
 
-    results = [_convert_single_file(p, target_format, delete_original, repair=repair, source_unit=source_unit) for p in paths]
+    results = [_convert_single_file(p, target_format, delete_original, repair=repair, source_unit=source_unit, embed=embed) for p in paths]
     _journal_convert_results(results)
     succeeded = sum(1 for r in results if r.get('success'))
     app_logger.info(f"[CONVERT-BATCH] {succeeded}/{len(results)} fichier(s) converti(s) avec succès")

@@ -2932,6 +2932,17 @@
                                     <div style="margin-top:12px;"><button type="button" class="btn btn-ghost btn-sm" onclick="openJournalModal()"><i class="fa-solid fa-clock-rotate-left"></i> <span data-i18n="journal.open_btn">Ouvrir le journal des opérations</span></button></div>
                                     <p class="settings-hint" style="margin-top:8px;" data-i18n="settings.health_hint">Aucun chemin ni mot de passe dans ce rapport : vous pouvez le coller tel quel dans un message d'aide.</p>
                                 </div>
+                                <div id="diag-files" style="border-top:1px solid var(--border); padding-top:14px;">
+                                    <h4 style="margin:0 0 8px; font-size:calc(14px * var(--fs, 1));"><i class="fa-solid fa-sitemap"></i> <span data-i18n="settings.files_title">Intégrité des fichiers</span></h4>
+                                    <p class="settings-hint" style="margin-bottom:10px;" data-i18n="settings.files_hint">Compare les fichiers de l'application à la carte de l'arborescence de cette version. Les réglages, la base de données, les plugins installés et les journaux ne sont jamais touchés. Les fichiers en trop sont mis de côté dans le dossier _quarantine (30 jours), pas supprimés d'un coup.</p>
+                                    <div id="diag-files-summary" class="diag-health-warn hidden"></div>
+                                    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+                                        <button type="button" class="btn btn-secondary btn-sm" id="diag-files-scan" onclick="scanDiagnosticFiles(this)"><i class="fa-solid fa-magnifying-glass"></i> <span data-i18n="settings.files_scan">Analyser les fichiers</span></button>
+                                        <button type="button" class="btn btn-primary btn-sm" id="diag-files-repair" onclick="repairDiagnosticFiles(this)" style="display:none;"><i class="fa-solid fa-wrench"></i> <span data-i18n="settings.files_repair">Réparer</span></button>
+                                        <label style="display:flex; align-items:center; gap:5px; font-size:calc(11.5px * var(--fs, 1)); color:var(--text-muted); cursor:pointer;"><input type="checkbox" id="diag-files-showok" onchange="renderDiagnosticFiles()" style="cursor:pointer;"> <span data-i18n="settings.files_show_ok">Afficher aussi les fichiers OK</span></label>
+                                    </div>
+                                    <div id="diag-files-list" style="max-height:320px; overflow:auto; font-family:monospace; font-size:calc(11.5px * var(--fs, 1));"></div>
+                                </div>
                                 <div style="border-top:1px solid var(--border); padding-top:14px;">
                                     <p class="settings-hint" style="margin-bottom:10px;" data-i18n="settings.diagnostic_export_hint">Génère une archive avec les logs et les informations système (matériel, config), utile pour signaler un bug ou remonter un rapport en tant que bêta-testeur. Les mots de passe et clés API sont automatiquement masqués.</p>
                                     <button type="button" class="btn btn-secondary btn-sm" onclick="exportDiagnosticLogs(this)" style="gap:8px;">
@@ -3181,6 +3192,9 @@
 						  <label data-i18n="bigprint.dowel_d">Diamètre du goujon (mm)</label><input type="number" id="bp-dowel_d" value="6" step="0.5" min="1" class="settings-input">
 						  <label data-i18n="bigprint.dowel_depth">Profondeur par côté (mm)</label><input type="number" id="bp-dowel_depth" value="15" step="1" min="3" class="settings-input">
 						  <label data-i18n="bigprint.clearance">Jeu du trou (mm)</label><input type="number" id="bp-clearance" value="0.4" step="0.05" min="0" class="settings-input">
+						  <label data-i18n="bigprint.fit">Ajustement visé</label><select id="bp-fit" class="settings-select"><option value="press" data-i18n="bigprint.fit_press">Serré (à force)</option><option value="snug" data-i18n="bigprint.fit_snug" selected>Ajusté</option><option value="slide" data-i18n="bigprint.fit_slide">Glissant</option><option value="loose" data-i18n="bigprint.fit_loose">Large</option></select>
+						  <label></label><div><button type="button" class="btn btn-ghost btn-sm" id="bp-tol-btn"><i class="fa-solid fa-ruler-combined"></i> <span data-i18n="bigprint.tol_calc">Suggérer les tolérances</span></button> <button type="button" class="btn btn-secondary btn-sm" id="bp-tol-apply" hidden><span data-i18n="bigprint.tol_apply">Appliquer</span></button></div>
+						  <label></label><div id="bp-tol-out" class="bp-muted" hidden></div>
 						</div>
 						<label class="bp-check"><input type="checkbox" id="bp-labels" checked> <span data-i18n="bigprint.labels">Graver le numéro de chaque pièce sur une face cachée</span></label>
 					  </section>
@@ -3197,7 +3211,11 @@
 						<button type="button" class="btn btn-primary" id="bp-preview-btn" disabled><i class="fa-solid fa-eye"></i> <span data-i18n="bigprint.preview">Aperçu</span></button>
 						<button type="button" class="btn btn-secondary viewer-hide" id="bp-save-btn" disabled><i class="fa-solid fa-floppy-disk"></i> <span data-i18n="bigprint.save">Enregistrer les fichiers</span></button>
 						<button type="button" class="btn btn-danger" id="bp-cancel-btn" hidden><i class="fa-solid fa-xmark"></i> <span data-i18n="bigprint.cancel">Annuler</span></button>
+						<button type="button" class="btn btn-ghost" id="bp-undo-btn" disabled title="Ctrl+Z"><i class="fa-solid fa-rotate-left"></i> <span data-i18n="bigprint.undo">Annuler le réglage</span></button>
+						<button type="button" class="btn btn-ghost" id="bp-redo-btn" disabled title="Ctrl+Y"><i class="fa-solid fa-rotate-right"></i> <span data-i18n="bigprint.redo">Rétablir</span></button>
 					  </div>
+					  <div id="bp-draft-bar" class="bp-muted" hidden></div>
+					  <label class="bp-muted" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;"><span data-i18n="bigprint.max_tri">Alerte au-delà de (millions de triangles)</span> <input type="number" id="bp-max_tri" class="settings-select" min="0.05" max="50" step="0.1" value="1.5" style="width:6em"></label>
 					  <p id="bp-viewer-note" class="bp-muted" hidden data-i18n="bigprint.viewer_note">Démo : vous pouvez calculer et visualiser le découpage, mais l'enregistrement des fichiers est réservé aux installations Stellio.</p>
 					  <div id="bp-status" class="bp-muted"></div>
 					  <div class="bp-progress" id="bp-progress" hidden><div id="bp-progress-bar"></div></div>
@@ -3266,6 +3284,22 @@
 						<input type="checkbox" id="converter-delete-original">
 						<span data-i18n="converter.delete_original">Supprimer le fichier d'origine après conversion</span>
 					  </label>
+					</div>
+					<div class="converter-toolbar-group converter-embed hidden" id="converter-embed-box">
+					  <label class="checkbox-label">
+						<input type="checkbox" id="converter-embed">
+						<span><i class="fa-solid fa-sliders"></i> <span data-i18n="converter.embed_label">Intégrer mes réglages dans le 3MF (imprimante, profil, filament)</span></span>
+					  </label>
+					  <div class="converter-embed-fields" id="converter-embed-fields">
+						<select id="converter-embed-printer" class="settings-select"><option value="" data-i18n="converter.embed_printer">Imprimante…</option></select>
+						<select id="converter-embed-process" class="settings-select"><option value="" data-i18n="modal.slicer_settings_auto">Automatique (profils de l'imprimante)</option></select>
+						<select id="converter-embed-material" class="settings-select"><option value="" data-i18n="modal.ai_all_materials">Tous les filaments</option></select>
+						<select id="converter-embed-machine" class="settings-select"><option value="" data-i18n="converter.embed_machine">Profil de l'imprimante : automatique</option></select>
+						<select id="converter-embed-filprofile" class="settings-select"><option value="" data-i18n="converter.embed_filprofile">Profil de filament : automatique</option></select>
+						<select id="converter-embed-template" class="settings-select"><option value="" data-i18n="converter.embed_template">Réglages d'un 3MF existant : aucun</option></select>
+						<label class="checkbox-label"><input type="checkbox" id="converter-embed-colour-on"><span data-i18n="converter.embed_colour">Couleur du filament</span><input type="color" id="converter-embed-colour" value="#ffffff"></label>
+					  </div>
+					  <div class="settings-hint" data-i18n="converter.embed_hint">Les profils importés dans Réglages › Profils du slicer sont copiés dans le 3MF : le slicer les retrouve à l'ouverture. Choisissez une imprimante, un profil de réglages, d'imprimante ou de filament, ou reprenez à l'identique les réglages d'un 3MF enregistré depuis votre slicer (au moins un choix).</div>
 					</div>
 				  </div>
 
@@ -4037,6 +4071,11 @@
                         <label for="slicer-process-select" style="display:block; font-size:calc(11px * var(--fs, 1)); color:var(--text-muted); margin-bottom:3px;" data-i18n="modal.slicer_settings_label">Réglages du slicer</label>
                         <select id="slicer-process-select" class="settings-select" style="width:100%; max-width:none;">
                             <option value="" data-i18n="modal.slicer_settings_auto">Automatique (profils de l'imprimante)</option>
+                        </select>
+                    </div>
+                    <div style="margin-bottom:8px;">
+                        <select id="slicer-template-select" class="settings-select" style="width:100%; max-width:none;">
+                            <option value="" data-i18n="modal.slicer_template_none">Réglages d'un 3MF existant : aucun</option>
                         </select>
                     </div>
                     <div style="margin-bottom:8px; font-size:calc(11px * var(--fs, 1)); color:var(--text-muted);" data-i18n="modal.printer_select_hint">Si des profils importés sont rattachés à cette imprimante, ils seront chargés automatiquement dans le slicer à l'envoi.</div>

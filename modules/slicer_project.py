@@ -16,9 +16,16 @@ import threading
 import time
 import zipfile
 
+try:
+    from modules.slicer_schema import LIST_KEYS
+    from modules.slicer_defaults import PROCESS_DEFAULTS, MACHINE_DEFAULTS
+except ImportError:
+    from slicer_schema import LIST_KEYS
+    from slicer_defaults import PROCESS_DEFAULTS, MACHINE_DEFAULTS
+
 JSON_CONFIG = 'Metadata/project_settings.config'
 INI_CONFIG = 'Metadata/Slic3r_PE.config'
-SKIP_JSON_KEYS = {'name', 'from', 'inherits', 'instantiation', 'setting_id', 'filament_id', 'base_id', 'type', 'is_custom_defined'}
+SKIP_JSON_KEYS = {'name', 'from', 'inherits', 'instantiation', 'setting_id', 'filament_id', 'base_id', 'type', 'is_custom_defined', 'version'}
 SKIP_INI_KEYS = {'inherits', 'compatible_printers', 'compatible_printers_condition', 'compatible_prints', 'compatible_prints_condition'}
 TMP_PREFIX = 'send_'
 KEEP_SECONDS = 900
@@ -31,6 +38,215 @@ def _read_json(path):
     if not isinstance(data, dict):
         raise ValueError('profil JSON inattendu')
     return data
+
+
+MIN_ZERO_PERCENT_KEYS = ('seam_gap',)
+VARIANT_KEYS = {'filament': 'filament_extruder_variant', 'process': 'print_extruder_variant', 'print': 'print_extruder_variant',
+                'machine': 'printer_extruder_variant', 'printer': 'printer_extruder_variant'}
+
+
+def _unquote(v):
+    v = v.strip()
+    while len(v) >= 2 and v[0] == '"' and v[-1] == '"':
+        v = v[1:-1].strip()
+    return v
+
+
+def _split_variants(v):
+    if isinstance(v, list):
+        return [_unquote(str(x)) for x in v]
+    if not isinstance(v, str) or not v.strip():
+        return []
+    return [_unquote(x) for x in re.findall(r'"[^"]*"|[^;]+', v) if x.strip()]
+
+
+def _split_plain(v):
+    if re.search(r'[\s{}\[\]]', v) or ',' not in v:
+        return None
+    return [x.strip() for x in v.split(',')]
+
+
+def normalize_profile(prof, kind):
+    """Met un profil au format projet : les profils exportés écrivent les tableaux en texte (« 250,250,250 ») et répètent les valeurs pour chaque variante d'extrudeur ; on garde la première variante."""
+    kind = str(kind or '').lower()
+    vkey = VARIANT_KEYS.get(kind)
+    variants = _split_variants(prof.get(vkey)) if vkey else []
+    nvar = len(variants)
+    out = {}
+    for key, value in prof.items():
+        if key == vkey:
+            out[key] = variants[:1] or value
+            continue
+        is_list_key = key in LIST_KEYS or kind == 'filament'
+        if isinstance(value, str):
+            parts = _split_plain(value) if is_list_key else None
+            if parts is not None:
+                value = [_unquote(x) for x in parts]
+            elif is_list_key and key not in SKIP_JSON_KEYS:
+                value = [_unquote(value)]
+            elif nvar > 1:
+                plain = _split_plain(value)
+                if plain is not None and len(plain) == nvar:
+                    value = _unquote(plain[0])
+        if isinstance(value, list) and nvar > 1 and len(value) == nvar:
+            value = value[:1]
+        out[key] = value
+    return out
+
+MAX_INHERIT_DEPTH = 8
+PROFILE_KIND_DIRS = ('process', 'machine', 'filament', 'print', 'printer')
+
+
+def default_system_roots():
+    """Dossiers de profils système des slicers de la famille Orca/Bambu installés à leur emplacement habituel."""
+    names = ('OrcaSlicer', 'Orca Slicer', 'BambuStudio', 'Bambu Studio', 'SnapmakerOrca', 'Snapmaker_Orca')
+    bases = [os.environ.get(v) for v in ('ProgramFiles', 'ProgramFiles(x86)', 'LOCALAPPDATA')]
+    out = []
+    for base in bases:
+        for n in names:
+            if base:
+                out.append(os.path.join(base, n, 'resources', 'profiles'))
+    appdata = [os.environ.get('APPDATA'), os.path.expanduser('~/.config'), os.path.expanduser('~/Library/Application Support')]
+    for base in appdata:
+        for n in names:
+            if base:
+                out.append(os.path.join(base, n, 'system'))
+    out += ['/Applications/OrcaSlicer.app/Contents/Resources/profiles', '/opt/orcaslicer/resources/profiles', '/usr/share/OrcaSlicer/profiles']
+    return [p for p in out if os.path.isdir(p)]
+
+
+def _profile_roots(path, extra_roots=None):
+    roots = []
+    parts = os.path.normpath(path).split(os.sep)
+    for i, part in enumerate(parts):
+        if part.lower() == 'user' and i > 0:
+            base = os.sep.join(parts[:i]) or os.sep
+            roots += [os.path.join(base, 'system'), os.path.join(base, 'user')]
+            break
+    roots.append(os.path.dirname(os.path.abspath(path)))
+    roots += list(extra_roots or [])
+    roots += default_system_roots()
+    seen, out = set(), []
+    for r in roots:
+        if r and r not in seen and os.path.isdir(r):
+            seen.add(r)
+            out.append(r)
+    return out
+
+
+_NAME_RE = re.compile(r'"name"\s*:\s*"((?:[^"\\]|\\.)*)"')
+_NAME_INDEX = {}
+
+
+def _name_index(root):
+    """Index nom du profil -> fichier pour un dossier de profils système (le nom est lu en tête de chaque fichier JSON)."""
+    try:
+        stamp = os.stat(root).st_mtime
+    except OSError:
+        return {}
+    cached = _NAME_INDEX.get(root)
+    if cached and cached[0] == stamp:
+        return cached[1]
+    index = {}
+    for cur, dirs, files in os.walk(root):
+        for fn in files:
+            if not fn.lower().endswith('.json'):
+                continue
+            full = os.path.join(cur, fn)
+            try:
+                with open(full, 'r', encoding='utf-8', errors='ignore') as f:
+                    head = f.read(1024)
+            except OSError:
+                continue
+            m = _NAME_RE.search(head)
+            if m:
+                index.setdefault(m.group(1).strip().lower(), full)
+    _NAME_INDEX[root] = (stamp, index)
+    return index
+
+
+def _find_profile(name, roots, kind_hint=None):
+    """Retrouve un profil par son nom : d'abord le fichier du même nom (convention des slicers de la famille Orca/Bambu), à défaut le fichier dont le champ « name » correspond."""
+    wanted = name.strip().lower() + '.json'
+    best = None
+    for root in roots:
+        for cur, dirs, files in os.walk(root):
+            for fn in files:
+                if fn.lower() == wanted:
+                    full = os.path.join(cur, fn)
+                    if kind_hint and os.path.basename(cur).lower() in kind_hint:
+                        return full
+                    best = best or full
+    if best:
+        return best
+    key = name.strip().lower()
+    for root in roots:
+        found = _name_index(root).get(key)
+        if found:
+            return found
+    return None
+
+
+KIND_BY_DIR = {'process': 'process', 'print': 'process', 'machine': 'machine', 'printer': 'machine', 'filament': 'filament'}
+
+
+def infer_kind(prof, path=None):
+    """Type d'un profil (process, machine, filament) : champ « type », à défaut dossier d'origine, à défaut clés caractéristiques (les profils utilisateur d'OrcaSlicer n'ont pas de champ « type »)."""
+    t = str(prof.get('type') or '').strip().lower()
+    if t in KIND_BY_DIR:
+        return KIND_BY_DIR[t]
+    if path:
+        d = os.path.basename(os.path.dirname(os.path.abspath(path))).lower()
+        if d in KIND_BY_DIR:
+            return KIND_BY_DIR[d]
+    if any(k in prof for k in ('filament_type', 'filament_colour', 'filament_settings_id', 'nozzle_temperature')):
+        return 'filament'
+    if any(k in prof for k in ('printable_area', 'bed_shape', 'printer_model', 'printer_settings_id', 'machine_max_acceleration_x', 'gcode_flavor', 'retract_length', 'retraction_length')):
+        return 'machine'
+    return 'process'
+
+
+def flatten_json(path, roots=None, depth=0, notes=None):
+    """Profil complet : applique la chaîne « inherits » (profil utilisateur -> profil système -> profil commun) ; un profil
+    utilisateur ne contient que les écarts, sans le parent le slicer remplit les clés manquantes par des zéros."""
+    prof = _read_json(path)
+    if depth == 0:
+        flat = _flatten_raw(path, prof, roots, 0, notes)
+        kind = infer_kind(flat, path)
+        flat = normalize_profile(flat, kind)
+        flat['type'] = kind
+        return flat
+    return _flatten_raw(path, prof, roots, depth, notes)
+
+
+def _flatten_raw(path, prof, roots, depth, notes=None):
+    parent_name = str(prof.get('inherits') or '').strip()
+    own = {k: v for k, v in prof.items() if k != 'inherits'}
+    if not parent_name or depth >= MAX_INHERIT_DEPTH:
+        return own
+    kind = str(prof.get('type') or '').lower()
+    hint = PROFILE_KIND_DIRS
+    search = roots if roots is not None else _profile_roots(path)
+    parent_path = _find_profile(parent_name, search, hint)
+    if not parent_path or os.path.abspath(parent_path) == os.path.abspath(path):
+        if notes is not None:
+            where = ' ; '.join(search)[:260] if search else 'aucun dossier de profils trouvé'
+            notes.append("profil parent introuvable : « %s » (requis par « %s »), dossiers parcourus : %s" % (parent_name, prof.get('name') or os.path.basename(path), where))
+        return own
+    try:
+        base = _flatten_raw(parent_path, _read_json(parent_path), roots, depth + 1, notes)
+    except (OSError, ValueError):
+        return own
+    base.update(own)
+    return base
+
+
+def _sanitize(cfg):
+    for key in MIN_ZERO_PERCENT_KEYS:
+        v = cfg.get(key)
+        if isinstance(v, str) and re.fullmatch(r'\s*-[0-9.]+\s*%?\s*', v):
+            cfg[key] = '0%' if v.strip().endswith('%') else '0'
+    return cfg
 
 
 def _count_filaments(cfg):
@@ -49,27 +265,86 @@ def _broadcast(value, n):
     return [value[i] if i < len(value) else value[-1] for i in range(n)]
 
 
-def merge_json_settings(cfg, settings_paths, filament_paths):
-    """Fusionne profils imprimante/process (clés telles quelles) et filament (valeurs répétées pour chaque filament du projet)."""
-    cfg = dict(cfg or {})
+def _machine_fallback(cfg, settings_paths, roots_for):
+    """Sans profil imprimante rattaché, reprend l'imprimante citée par « compatible_printers » du profil de réglages."""
+    if any(str(cfg.get(k) or '').strip() for k in ('printer_settings_id',)):
+        return cfg
     for path in settings_paths or []:
-        prof = _read_json(path)
+        try:
+            prof = _read_json(path)
+        except (OSError, ValueError):
+            continue
+        if infer_kind(prof, path) == 'machine':
+            return cfg
+    for path in settings_paths or []:
+        try:
+            prof = flatten_json(path, roots_for(path))
+        except (OSError, ValueError):
+            continue
+        names = prof.get('compatible_printers')
+        if not isinstance(names, list) or not names:
+            continue
+        name = str(names[0]).strip()
+        if not name:
+            continue
+        found = _find_profile(name, roots_for(path), ('machine', 'printer'))
+        if found:
+            try:
+                for key, value in flatten_json(found, roots_for(found)).items():
+                    if key not in SKIP_JSON_KEYS:
+                        cfg[key] = value
+            except (OSError, ValueError):
+                pass
+        cfg['printer_settings_id'] = name
+        return cfg
+    return cfg
+
+
+def merge_json_settings(cfg, settings_paths, filament_paths, extra_roots=None, notes=None):
+    """Fusionne profils imprimante/process (clés telles quelles) et filament (valeurs répétées pour chaque filament du projet).
+    Chaque profil est d'abord complété par ses parents (« inherits »)."""
+    cfg = dict(cfg or {})
+    roots_for = lambda p: _profile_roots(p, extra_roots)
+    cfg = _machine_fallback(cfg, settings_paths, roots_for)
+    has_machine = any(str(cfg.get(k) or '').strip() for k in ('printer_settings_id', 'nozzle_diameter'))
+    for path in settings_paths or []:
+        prof = flatten_json(path, roots_for(path), 0, notes)
+        kind0 = prof.get('type')
+        if kind0 == 'machine':
+            has_machine = True
+        if kind0 == 'process' and 'line_width' not in prof:
+            for key, value in PROCESS_DEFAULTS.items():
+                if key not in cfg:
+                    cfg[key] = value
+            if notes is not None:
+                notes.append("réglages de base de secours appliqués (le profil parent n'a pas fourni les valeurs de procédé)")
+        elif kind0 == 'machine':
+            for key, value in MACHINE_DEFAULTS.items():
+                if key not in prof:
+                    cfg.setdefault(key, value)
         for key, value in prof.items():
-            if key in SKIP_JSON_KEYS:
+            if key in SKIP_JSON_KEYS or key == 'compatible_printers':
                 continue
             cfg[key] = value
         name = str(prof.get('name') or '').strip()
-        kind = str(prof.get('type') or '').lower()
         if name:
-            if kind in ('machine', 'printer'):
+            if kind0 == 'machine':
                 cfg['printer_settings_id'] = name
-            elif kind in ('process', 'print'):
+            elif kind0 == 'process':
                 cfg['print_settings_id'] = name
+    if not has_machine:
+        for key, value in MACHINE_DEFAULTS.items():
+            cfg.setdefault(key, value)
+        if notes is not None:
+            notes.append("aucun profil imprimante trouvé : imprimante générique (buse 0,4 mm) ; importez le profil de votre imprimante dans Stellio")
     if filament_paths:
         n = _count_filaments(cfg)
-        prof = _read_json(filament_paths[0])
+        prof = flatten_json(filament_paths[0], roots_for(filament_paths[0]), 0, notes)
+        dflt = prof.get('default_filament_colour')
+        if 'filament_colour' not in prof and isinstance(dflt, (str, list)) and dflt:
+            prof['filament_colour'] = [dflt] if isinstance(dflt, str) else dflt
         for key, value in prof.items():
-            if key in SKIP_JSON_KEYS:
+            if key in SKIP_JSON_KEYS or key == 'compatible_printers':
                 continue
             if key == 'filament_colour' and n > 1:
                 continue
@@ -77,7 +352,7 @@ def merge_json_settings(cfg, settings_paths, filament_paths):
         name = str(prof.get('name') or '').strip()
         if name:
             cfg['filament_settings_id'] = [name] * n
-    return cfg
+    return _sanitize(cfg)
 
 
 def _parse_ini_pairs(text):
@@ -115,7 +390,87 @@ def _write_zip(out_path, entries):
             z.writestr(name, entries[name])
 
 
-def build_project_3mf(src_path, out_dir, family_kind, settings_paths, filament_paths, mesh_to_3mf=None):
+BAMBU_NS = ('xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" '
+            'xmlns:BambuStudio="http://schemas.bambulab.com/package/2021" '
+            'xmlns:p="http://schemas.microsoft.com/3dmanufacturing/production/2015/06" requiredextensions="p"')
+BAMBU_APP = 'BambuStudio-02.06.00.51'
+REL_MODEL = 'http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel'
+REL_NS = 'http://schemas.openxmlformats.org/package/2006/relationships'
+
+
+def _xml(text):
+    return (str(text).replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;').replace('"', '&quot;'))
+
+
+def _bed_center(cfg):
+    area = cfg.get('printable_area')
+    if isinstance(area, str):
+        area = [x for x in area.split(',') if x.strip()]
+    pts = []
+    for item in area or []:
+        m = re.fullmatch(r'\s*(-?[0-9.]+)\s*x\s*(-?[0-9.]+)\s*', str(item))
+        if m:
+            pts.append((float(m.group(1)), float(m.group(2))))
+    if not pts:
+        return 0.0, 0.0
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+    return (min(xs) + max(xs)) / 2.0, (min(ys) + max(ys)) / 2.0
+
+
+def bambu_project_entries(vertices, faces, name, cfg):
+    """Projet 3MF au format Bambu Studio / OrcaSlicer (objet, plateau, réglages) pour un maillage seul : l'objet est posé au centre du plateau."""
+    import numpy as np
+    v = np.asarray(vertices, dtype=float)
+    f = np.asarray(faces, dtype=int)
+    lo, hi = v.min(axis=0), v.max(axis=0)
+    mid = (lo + hi) / 2.0
+    v = v - mid
+    bx, by = _bed_center(cfg)
+    tx, ty, tz = bx, by, float(hi[2] - lo[2]) / 2.0
+    label = _xml(re.sub(r'[\r\n]+', ' ', name) or 'modele')
+    vx = '\n'.join('     <vertex x="%.6g" y="%.6g" z="%.6g"/>' % (a, b, c) for a, b, c in v.tolist())
+    tr = '\n'.join('     <triangle v1="%d" v2="%d" v3="%d"/>' % (a, b, c) for a, b, c in f.tolist())
+    obj_path = '3D/Objects/%s_1.model' % re.sub(r'[^A-Za-z0-9._-]+', '_', name or 'modele')
+    obj_model = ('<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" %s>\n'
+                 ' <metadata name="BambuStudio:3mfVersion">1</metadata>\n <resources>\n'
+                 '  <object id="1" p:UUID="00010000-81cb-4c03-9d28-80fed5dfa1dc" type="model">\n   <mesh>\n    <vertices>\n%s\n    </vertices>\n'
+                 '    <triangles>\n%s\n    </triangles>\n   </mesh>\n  </object>\n </resources>\n <build/>\n</model>\n') % (BAMBU_NS, vx, tr)
+    model = ('<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" %s>\n'
+             ' <metadata name="Application">%s</metadata>\n <metadata name="BambuStudio:3mfVersion">1</metadata>\n'
+             ' <metadata name="Title">%s</metadata>\n <resources>\n'
+             '  <object id="2" p:UUID="00000001-61cb-4c03-9d28-80fed5dfa1dc" type="model">\n   <components>\n'
+             '    <component p:path="/%s" objectid="1" p:UUID="00010000-b206-40ff-9872-83e8017abed1" transform="1 0 0 0 1 0 0 0 1 0 0 0"/>\n'
+             '   </components>\n  </object>\n </resources>\n <build p:UUID="2c7c17d8-22b5-4d84-8835-1976022ea369">\n'
+             '  <item objectid="2" p:UUID="00000002-b1ec-4553-aec9-835e5b724bb4" transform="1 0 0 0 1 0 0 0 1 %.6f %.6f %.6f" printable="1"/>\n'
+             ' </build>\n</model>\n') % (BAMBU_NS, BAMBU_APP, label, obj_path, tx, ty, tz)
+    settings = ('<?xml version="1.0" encoding="UTF-8"?>\n<config>\n  <object id="2">\n'
+                '    <metadata key="name" value="%s"/>\n    <metadata key="extruder" value="1"/>\n'
+                '    <part id="1" subtype="normal_part">\n      <metadata key="name" value="%s"/>\n'
+                '      <metadata key="matrix" value="1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1"/>\n'
+                '      <metadata key="source_object_id" value="0"/>\n      <metadata key="source_volume_id" value="0"/>\n'
+                '      <mesh_stat edges_fixed="0" degenerate_facets="0" facets_removed="0" facets_reversed="0" backwards_edges="0"/>\n'
+                '    </part>\n  </object>\n  <plate>\n    <metadata key="plater_id" value="1"/>\n    <metadata key="plater_name" value=""/>\n'
+                '    <metadata key="locked" value="false"/>\n    <model_instance>\n      <metadata key="object_id" value="2"/>\n'
+                '      <metadata key="instance_id" value="0"/>\n      <metadata key="identify_id" value="101"/>\n    </model_instance>\n  </plate>\n'
+                '  <assemble>\n   <assemble_item object_id="2" instance_id="0" transform="1 0 0 0 1 0 0 0 1 %.6f %.6f %.6f" offset="0 0 0" />\n'
+                '  </assemble>\n</config>\n') % (label, label, tx, ty, tz)
+    return {
+        '[Content_Types].xml': ('<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">\n'
+                                ' <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>\n'
+                                ' <Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>\n'
+                                ' <Default Extension="png" ContentType="image/png"/>\n <Default Extension="gcode" ContentType="text/x.gcode"/>\n</Types>\n').encode('utf-8'),
+        '_rels/.rels': ('<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="%s">\n <Relationship Target="/3D/3dmodel.model" Id="rel-1" Type="%s"/>\n</Relationships>\n' % (REL_NS, REL_MODEL)).encode('utf-8'),
+        '3D/3dmodel.model': model.encode('utf-8'),
+        '3D/_rels/3dmodel.model.rels': ('<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="%s">\n <Relationship Target="/%s" Id="rel-1" Type="%s"/>\n</Relationships>\n' % (REL_NS, _xml(obj_path), REL_MODEL)).encode('utf-8'),
+        obj_path: obj_model.encode('utf-8'),
+        'Metadata/model_settings.config': settings.encode('utf-8'),
+        'Metadata/slice_info.config': b'<?xml version="1.0" encoding="UTF-8"?>\n<config>\n  <header>\n    <header_item key="X-BBL-Client-Type" value="slicer"/>\n    <header_item key="X-BBL-Client-Version" value="02.06.00.51"/>\n  </header>\n</config>\n',
+        'Metadata/custom_gcode_per_layer.xml': b'<?xml version="1.0" encoding="utf-8"?>\n<custom_gcodes_per_layer>\n<plate>\n<plate_info id="1"/>\n<mode value="SingleExtruder"/>\n</plate>\n</custom_gcodes_per_layer>\n',
+        'Metadata/filament_sequence.json': b'{"plate_1":{"nozzle_sequence":[],"optimal_assignment":[],"sequence":[]}}',
+    }
+
+
+def build_project_3mf(src_path, out_dir, family_kind, settings_paths, filament_paths, mesh_to_3mf=None, extra_roots=None, notes=None, mesh_loader=None, base_cfg=None):
     """Écrit out_dir/<nom du modèle>.3mf avec les réglages embarqués et renvoie son chemin.
 
     family_kind : 'json' (Orca, Bambu, dérivés) ou 'ini' (PrusaSlicer, SuperSlicer).
@@ -124,7 +479,10 @@ def build_project_3mf(src_path, out_dir, family_kind, settings_paths, filament_p
     if family_kind not in ('json', 'ini'):
         raise ValueError('famille non gérée')
     entries = {}
-    if os.path.splitext(src_path)[1].lower() == '.3mf':
+    bambu_pending = None
+    if os.path.splitext(src_path)[1].lower() != '.3mf' and family_kind == 'json' and mesh_loader is not None:
+        bambu_pending = mesh_loader(src_path)
+    elif os.path.splitext(src_path)[1].lower() == '.3mf':
         with zipfile.ZipFile(src_path) as z:
             for info in z.infolist():
                 if not info.filename.endswith('/'):
@@ -146,7 +504,16 @@ def build_project_3mf(src_path, out_dir, family_kind, settings_paths, filament_p
                     cfg = loaded
             except ValueError:
                 cfg = {}
-        merged = merge_json_settings(cfg, settings_paths, filament_paths)
+        if not cfg and isinstance(base_cfg, dict):
+            cfg = dict(base_cfg)
+        merged = merge_json_settings(cfg, settings_paths, filament_paths, extra_roots, notes)
+        if isinstance(base_cfg, dict) and not settings_paths and not filament_paths:
+            for key in MIN_ZERO_PERCENT_KEYS:
+                if key in base_cfg:
+                    merged[key] = base_cfg[key]
+        if bambu_pending is not None:
+            base_name = os.path.splitext(os.path.basename(src_path))[0]
+            entries.update(bambu_project_entries(bambu_pending[0], bambu_pending[1], base_name, merged))
         entries[JSON_CONFIG] = json.dumps(merged, ensure_ascii=False, indent=4).encode('utf-8')
     else:
         existing = entries.get(INI_CONFIG, b'').decode('utf-8', 'replace')

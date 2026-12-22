@@ -10,8 +10,8 @@ android {
         applicationId 'com.stellioapp.companion'
         minSdk 29
         targetSdk 34
-        versionCode 144
-        versionName '1.4.4'
+        versionCode 145
+        versionName '1.4.5'
         resConfigs 'en', 'fr', 'de', 'es', 'pt', 'it', 'zh', 'ja'
     }
 

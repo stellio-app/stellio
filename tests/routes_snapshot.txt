@@ -45,6 +45,7 @@ DELETE /api/team/workspaces/<int:wid>/members/<int:gid>
 DELETE /api/timelapses/<int:tid>
 DELETE /api/tokens/<int:tid>
 DELETE /api/webhooks/<int:wid>
+DELETE /api/work/draft/<kind>
 GET /
 GET /administration.js
 GET /api/account-models/<kind>
@@ -97,6 +98,7 @@ GET /api/compat/model
 GET /api/compat/printers
 GET /api/db/migrations
 GET /api/debug/session
+GET /api/diagnostic/files
 GET /api/diagnostic/health
 GET /api/digest/preview
 GET /api/digest/settings
@@ -325,6 +327,7 @@ GET /api/versions/<int:vid>/download
 GET /api/versions/compare
 GET /api/webhooks
 GET /api/webhooks/deliveries
+GET /api/work/draft/<kind>
 GET /api_tokens.js
 GET /assistant.js
 GET /bigprint.js
@@ -400,6 +403,7 @@ POST /api/bambuddy/printers
 POST /api/bigprint/cancel
 POST /api/bigprint/close
 POST /api/bigprint/model
+POST /api/bigprint/precheck
 POST /api/bigprint/preview
 POST /api/bigprint/save
 POST /api/bigprint/upload
@@ -426,6 +430,7 @@ POST /api/community/publish
 POST /api/community/remote
 POST /api/csp-report
 POST /api/debug/enable
+POST /api/diagnostic/files/repair
 POST /api/digest/send-now
 POST /api/digest/settings
 POST /api/dispatch/apply
@@ -693,3 +698,4 @@ PUT /api/tags/<int:tag_id>
 PUT /api/team/members/<int:guest_id>/role
 PUT /api/timelapse/settings
 PUT /api/webhooks/<int:wid>
+PUT /api/work/draft/<kind>

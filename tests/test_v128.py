@@ -86,8 +86,8 @@ def test_bench_tool_present_and_docker_precompiles():
 
 
 def test_version_128():
-    assert 'CURRENT_VERSION = "1.4.4"' in _read('main.py')
+    assert 'CURRENT_VERSION = "1.4.5"' in _read('main.py')
     for p in ('changelog.json', 'languages/changelog.json'):
         d = json.load(open(os.path.join(ROOT, p), encoding='utf-8'))
-        assert d[16]['version'] == '1.2.8' and set(d[16]['items']) == set(LANGS) and len({len(v) for v in d[16]['items'].values()}) == 1
-    assert "versionName \'1.4.4\'" in _read('apk-src/app/build.gradle')
+        assert d[17]['version'] == '1.2.8' and set(d[17]['items']) == set(LANGS) and len({len(v) for v in d[17]['items'].values()}) == 1
+    assert "versionName \'1.4.5\'" in _read('apk-src/app/build.gradle')

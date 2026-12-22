@@ -24,6 +24,15 @@ let lastPreviewKey = null;
 let busy = false;
 let wired = false;
 let lastKind = null;
+let libraryPath = null;
+let baseSnap = null;
+let commitTimer = null;
+const W = () => window.StellioWork || null;
+let hist = null;
+let draftStore = null;
+function ensureWork() {
+    if (!hist && W()) { hist = W().history(); draftStore = W().draft('bigprint'); }
+}
 
 async function api(path, body, opts) {
     const init = body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
@@ -52,6 +61,87 @@ function settings() {
 }
 const keyOf = (s) => JSON.stringify(s, Object.keys(s).sort());
 
+function formSnap() {
+    const s = settings();
+    delete s.model_id;
+    return JSON.stringify(s);
+}
+
+function applyForm(json) {
+    const s = JSON.parse(json);
+    FIELDS.forEach(f => { if (s[f] !== undefined && $('bp-' + f)) $('bp-' + f).value = s[f]; });
+    CHECKS.forEach(f => { if (s[f] !== undefined && $('bp-' + f)) $('bp-' + f).checked = !!s[f]; });
+    if (Array.isArray(s.bed)) ['bed_w', 'bed_d', 'bed_h'].forEach((id, i) => { if ($('bp-' + id)) $('bp-' + id).value = s.bed[i]; });
+    updateDerived();
+}
+
+function syncHistButtons() {
+    ensureWork();
+    if (!hist) return;
+    if ($('bp-undo-btn')) $('bp-undo-btn').disabled = busy || !hist.canUndo();
+    if ($('bp-redo-btn')) $('bp-redo-btn').disabled = busy || !hist.canRedo();
+}
+
+function saveDraft() {
+    ensureWork();
+    if (!draftStore) return;
+    draftStore.save({ settings: JSON.parse(formSnap()), library_path: libraryPath, folder_name: $('bp-folder-name').value, name: model ? model.name : '' });
+}
+
+function commitSettings() {
+    ensureWork();
+    if (!hist) return;
+    clearTimeout(commitTimer);
+    commitTimer = null;
+    const now = formSnap();
+    if (baseSnap === null) { baseSnap = now; return; }
+    if (now === baseSnap) return;
+    hist.push(baseSnap);
+    baseSnap = now;
+    saveDraft();
+    syncHistButtons();
+}
+
+function scheduleCommit() {
+    ensureWork();
+    if (!hist) return;
+    clearTimeout(commitTimer);
+    commitTimer = setTimeout(commitSettings, 600);
+}
+
+function travel(prev) {
+    if (!prev) return;
+    baseSnap = prev;
+    applyForm(prev);
+    saveDraft();
+    syncHistButtons();
+}
+
+function undoSettings() { ensureWork(); commitSettings(); if (hist) travel(hist.undo(baseSnap)); }
+function redoSettings() { ensureWork(); commitSettings(); if (hist) travel(hist.redo(baseSnap)); }
+
+async function offerDraft() {
+    ensureWork();
+    const bar = $('bp-draft-bar');
+    if (!draftStore || !bar || model) return;
+    const d = await draftStore.load();
+    if (!d || !d.data || !d.data.settings) { bar.hidden = true; return; }
+    const when = (() => { try { return new Date(d.saved * 1000).toLocaleString(); } catch (e) { return ''; } })();
+    bar.innerHTML = '<i class="fa-solid fa-life-ring"></i> ' + esc(T('draft_found', 'Un brouillon BigPrint existe')) + (d.data.name ? ' (' + esc(d.data.name) + ', ' + esc(when) + ')' : ' (' + esc(when) + ')')
+        + ' <button type="button" class="btn btn-secondary btn-sm" data-d="restore">' + esc(T('draft_restore', 'Restaurer')) + '</button> <button type="button" class="btn btn-ghost btn-sm" data-d="drop">' + esc(T('draft_drop', 'Ignorer')) + '</button>';
+    bar.hidden = false;
+    bar.onclick = async (e) => {
+        const b = e.target.closest('[data-d]'); if (!b) return;
+        bar.hidden = true;
+        if (b.dataset.d === 'drop') { draftStore.clear(); return; }
+        applyForm(JSON.stringify(d.data.settings));
+        commitSettings();
+        if (d.data.library_path) { await chooseFromLibrary(d.data.library_path); }
+        else setStatus(T('draft_reimport', 'Réglages restaurés : réimportez le modèle (fichier envoyé depuis le navigateur).'));
+        if (d.data.folder_name && $('bp-folder-name')) { $('bp-folder-name').value = d.data.folder_name; $('bp-folder-name').dataset.auto = '0'; }
+    };
+}
+
 function bedSize() {
     const p = $('bp-printer').value;
     return p === 'custom' ? [+$('bp-bed_w').value, +$('bp-bed_d').value, +$('bp-bed_h').value] : (cfg && cfg.printers[p]) || [250, 250, 250];
@@ -67,6 +157,7 @@ function updateButtons() {
     $('bp-preview-btn').disabled = busy || !model;
     $('bp-save-btn').disabled = busy || !model || lastPreviewKey === null || lastPreviewKey !== keyOf(settings());
     $('bp-cancel-btn').hidden = !busy;
+    syncHistButtons();
 }
 
 function updateDerived() {
@@ -171,7 +262,28 @@ function renderSummary(s) {
         [T('s_size', 'Taille finale'), s.size.join(' × ') + ' mm'],
         [T('s_scale', 'Échelle'), '×' + (+s.scale).toFixed(3)],
     ].map(([k, v]) => `<div class="bp-stat"><span>${esc(k)}</span><strong>${esc(v)}</strong></div>`).join('');
-    $('bp-summary').innerHTML = `<h3>${esc(T('summary', 'Résultat'))}</h3><div class="bp-stats">${stats}</div>`
+    const q = s.quality;
+    let qhtml = '';
+    if (q) {
+        const rows = [
+            [T('q_pieces', 'Pièces valides'), q.pieces_valid + ' / ' + q.pieces],
+            [T('q_fit', 'Tiennent sur le plateau'), q.pieces_fit_bed + ' / ' + q.pieces],
+            [T('q_volume', 'Volume des pièces (creux inclus)'), q.volume_cm3 + ' cm³'],
+            [T('q_interfaces', 'Interfaces de découpe'), String(q.interfaces)],
+        ];
+        if (q.interfaces_pinned !== null && q.interfaces_pinned !== undefined) rows.push([T('q_pinned', 'Interfaces avec goujons'), q.interfaces_pinned + ' / ' + q.interfaces + ' (' + q.dowels + ' ' + T('q_dowels', 'goujons') + ')']);
+        rows.push([T('q_dropped', 'Fragments ignorés'), String(q.dropped_cells)]);
+        const issues = [];
+        if (q.pieces_valid < q.pieces) issues.push(T('q_bad_pieces', '{n} pièce(s) sans volume : ne pas imprimer sans vérification.', { n: q.pieces - q.pieces_valid }));
+        if (q.pieces_fit_bed < q.pieces) issues.push(T('q_bad_fit', '{n} pièce(s) dépassent le plateau.', { n: q.pieces - q.pieces_fit_bed }));
+        if (q.interfaces_unpinned > 0) issues.push(T('q_unpinned', '{n} interface(s) sans goujon : à coller ou à vérifier.', { n: q.interfaces_unpinned }));
+        if (q.dropped_cells > 0) issues.push(T('q_dropped_warn', '{n} fragment(s) ignoré(s) : comparez avec l\'aperçu.', { n: q.dropped_cells }));
+        qhtml = `<h4>${esc(T('quality', 'Contrôle avant export'))}</h4><div class="bp-stats">`
+            + rows.map(([k, v]) => `<div class="bp-stat"><span>${esc(k)}</span><strong>${esc(v)}</strong></div>`).join('') + '</div>'
+            + (issues.length ? `<ul class="bp-warn-list">${issues.map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : `<p class="bp-muted">${esc(T('q_ok', 'Aucun défaut détecté par ces contrôles.'))}</p>`)
+            + `<p class="bp-muted">${esc(T('q_honest', 'Contrôles faits sur le maillage calculé. L\'ajustement réel des goujons, le comportement au slicer et l\'impression ne sont pas validés.'))}</p>`;
+    }
+    $('bp-summary').innerHTML = `<h3>${esc(T('summary', 'Résultat'))}</h3><div class="bp-stats">${stats}</div>` + qhtml
         + (s.cuts ? `<p class="bp-muted">${esc(s.cuts)}</p>` : '')
         + (warn ? `<ul class="bp-warn-list">${warn}</ul>` : '')
         + `<div class="bp-table-wrap"><table class="bp-table"><thead><tr><th>${esc(T('col_piece', 'Pièce'))}</th><th>${esc(T('col_size', 'Taille (mm)'))}</th><th>${esc(T('col_fill', 'Remplissage'))}</th><th>${esc(T('col_grams', 'Poids'))}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
@@ -204,6 +316,7 @@ async function poll(sentKey) {
             setStatus(T('done_preview', 'Aperçu prêt. Vérifiez le résultat puis enregistrez les fichiers.'), 'ok');
             setTimeout(() => { try { $('bp-result').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) { } }, 150);
         } else {
+            if (draftStore) draftStore.clear();
             setStatus(T('done_save', 'Fichiers enregistrés dans {folder}', { folder: job.out || '' }), 'ok');
             if (typeof showToast === 'function') showToast(T('done_save', 'Fichiers enregistrés dans {folder}', { folder: job.out || '' }), 'success');
             if (typeof loadFiles === 'function') setTimeout(() => { try { loadFiles(); } catch (e) { } }, 800);
@@ -222,9 +335,25 @@ function startPolling(sentKey) {
     poll(sentKey);
 }
 
+async function confirmHeavy(s) {
+    let limit = '';
+    try { limit = localStorage.getItem('bp_max_tri') || ''; } catch (e) { }
+    let r;
+    try { r = await api('/api/bigprint/precheck', { settings: s, limit_mtri: limit === '' ? null : limit }); } catch (e) { return true; }
+    if (!r || r.level === 'ok') return true;
+    const parts = [];
+    if (r.reasons.includes('triangles_limit')) parts.push(T('heavy_tri', 'Le modèle a {n} triangles, au-delà de votre limite ({l} million(s)).', { n: r.triangles.toLocaleString(), l: r.limit_mtri }));
+    if (r.free_mb !== null && r.free_mb !== undefined) parts.push(T('heavy_mem', 'Mémoire estimée nécessaire : environ {need} Mo ; mémoire libre : {free} Mo (estimation indicative).', { need: r.need_mb, free: r.free_mb }));
+    parts.push(T('heavy_risk', 'Risque de saturation mémoire, surtout avec le lissage. Continuer ?'));
+    const msg = parts.join(' ');
+    if (typeof showConfirmDialog === 'function') return !!(await showConfirmDialog(msg, {}));
+    return confirm(msg);
+}
+
 async function runPreview() {
     if (!model || busy) return;
     const s = settings();
+    if (!(await confirmHeavy(s))) return;
     busy = true; lastKind = 'preview';
     updateButtons();
     setStatus(T('running', 'Calcul en cours…'));
@@ -276,6 +405,8 @@ async function chooseFromLibrary(path) {
     setStatus(T('loading', 'Lecture du modèle…'));
     try {
         showModel(await api('/api/bigprint/model', { path }));
+        libraryPath = path;
+        saveDraft();
         setStatus('');
     } catch (e) { setStatus(e.message, 'err'); showHostToast(e.message); }
 }
@@ -325,6 +456,8 @@ async function uploadFile(file) {
         const data = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(data.error || ('HTTP ' + r.status));
         showModel(data);
+        libraryPath = null;
+        saveDraft();
         setStatus('');
     } catch (e) { setStatus(e.message, 'err'); }
 }
@@ -345,23 +478,62 @@ function openPicker() {
     setTimeout(() => $('bp-picker-search').focus(), 80);
 }
 
+const FIT_CLEARANCE = { press: 0.15, snug: 0.25, slide: 0.35, loose: 0.5 };
+
+function suggestTolerances(nozzle, fit, dowelD) {
+    const n = Math.max(0.1, +nozzle || 0.4);
+    const k = n / 0.4;
+    const base = FIT_CLEARANCE[fit] !== undefined ? FIT_CLEARANCE[fit] : FIT_CLEARANCE.snug;
+    const round = (v, step) => Math.round(v / step + 1e-9) * step;
+    const clearance = +round(base * k, 0.05).toFixed(2);
+    const wall = +Math.max(0.8, round(2 * n, 0.1)).toFixed(1);
+    const minPin = +Math.max(3, round(8 * n, 0.5)).toFixed(1);
+    return { clearance, wall, minPin, pinOk: !(+dowelD > 0) || +dowelD >= minPin };
+}
+
+function wireTolerances() {
+    const btn = $('bp-tol-btn'), apply = $('bp-tol-apply'), out = $('bp-tol-out');
+    if (!btn || !apply || !out) return;
+    let last = null;
+    btn.addEventListener('click', () => {
+        last = suggestTolerances($('bp-nozzle').value, $('bp-fit').value, $('bp-dowel_d').value);
+        out.hidden = false; apply.hidden = false;
+        out.textContent = T('tol_result', 'Jeu du trou : {c} mm · coque minimale : {w} mm · goujon : {p} mm minimum.', { c: last.clearance, w: last.wall, p: last.minPin })
+            + (last.pinOk ? '' : ' ' + T('tol_pin_small', 'Le goujon actuel est trop fin pour cette buse.'))
+            + ' ' + T('tol_honest', 'Règles empiriques : validez avec un essai d\'impression sur votre machine.');
+    });
+    apply.addEventListener('click', () => {
+        if (!last) return;
+        $('bp-clearance').value = last.clearance;
+        if (+$('bp-wall').value < last.wall) $('bp-wall').value = last.wall;
+        updateDerived(); commitSettings();
+    });
+}
+
 function wire() {
     if (wired) return;
     wired = true;
     $('bp-pick-library').addEventListener('click', openPicker);
+    wireTolerances();
     try {
         if (isViewer()) $('bp-viewer-note').hidden = false;
         [...FIELDS, ...CHECKS].forEach(f => {
             const el = $('bp-' + f);
             if (!el) return;
-            el.addEventListener('input', updateDerived);
+            el.addEventListener('input', () => { updateDerived(); scheduleCommit(); });
             el.addEventListener('change', () => {
+                commitSettings();
                 if (f === 'printer') { try { localStorage.setItem('bp_printer', el.value); } catch (e) { } }
                 updateDerived();
             });
         });
-        ['bed_w', 'bed_d', 'bed_h'].forEach(f => { const el = $('bp-' + f); if (el) el.addEventListener('input', updateDerived); });
+        ['bed_w', 'bed_d', 'bed_h'].forEach(f => { const el = $('bp-' + f); if (el) el.addEventListener('input', () => { updateDerived(); scheduleCommit(); }); });
         $('bp-folder-name').addEventListener('input', () => { $('bp-folder-name').dataset.auto = '0'; });
+        const mt = $('bp-max_tri');
+        if (mt) {
+            try { const v = localStorage.getItem('bp_max_tri'); if (v) mt.value = v; } catch (e) { }
+            mt.addEventListener('change', () => { try { localStorage.setItem('bp_max_tri', mt.value); } catch (e) { } });
+        }
         $('bp-folder-name').addEventListener('blur', () => {
             const el = $('bp-folder-name'); const v = el.value.trim();
             if (v && !/_bigprint$/i.test(v)) el.value = v + '_bigprint';
@@ -373,12 +545,22 @@ function wire() {
     $('bp-preview-btn').addEventListener('click', runPreview);
     $('bp-save-btn').addEventListener('click', runSave);
     $('bp-cancel-btn').addEventListener('click', cancel);
+    if ($('bp-undo-btn')) $('bp-undo-btn').addEventListener('click', undoSettings);
+    if ($('bp-redo-btn')) $('bp-redo-btn').addEventListener('click', redoSettings);
+    document.addEventListener('keydown', (e) => {
+        const pg = $('page-bigprint');
+        if (!pg || !pg.classList.contains('active') || !(e.ctrlKey || e.metaKey)) return;
+        if (/^(TEXTAREA)$/.test((e.target || {}).tagName || '') || (e.target && e.target.tagName === 'INPUT' && /^(text|number|search)$/.test(e.target.type || 'text'))) return;
+        const k = String(e.key).toLowerCase();
+        if (k === 'z' && !e.shiftKey) { e.preventDefault(); undoSettings(); } else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redoSettings(); }
+    });
     const page = $('page-bigprint');
     page.addEventListener('dragover', (e) => { e.preventDefault(); });
     page.addEventListener('drop', (e) => { e.preventDefault(); if (!isViewer() && e.dataTransfer.files && e.dataTransfer.files[0]) uploadFile(e.dataTransfer.files[0]); });
 }
 
 async function onShow() {
+    ensureWork();
     wire();
     try { await loadConfig(); } catch (e) { setStatus(e.message, 'err'); showHostToast(e.message); }
     if (typeof loadDownloadSources === 'function') {
@@ -386,6 +568,8 @@ async function onShow() {
     }
     syncDestLabel();
     updateDerived();
+    if (baseSnap === null) baseSnap = formSnap();
+    offerDraft();
 }
 
 async function loadPath(path) {
@@ -395,5 +579,5 @@ async function loadPath(path) {
     await chooseFromLibrary(path);
 }
 
-window.StellioBigPrint = { onShow, loadPath, _settings: settings, _keyOf: keyOf };
+window.StellioBigPrint = { onShow, loadPath, _settings: settings, _keyOf: keyOf, _tol: suggestTolerances, _dbg: () => ({ hist: !!hist, base: baseSnap, wired, now: formSnap() }) };
 })();
