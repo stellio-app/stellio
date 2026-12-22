@@ -589,8 +589,6 @@ def _frozen_extract_wheel(blob, expected_sha256=None):
 
 
 def _frozen_install_pure_sdist(meta, versions, import_top, deadline):
-    """Dernier recours quand PyPI ne publie aucune roue (ex. rectpack) : copie le dossier du paquet depuis l'archive
-    source, SANS exécuter de code, et seulement si ce dossier ne contient aucune extension C."""
     import io as _io
     import hashlib
     import tarfile
