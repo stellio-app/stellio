@@ -85,7 +85,7 @@ jobs:
           printf '{\n  "versionCode": %s,\n  "versionName": "%s",\n  "sha256": "%s",\n  "url": "https://github.com/stellio-app/stellio/raw/main/apk/stellio.apk"\n}\n' "$VC" "$VN" "$SHA" > apk/version.json
           cat apk/version.json
 
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         if: steps.decide.outputs.build == 'true'
         with:
           name: stellio-apk
