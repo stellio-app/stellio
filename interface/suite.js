@@ -1530,6 +1530,63 @@ async function pvOpenPlugin(m) {
     b.click();
 }
 
+const FILE_PLUGIN_ACTIONS = [
+    { id: 'gcode-viewer', name: 'G-code viewer', gcode: true },
+    { id: 'split-color', name: 'Split by color', ext: /\.(3mf|stl)$/i, colors: true },
+    { id: 'paint-stock', name: 'Filament painter', ext: /\.(3mf|stl)$/i },
+    { id: 'mesh-cut', name: '3D cutter', ext: /\.(3mf|stl)$/i },
+    { id: 'hollow-drain', name: 'Hollow & drain', ext: /\.(3mf|stl)$/i }
+];
+let FPA_TOKEN = 0;
+async function stOpenFileInPlugin(id, o) {
+    let b = document.querySelector(`[data-plugin-ui="${id}"]`);
+    if (!b) { await refreshPluginNav(); b = document.querySelector(`[data-plugin-ui="${id}"]`); }
+    if (!b || b.classList.contains('plugin-off')) return false;
+    PV.open = o;
+    b.click();
+    return true;
+}
+async function renderFilePluginActions(filePath, fileName) {
+    const box = $('ctx-plugins-box'); if (!box) return;
+    box.innerHTML = '';
+    const my = ++FPA_TOKEN;
+    try { if (typeof IS_VIEWER !== 'undefined' && IS_VIEWER) return; } catch (e) { return; }
+    if (!filePath || String(filePath).includes('::')) return;
+    if (!document.querySelector('[data-plugin-ui]')) await refreshPluginNav();
+    if (my !== FPA_TOKEN) return;
+    const f = (typeof allFiles !== 'undefined') ? allFiles.find(x => x.path === filePath) : null;
+    const rows = [];
+    FILE_PLUGIN_ACTIONS.forEach(def => {
+        const b = document.querySelector(`[data-plugin-ui="${def.id}"]`);
+        if (!b || b.classList.contains('plugin-off')) return;
+        if (def.ext && !def.ext.test(filePath)) return;
+        if (def.colors && !(f && (f.n_colors || 0) >= 2)) return;
+        const btn = document.createElement('button');
+        btn.type = 'button'; btn.className = 'file-action-row'; btn.dataset.pluginAction = def.id;
+        btn.innerHTML = `<span class="file-action-icon"><i class="fa-solid ${esc(b.dataset.icon || 'fa-puzzle-piece')}"></i></span><span class="file-action-label">${esc(I18N.t('actions.send_to_plugin', { name: def.name }))}</span><i class="fa-solid fa-chevron-right file-action-arrow"></i>`;
+        btn.onclick = () => {
+            if (typeof closeModal === 'function') closeModal('modal-file-actions');
+            const o = { path: filePath, name: fileName || String(filePath).split(/[\\/]/).pop() };
+            if (def.gcode && btn.dataset.gcodeId) o.gcode_id = +btn.dataset.gcodeId;
+            stOpenFileInPlugin(def.id, o);
+        };
+        if (def.gcode) btn.style.display = 'none';
+        rows.push({ def, btn });
+        box.appendChild(btn);
+    });
+    const g = rows.find(r => r.def.gcode);
+    if (g) {
+        try {
+            const res = await fetch(`${API}/api/files/gcodes?path=${encodeURIComponent(filePath)}`, { cache: 'no-store', credentials: 'same-origin' });
+            if (res.ok && my === FPA_TOKEN) {
+                const list = (await res.json()).gcodes || [];
+                if (list.length && list[0].id) { g.btn.dataset.gcodeId = String(list[0].id); g.btn.style.display = ''; }
+            }
+        } catch (e) { }
+    }
+}
+window.renderFilePluginActions = renderFilePluginActions;
+
 const BUSY = new Map();
 const BUSY_REQ = new Set();
 const BUSY_AI = /^\/api\/(assistant\/ask|ai\/(photo-search|predict-print-time))$/;

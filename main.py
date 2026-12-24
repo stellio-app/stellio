@@ -41,6 +41,9 @@ if sys.platform.startswith('linux'):
 
 
 def _portable_data_dir():
+    """Mode portable (Windows) : si un fichier « portable.flag » se trouve à côté de Stellio.exe, toutes les données
+    (base, réglages, journaux, bibliothèques ajoutées, profil du navigateur intégré) restent dans le dossier « data »
+    à côté de l'exécutable : on peut copier le dossier sur une clé USB. Sans ce fichier, rien ne change."""
     if os.name != 'nt':
         return None
     try:
@@ -125,6 +128,7 @@ def _early_splash_texts(base_dir, data_dir):
 
 
 def _early_splash_theme(data_dir):
+    """Couleurs du splash : reprises de la palette choisie dans l'application (enregistrées dans app_settings.json par l'interface)."""
     import json as _json, re as _re
     theme = {'bg': '#1a1d23', 'fg': '#e6e6e6', 'muted': '#9ca3af', 'trough': '#2a2f3a', 'accent': '#4ea1d3'}
     try:
@@ -437,6 +441,7 @@ _MODULES_STARTUP_REPORT = {'repaired': [], 'still_missing': [], 'checked_version
 
 
 def _frozen_install_wheel(dist, version, expected_sha256):
+    """Télécharge une roue pure-Python depuis PyPI, vérifie son SHA-256 et l'extrait dans extra_libs."""
     import json as _json
     import hashlib
     import zipfile
@@ -589,6 +594,8 @@ def _frozen_extract_wheel(blob, expected_sha256=None):
 
 
 def _frozen_install_pure_sdist(meta, versions, import_top, deadline):
+    """Dernier recours quand PyPI ne publie aucune roue (ex. rectpack) : copie le dossier du paquet depuis l'archive
+    source, SANS exécuter de code, et seulement si ce dossier ne contient aucune extension C."""
     import io as _io
     import hashlib
     import tarfile
@@ -2214,7 +2221,7 @@ try:
 except Exception as _ug_ex:
     _ug_state = 'none'
     app_logger.warning(f"[UPDATE] Contrôle de démarrage impossible : {_ug_ex}")
-CURRENT_VERSION = "1.4.5"
+CURRENT_VERSION = "1.4.6"
 _SYNC_RESULT = None
 try:
     if not getattr(sys, 'frozen', False) and 'pytest' not in sys.modules:

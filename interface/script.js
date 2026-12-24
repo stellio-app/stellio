@@ -23964,6 +23964,7 @@ startThumbAutoRefresh();
             splitBtn.style.display = canSplit ? '' : 'none';
         }
 
+        if (typeof window.renderFilePluginActions === 'function') window.renderFilePluginActions(filePath, fileName);
         openModal('modal-file-actions');
     };
 
@@ -29292,12 +29293,14 @@ window.openFilamentCatalogModal = openFilamentCatalogModal;
     [800, 2500].forEach(ms => setTimeout(refreshRailBadges, ms));
     const _top = document.querySelector('.app-header');
     if (_top && window.ResizeObserver) {
-        const _th = () => document.documentElement.style.setProperty('--topbar-h', _top.offsetHeight + 'px');
+        let _tv = -1;
+        const _th = () => { const h = _top.offsetHeight; if (h !== _tv) { _tv = h; document.documentElement.style.setProperty('--topbar-h', h + 'px'); } };
         new ResizeObserver(_th).observe(_top); _th();
     }
     const _foot = sidebar.querySelector('.sidebar-footer');
     if (_foot && window.ResizeObserver) {
-        const _fh = () => document.documentElement.style.setProperty('--foot-h', _foot.offsetHeight + 'px');
+        let _fv = -1;
+        const _fh = () => { const h = _foot.offsetHeight; if (h !== _fv) { _fv = h; document.documentElement.style.setProperty('--foot-h', h + 'px'); } };
         new ResizeObserver(_fh).observe(_foot); _fh();
     }
     window.StellioNav = {

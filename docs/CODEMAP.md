@@ -1,4 +1,4 @@
-# CODEMAP — Stellio v1.4.5
+# CODEMAP — Stellio v1.4.6
 
 Carte de navigation du code, **générée** par `tools/gen_codemap.py` (numéros de ligne exacts pour cette version). Ne pas la modifier à la main : relancer le script. L'ancienne carte rédigée à la main (jusqu'à la 1.0.7, numéros de ligne périmés) est conservée dans `docs/CODEMAP-historique.md`.
 
@@ -7,11 +7,11 @@ Carte de navigation du code, **générée** par `tools/gen_codemap.py` (numéros
 | Élément | Fichier | Lignes |
 |---|---|---|
 | Serveur Flask (routes, base SQLite, services) | `main.py` | 31330 |
-| Interface (une seule page) | `interface/index.html` | 6109 |
-| Logique de l'interface | `interface/script.js` | 30432 |
-| Styles | `interface/style.css` | 11525 |
+| Interface (une seule page) | `interface/index.html` | 6111 |
+| Logique de l'interface | `interface/script.js` | 30435 |
+| Styles | `interface/style.css` | 11534 |
 
-- Version : `CURRENT_VERSION = "1.4.5"` (`main.py` l.2224).
+- Version : `CURRENT_VERSION = "1.4.6"` (`main.py` l.2224).
 - Pas de framework front : les pages sont des `<div class="page" id="page-*">` affichées/masquées, les fenêtres ont l'id `modal-*`.
 - Toutes les chaînes de l'interface passent par l'i18n (`languages/*.json`, `data-i18n` / `I18N.t`).
 
@@ -1311,7 +1311,7 @@ Chaque module expose `init(globals())`, appelé par `main.py` une fois ses servi
 | `modules/slicer_defaults.py` | 365 | Valeurs de repli (réglages de procédé) pour un profil dont le profil parent est introuvable : relevées sur un projet réel de la famille Orca. | — |
 | `modules/slicer_import.py` | 579 | Stellio — Profils de slicer : lecture, normalisation, import (base de slicer_profiles) | — |
 | `modules/slicer_profiles.py` | 421 | Stellio — profils de slicer (import, affectation, détection automatique, synchronisation) | `/api/slicer-profiles`, `/api/slicer-profiles/import`, `/api/slicer-profiles/import-json`, `/api/slicer-profiles/<profile_id>/printer` … (+4) |
-| `modules/slicer_project.py` | 563 | Stellio — projet 3MF temporaire pour l'envoi au slicer. | — |
+| `modules/slicer_project.py` | 562 | Stellio — projet 3MF temporaire pour l'envoi au slicer. | — |
 | `modules/slicer_schema.py` | 311 | Clés dont la valeur est un tableau dans un projet 3MF de la famille Orca (relevé sur des projets réels). | — |
 | `modules/sosprint_helpers.py` | 705 | Stellio — S.O.S Print : conversations, cas de référence, réglages | — |
 | `modules/svg_library.py` | 348 | Stellio — Bibliothèque SVG | `/api/svg-library/status`, `/api/svg-library`, `/api/svg-library/refresh`, `/api/svg-library/raw` … (+1) |
@@ -1355,14 +1355,14 @@ Chaque module expose `init(globals())`, appelé par `main.py` une fois ses servi
 | `interface/assistant.js` | 128 |
 | `interface/federation.html` | 57 |
 | `interface/filament_tags.js` | 216 |
-| `interface/index.html` | 6109 |
+| `interface/index.html` | 6111 |
 | `interface/loginlog.js` | 38 |
 | `interface/management.js` | 371 |
 | `interface/paged.js` | 217 |
 | `interface/planning.js` | 248 |
-| `interface/script.js` | 30432 |
-| `interface/style.css` | 11525 |
-| `interface/suite.js` | 1661 |
+| `interface/script.js` | 30435 |
+| `interface/style.css` | 11534 |
+| `interface/suite.js` | 1718 |
 | `interface/sw.js` | 72 |
 | `interface/trace.js` | 189 |
 | `interface/v113.js` | 580 |
@@ -1370,79 +1370,79 @@ Chaque module expose `init(globals())`, appelé par `main.py` une fois ses servi
 ### Pages et fenêtres de `interface/index.html`
 
 ```
-   667  page-dashboard
-  1041  page-library
-  1051  page-stats
-  1152  page-projects
-  1180  page-management
-  1188  page-print-queue
-  1209  page-gallery
-  1231  page-timelapses
-  1240  page-printed
-  1263  page-history
-  1335  page-filters
-  1361  page-filters-size-min
-  1362  page-filters-size-max
-  1371  page-settings
-  2974  page-repair
-  3040  page-trace
-  3049  page-plugin-view
-  3053  page-plugins
-  3060  page-suite
-  3067  page-planning
-  3102  modal-planning-settings
-  3109  page-bigprint
-  3232  page-converter
-  3324  page-sosprint
-  3600  page-acct-likes
-  3610  page-acct-creations
-  3620  page-printers
-  3635  page-resin
-  3638  page-spoolman
-  3838  modal-select-type
-  3860  modal-backup-options
-  3911  modal-local-manual
-  3937  modal-smb
-  3982  modal-nfs
-  4019  modal-slicer-import-assign
-  4038  modal-slicer
-  4099  modal-merge3mf
-  4137  modal-nesting
-  4196  modal-confirm
-  4214  modal-3d-viewer
-  4277  modal-partners
-  4289  modal-feedback-code
-  4321  modal-feedback-code-view
-  4338  modal-feedback
-  4416  modal-about
-  4484  modal-trash
-  4508  modal-journal
-  4533  modal-shortcuts
-  4573  modal-source-types
-  4602  modal-rename-source
-  4626  modal-filters
-  4820  modal-tag-manager
-  4870  modal-bulk-tag
-  4900  modal-download
-  5111  modal-add-remote-instance
-  5146  modal-add-printer
-  5423  modal-already-printed
-  5456  modal-file-actions
-  5577  modal-file-metadata
-  5587  modal-print-photos
-  5619  modal-photo-source
-  5642  modal-share-file
-  5679  modal-move-file
-  5708  modal-delete-file
-  5726  modal-rename-file
-  5748  modal-split-plates
-  5786  modal-duplicates
-  5821  modal-qrcode-remote
-  5874  modal-qrcode-apk
-  5920  modal-whats-new
-  5951  modal-bulk-rename
-  6022  modal-repair-diff
-  6087  modal-bp-picker
+   668  page-dashboard
+  1042  page-library
+  1052  page-stats
+  1153  page-projects
+  1181  page-management
+  1189  page-print-queue
+  1210  page-gallery
+  1232  page-timelapses
+  1241  page-printed
+  1264  page-history
+  1336  page-filters
+  1362  page-filters-size-min
+  1363  page-filters-size-max
+  1372  page-settings
+  2975  page-repair
+  3041  page-trace
+  3050  page-plugin-view
+  3054  page-plugins
+  3061  page-suite
+  3068  page-planning
+  3103  modal-planning-settings
+  3110  page-bigprint
+  3233  page-converter
+  3325  page-sosprint
+  3601  page-acct-likes
+  3611  page-acct-creations
+  3621  page-printers
+  3636  page-resin
+  3639  page-spoolman
+  3839  modal-select-type
+  3861  modal-backup-options
+  3912  modal-local-manual
+  3938  modal-smb
+  3983  modal-nfs
+  4020  modal-slicer-import-assign
+  4039  modal-slicer
+  4100  modal-merge3mf
+  4138  modal-nesting
+  4197  modal-confirm
+  4215  modal-3d-viewer
+  4278  modal-partners
+  4290  modal-feedback-code
+  4322  modal-feedback-code-view
+  4339  modal-feedback
+  4417  modal-about
+  4485  modal-trash
+  4509  modal-journal
+  4534  modal-shortcuts
+  4574  modal-source-types
+  4603  modal-rename-source
+  4627  modal-filters
+  4821  modal-tag-manager
+  4871  modal-bulk-tag
+  4901  modal-download
+  5112  modal-add-remote-instance
+  5147  modal-add-printer
+  5424  modal-already-printed
+  5457  modal-file-actions
+  5579  modal-file-metadata
+  5589  modal-print-photos
+  5621  modal-photo-source
+  5644  modal-share-file
+  5681  modal-move-file
+  5710  modal-delete-file
+  5728  modal-rename-file
+  5750  modal-split-plates
+  5788  modal-duplicates
+  5823  modal-qrcode-remote
+  5876  modal-qrcode-apk
+  5922  modal-whats-new
+  5953  modal-bulk-rename
+  6024  modal-repair-diff
+  6089  modal-bp-picker
 ```
 
 ### Fonctions de premier niveau de `interface/script.js`
@@ -2460,131 +2460,131 @@ Chaque module expose `init(globals())`, appelé par `main.py` une fois ses servi
  23834  cancelThumbQueue
  23846  clearDiagnosticConsole
  23852  exportDiagnosticLogs
- 25810  _applyCostSpoolSelection
- 25822  _applyCostPrinterSelection
- 26715  _isHiddenPlatePath
- 26719  projectFileThumb
- 26730  window.openProjectFile3D
- 26745  window.openProjectFileInSlicer
- 26751  refreshProjectsViews
- 26760  _pickerShowError
- 26766  _pickerClearError
- 26778  renderProjectsGrid
- 26814  window.setProjectsFilter
- 26821  loadProjects
- 26841  renderProjectCard
- 26875  window.openProjectFormModal
- 26919  window.saveProjectForm
- 26957  window.deleteProjectConfirm
- 26971  window.openProjectDetailModal
- 26995  _gcodeItemHtml
- 27025  window.openProjectGcodeInSlicer
- 27038  window.downloadProjectGcode
- 27064  _projectGcodeSectionHtml
- 27077  window.uploadProjectGcodes
- 27098  window.openFileGcodesModal
- 27120  _renderFileGcodes
- 27138  window.uploadFileGcodes
- 27159  window.deleteFileGcode
- 27169  window.saveProjectGcodeNotes
- 27177  window.deleteProjectGcode
- 27186  refreshProjectDetail
- 27240  _scheduleProjectDetailRefresh
- 27269  window.updateProjectFileQty
- 27289  window.setProjectFileNeeded
- 27304  window.removeProjectFile
- 27318  window.openProjectFilePicker
- 27325  window.openAddToProjectModal
- 27404  window.openProjectFormForFile
- 27411  window.confirmAddFileToProjects
- 27431  window.confirmAddFilesToProject
- 27452  window.openSelectionProjectModal
- 27485  window.selectionOpenNewProject
- 27492  window.selectionOpenExistingProjectList
- 27521  window.confirmSendSelectionToProjects
- 27543  _detectMobileBrowserContext
- 27558  _renderPwaBrowserHint
- 27590  window.openRemoteQRModal
- 27596  window.openApkQRModal
- 27618  window.copyApkDownloadUrl
- 27629  window.setQrFormat
- 27641  _loadQrCode
- 27674  window.toggleRemoteAccessEnabled
- 27701  window.loadRemoteAccess
- 27780  window.saveFixedRemoteAccess
- 27812  window.disableFixedRemoteAccess
- 27833  window.saveCustomRemoteAccess
- 27866  window.disableCustomRemoteAccess
- 27887  window.copyRemoteUrl
- 28030  suggestBedSize
- 28040  applyBedSizeSuggestion
- 28067  _reportRoundRect
- 28071  _reportFit
- 28077  _reportLoadImage
- 28085  _renderPrintReportCanvas
- 28177  window.openPrintReport
- 28237  _workshopStatusInfo
- 28244  _workshopTileHtml
- 28271  _workshopRefresh
- 28293  _workshopTick
- 28297  _workshopKeepAwake
- 28300  window.openWorkshopMode
- 28357  window.onPrinterMeterKindChange
- 28370  _collectMeterConfig
- 28383  _fillMeterFields
- 28396  window.testPrinterMeter
- 28427  _refreshMeters
- 28444  _startMeterPolling
- 28449  window.openEnergyModal
- 28469  _renderEnergy
- 28502  window.deleteEnergySession
- 28511  _fmtBytes
- 28512  window.openTimelapseModal
- 28532  _renderTimelapseList
- 28567  window.saveTimelapseInterval
- 28575  window.deleteTimelapse
- 28583  loadTimelapsesPage
- 28612  window.openStatusLinksModal
- 28681  _acctCollapsedState
- 28682  _acctSaveCollapsed
- 28683  _acctResetOpen
- 28685  refreshAcctModelsNav
- 28712  _acctDate
- 28718  _acctCard
- 28746  loadAcctModels
- 28792  _acctDestPopup
- 28869  _acctDownloadUrls
- 28931  runAcctDiagnostic
- 28955  loadPrintablesAccount
- 28967  savePrintablesAccount
- 28980  disconnectPrintables
- 28990  exportSpoolTag
- 29003  _ofdLoadStatus
- 29027  _ofdSearch
- 29053  _ofdAdd
- 29068  _ofdRefresh
- 29080  _ofdImportFile
- 29095  _optPick
- 29114  _optImport
- 29129  _ofdTab
- 29140  openFilamentCatalogModal
- 29326  _fetchPrintedFiles
- 29332  _printedBaseName
- 29333  _printedBadges
- 29340  _printedWhen
- 29345  removePrintedFile
- 29361  loadPrintedPage
- 29368  renderPrintedPage
- 29412  _loadDashboardPrinted
- 29503  runMerge3mf
- 29579  _refreshLicenseBadge
- 29593  _initLicenseBadge
- 29690  _getUsageProfile
- 29691  applyUsageProfile
- 29875  window.StellioServerSlice
- 30021  window.StellioExt
- 30373  _collapseAllSections
- 30413  _slicerFillTemplates
+ 25811  _applyCostSpoolSelection
+ 25823  _applyCostPrinterSelection
+ 26716  _isHiddenPlatePath
+ 26720  projectFileThumb
+ 26731  window.openProjectFile3D
+ 26746  window.openProjectFileInSlicer
+ 26752  refreshProjectsViews
+ 26761  _pickerShowError
+ 26767  _pickerClearError
+ 26779  renderProjectsGrid
+ 26815  window.setProjectsFilter
+ 26822  loadProjects
+ 26842  renderProjectCard
+ 26876  window.openProjectFormModal
+ 26920  window.saveProjectForm
+ 26958  window.deleteProjectConfirm
+ 26972  window.openProjectDetailModal
+ 26996  _gcodeItemHtml
+ 27026  window.openProjectGcodeInSlicer
+ 27039  window.downloadProjectGcode
+ 27065  _projectGcodeSectionHtml
+ 27078  window.uploadProjectGcodes
+ 27099  window.openFileGcodesModal
+ 27121  _renderFileGcodes
+ 27139  window.uploadFileGcodes
+ 27160  window.deleteFileGcode
+ 27170  window.saveProjectGcodeNotes
+ 27178  window.deleteProjectGcode
+ 27187  refreshProjectDetail
+ 27241  _scheduleProjectDetailRefresh
+ 27270  window.updateProjectFileQty
+ 27290  window.setProjectFileNeeded
+ 27305  window.removeProjectFile
+ 27319  window.openProjectFilePicker
+ 27326  window.openAddToProjectModal
+ 27405  window.openProjectFormForFile
+ 27412  window.confirmAddFileToProjects
+ 27432  window.confirmAddFilesToProject
+ 27453  window.openSelectionProjectModal
+ 27486  window.selectionOpenNewProject
+ 27493  window.selectionOpenExistingProjectList
+ 27522  window.confirmSendSelectionToProjects
+ 27544  _detectMobileBrowserContext
+ 27559  _renderPwaBrowserHint
+ 27591  window.openRemoteQRModal
+ 27597  window.openApkQRModal
+ 27619  window.copyApkDownloadUrl
+ 27630  window.setQrFormat
+ 27642  _loadQrCode
+ 27675  window.toggleRemoteAccessEnabled
+ 27702  window.loadRemoteAccess
+ 27781  window.saveFixedRemoteAccess
+ 27813  window.disableFixedRemoteAccess
+ 27834  window.saveCustomRemoteAccess
+ 27867  window.disableCustomRemoteAccess
+ 27888  window.copyRemoteUrl
+ 28031  suggestBedSize
+ 28041  applyBedSizeSuggestion
+ 28068  _reportRoundRect
+ 28072  _reportFit
+ 28078  _reportLoadImage
+ 28086  _renderPrintReportCanvas
+ 28178  window.openPrintReport
+ 28238  _workshopStatusInfo
+ 28245  _workshopTileHtml
+ 28272  _workshopRefresh
+ 28294  _workshopTick
+ 28298  _workshopKeepAwake
+ 28301  window.openWorkshopMode
+ 28358  window.onPrinterMeterKindChange
+ 28371  _collectMeterConfig
+ 28384  _fillMeterFields
+ 28397  window.testPrinterMeter
+ 28428  _refreshMeters
+ 28445  _startMeterPolling
+ 28450  window.openEnergyModal
+ 28470  _renderEnergy
+ 28503  window.deleteEnergySession
+ 28512  _fmtBytes
+ 28513  window.openTimelapseModal
+ 28533  _renderTimelapseList
+ 28568  window.saveTimelapseInterval
+ 28576  window.deleteTimelapse
+ 28584  loadTimelapsesPage
+ 28613  window.openStatusLinksModal
+ 28682  _acctCollapsedState
+ 28683  _acctSaveCollapsed
+ 28684  _acctResetOpen
+ 28686  refreshAcctModelsNav
+ 28713  _acctDate
+ 28719  _acctCard
+ 28747  loadAcctModels
+ 28793  _acctDestPopup
+ 28870  _acctDownloadUrls
+ 28932  runAcctDiagnostic
+ 28956  loadPrintablesAccount
+ 28968  savePrintablesAccount
+ 28981  disconnectPrintables
+ 28991  exportSpoolTag
+ 29004  _ofdLoadStatus
+ 29028  _ofdSearch
+ 29054  _ofdAdd
+ 29069  _ofdRefresh
+ 29081  _ofdImportFile
+ 29096  _optPick
+ 29115  _optImport
+ 29130  _ofdTab
+ 29141  openFilamentCatalogModal
+ 29329  _fetchPrintedFiles
+ 29335  _printedBaseName
+ 29336  _printedBadges
+ 29343  _printedWhen
+ 29348  removePrintedFile
+ 29364  loadPrintedPage
+ 29371  renderPrintedPage
+ 29415  _loadDashboardPrinted
+ 29506  runMerge3mf
+ 29582  _refreshLicenseBadge
+ 29596  _initLicenseBadge
+ 29693  _getUsageProfile
+ 29694  applyUsageProfile
+ 29878  window.StellioServerSlice
+ 30024  window.StellioExt
+ 30376  _collapseAllSections
+ 30416  _slicerFillTemplates
 ```
 
 ### `interface/management.js` (20 fonctions de premier niveau)
@@ -2612,7 +2612,7 @@ Chaque module expose `init(globals())`, appelé par `main.py` une fois ses servi
    362  load
 ```
 
-### `interface/suite.js` (41 fonctions de premier niveau)
+### `interface/suite.js` (43 fonctions de premier niveau)
 
 ```
      7  api
@@ -2649,13 +2649,15 @@ Chaque module expose `init(globals())`, appelé par `main.py` une fois ses servi
   1499  pvPost
   1500  pvApi
   1522  pvOpenPlugin
-  1559  busyRunning
-  1589  openPluginView
-  1605  paintPluginNav
-  1611  refreshPluginNav
-  1620  wirePluginNav
-  1632  applyHostFeatures
-  1658  registerTab
+  1541  stOpenFileInPlugin
+  1549  renderFilePluginActions
+  1616  busyRunning
+  1646  openPluginView
+  1662  paintPluginNav
+  1668  refreshPluginNav
+  1677  wirePluginNav
+  1689  applyHostFeatures
+  1715  registerTab
 ```
 
 ### `interface/v113.js` (42 fonctions de premier niveau)
@@ -2764,20 +2766,20 @@ Chaque module expose `init(globals())`, appelé par `main.py` une fois ses servi
 
 | Langue | Clés |
 |---|---|
-| `de.json` | 4412 |
-| `en.json` | 4412 |
-| `es.json` | 4412 |
-| `fr.json` | 4412 |
-| `it.json` | 4412 |
-| `ja.json` | 4412 |
-| `pt.json` | 4412 |
-| `zh.json` | 4412 |
+| `de.json` | 4414 |
+| `en.json` | 4414 |
+| `es.json` | 4414 |
+| `fr.json` | 4414 |
+| `it.json` | 4414 |
+| `ja.json` | 4414 |
+| `pt.json` | 4414 |
+| `zh.json` | 4414 |
 
 ## 8. Autres dossiers
 
 | Dossier | Contenu | Fichiers |
 |---|---|---|
-| `tests/` | tests Pytest (API, navigateur avec Playwright) et vérifications du relais en Node (`*.mjs`) | 153 |
+| `tests/` | tests Pytest (API, navigateur avec Playwright) et vérifications du relais en Node (`*.mjs`) | 154 |
 | `tools/` | outils de maintenance (génération de cartes, signature de plugins, notes de version, démarrage à blanc) | 452 |
 | `sdk/` | SDK Python et JavaScript de l'API publique | 15 |
 | `browser-extension/` | extension « Envoyer vers Stellio » (Chrome, Edge, Firefox) | 9 |
@@ -2787,4 +2789,4 @@ Chaque module expose `init(globals())`, appelé par `main.py` une fois ses servi
 | `docs/` | documentation (architecture, sécurité, API, plugins, confidentialité, traductions du README) | 265 |
 | `.github/` | workflows de construction, de signature et de publication | 14 |
 
-Tests : 142 fichiers `tests/test_*.py`. Instantané des routes : `docs/routes.json` (`python tests/route_contract.py --update` après un ajout de route).
+Tests : 143 fichiers `tests/test_*.py`. Instantané des routes : `docs/routes.json` (`python tests/route_contract.py --update` après un ajout de route).

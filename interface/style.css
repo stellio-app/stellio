@@ -11522,3 +11522,12 @@ details.su-fold > summary h4 { flex: 1; min-width: 0; }
 .converter-embed.on .converter-embed-fields { display: flex; }
 .converter-embed-fields select { flex: 1 1 200px; min-width: 160px; max-width: none; }
 .converter-embed-fields input[type=color] { width: 34px; height: 28px; padding: 0; border: 1px solid var(--border); border-radius: 6px; background: none; }
+
+@media (min-width: 861px) {
+    .sidebar-nav { will-change: clip-path; contain: layout paint; }
+    .sidebar::before { content: ""; position: absolute; top: var(--topbar-h, var(--header-height)); bottom: 0; left: calc(var(--rail-width) + var(--sidebar-width)); width: 1px; box-shadow: 8px 0 24px rgba(0, 0, 0, 0.35); opacity: 0; pointer-events: none; z-index: 80; transition: opacity 0.2s ease; }
+    .sidebar.panel-open::before { opacity: 1; }
+    .sidebar::after, .sidebar.panel-open::after { right: 0; box-shadow: none; transform: translateX(0); will-change: transform; transition: transform 0.2s ease; }
+    .sidebar.panel-open::after { transform: translateX(var(--sidebar-width)); }
+    .sidebar:not(.nav-anim)::before { transition: none !important; }
+}

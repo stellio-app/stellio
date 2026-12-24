@@ -504,13 +504,12 @@ def build_project_3mf(src_path, out_dir, family_kind, settings_paths, filament_p
                     cfg = loaded
             except ValueError:
                 cfg = {}
-        if not cfg and isinstance(base_cfg, dict):
+        if isinstance(base_cfg, dict) and base_cfg:
             cfg = dict(base_cfg)
-        merged = merge_json_settings(cfg, settings_paths, filament_paths, extra_roots, notes)
-        if isinstance(base_cfg, dict) and not settings_paths and not filament_paths:
-            for key in MIN_ZERO_PERCENT_KEYS:
-                if key in base_cfg:
-                    merged[key] = base_cfg[key]
+        if isinstance(base_cfg, dict) and base_cfg and not settings_paths and not filament_paths:
+            merged = dict(base_cfg)
+        else:
+            merged = merge_json_settings(cfg, settings_paths, filament_paths, extra_roots, notes)
         if bambu_pending is not None:
             base_name = os.path.splitext(os.path.basename(src_path))[0]
             entries.update(bambu_project_entries(bambu_pending[0], bambu_pending[1], base_name, merged))

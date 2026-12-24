@@ -165,3 +165,18 @@ def test_embed_for_slicer_with_template_only(tmp_path, monkeypatch):
     src = open(os.path.join(os.path.dirname(os.path.dirname(__file__)), 'main.py'), encoding='utf-8').read()
     assert "def _load_template_3mf_cfg(" in src and "tpl_cfg" in src
     assert src.count("base_cfg)") >= 2
+
+
+def test_template_overrides_settings_already_in_source_3mf(tmp_path):
+    stl = str(tmp_path / 'cube.stl')
+    trimesh.creation.box(extents=(20, 20, 20)).export(stl)
+
+    def loader(p):
+        m = trimesh.load(p, force='mesh')
+        return m.vertices, m.faces
+    first = sp.build_project_3mf(stl, str(tmp_path / 'a'), 'json', [], [], None, None, [], loader, {'print_settings_id': 'ancien', 'seam_gap': '1%'})
+    ref = {'print_settings_id': 'modele', 'seam_gap': '-5%', 'inner_wall_speed': ['250', '250', '250']}
+    out = sp.build_project_3mf(first, str(tmp_path / 'b'), 'json', [], [], None, None, [], loader, ref)
+    with zipfile.ZipFile(out) as z:
+        cfg = json.loads(z.read(sp.JSON_CONFIG).decode('utf-8'))
+    assert cfg == ref
