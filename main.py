@@ -952,6 +952,7 @@ import asyncio
 import sqlite3
 import hashlib
 from modules._hashing import md5 as _hl_md5, sha1 as _hl_sha1
+from modules import _smb_paths
 import json
 import ssl
 import struct
@@ -1806,9 +1807,29 @@ def _prevent_system_sleep(enable):
         app_logger.warning(f"[POWER] Impossible de gérer l'état de veille: {e}")
 
 
+def _lan_access_enabled():
+    settings = load_settings() or {}
+    if 'lan_access' in settings:
+        return bool(settings['lan_access'])
+    try:
+        enabled = not is_first_launch()
+    except Exception:
+        enabled = True
+    settings['lan_access'] = enabled
+    try:
+        save_settings(settings)
+    except Exception:
+        pass
+    return enabled
+
+
 def _server_bind_host():
     host = os.environ.get('STELLIO_BIND', '').strip()
-    return host if host else '0.0.0.0'
+    if host:
+        return host
+    if IS_SERVER_EDITION:
+        return '0.0.0.0'
+    return '0.0.0.0' if _lan_access_enabled() else '127.0.0.1'
 
 
 def get_base_path():
@@ -2221,7 +2242,7 @@ try:
 except Exception as _ug_ex:
     _ug_state = 'none'
     app_logger.warning(f"[UPDATE] Contrôle de démarrage impossible : {_ug_ex}")
-CURRENT_VERSION = "1.4.6"
+CURRENT_VERSION = "1.4.7"
 _SYNC_RESULT = None
 try:
     if not getattr(sys, 'frozen', False) and 'pytest' not in sys.modules:
@@ -6133,6 +6154,10 @@ def _gzip_static_files(response):
     return response
 
 
+def _csp_strict():
+    return os.environ.get('STELLIO_CSP_STRICT', '').strip().lower() in ('1', 'true', 'yes', 'on')
+
+
 @app.after_request
 def _set_security_headers(response):
     csrf_token = session.get('csrf_token')
@@ -6154,13 +6179,18 @@ def _set_security_headers(response):
         "script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com; "
         "style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com https://fonts.googleapis.com; "
         "font-src 'self' https://fonts.gstatic.com; "
-        "img-src 'self' data: blob: http: https:; "
-        "connect-src 'self' http: https: ws: wss: blob: data:; "
-        "media-src 'self' http: https:; "
+        + ("img-src 'self' data: blob: https:; "
+           "connect-src 'self' ws: wss: blob: data:; "
+           "media-src 'self' blob:; " if _csp_strict() else
+           "img-src 'self' data: blob: http: https:; "
+           "connect-src 'self' http: https: ws: wss: blob: data:; "
+           "media-src 'self' http: https:; ") +
         "object-src 'none'; "
         "base-uri 'self'; "
+        "form-action 'self'; "
         "frame-ancestors 'self'"
     )
+    response.headers.setdefault('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()')
     if os.environ.get('STELLIO_CSP_REPORT_ONLY', '').strip().lower() in ('1', 'true', 'yes', 'on'):
         response.headers.setdefault('Content-Security-Policy-Report-Only', _CSP_REPORT_ONLY_POLICY)
     return response
@@ -10039,7 +10069,8 @@ def api_login():
         if must_change:
             session['must_change'] = True
         login_log.log_event('login_ok', user['username'], effective_id)
-        return jsonify({"message": "Connecté", "user": {"id": effective_id, "username": user['username'], "role": role, **({"must_change_password": True} if must_change else {})}})
+        _prewarm_update_check()
+        return jsonify({"message": "Connecté", "user": {"id": effective_id, "username": user['username'], "role": role, "accounts_count": _accounts_count(), **({"must_change_password": True} if must_change else {})}})
     conn.close()
     _record_failed_attempt('login', username)
     _record_ip_failure('login')
@@ -10053,10 +10084,19 @@ def api_logout():
     session.clear()
     return jsonify({"message": "Déconnecté"})
 
+def _accounts_count():
+    """Nombre de comptes de l'installation (propriétaires et invités) : le menu « Changer d'utilisateur » n'est actif que s'il y en a au moins deux."""
+    conn = get_db()
+    try:
+        return int(conn.execute("SELECT COUNT(*) FROM users").fetchone()[0])
+    finally:
+        conn.close()
+
+
 @app.route('/api/auth/me', methods=['GET'])
 def api_me():
     if 'user_id' in session:
-        return jsonify({"user": {"id": session['user_id'], "username": session['username'], "role": session.get('role', 'user'), **({"must_change_password": True} if session.get('must_change') else {})}})
+        return jsonify({"user": {"id": session['user_id'], "username": session['username'], "role": session.get('role', 'user'), "accounts_count": _accounts_count(), **({"must_change_password": True} if session.get('must_change') else {})}})
     return jsonify({"error": "non authentifié"}), 401
 
 
@@ -10242,6 +10282,10 @@ def api_guests_delete(guest_id):
 
 @app.route('/api/auth/security-question', methods=['GET'])
 def api_get_security_question():
+    allowed, wait_seconds = _check_ip_rate_limit('secq')
+    if not allowed:
+        return jsonify({"error": f"Trop de requêtes. Réessayez dans {wait_seconds} secondes.", "retry_after": wait_seconds}), 429
+    _record_ip_failure('secq')
     username = request.args.get('username', '').strip()
     conn = get_db()
     try:
@@ -10250,12 +10294,22 @@ def api_get_security_question():
         ).fetchone()
     finally:
         conn.close()
-    if not user or not user['security_question_key']:
-        return jsonify({"error": "Utilisateur introuvable"}), 404
+    if user and user['security_question_key']:
+        return jsonify({
+            "security_question_key": user['security_question_key'],
+            "security_question_custom": user['security_question_custom'] or ''
+        })
     return jsonify({
-        "security_question_key": user['security_question_key'],
-        "security_question_custom": user['security_question_custom'] or ''
+        "security_question_key": _decoy_security_question_key(username),
+        "security_question_custom": ''
     })
+
+def _decoy_security_question_key(username):
+    import hmac as _hmac
+    keys = sorted(SECURITY_QUESTION_KEYS - {'custom'})
+    digest = _hmac.new(str(app.secret_key).encode('utf-8'),
+                       (username or '').strip().lower().encode('utf-8'), hashlib.sha256).digest()
+    return keys[digest[0] % len(keys)]
 
 @app.route('/api/auth/recovery-code/regenerate', methods=['POST'])
 @login_required
@@ -10531,6 +10585,8 @@ def api_add_source():
 
     if not all([src_type, path]):
         return jsonify({"error": "Champs requis"}), 400
+    if src_type == 'smb':
+        path = _smb_paths.clean_unc(path)
 
     if src_type not in ALLOWED_SOURCE_TYPES:
         return jsonify({"error": f"Type de source '{src_type}' désactivé sur ce serveur. Types autorisés : {', '.join(sorted(ALLOWED_SOURCE_TYPES))}"}), 403
@@ -17858,12 +17914,14 @@ def api_test_connection():
 
         conn_type = data.get('type', '')
         host = str(data.get('host') or '').strip()
+        if conn_type == 'smb':
+            host = _smb_paths.clean_part(host).replace('\\', '/')
 
         if not host:
             return jsonify({"error": "Hôte requis"}), 400
 
         if conn_type == 'smb':
-            share    = str(data.get('share') or '').strip()
+            share    = _smb_paths.clean_part(data.get('share')).replace('\\', '/')
             username = str(data.get('username') or '').strip()
             password = data.get('password', '')
             path     = str(data.get('path') or '').strip()
@@ -22216,6 +22274,8 @@ def api_get_settings():
         settings.setdefault('restock_forecast_days', RESTOCK_FORECAST_DEFAULT_DAYS)
         settings.setdefault('thumb_color', THUMB_DEFAULT_COLOR)
         settings.setdefault('thumb_perf_mode', 'auto')
+        settings['lan_access'] = _lan_access_enabled()
+        settings['server_edition'] = IS_SERVER_EDITION
         settings['launch_at_startup_supported'] = True
         settings['launch_at_startup'] = is_startup_enabled()
         settings['launch_minimized'] = is_startup_minimized() if settings['launch_at_startup'] else bool(settings.get('launch_minimized', False))
@@ -23262,6 +23322,29 @@ def _check_for_updates_cached(force=False):
         _update_poll_cache['ts'] = time.time()
         _update_poll_cache['info'] = info
         return info
+
+
+def _repair_smb_sources():
+    """Corrige au démarrage les sources SMB enregistrées avec des séparateurs en double : le visualiseur et le slicer ne retrouvaient pas leurs fichiers."""
+    try:
+        conn = get_db()
+        try:
+            changed = _smb_paths.repair_sources(conn)
+        finally:
+            conn.close()
+        if changed:
+            for old, new in changed:
+                app_logger.info(f"[SMB] Chemin de source corrigé : {old} -> {new}")
+            invalidate_cache()
+    except Exception as e:
+        app_logger.warning(f"[SMB] Réparation des chemins de sources impossible : {e}")
+
+
+def _prewarm_update_check():
+    """Chauffe le cache de /api/update/check en tâche de fond (au démarrage et à la connexion) : la proposition de mise à jour apparaît dès l'écran d'authentification passé, sans attendre GitHub."""
+    if time.time() - _update_poll_cache['ts'] < _UPDATE_POLL_TTL_S:
+        return
+    threading.Thread(target=_check_for_updates_cached, name='update-prewarm', daemon=True).start()
 
 
 @app.route('/api/update/check', methods=['GET'])
@@ -30155,6 +30238,7 @@ def api_network_info():
     remote = get_remote_state()
     return jsonify({
         "local_url": f"http://{get_local_ip()}:{_local_port()}",
+        "lan_access": IS_SERVER_EDITION or _lan_access_enabled(),
         "remote_url": remote.get('url'),
         "remote_ready": remote.get('status') == 'ready',
     }), 200
@@ -30776,6 +30860,8 @@ if __name__ in ('__main__', 'stellio_main'):
             pass
     app_logger.info("[*] Démarrage Stellio...")
     threading.Thread(target=_smb_register_all_sources, daemon=True, name='smb-sessions').start()
+    _repair_smb_sources()
+    _prewarm_update_check()
     if _update_guard.pending_info(DATA_DIR):
         _ug_timer = threading.Timer(_update_guard.GRACE_SECONDS, lambda: (_update_guard.confirm(DATA_DIR), app_logger.info("[UPDATE] ✅ Nouvelle version validée (stable depuis 3 minutes)")))
         _ug_timer.daemon = True

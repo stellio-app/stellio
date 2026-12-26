@@ -50,6 +50,7 @@ OFFICIAL_PUBLIC_KEYS = (
 )
 SIG_RE = re.compile(r'^[0-9a-f]{128}$')
 KEY_RE = re.compile(r'^[0-9a-f]{64}$')
+NO_TRUSTED_KEY = '0' * 64
 
 
 def plugin_message(pid, version, sha256_hex):
@@ -75,7 +76,27 @@ def trusted_keys(extra=()):
             keys += [str(k).strip().lower() for k in data] if isinstance(data, list) else []
     except (OSError, ValueError, TypeError):
         pass
-    return list(dict.fromkeys(k for k in keys if KEY_RE.match(k)))
+    revoked = revoked_keys()
+    valid = [k for k in keys if KEY_RE.match(k)]
+    kept = list(dict.fromkeys(k for k in valid if k not in revoked and fingerprint(k) not in revoked))
+    if valid and not kept:
+        return [NO_TRUSTED_KEY]
+    return kept
+
+
+def revoked_keys():
+    """Clés révoquées (hex de 64 caractères ou empreinte de 16), via `STELLIO_PLUGIN_REVOKED_KEYS` (séparées par des virgules) et le fichier
+    `<données>/plugins/revoked_keys.json` (liste). Une clé révoquée n'est plus jamais de confiance, même si elle est intégrée à Stellio."""
+    out = [k.strip().lower() for k in (os.environ.get('STELLIO_PLUGIN_REVOKED_KEYS') or '').split(',') if k.strip()]
+    try:
+        path = os.path.join(DATA_DIR, 'plugins', 'revoked_keys.json') if DATA_DIR else ''
+        if path and os.path.isfile(path):
+            with open(path, encoding='utf-8') as f:
+                data = json.load(f)
+            out += [str(k).strip().lower() for k in data] if isinstance(data, list) else []
+    except (OSError, ValueError, TypeError):
+        pass
+    return set(k for k in out if re.match(r'^([0-9a-f]{64}|[0-9a-f]{16})$', k))
 
 
 def verify(signature_hex, message, keys):

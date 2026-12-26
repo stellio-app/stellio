@@ -25,3 +25,17 @@ Note: the Windows artifact keeps the historical name `stellio-installer-unsigned
 ## 3. Plugin proposals / Propositions de plugins
 
 `.github/plugin-repo-templates/validate-proposal.yml` (to copy into stellio-plugins) runs `tools/validate_plugin_proposal.py` on every issue labelled `plugin-proposal`: fields, id/repository format, the four commitments, then `plugin.json` / README / LICENSE of the proposed repository. It comments the result and sets `proposal-valid` / `needs-changes`. It never replaces the human code review.
+
+## 4. Rotation et révocation de la clé de plugins / Plugin key rotation and revocation (1.4.7)
+
+**Rotation planifiée / Planned rotation**
+1. Générez la nouvelle paire : `python tools/plugin_sign.py keygen stellio_plugins_2.key` (clé privée hors dépôt). · Generate the new pair offline.
+2. Publiez une version de Stellio dont `OFFICIAL_PUBLIC_KEYS` (`modules/plugin_security.py`) contient **les deux** clés publiques ; les installations déjà en place peuvent aussi ajouter la nouvelle clé dans `<données>/plugins/trusted_keys.json` ou `STELLIO_PLUGIN_PUBKEYS`. · Ship both public keys first.
+3. Re-signez tout le catalogue et chaque plugin avec la nouvelle clé (`plugin_sign.py batch`). · Re-sign everything.
+4. Une fois les installations à jour, retirez l'ancienne clé de `OFFICIAL_PUBLIC_KEYS` dans la version suivante. · Drop the old key in the next release.
+
+**Compromission / Compromise**
+1. Mettez immédiatement la nouvelle clé en place (étapes 1 à 3), puis révoquez l'ancienne. · Introduce the new key, then revoke the old one.
+2. Révocation côté utilisateur, sans attendre une mise à jour : variable `STELLIO_PLUGIN_REVOKED_KEYS=<clé ou empreinte>[,…]` ou fichier `<données>/plugins/revoked_keys.json` contenant une liste JSON (`["<64 hex>", "<16 hex>"]`). Une clé révoquée est écartée même si elle est intégrée à Stellio. · User-side revocation, effective at once.
+3. Si toutes les clés sont révoquées, Stellio refuse tout plugin signé au lieu de désactiver la vérification. · Revoking every key rejects all plugins; verification is never switched off.
+4. Annoncez la révocation (dépôt, notes de version) et republiez les plugins affectés sous la nouvelle clé. · Announce and republish.

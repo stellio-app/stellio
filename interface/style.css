@@ -835,6 +835,10 @@ body {
     width: 100%;
 }
 
+.user-info.switch-user { cursor: pointer; border-radius: 10px; }
+.user-info.switch-user:hover .user-avatar, .user-info.switch-user:focus-visible .user-avatar { background: var(--accent, #4ea1d3); color: #fff; }
+.user-info.switch-user:focus-visible { outline: 2px solid var(--accent, #4ea1d3); outline-offset: 2px; }
+
 .user-avatar {
     width: 32px;
     height: 32px;

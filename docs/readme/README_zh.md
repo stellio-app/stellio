@@ -504,6 +504,18 @@ Stellio 采用本地优先架构：您的数据保留在您的设备上，默认
 
 ---
 
+## 🛡️ 安全
+
+Stellio 的整个 API 都需要登录，每次写入都由 CSRF 令牌保护，会限制重复的登录和找回尝试，并且只安装使用受信任 Ed25519 密钥签名的插件（经过自动代码审计）。
+
+- **网络暴露**：在 Windows 和 macOS 上，全新安装只监听本机；开启 *设置 › 启动 › 允许局域网访问* 后，手机或其他设备才能打开（已有安装保持开启）。服务器版（Linux、树莓派、Docker）监听所有网络接口；在反向代理之后请设置 `STELLIO_BIND=127.0.0.1`。
+- **严格浏览器策略**（可选）：`STELLIO_CSP_STRICT=1` 将图片、连接和媒体限制在应用自身（浏览器将不再直接访问外部 `http://` 设备，例如局域网内的打印机）。
+- **插件签名密钥**：被泄露的密钥可通过 `STELLIO_PLUGIN_REVOKED_KEYS` 或 `plugins/revoked_keys.json` 吊销。
+
+详细说明、已知限制以及漏洞报告方式：[docs/SECURITY.md](../SECURITY.md)。
+
+---
+
 ## 🔏 代码签名政策
 
 发布在 [Releases](https://github.com/stellio-app/stellio/releases) 中的 Windows 安装程序和 Linux AppImage **目前尚未进行代码签名**，因此 Windows SmartScreen 可能会显示警告。macOS 版本也未经过公证。每个发布文件都附带 SHA-256 校验和（`.sha256`），您可以自行验证，内置更新程序在安装前也会检查它。有关当前状态、如何验证下载文件以及我们的签名计划，请参阅 [CODE_SIGNING_POLICY.md](../../CODE_SIGNING_POLICY.md)。

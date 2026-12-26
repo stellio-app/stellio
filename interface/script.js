@@ -3155,6 +3155,31 @@ document.querySelectorAll('[data-i18n-placeholder]').forEach(el => { el.placehol
 I18N.apply();
 translateAuthFields();
 }
+function setupSwitchUser(user) {
+    const box = document.querySelector('.sidebar-footer .user-info');
+    if (!box) return;
+    const multi = Number(user && user.accounts_count) >= 2;
+    box.classList.toggle('switch-user', multi);
+    box.setAttribute('role', multi ? 'button' : '');
+    if (multi) { box.tabIndex = 0; box.title = I18N.t('auth.switch_user_title'); } else { box.removeAttribute('tabindex'); box.removeAttribute('title'); box.removeAttribute('role'); }
+    if (box._switchWired) return;
+    box._switchWired = true;
+    const run = async () => {
+        if (!box.classList.contains('switch-user') || box._switchBusy) return;
+        box._switchBusy = true;
+        try {
+            const ok = await showConfirmDialog(I18N.t('auth.switch_user_question'), { title: I18N.t('auth.switch_user_title'), confirmLabel: I18N.t('auth.switch_user_yes'), cancelLabel: I18N.t('auth.switch_user_no') });
+            if (!ok) return;
+            try { await fetch(`${API}/api/auth/logout`, { method: 'POST' }); } catch (e) { }
+            _clearSessionConfirmed();
+            try { localStorage.removeItem(REMEMBER_LOGIN_KEY); } catch (e) { }
+            location.reload();
+        } finally { box._switchBusy = false; }
+    };
+    box.addEventListener('click', run);
+    box.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); run(); } });
+}
+
 function showApp(user, filesPromise = null) {
     _activityPingOn = true;
     _markSessionConfirmed(user.username);
@@ -3162,6 +3187,7 @@ document.getElementById('auth-screen').classList.add('hidden');
 document.getElementById('app-screen').classList.remove('hidden');
 document.getElementById('current-username').textContent = user.username;
 applyRoleUI(user);
+setupSwitchUser(user);
 loadAppVersion();
 loadAppConfig();
 loadSources();
@@ -13570,6 +13596,27 @@ async function toggleLaunchAtStartup(enabled) {
 }
 window.toggleLaunchAtStartup = toggleLaunchAtStartup;
 
+async function toggleLanAccess(enabled) {
+    const toggle = document.getElementById('lan-access-toggle');
+    try {
+        const res = await fetch(`${API}/api/settings`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ lan_access: enabled })
+        });
+        if (res.ok) {
+            showToast(I18N.t('toast.lan_access_restart') || 'Redémarrez Stellio pour appliquer ce changement', 'success');
+        } else {
+            if (toggle) toggle.checked = !enabled;
+            showToast(I18N.t('toast.save_error'), 'error');
+        }
+    } catch (_) {
+        if (toggle) toggle.checked = !enabled;
+        showToast(I18N.t('toast.network_error'), 'error');
+    }
+}
+window.toggleLanAccess = toggleLanAccess;
+
 async function toggleLaunchMinimized(enabled) {
     try {
         const res = await fetch(`${API}/api/settings`, {
@@ -13612,6 +13659,8 @@ async function loadStartupSettings() {
         }
         applyLaunchAtStartupUI(enabled, supported);
         if (unsupportedHint) unsupportedHint.style.display = supported ? 'none' : 'block';
+        const lanToggle = document.getElementById('lan-access-toggle');
+        if (lanToggle) lanToggle.checked = data.lan_access !== false;
     } catch (e) { console.warn('[Startup] Réglages indisponibles'); }
 }
 
@@ -18611,8 +18660,8 @@ document.getElementById('smb-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (addSmbBtn?.disabled) { showToast(I18N.t('toast.test_required'), 'warning'); return; }
     const name = document.getElementById('smb-name').value.trim();
-    const host = document.getElementById('smb-host').value.trim();
-    const share = document.getElementById('smb-share').value.trim();
+    const host = document.getElementById('smb-host').value.trim().split(/[\\/]+/).filter(Boolean).join('');
+    const share = document.getElementById('smb-share').value.trim().split(/[\\/]+/).filter(Boolean).join('\\');
     const username = document.getElementById('smb-user').value.trim();
     const password = document.getElementById('smb-pass').value;
     if (await addSource('smb', name, `\\\\${host}\\${share}`, { username, password, type: 'smb' })) {
@@ -18635,8 +18684,8 @@ document.getElementById('nfs-form')?.addEventListener('submit', async (e) => {
 });
 
 document.getElementById('test-smb-btn')?.addEventListener('click', async () => {
-    const host = document.getElementById('smb-host').value.trim();
-    const share = document.getElementById('smb-share').value.trim();
+    const host = document.getElementById('smb-host').value.trim().split(/[\\/]+/).filter(Boolean).join('');
+    const share = document.getElementById('smb-share').value.trim().split(/[\\/]+/).filter(Boolean).join('\\');
     const username = document.getElementById('smb-user').value.trim();
     const password = document.getElementById('smb-pass').value;
     const resultDiv = document.getElementById('smb-test-result');
@@ -22950,9 +22999,9 @@ console.log(`[UpdateManager] Version actuelle: ${this.currentVersion}`);
 } catch (e) {
 console.warn('[UpdateManager] Impossible de récupérer la version');
 }
+await this.checkForUpdates(true);
 await this.checkUpdateFailure();
 await this.checkAndShowChangelog();
-await this.checkForUpdates(true);
 if (!this._timerStarted) {
 this._timerStarted = true;
 setInterval(() => this.checkForUpdates(false), this.checkInterval);

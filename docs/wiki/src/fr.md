@@ -1240,6 +1240,8 @@ Un module déclare les services de `main.py` qu'il utilise (`_REQUIRED`), ses ro
 - Stellio est **local-first** : rien n'est collecté ni envoyé par défaut. Seule exception, si vous l'activez : l'IA en ligne de l'édition serveur.
 - Les fichiers de code et de configuration ne sont pas accessibles depuis le navigateur ; API protégée par session et CSRF ; invités en lecture seule ; secrets chiffrés.
 - Chaque version est publiée avec une somme `.sha256` vérifiée par la mise à jour intégrée.
+- **Réseau local** (1.4.7) : sous Windows et macOS, une nouvelle installation n'écoute que sur l'ordinateur ; *Paramètres › Démarrage › Accès depuis le réseau local* ouvre Stellio à votre téléphone ou à un autre appareil (effet au redémarrage). Sur serveur, `STELLIO_BIND=127.0.0.1` derrière un proxy inverse.
+- Une clé de signature de plugins compromise se révoque avec `STELLIO_PLUGIN_REVOKED_KEYS` ou `plugins/revoked_keys.json` (voir `docs/SECURITY.md`).
 
 ## Licence
 **GNU AGPL v3** : vous pouvez copier, modifier et distribuer Stellio ; si vous le modifiez ou l'offrez comme service réseau, vous devez publier le code source sous la même licence.

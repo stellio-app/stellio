@@ -1541,6 +1541,16 @@
                                         <span class="nav-toggle-slider"></span>
                                     </label>
                                 </div>
+                                <div id="lan-access-block" class="settings-row" style="align-items:flex-start;">
+                                    <div>
+                                        <label style="font-size:calc(13px * var(--fs, 1)); font-weight:500;" data-i18n="settings.lan_access">Accès depuis le réseau local</label>
+                                        <p class="settings-hint" style="margin-top:2px;" data-i18n="settings.lan_access_hint">Permet à votre téléphone (application Stellio) ou à un autre appareil du même réseau d'ouvrir Stellio. Désactivé, seul cet ordinateur y accède. Le changement s'applique au prochain démarrage de Stellio.</p>
+                                    </div>
+                                    <label class="nav-toggle-switch" style="margin-top:2px;">
+                                        <input type="checkbox" id="lan-access-toggle" onchange="toggleLanAccess(this.checked)">
+                                        <span class="nav-toggle-slider"></span>
+                                    </label>
+                                </div>
                                 <p id="startup-unsupported-hint" class="settings-hint" style="display:none;" data-i18n="settings.launch_at_startup_unsupported">Disponible uniquement sur la version Windows de Stellio.</p>
                             </div>
                         </div>

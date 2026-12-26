@@ -508,6 +508,18 @@ Stellio is local-first: your data stays on your machine, nothing is collected or
 
 ---
 
+## 🛡️ Security
+
+Stellio asks for a login on its whole API, protects every write with a CSRF token, limits repeated login and recovery attempts, and only installs plugins signed with a trusted Ed25519 key (after an automatic code audit).
+
+- **Network exposure**: on Windows and macOS a new installation listens on the computer itself only; turn on *Settings › Startup › Access from the local network* to let a phone or another device open it (existing installations keep it on). The server edition (Linux, Raspberry Pi, Docker) listens on all interfaces; set `STELLIO_BIND=127.0.0.1` behind a reverse proxy.
+- **Strict browser policy** (optional): `STELLIO_CSP_STRICT=1` limits images, connections and media to the app (external `http://` devices such as LAN printers are then no longer reached directly by the browser).
+- **Plugin signing key**: a compromised key can be revoked with `STELLIO_PLUGIN_REVOKED_KEYS` or `plugins/revoked_keys.json`.
+
+Details, known limits and how to report a vulnerability: [docs/SECURITY.md](docs/SECURITY.md).
+
+---
+
 ## 🔏 Code Signing Policy
 
 The Windows installer and the Linux AppImage published in [Releases](https://github.com/stellio-app/stellio/releases) are **not code-signed yet**, so Windows SmartScreen may show a warning. macOS builds are not notarized. Every release file comes with a SHA-256 checksum (`.sha256`) that you can verify, and the built-in updater checks it before installing. See [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md) for the current status, how to verify a download, and our signing plans.

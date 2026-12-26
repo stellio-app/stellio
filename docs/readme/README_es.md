@@ -505,6 +505,18 @@ Stellio es local-first: tus datos permanecen en tu equipo, por defecto no se rec
 
 ---
 
+## 🛡️ Seguridad
+
+Stellio exige iniciar sesión en toda su API, protege cada escritura con un token CSRF, limita los intentos repetidos de inicio de sesión y de recuperación, y solo instala plugins firmados con una clave Ed25519 de confianza (tras una auditoría automática del código).
+
+- **Exposición de red**: en Windows y macOS, una instalación nueva escucha solo en el propio ordenador; active *Ajustes › Inicio › Acceso desde la red local* para abrirla a un teléfono u otro dispositivo (las instalaciones existentes lo mantienen activado). La edición servidor (Linux, Raspberry Pi, Docker) escucha en todas las interfaces; defina `STELLIO_BIND=127.0.0.1` detrás de un proxy inverso.
+- **Política estricta del navegador** (opcional): `STELLIO_CSP_STRICT=1` limita imágenes, conexiones y medios a la aplicación (el navegador ya no alcanza directamente dispositivos `http://` externos, como las impresoras de la red local).
+- **Clave de firma de plugins**: una clave comprometida puede revocarse con `STELLIO_PLUGIN_REVOKED_KEYS` o `plugins/revoked_keys.json`.
+
+Detalles, límites conocidos e informe de vulnerabilidades: [docs/SECURITY.md](../SECURITY.md).
+
+---
+
 ## 🔏 Política de firma de código
 
 El instalador de Windows y el AppImage de Linux publicados en [Releases](https://github.com/stellio-app/stellio/releases) **aún no están firmados digitalmente**, por lo que Windows SmartScreen puede mostrar una advertencia. Las compilaciones de macOS no están notarizadas. Cada archivo de las releases incluye una suma de comprobación SHA-256 (`.sha256`) que puedes verificar, y el actualizador integrado la comprueba antes de instalar. Consulta [CODE_SIGNING_POLICY.md](../../CODE_SIGNING_POLICY.md) para conocer el estado actual, cómo verificar una descarga y nuestros planes de firma.

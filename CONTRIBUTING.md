@@ -41,4 +41,6 @@ Idées toujours bienvenues :
 2. Faites vos changements, lancez les tests.
 3. Ouvrez une Pull Request en décrivant le *pourquoi*.
 
+**Code volumineux / Large code** : `main.py` et `interface/script.js` sont déjà très gros ; ne leur ajoutez pas de nouvelle grosse fonction, placez le code dans `modules/` (ou dans un plugin) et laissez seulement la route ou l'appel dans le fichier principal. · `main.py` and `interface/script.js` are already huge: put new logic in `modules/` or a plugin and keep only the route or call in the main file.
+
 Licence : en contribuant, vous acceptez que votre code soit publié sous la licence du dépôt (voir `LICENSE`).

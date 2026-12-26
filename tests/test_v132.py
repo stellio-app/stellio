@@ -39,12 +39,12 @@ def _cache(ns):
 
 
 def test_version_132():
-    assert 'CURRENT_VERSION = "1.4.6"' in _read('main.py')
+    assert 'CURRENT_VERSION = "1.4.7"' in _read('main.py')
     d = json.load(open(os.path.join(ROOT, 'changelog.json'), encoding='utf-8'))
     e = next(x for x in d if x['version'] == '1.3.2')
     assert set(e['items']) == set(LANGS) and len({len(v) for v in e['items'].values()}) == 1
     assert d == json.load(open(os.path.join(ROOT, 'languages', 'changelog.json'), encoding='utf-8'))
-    assert "versionName \'1.4.6\'" in _read('apk-src/app/build.gradle') and 'versionCode 146' in _read('apk-src/app/build.gradle')
+    assert "versionName \'1.4.7\'" in _read('apk-src/app/build.gradle') and 'versionCode 147' in _read('apk-src/app/build.gradle')
     assert os.path.exists(os.path.join(ROOT, 'docs', 'RELEASE.md'))
 
 

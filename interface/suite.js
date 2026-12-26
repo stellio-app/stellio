@@ -47,7 +47,8 @@ function table(rows, cols) {
         `<tr>${cols.map(c => cell(c[2] ? c[2](r[c[0]], r) : r[c[0]])).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 const note = (box, msg, bad) => { const p = box.querySelector('.suite-msg') || box.insertAdjacentElement('afterbegin', Object.assign(document.createElement('p'), { className: 'suite-msg settings-hint' })); p.textContent = msg; p.style.whiteSpace = 'pre-line'; p.style.color = bad ? 'var(--danger, #e5484d)' : ''; };
-const offerRestart = (box, pl) => { if (!(pl && pl.restart_required)) return; note(box, '✓ ' + tr('restart_after_install', 'Plugin installé : redémarrez Stellio pour le charger (ou pour appliquer la mise à jour).')); setTimeout(() => { const b = document.getElementById('su-restart'); if (b) b.click(); }, 300); };
+let plBusy = 0, restartOpen = false;
+const offerRestart = (box, pl) => { if (!(pl && pl.restart_required)) return; note(box, '✓ ' + tr('restart_after_install', 'Plugin installé : redémarrez Stellio pour le charger (ou pour appliquer la mise à jour).')); setTimeout(() => { const b = document.getElementById('su-restart'); if (b && !restartOpen && !plBusy) b.click(); }, 300); };
 const prog = (box, msg) => { const wk = box.querySelector('.su-work-auto span'); if (!wk) return note(box, msg); const m = String(msg || '').trim().replace(/^[a-z_]+\s*/i, ''); wk.textContent = tr('working', 'Calcul en cours…') + (m ? ' ' + m : ''); };
 const field = (id, label, ph, cls) => `<label class="suite-field${cls ? ' ' + cls : ''}"><span>${esc(label)}</span><input type="text" id="${id}" class="settings-select" placeholder="${esc(ph || '')}" autocomplete="off"></label>`;
 const btn = (id, label, cls) => `<button type="button" id="${id}" class="btn ${cls || 'btn-primary'} btn-sm">${esc(label)}</button>`;
@@ -783,7 +784,11 @@ TABS.plugins = { fb: 'Plugins', icon: 'puzzle-piece', async render(box) {
         if (e.target.closest('[data-retry]')) { loadStore._soft = 0; $('su-plstore').innerHTML = '<p class="settings-hint">…</p>'; loadStore(); return; }
         if (e.target.closest('#su-restart')) {
             const rb = e.target.closest('#su-restart');
+            if (restartOpen) return;
+            if (plBusy) { note(box, tr('plugin_busy', "Une installation ou mise à jour de plugin est en cours : attendez qu'elle soit terminée."), true); return; }
+            restartOpen = true;
             const okR = (typeof showConfirmDialog === 'function') ? await showConfirmDialog(tr('restart_confirm', 'Redémarrer Stellio maintenant ?'), { title: tr('restart_btn', 'Redémarrer Stellio'), confirmLabel: tr('restart_btn', 'Redémarrer Stellio') }) : true;
+            restartOpen = false;
             if (!okR) return;
             rb.disabled = true; note(box, tr('restart_wait', 'Redémarrage en cours… la page va se recharger.'));
             try {
@@ -816,11 +821,16 @@ TABS.plugins = { fb: 'Plugins', icon: 'puzzle-piece', async render(box) {
             return;
         }
         const c = e.target.closest('[data-cat]'); if (c) {
+            if (plBusy || restartOpen) { note(box, tr('plugin_busy', "Une installation ou mise à jour de plugin est en cours : attendez qu'elle soit terminée."), true); return; }
+            plBusy++;
             const label = c.innerHTML; c.disabled = true; c.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> ' + esc(tr('installing', 'Installation…'));
-            try { const r = await installFlow((x) => api('/api/plugins/catalog/install', Object.assign({ id: c.dataset.cat }, custom ? { url: custom } : {}, x))); await reloadInstalled(); await loadStore(); note(box, '✓ ' + (r.note || tr('installed_ok', 'Plugin installé'))); flash(box, c.dataset.cat); refreshPluginNav(); offerRestart(box, r); } catch (x) { c.disabled = false; c.innerHTML = label; note(box, x.message, true); }
+            try { const r = await installFlow((x) => api('/api/plugins/catalog/install', Object.assign({ id: c.dataset.cat }, custom ? { url: custom } : {}, x))); await reloadInstalled(); await loadStore(); note(box, '✓ ' + (r.note || tr('installed_ok', 'Plugin installé'))); flash(box, c.dataset.cat); refreshPluginNav(); plBusy--; offerRestart(box, r); } catch (x) { plBusy--; c.disabled = false; c.innerHTML = label; note(box, x.message, true); }
         }
     };
     wire(box, 'su-plup', async () => {
+        if (plBusy || restartOpen) throw new Error(tr('plugin_busy', "Une installation ou mise à jour de plugin est en cours : attendez qu'elle soit terminée."));
+        plBusy++;
+        try {
         const all = Array.from($('su-plf').files);
         const zips = all.filter(x => /\.zip$/i.test(x.name)); if (!zips.length) throw new Error(tr('pick_zip', 'Choisissez un fichier .zip.'));
         const others = all.filter(x => !/\.zip$/i.test(x.name));
@@ -847,7 +857,9 @@ TABS.plugins = { fb: 'Plugins', icon: 'puzzle-piece', async render(box) {
         if (last && last.plugin) flash(box, last.plugin.id);
         if (failed.length) note(box, (done.length ? '✓ ' + done.join(', ') + '\n' : '') + '✗ ' + failed.join('\n'), true);
         else note(box, '✓ ' + (done.length > 1 ? done.length + ' ' + tr('plugins_installed', 'plugins installés') + ' : ' + done.join(', ') : ((last && last.note) || tr('installed_ok', 'Plugin installé'))));
+        plBusy--;
         if (needRestart) offerRestart(box, { restart_required: true });
+        } catch (x) { if (plBusy > 0) plBusy--; throw x; }
     });
     wire(box, 'su-plcuse', async () => { custom = plSource = val('su-plcu'); try { localStorage.setItem('stellio-plugins-source', custom); } catch (e) { } await TABS.plugins.render(box); });
     wire(box, 'su-plcdef', async () => { plSource = ''; try { localStorage.removeItem('stellio-plugins-source'); } catch (e) { } await TABS.plugins.render(box); });
