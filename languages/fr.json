@@ -4420,5 +4420,6 @@
   "converter.embed_machine": "Profil de l'imprimante : automatique",
   "converter.embed_filprofile": "Profil de filament : automatique",
   "converter.embed_template": "Réglages d'un 3MF existant : aucun",
-  "modal.slicer_template_none": "Réglages d'un 3MF existant : aucun"
+  "modal.slicer_template_none": "Réglages d'un 3MF existant : aucun",
+  "toast.slicer_not_found": "{{slicer}} est introuvable sur cet ordinateur : le fichier a été ouvert avec l'application par défaut de Windows ou de votre système. Indiquez l'emplacement du slicer dans Paramètres › Slicer."
 }

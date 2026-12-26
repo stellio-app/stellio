@@ -18074,7 +18074,6 @@ window.handleSearchInput = handleSearchInput;
 window.closeMobileSidebar = closeMobileSidebar;
 document.getElementById('reg-security-question')?.addEventListener('change', (e) => {
     document.getElementById('reg-security-question-custom-group')?.classList.toggle('hidden', e.target.value !== 'custom');
-    document.getElementById('reg-security-answer-group')?.classList.toggle('hidden', !e.target.value);
 });
 
 document.getElementById('register-form')?.addEventListener('submit', async (e) => {
@@ -18087,6 +18086,7 @@ const security_question_custom = document.getElementById('reg-security-question-
 const security_answer = document.getElementById('reg-security-answer').value;
 if (password !== confirm) { showToast(I18N.t('toast.password_mismatch'), 'error'); return; }
 if (password.length < 10) { showToast(I18N.t('toast.password_short'), 'error'); return; }
+if (!security_question_key) { showToast(I18N.t('auth.security_q_choose'), 'error'); return; }
 if (security_question_key === 'custom' && !security_question_custom) { showToast(I18N.t('toast.security_question_required'), 'error'); return; }
 if (!security_answer.trim()) { showToast(I18N.t('toast.security_answer_required'), 'error'); return; }
 try {
@@ -19364,7 +19364,9 @@ async function _confirmSendToSlicer(force, ignoreStock, ignoreSlicerWarn) {
             return;
         }
 
-        if (res.ok && data.pc_open) {
+        if (res.ok && data.slicer_not_found) {
+            showToast(I18N.t('toast.slicer_not_found', { slicer: _slicerLabel(data.slicer_not_found) }), 'warning');
+        } else if (res.ok && data.pc_open) {
             _openInPcSlicer(data.pc_open);
         } else {
             showToast(res.ok ? I18N.t('toast.files_sent') : data.error, res.ok ? 'success' : 'error');

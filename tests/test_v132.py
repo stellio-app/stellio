@@ -39,12 +39,12 @@ def _cache(ns):
 
 
 def test_version_132():
-    assert 'CURRENT_VERSION = "1.4.7"' in _read('main.py')
+    assert 'CURRENT_VERSION = "1.4.8"' in _read('main.py')
     d = json.load(open(os.path.join(ROOT, 'changelog.json'), encoding='utf-8'))
     e = next(x for x in d if x['version'] == '1.3.2')
     assert set(e['items']) == set(LANGS) and len({len(v) for v in e['items'].values()}) == 1
     assert d == json.load(open(os.path.join(ROOT, 'languages', 'changelog.json'), encoding='utf-8'))
-    assert "versionName \'1.4.7\'" in _read('apk-src/app/build.gradle') and 'versionCode 147' in _read('apk-src/app/build.gradle')
+    assert "versionName \'1.4.8\'" in _read('apk-src/app/build.gradle') and 'versionCode 148' in _read('apk-src/app/build.gradle')
     assert os.path.exists(os.path.join(ROOT, 'docs', 'RELEASE.md'))
 
 
@@ -281,7 +281,7 @@ def test_download_progress_endpoint_returns_bytes(srv):
 
 def _step_writer():
     src = _read('bundled_plugins/file-tools/file_convert.py')
-    ns = {}
+    ns = {'np': pytest.importorskip('numpy')}
     exec(src[src.index('def _step_text'):src.index('CONVERT_UNIT_TO_MM')], ns)
     return ns
 

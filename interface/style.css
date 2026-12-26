@@ -11535,3 +11535,84 @@ details.su-fold > summary h4 { flex: 1; min-width: 0; }
     .sidebar.panel-open::after { transform: translateX(var(--sidebar-width)); }
     .sidebar:not(.nav-anim)::before { transition: none !important; }
 }
+
+@media (max-width: 600px) and (orientation: portrait) {
+    .files-grid.gallery {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+    .files-grid.gallery .file-thumb {
+        height: 104px;
+        min-height: 0;
+    }
+    .files-grid.gallery .file-info {
+        padding: 8px 8px 9px;
+    }
+    .files-grid.gallery .file-name {
+        font-size: calc(13px * var(--fs, 1));
+        margin-bottom: 4px;
+    }
+    .files-grid.gallery .file-menu-btn {
+        top: 5px;
+        left: 5px;
+        width: 30px;
+        height: 30px;
+    }
+    .files-grid.gallery .file-favorite-btn {
+        top: 5px;
+        left: 41px;
+        transform: none;
+        width: 30px;
+        height: 30px;
+        padding: 0;
+    }
+    .files-grid.gallery .file-tag-btn {
+        top: 5px;
+        right: 39px;
+        width: 30px;
+        height: 30px;
+        padding: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .files-grid.gallery .file-delete-btn {
+        top: 5px;
+        right: 5px;
+        width: 30px;
+        height: 30px;
+    }
+    .files-grid.gallery .file-ext-badge {
+        top: 5px;
+        right: 5px;
+    }
+    .files-grid.gallery .file-metadata-tooltip {
+        white-space: normal;
+        overflow-wrap: anywhere;
+        padding: 6px 8px;
+        font-size: calc(10px * var(--fs, 1));
+        max-height: 100%;
+        overflow: hidden;
+    }
+    .files-grid.gallery .file-metadata-tooltip .meta-row {
+        gap: 6px;
+        white-space: nowrap;
+    }
+    .files-grid.gallery .file-metadata-tooltip .meta-row + .meta-row {
+        margin-top: 3px;
+    }
+    .files-grid.gallery .file-metadata-tooltip .meta-label {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font-size: calc(10px * var(--fs, 1));
+    }
+    .files-grid.gallery .file-metadata-tooltip .meta-val {
+        font-size: 0;
+        flex: 0 0 auto;
+    }
+    .files-grid.gallery .file-metadata-tooltip .meta-val i {
+        font-size: calc(13px * var(--fs, 1));
+    }
+}

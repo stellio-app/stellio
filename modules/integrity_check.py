@@ -267,7 +267,7 @@ def api_integrity_check():
     if integrity_check_state['running']:
         return jsonify({"error": "Une vérification est déjà en cours"}), 409
 
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     paths = data.get('paths')
     if not paths:
         cached = load_file_cache()

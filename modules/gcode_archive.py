@@ -348,7 +348,7 @@ def api_project_gcode_update(gid):
     r = _gcode_row(gid)
     if not r:
         return jsonify({"error": "Introuvable"}), 404
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     notes = str(data.get('notes') or '').strip()[:2000]
     conn = get_db()
     try:
@@ -457,7 +457,7 @@ def api_project_gcode_open_in_slicer(gid):
     return jsonify({"message": "ok", "pc_open": None}), 200
 
 def api_remove_project_file(project_id):
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     file_path = data.get('path')
     if not file_path:
         return jsonify({"error": "Chemin requis"}), 400

@@ -26,6 +26,7 @@ def smb(tmp_path, monkeypatch):
     monkeypatch.setattr(main, 'DATA_DIR', str(tmp_path / 'data'))
     monkeypatch.setattr(main, 'smbclient', FakeSmb(str(stl)), raising=False)
     monkeypatch.setattr(main, '_smb_host_is_paused', lambda p: False)
+    monkeypatch.setattr(main, '_thumb_tmp_space_ok', lambda n: True)
     return tmp_path
 
 

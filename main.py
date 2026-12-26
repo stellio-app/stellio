@@ -2242,7 +2242,7 @@ try:
 except Exception as _ug_ex:
     _ug_state = 'none'
     app_logger.warning(f"[UPDATE] Contrôle de démarrage impossible : {_ug_ex}")
-CURRENT_VERSION = "1.4.7"
+CURRENT_VERSION = "1.4.8"
 _SYNC_RESULT = None
 try:
     if not getattr(sys, 'frozen', False) and 'pytest' not in sys.modules:
@@ -5956,6 +5956,51 @@ def _extension_cors_headers(response):
         response.headers['Access-Control-Allow-Origin'] = request.headers['Origin']
         response.headers['Vary'] = 'Origin'
     return response
+
+
+_JSON_TEXT_FIELDS = frozenset({
+    'path', 'file_path', 'filepath', 'old_path', 'new_path', 'dest_path', 'folder', 'folder_path', 'dest_folder', 'dir',
+    'directory', 'filename', 'file_name', 'name', 'new_name', 'username', 'password', 'old_password', 'new_password',
+    'title', 'url', 'src', 'dst', 'dest', 'target',
+})
+
+
+def _json_field_type_error(body):
+    """Nom du premier champ de tête dont le type est impossible (texte attendu pour un chemin ou un nom,
+    texte ou entier pour un identifiant), ou None."""
+    for key, value in body.items():
+        if value is None:
+            continue
+        if key in _JSON_TEXT_FIELDS:
+            if not isinstance(value, str):
+                return key
+        elif key == 'id' or key.endswith('_id'):
+            if isinstance(value, bool) or not isinstance(value, (str, int, float)):
+                return key
+    return None
+
+
+@app.before_request
+def _reject_invalid_json_body():
+    """Audit D-01 : un corps JSON qui n'est pas un objet (null, liste, texte, nombre, JSON tronqué) ou dont un champ de
+    chemin, de nom ou d'identifiant a un type impossible reçoit une réponse 400 au lieu d'une erreur 500 dans le
+    gestionnaire de la route. Les routes des plugins (/api/x/) ne sont pas concernées."""
+    if request.method not in ('POST', 'PUT', 'PATCH', 'DELETE') or not request.is_json:
+        return None
+    path = request.path or ''
+    if not path.startswith('/api/') or path.startswith('/api/x/'):
+        return None
+    if not request.content_length or request.content_length > 1048576:
+        return None
+    if not request.get_data(cache=True).strip():
+        return None
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return jsonify({"error": "Corps JSON invalide : un objet est attendu"}), 400
+    bad = _json_field_type_error(body)
+    if bad:
+        return jsonify({"error": f"Champ « {bad} » : type de valeur invalide"}), 400
+    return None
 
 
 @app.before_request
@@ -9700,7 +9745,7 @@ def get_cached_3d_analysis(file_path):
 @app.route('/api/files/analyze', methods=['POST'])
 @login_required
 def api_analyze_file():
-    data = request.json
+    data = request.get_json(silent=True) or {}
     file_path = data.get('path')
     if not file_path or not os.path.exists(file_path):
         return jsonify({"error": "Fichier non trouvé"}), 404
@@ -9982,7 +10027,7 @@ def api_register():
             _rc.close()
         if _has_users:
             return jsonify({"error": "Les inscriptions sont fermées sur ce serveur (STELLIO_ALLOW_REGISTRATION=1 pour les rouvrir).", "code": "registration_closed"}), 403
-    data = request.json
+    data = request.get_json(silent=True) or {}
     username = str(data.get('username') or '').strip()
     password = data.get('password', '')
     question_key = str(data.get('security_question_key') or '').strip()
@@ -10030,7 +10075,7 @@ def api_register():
 
 @app.route('/api/auth/login', methods=['POST'])
 def api_login():
-    data = request.json
+    data = request.get_json(silent=True) or {}
     username = str(data.get('username') or '').strip()
     password = data.get('password', '')
     remember = bool(data.get('remember', False))
@@ -10221,7 +10266,7 @@ def api_guests_list():
 @app.route('/api/auth/guests', methods=['POST'])
 @login_required
 def api_guests_create():
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     username = (data.get('username') or '').strip()[:60]
     password = data.get('password') or ''
     if not username or not password:
@@ -10245,7 +10290,7 @@ def api_guests_create():
 @app.route('/api/auth/guests/<int:guest_id>', methods=['PUT'])
 @login_required
 def api_guests_update(guest_id):
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     password = data.get('password') or ''
     if len(password) < MIN_PASSWORD_LENGTH:
         return jsonify({"error": f"Mot de passe trop court ({MIN_PASSWORD_LENGTH} caractères minimum)"}), 400
@@ -10314,7 +10359,7 @@ def _decoy_security_question_key(username):
 @app.route('/api/auth/recovery-code/regenerate', methods=['POST'])
 @login_required
 def api_regenerate_recovery_code():
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     answer = data.get('security_answer', '')
 
     conn = get_db()
@@ -10334,7 +10379,7 @@ def api_regenerate_recovery_code():
 
 @app.route('/api/auth/reset-with-recovery', methods=['POST'])
 def api_reset_with_recovery():
-    data = request.json
+    data = request.get_json(silent=True) or {}
     username = str(data.get('username') or '').strip()
     recovery_code = str(data.get('recovery_code') or '').strip().upper()
     answer = data.get('security_answer', '')
@@ -10576,7 +10621,7 @@ def api_source_suggestions():
 @app.route('/api/sources', methods=['POST'])
 @login_required
 def api_add_source():
-    data = request.json
+    data = request.get_json(silent=True) or {}
     name = str(data.get('name') or '').strip()
     src_type = data.get('type')
     path = data.get('path')
@@ -10620,7 +10665,7 @@ def api_add_source():
 @app.route('/api/sources/drop', methods=['POST'])
 @login_required
 def api_add_sources_from_drop():
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     paths = data.get('paths') or []
     user_id = session['user_id']
 
@@ -10771,7 +10816,7 @@ def api_upload_dropped_files():
 @app.route('/api/sources/<int:source_id>', methods=['PUT'])
 @login_required
 def api_update_source(source_id):
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
 
     if 'extensions' in data:
         groups = data.get('extensions')
@@ -11051,7 +11096,7 @@ def validate_thingiverse_account():
 @login_required
 def api_save_account():
     try:
-        data = request.json
+        data = request.get_json(silent=True) or {}
         if not data:
             return jsonify({"error": "Données invalides"}), 400
 
@@ -11599,7 +11644,7 @@ def api_platform_browser_login_status(platform):
 @app.route('/api/accounts/printables', methods=['POST'])
 @login_required
 def api_save_printables_account():
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     handle, uid = _printables_parse_profile(data.get('handle'))
     token = (data.get('token') or '').strip()
     if not uid:
@@ -12517,7 +12562,7 @@ def api_thumb_failures():
 @app.route('/api/thumb/check', methods=['POST'])
 @login_required
 def api_check_thumb():
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
 
     paths = data.get('paths') or ([data.get('path')] if data.get('path') else [])
     if not paths:
@@ -12819,7 +12864,7 @@ def api_thumb_summary():
 @app.route('/api/thumb/generate-now', methods=['POST'])
 @login_required
 def api_generate_thumb_now():
-    data = request.json
+    data = request.get_json(silent=True) or {}
     file_path = data.get('path')
     force = data.get('force', False)
 
@@ -12858,7 +12903,7 @@ def api_generate_thumb_now():
 @app.route('/api/thumb/regen-batch', methods=['POST'])
 @login_required
 def api_regen_thumb_batch():
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     paths = data.get('paths')
 
     if not paths or not isinstance(paths, list):
@@ -12907,7 +12952,7 @@ def api_analysis_run():
 @app.route('/api/files/analyze-now', methods=['POST'])
 @login_required
 def api_analyze_now():
-    data = request.json
+    data = request.get_json(silent=True) or {}
     file_path = data.get('path')
     if not file_path:
         return jsonify({"error": "Chemin requis"}), 400
@@ -12931,7 +12976,7 @@ def api_get_tags():
 @app.route('/api/tags', methods=['POST'])
 @login_required
 def api_create_tag():
-    data = request.json
+    data = request.get_json(silent=True) or {}
     name = str(data.get('name') or '').strip()
     color = data.get('color', '#4ea1d3')
 
@@ -12955,7 +13000,7 @@ def api_create_tag():
 @app.route('/api/tags/<int:tag_id>', methods=['PUT'])
 @login_required
 def api_update_tag(tag_id):
-    data = request.json
+    data = request.get_json(silent=True) or {}
     name = str(data.get('name') or '').strip()
     color = data.get('color')
 
@@ -12999,7 +13044,7 @@ def api_delete_tag(tag_id):
 @login_required
 def api_restore_tag():
     try:
-        data = request.json or {}
+        data = (request.get_json(silent=True) or {})
         name = (data.get('name') or '').strip()
         color = (data.get('color') or '#4ea1d3').strip()
         file_paths = data.get('file_paths') or []
@@ -13023,7 +13068,7 @@ def api_restore_tag():
 @app.route('/api/files/tags', methods=['POST'])
 @login_required
 def api_assign_tags():
-    data = request.json
+    data = request.get_json(silent=True) or {}
     file_path = data.get('path')
     tags = data.get('tags', [])
 
@@ -13051,7 +13096,7 @@ def api_assign_tags():
 @app.route('/api/files/tags/bulk-add', methods=['POST'])
 @login_required
 def api_assign_tags_bulk_add():
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     paths = data.get('paths', [])
     tags = data.get('tags', [])
 
@@ -14267,7 +14312,7 @@ def scan_delta():
 @app.route('/api/files/share', methods=['POST'])
 @login_required
 def api_create_share_link():
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     file_path = (data.get('file_path') or '').strip()
 
     if os.name == 'nt':
@@ -14392,7 +14437,7 @@ def api_peer_handshake():
 @app.route('/api/peer/receive-file', methods=['POST'])
 @require_peer_key
 def api_peer_receive_file():
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     share_url = (data.get('url') or '').strip()
     filename = secure_filename((data.get('filename') or '').strip()) or 'fichier_recu'
     if not share_url:
@@ -14632,7 +14677,7 @@ def _show_open_with_dialog_windows(file_path):
 @login_required
 def api_open_file_with():
     try:
-        data = request.json
+        data = request.get_json(silent=True) or {}
         file_path = str(data.get('file_path') or '').strip()
         if not file_path:
             return jsonify({"error": "Chemin du fichier requis"}), 400
@@ -14728,7 +14773,7 @@ from modules.trash_routes import (
 @app.route('/api/files/restore-batch', methods=['POST'])
 @login_required
 def api_restore_trash_batch():
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     batch_id = (data.get('batch_id') or '').strip()
     if not batch_id:
         return jsonify({"error": "Identifiant de lot requis"}), 400
@@ -14810,7 +14855,7 @@ def api_restore_trash_batch_core(batch_id):
 @login_required
 def api_rename_file():
     try:
-        data = request.json
+        data = request.get_json(silent=True) or {}
         file_path = (data.get('file_path') or '').strip()
         new_name  = (data.get('new_name') or '').strip()
 
@@ -15395,7 +15440,7 @@ def _sync_print_success_links(conn, user_id, file_path, was_success, is_success)
 @login_required
 def api_manual_print_history():
     """« Déjà imprimé » : enregistre à la main une impression passée (imprimante, réglages, bobine, résultat)."""
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     file_path = (data.get('path') or '').strip()
     result = data.get('result')
     if not file_path:
@@ -15644,7 +15689,7 @@ def api_print_history_by_file():
 @app.route('/api/print-history/<int:entry_id>/rate', methods=['POST'])
 @login_required
 def api_rate_print_history(entry_id):
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     result = data.get('result')
     if result not in VALID_PRINT_RESULTS:
         return jsonify({"error": f"result doit être l'un de : {', '.join(VALID_PRINT_RESULTS)}"}), 400
@@ -15685,7 +15730,7 @@ def api_rate_print_history(entry_id):
 @app.route('/api/print-history/<int:entry_id>/cost', methods=['POST'])
 @login_required
 def api_set_print_history_cost(entry_id):
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
 
     def _parse_cost(value):
         if value in (None, ''):
@@ -15892,7 +15937,7 @@ def api_browse_folder():
 @login_required
 def api_move_file():
     try:
-        data = request.json
+        data = request.get_json(silent=True) or {}
         source_path = str(data.get('source_path') or '').strip()
         destination_folder = str(data.get('destination_folder') or '').strip()
 
@@ -15985,7 +16030,7 @@ def api_move_file():
 @app.route('/api/files/decompress', methods=['POST'])
 @login_required
 def api_decompress_archive():
-    data = request.json
+    data = request.get_json(silent=True) or {}
     archive_path = data.get('file_path')
     if not archive_path or not os.path.exists(archive_path):
         return jsonify({"error": "Archive non trouvée"}), 404
@@ -16050,7 +16095,7 @@ def api_decompress_archive():
 @app.route('/api/archive/extract-entry', methods=['POST'])
 @login_required
 def api_archive_extract_entry():
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     archive_path = data.get('archive_path')
     internal_path = data.get('internal_path')
 
@@ -16089,7 +16134,7 @@ def api_archive_extract_entry():
 @app.route('/api/files/cleanup-archive', methods=['POST'])
 @login_required
 def api_cleanup_archive():
-    data = request.json
+    data = request.get_json(silent=True) or {}
     archive_path = data.get('archive_path')
     if not archive_path or not os.path.exists(archive_path):
         return jsonify({"error": "Archive déjà supprimée"}), 404
@@ -17004,6 +17049,40 @@ def detect_platform_from_path(file_path):
         return 'Nexprint'
     return ''
 
+def _cura_launch_path(cura):
+    """Programme à lancer pour ouvrir un fichier dans Cura : l'interface (UltiMaker-Cura.exe, Cura.exe…) et non CuraEngine,
+    le moteur de tranchage en ligne de commande que _detect_cura renvoie pour les estimations."""
+    if not cura or not cura.get('path'):
+        return None
+    engine = cura['path']
+    folder = os.path.dirname(engine)
+    names = ('UltiMaker-Cura.exe', 'Ultimaker-Cura.exe', 'UltiMaker Cura.exe', 'Cura.exe', 'cura.exe')
+    if sys.platform == 'win32':
+        for n in names:
+            candidate = os.path.join(folder, n)
+            if os.path.isfile(candidate):
+                return candidate
+        for candidate in sorted(glob.glob(os.path.join(folder, '*.exe'))):
+            low = os.path.basename(candidate).lower()
+            if 'cura' in low and 'engine' not in low and 'uninst' not in low:
+                return candidate
+        return None
+    if sys.platform == 'darwin':
+        try:
+            for n in sorted(os.listdir(folder)):
+                candidate = os.path.join(folder, n)
+                if n != 'CuraEngine' and os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+                    return candidate
+        except OSError:
+            pass
+        return None
+    for n in ('cura', 'Cura', 'UltiMaker-Cura', 'ultimaker-cura'):
+        found = shutil.which(n)
+        if found:
+            return found
+    return None
+
+
 def find_slicer_by_name(slicer_name):
     if not slicer_name or slicer_name == 'system_default':
         return None
@@ -17012,8 +17091,7 @@ def find_slicer_by_name(slicer_name):
     if not slicer_id:
         return None
     if slicer_id == 'cura':
-        cura = _detect_cura()
-        return cura['path'] if cura else None
+        return _cura_launch_path(_detect_cura())
     return locate_slicer_by_id(slicer_id)
 
 def _clean_scale_pct(value):
@@ -17052,7 +17130,7 @@ def _attached_gcode_estimate(file_path, profile_id, scale):
 @app.route('/api/slicer/pre-slice-estimate', methods=['POST'])
 @login_required
 def api_request_slice_estimate():
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     file_path = (data.get('path') or '').strip()
     if not file_path:
         return jsonify({"error": "Chemin requis"}), 400
@@ -17526,10 +17604,32 @@ def api_slicer_process_profiles():
     return jsonify({'profiles': out, 'slicer_family': family, 'synced': synced}), 200
 
 
+def _launch_slicer(cmd):
+    """Lance le slicer et journalise la commande ; lève une erreur si le programme s'arrête aussitôt avec un code d'erreur
+    (code 0 : normal quand une instance déjà ouverte reprend le fichier)."""
+    app_logger.info(f"[Slicer] Lancement : {cmd}")
+    err_file = tempfile.TemporaryFile()
+    proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=err_file)
+    try:
+        code = proc.wait(timeout=1.5)
+    except subprocess.TimeoutExpired:
+        app_logger.info(f"[Slicer] Processus {proc.pid} en cours d'exécution")
+        err_file.close()
+        return
+    err_file.seek(0)
+    detail = err_file.read(600).decode('utf-8', 'replace').strip()
+    err_file.close()
+    if code == 0:
+        app_logger.info("[Slicer] Le programme s'est terminé aussitôt (code 0) : une instance déjà ouverte a probablement repris le fichier")
+        return
+    app_logger.warning(f"[Slicer] Le programme s'est arrêté aussitôt (code {code}) : {detail or 'aucun message'}")
+    raise RuntimeError(f"Le slicer s'est fermé aussitôt (code {code}). {detail[:200]}".strip())
+
+
 @app.route('/api/slicer/send', methods=['POST'])
 @login_required
 def api_send_to_slicer():
-    data = request.json
+    data = request.get_json(silent=True) or {}
     file_path = data.get('file_path', '')
     is_smb_file = file_path.startswith('//') or file_path.startswith('\\\\')
     pc_mode = IS_SERVER_EDITION
@@ -17569,6 +17669,7 @@ def api_send_to_slicer():
         except Exception as e:
             app_logger.debug(f"[Slicer] Vérification de doublon ignorée: {e}")
 
+    slicer_not_found = None
     try:
         settings = load_settings()
         slicer_name = _slicer_for_printer(session['user_id'], data.get('printer_id'), settings.get('default_slicer', 'system_default'))
@@ -17594,6 +17695,8 @@ def api_send_to_slicer():
             reoriented_path = _export_reoriented_mesh(file_path, orientation_key)
             converted_path = None if (reoriented_path or pc_mode) else _prepare_model_for_slicer(file_path, slicer_name, slicer_path)
         path_to_open = reoriented_path or converted_path or file_path
+        if sys.platform == 'win32' and not pc_mode and path_to_open.startswith('//'):
+            path_to_open = path_to_open.replace('/', '\\')
 
         pc_open = None
         if pc_mode:
@@ -17669,8 +17772,14 @@ def api_send_to_slicer():
                 if embedded_path:
                     path_to_open = embedded_path
             cmd.append(path_to_open)
-            subprocess.Popen(cmd)
+            try:
+                _launch_slicer(cmd)
+            except RuntimeError as launch_err:
+                return jsonify({"error": str(launch_err)}), 502
         else:
+            if slicer_name and slicer_name != 'system_default':
+                slicer_not_found = detected_slicer
+                app_logger.warning(f"[Slicer] « {slicer_name} » est introuvable sur cette machine : ouverture avec l'application par défaut du système")
             try:
                 if sys.platform == 'win32':
                     os.startfile(path_to_open)
@@ -17738,6 +17847,7 @@ def api_send_to_slicer():
             history_id = None
 
         return jsonify({"message": f"Envoyé via {detected_slicer}", "history_id": history_id, "pc_open": pc_open, "consume": consume_info,
+                         "slicer_not_found": slicer_not_found,
                          "stock_warning": None if data.get('ignore_stock') else (_check_restock_for_files([file_path], session['user_id']) or [None])[0]}), 200
 
     except Exception as e:
@@ -17748,7 +17858,7 @@ def api_send_to_slicer():
 @login_required
 def api_slicer_send_batch():
     try:
-        data = request.json
+        data = request.get_json(silent=True) or {}
         file_paths = data.get('files', [])
         if not file_paths:
             return jsonify({"error": "Aucun fichier sélectionné"}), 400
@@ -17774,7 +17884,7 @@ def api_slicer_send_batch():
         if not slicer_path:
             installed = get_cached_installed_slicers()
             if installed:
-                slicer_path = installed[0]['path']
+                slicer_path = _cura_launch_path(installed[0]) if installed[0].get('id') == 'cura' else installed[0]['path']
 
         if not slicer_path:
             return jsonify({
@@ -17908,7 +18018,7 @@ def api_pick_file():
 @login_required
 def api_test_connection():
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
         if not data:
             return jsonify({"error": "Invalide"}), 400
 
@@ -18006,7 +18116,7 @@ def _find_covering_source(user_id, folder_path):
 @login_required
 def api_create_download_folder():
     try:
-        data = request.json
+        data = request.get_json(silent=True) or {}
         folder_path = data.get('folder_path')
         folder_name = str(data.get('folder_name') or '').strip()
         add_as_source = data.get('add_as_source', False)
@@ -18722,7 +18832,7 @@ def _makerworld_save_token(user_id, email, token):
 @app.route('/api/accounts/makerworld/login', methods=['POST'])
 @login_required
 def makerworld_login_step1():
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     email    = (data.get('email') or '').strip()
     password = (data.get('password') or '').strip()
 
@@ -18755,7 +18865,7 @@ def makerworld_login_step1():
 @app.route('/api/accounts/makerworld/verify', methods=['POST'])
 @login_required
 def makerworld_login_step2():
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     email = (data.get('email') or '').strip()
     code  = (data.get('code') or '').strip()
 
@@ -19322,7 +19432,7 @@ def _normalize_download_url(url):
 def api_download_preview():
     """Avant un téléchargement : la page propose-t-elle plusieurs fichiers ou profils, ou un fichier du même nom existe-t-il déjà dans le dossier ?
     Si oui, on liste pour que l'utilisateur choisisse (rien n'est téléchargé ici)."""
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     url = _normalize_download_url(data.get('url'))
     if not url:
         return jsonify({"choices": []})
@@ -19369,7 +19479,7 @@ def api_download_file():
     _dl_cache_tls.ok = 0
     _dl_cache_tls.bad = 0
 
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     url = _normalize_download_url(data.get('url'))
     target_source_id = data.get('target_source_id')
     try:
@@ -20269,7 +20379,7 @@ def api_get_favorites():
 @login_required
 def api_toggle_favorite():
     try:
-        data = request.json
+        data = request.get_json(silent=True) or {}
         file_path = data.get('path')
         if not file_path:
             return jsonify({"error": "Chemin requis"}), 400
@@ -20325,7 +20435,7 @@ def api_get_print_queue():
 @login_required
 def api_add_to_print_queue():
     try:
-        data = request.json or {}
+        data = (request.get_json(silent=True) or {})
         file_path = data.get('path')
         note = (data.get('note') or '').strip() or None
         if not file_path:
@@ -20360,7 +20470,7 @@ def api_add_to_print_queue():
 @login_required
 def api_remove_from_print_queue():
     try:
-        data = request.json or {}
+        data = (request.get_json(silent=True) or {})
         file_path = data.get('path')
         if not file_path:
             return jsonify({"error": "Chemin requis"}), 400
@@ -20383,7 +20493,7 @@ def api_remove_from_print_queue():
 @login_required
 def api_reorder_print_queue():
     try:
-        data = request.json or {}
+        data = (request.get_json(silent=True) or {})
         order = data.get('order') or []
         if not isinstance(order, list) or not order:
             return jsonify({"error": "Ordre requis"}), 400
@@ -20407,7 +20517,7 @@ def api_reorder_print_queue():
 @login_required
 def api_presence_heartbeat():
     try:
-        data = request.json or {}
+        data = (request.get_json(silent=True) or {})
         client_id = (data.get('client_id') or '').strip()
         if not client_id:
             return jsonify({"error": "client_id requis"}), 400
@@ -20689,7 +20799,7 @@ _dedupe_notifications_once()
 @login_required
 def api_create_notification():
     try:
-        data = request.json or {}
+        data = (request.get_json(silent=True) or {})
         notif_type = (data.get('type') or 'info').strip()
         title = (data.get('title') or '').strip()
         message = (data.get('message') or '').strip() or None
@@ -20931,7 +21041,7 @@ def api_get_projects():
 @app.route('/api/projects', methods=['POST'])
 @login_required
 def api_create_project():
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     name = str(data.get('name') or '').strip()
     description = str(data.get('description') or '').strip()
     color = data.get('color', '#4ea1d3')
@@ -21010,7 +21120,7 @@ def api_get_project(project_id):
 @app.route('/api/projects/<int:project_id>', methods=['PUT'])
 @login_required
 def api_update_project(project_id):
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     conn = get_db()
     p = conn.execute(
         "SELECT id FROM projects WHERE id = ? AND user_id = ?",
@@ -21078,7 +21188,7 @@ def api_delete_project(project_id):
 @login_required
 def api_restore_project():
     try:
-        data = request.json or {}
+        data = (request.get_json(silent=True) or {})
         name = (data.get('name') or '').strip()
         if not name:
             return jsonify({"error": "Nom de projet requis"}), 400
@@ -21110,7 +21220,7 @@ def api_restore_project():
 @app.route('/api/projects/<int:project_id>/files', methods=['POST'])
 @login_required
 def api_add_project_files(project_id):
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     conn = get_db()
     p = conn.execute(
         "SELECT id FROM projects WHERE id = ? AND user_id = ?",
@@ -21144,7 +21254,7 @@ def api_add_project_files(project_id):
 @app.route('/api/projects/<int:project_id>/files', methods=['PUT'])
 @login_required
 def api_update_project_file(project_id):
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     file_path = data.get('path')
     if not file_path:
         return jsonify({"error": "Chemin requis"}), 400
@@ -21239,9 +21349,22 @@ def _acct_json_shape(js):
     return type(js).__name__
 
 
+def _is_latin1(value):
+    try:
+        str(value).encode('latin-1')
+        return True
+    except UnicodeEncodeError:
+        return False
+
+
 def _acct_probe(label, method, url, headers=None, params=None, json_body=None, session_obj=None):
     """Une requête journalisée : méthode, adresse, paramètres, statut, type, forme du JSON, extrait (secrets masqués)."""
     t0 = time.time()
+    bad_headers = [k for k, v in (headers or {}).items() if not _is_latin1(v)]
+    if bad_headers:
+        _acct_log(f"{label} {method} {url} → requête annulée : l'en-tête {', '.join(bad_headers)} contient des caractères invalides "
+                  "(par exemple « … » ou « → ») : jeton ou cookie tronqué ou mal copié")
+        return None, None
     try:
         if session_obj is not None:
             r = session_obj.request(method, url, headers=headers, params=params, json=json_body, timeout=25)
@@ -22307,7 +22430,7 @@ def api_undo_settings():
 @login_required
 def api_save_settings():
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
         if not data:
             return jsonify({"error": "Données JSON requises"}), 400
 
@@ -23496,7 +23619,7 @@ def _extract_bed_config(cfg):
 @app.route('/api/printers', methods=['POST'])
 @login_required
 def api_add_printer():
-    data = request.json
+    data = request.get_json(silent=True) or {}
     name = data.get('name')
     ptype = data.get('type')
     ip = data.get('ip')
@@ -23704,7 +23827,7 @@ def api_printer_status(pid):
 @app.route('/api/printers/<int:pid>/upload', methods=['POST'])
 @login_required
 def api_printer_upload(pid):
-    data = request.json
+    data = request.get_json(silent=True) or {}
     file_path = data.get('file_path')
     if not file_path or not os.path.exists(file_path):
         return jsonify({"error": "Fichier non trouvé"}), 404
@@ -23735,7 +23858,7 @@ def api_printer_upload(pid):
 @app.route('/api/printers/<int:pid>/brand', methods=['PUT'])
 @login_required
 def api_printer_set_brand(pid):
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     brand = (data.get('brand') or '').strip()[:50]
     conn = get_db()
     try:
@@ -23759,7 +23882,7 @@ def api_printer_set_brand(pid):
 @app.route('/api/printers/<int:pid>/power', methods=['PUT'])
 @login_required
 def api_printer_set_power(pid):
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     try:
         power_w = int(round(float(data.get('power_w'))))
     except (TypeError, ValueError):
@@ -23841,7 +23964,7 @@ def api_edit_printer(pid):
         if not existing:
             return jsonify({"error": "Imprimante introuvable"}), 404
 
-        data = request.json or {}
+        data = (request.get_json(silent=True) or {})
         name = data.get('name')
         ptype = data.get('type')
         ip = data.get('ip')
@@ -24043,7 +24166,7 @@ def _bambuddy_status(db_row, default_result):
 @login_required
 def api_bambuddy_printers():
     """Liste les imprimantes connues d'un Bambuddy (pour choisir laquelle ajouter)."""
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     ip, key = str(data.get('ip') or '').strip(), str(data.get('api_key') or '').strip()
     cfg = data.get('config') if isinstance(data.get('config'), dict) else {}
     if not ip:
@@ -24603,7 +24726,7 @@ def api_printer_maintenance_list(pid):
 @app.route('/api/printers/<int:pid>/maintenance', methods=['POST'])
 @login_required
 def api_printer_maintenance_create(pid):
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     name = (data.get('name') or '').strip()[:100]
     if not name:
         return jsonify({"error": "Nom de la tâche requis"}), 400
@@ -24682,7 +24805,7 @@ def api_printer_maintenance_reset(task_id):
 @app.route('/api/printers/maintenance/<int:task_id>', methods=['PUT'])
 @login_required
 def api_printer_maintenance_update(task_id):
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     conn = get_db()
     task = conn.execute(
         "SELECT * FROM printer_maintenance_tasks WHERE id=? AND user_id=?",
@@ -24739,7 +24862,7 @@ def api_printer_maintenance_delete(task_id):
 @app.route('/api/printers/<int:pid>/hours/add', methods=['POST'])
 @login_required
 def api_printer_add_hours(pid):
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     try:
         hours = float(data.get('hours'))
     except (TypeError, ValueError):
@@ -25264,7 +25387,7 @@ def api_sos_print_gcode_analyze():
 @app.route('/api/ollama/sos-print/questions', methods=['POST'])
 @login_required
 def api_ollama_sos_print_questions():
-    data        = request.json or {}
+    data        = (request.get_json(silent=True) or {})
     material    = (data.get('material') or 'PLA').strip()
     description = (data.get('description') or '').strip()[:600]
     printer_id  = data.get('printer_id') or None
@@ -25380,7 +25503,7 @@ def api_ollama_sos_print_questions():
 @app.route('/api/ollama/sos-print/next-question', methods=['POST'])
 @login_required
 def api_ollama_sos_print_next_question():
-    data             = request.json or {}
+    data             = (request.get_json(silent=True) or {})
     material         = (data.get('material') or 'PLA').strip()
     description      = (data.get('description') or '').strip()[:600]
     qa_history       = data.get('qa_history') or []
@@ -25658,7 +25781,7 @@ def api_ollama_sos_print():
             photo.stream.seek(0)
             saved_photo_filename = _save_sosprint_conversation_photo(photo)
     else:
-        data             = request.json or {}
+        data             = (request.get_json(silent=True) or {})
         material         = (data.get('material') or 'PLA').strip()
         description      = (data.get('description') or '').strip()[:600]
         answers          = data.get('answers') or []
@@ -26011,7 +26134,7 @@ def api_sos_print_conversation_resolve(conv_id):
     if not conv:
         return jsonify({"error": "Conversation introuvable"}), 404
 
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     resolution_note = (data.get('resolution_note') or '').strip()[:500]
     if not resolution_note:
         try:
@@ -26049,7 +26172,7 @@ def api_sos_print_conversation_reopen(conv_id):
 @app.route('/api/ollama/semantic-search', methods=['POST'])
 @login_required
 def api_ollama_semantic_search():
-    data  = request.json or {}
+    data  = (request.get_json(silent=True) or {})
     query = (data.get('query') or '').strip()
     files = data.get('files') or []
     if not query:
@@ -26377,7 +26500,7 @@ MAX_PROFILE_SUGGESTIONS = 3
 @app.route('/api/ollama/recommend-profile', methods=['POST'])
 @login_required
 def api_ollama_recommend_profile():
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     file_path = data.get('path')
     if not file_path or not os.path.exists(file_path):
         return jsonify({"error": "Fichier introuvable"}), 404
@@ -26628,7 +26751,7 @@ def _pack_polygons(items, bed_w, bed_h, spacing=0.0):
 @app.route('/api/nesting/arrange', methods=['POST'])
 @login_required
 def api_nesting_arrange():
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     paths = data.get('paths') or []
     bed_w = float(data.get('bed_width') or 220)
     bed_h = float(data.get('bed_height') or 220)
@@ -26731,7 +26854,7 @@ def api_nesting_arrange():
 @app.route('/api/ollama/recommend-profile-batch', methods=['POST'])
 @login_required
 def api_ollama_recommend_profile_batch():
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     pieces = data.get('pieces') or []
     if not pieces:
         return jsonify({"error": "Aucune pièce fournie"}), 400
@@ -29375,7 +29498,7 @@ def api_filament_restock():
 @login_required
 def api_filament_restock_flag():
     """Coche / décoche « à commander » pour un filament (marque + matière + couleur) depuis le widget de stock faible."""
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     vendor = str(data.get('vendor') or '')[:120]
     material = str(data.get('material') or '')[:60]
     color_hex = str(data.get('color_hex') or '')[:20]
@@ -29402,7 +29525,7 @@ def api_filament_restock_flag():
 @login_required
 def api_filament_restock_snooze():
     """Marque un filament comme « commandé » : le rappel est mis en veille N jours (0 = réactiver)."""
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     key = str(data.get('key') or '').strip()
     if not key or len(key) > 300:
         return jsonify({"error": "Clé invalide"}), 400
@@ -29500,7 +29623,7 @@ def _append_bed_fit_warnings(warnings, user_id, printer_id, dims):
 @app.route('/api/files/pre-print-check', methods=['POST'])
 @login_required
 def api_pre_print_check():
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     file_path = (data.get('path') or '').replace('\\', '/')
     printer_id = data.get('printer_id')
     if not file_path:
@@ -30027,7 +30150,7 @@ def api_manual_spools_import_preview():
 @app.route('/api/filament/manual/import', methods=['POST'])
 @login_required
 def api_manual_spools_import():
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     items = data.get('spools')
     if not isinstance(items, list) or not items:
         return jsonify({"error": "Aucune bobine à importer"}), 400
@@ -30549,7 +30672,7 @@ def api_remote_access():
 @app.route('/api/remote-access/toggle', methods=['POST'])
 @login_required
 def api_remote_access_toggle():
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     enabled = bool(data.get('enabled'))
 
     current_settings = load_settings() or {}
@@ -30607,7 +30730,7 @@ def _normalize_custom_remote_url(raw):
 @app.route('/api/remote-access/custom', methods=['POST'])
 @login_required
 def api_remote_access_custom():
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     url, err = _normalize_custom_remote_url(data.get('url'))
     if err:
         return jsonify({"error": err}), 400
@@ -30646,7 +30769,7 @@ def api_remote_access_disable_custom():
 @app.route('/api/remote-access/configure', methods=['POST'])
 @login_required
 def api_remote_access_configure():
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     token = (data.get('token') or '').strip()
     fixed_url = (data.get('url') or '').strip()
 

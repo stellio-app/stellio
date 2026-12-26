@@ -121,7 +121,7 @@ def test_docs_mention_new_settings():
     sec = (ROOT / 'docs/SECURITY.md').read_text(encoding='utf-8')
     for needle in ('STELLIO_BIND', 'STELLIO_CSP_STRICT', 'STELLIO_PLUGIN_REVOKED_KEYS', 'revoked_keys.json'):
         assert needle in sec, needle
-    assert re.search(r'1\.4\.7', (ROOT / 'docs/RELEASE.md').read_text(encoding='utf-8'))
+    assert re.search(r'1\.4\.\d+', (ROOT / 'docs/RELEASE.md').read_text(encoding='utf-8'))
 
 
 def test_update_prompt_comes_first_after_sign_in():

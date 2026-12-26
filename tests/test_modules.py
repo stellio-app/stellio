@@ -45,7 +45,12 @@ def test_modules_package_lists_every_module_file():
     files = sorted(f[:-3] for f in os.listdir(os.path.join(ROOT, 'modules')) if f.endswith('.py') and f != '__init__.py' and not f.startswith('_'))
     spec = importlib.util.spec_from_file_location('modules_pkg_under_test', os.path.join(ROOT, 'modules', '__init__.py'))
     pkg = importlib.util.module_from_spec(spec); spec.loader.exec_module(pkg)
-    assert sorted(pkg.ALL) == files == sorted(set(MODULES) - set(HOSTED))
+    helpers = sorted(f for f in files if not re.search(r'^def init\(', open(os.path.join(ROOT, 'modules', f + '.py'), encoding='utf-8').read(), re.M))
+    for h in helpers:
+        others = [open(os.path.join(ROOT, 'main.py'), encoding='utf-8').read()]
+        others += [open(os.path.join(ROOT, 'modules', f + '.py'), encoding='utf-8').read() for f in files if f != h]
+        assert any(re.search(r'(from modules import|from modules\.|import modules\.|^\s*from)\s*%s\b|from modules import[^\n]*\b%s\b|modules\.%s\b' % (h, h, h), src, re.M) for src in others), f"module utilitaire jamais importé : {h}"
+    assert sorted(pkg.ALL) == files == sorted((set(MODULES) - set(HOSTED)) | set(helpers))
 
 
 @pytest.mark.parametrize('name', MODULES)

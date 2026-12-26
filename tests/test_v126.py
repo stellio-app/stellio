@@ -70,10 +70,10 @@ def test_thumb_recent_module_present():
 
 
 def test_changelog_and_version_126():
-    assert 'CURRENT_VERSION = "1.4.7"' in _read('main.py')
+    assert 'CURRENT_VERSION = "1.4.8"' in _read('main.py')
     for p in ('changelog.json', 'languages/changelog.json'):
         d = json.load(open(os.path.join(ROOT, p), encoding='utf-8'))
-        assert d[21]['version'] == '1.2.6' and set(d[19]['items']) == set(LANGS)
-        assert len({len(v) for v in d[18]['items'].values()}) == 1
-    assert "versionName \'1.4.7\'" in _read('apk-src/app/build.gradle')
+        assert d[22]['version'] == '1.2.6' and set(d[20]['items']) == set(LANGS)
+        assert len({len(v) for v in d[19]['items'].values()}) == 1
+    assert "versionName \'1.4.8\'" in _read('apk-src/app/build.gradle')
     assert b'\r\n' in open(os.path.join(ROOT, 'tools', 'stellio_manager.bat'), 'rb').read()

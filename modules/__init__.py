@@ -68,4 +68,8 @@ ALL = (
     'print_events',
     'workshop_logs',
     'extras131',
+    'install_sync',
+    'slicer_defaults',
+    'slicer_project',
+    'slicer_schema',
 )

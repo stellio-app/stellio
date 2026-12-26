@@ -145,7 +145,7 @@ def api_slicer_profiles_import_json():
     return jsonify({"imported": new_profiles, "profiles": profiles}), 200
 
 def api_slicer_profiles_assign_printer(profile_id):
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     printer_id_raw = data.get('printer_id')
     printer_id = _safe_int(printer_id_raw)
 
@@ -168,7 +168,7 @@ def api_slicer_profiles_assign_printer(profile_id):
     return jsonify({"success": True, "profiles": profiles}), 200
 
 def api_slicer_profiles_assign_type(profile_id):
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     new_type = str(data.get('profile_type') or '').strip().lower()
     if new_type not in ('printer', 'filament', 'process'):
         return jsonify({"error": "Type de profil invalide (attendu : printer, filament ou process)"}), 400

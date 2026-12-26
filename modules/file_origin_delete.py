@@ -311,7 +311,7 @@ def _trash_any(path, batch_id):
 def api_delete_file():
     try:
         _purge_expired_trash()
-        data = request.json
+        data = request.get_json(silent=True) or {}
         file_path = str(data.get('file_path') or '').strip()
         if not file_path:
             return jsonify({"error": "Chemin du fichier requis"}), 400
@@ -372,7 +372,7 @@ def api_delete_file():
 def api_delete_files_batch():
     try:
         _purge_expired_trash()
-        data = request.json or {}
+        data = (request.get_json(silent=True) or {})
         file_paths = data.get('file_paths') or []
         if not file_paths:
             return jsonify({"error": "Aucun fichier à supprimer"}), 400

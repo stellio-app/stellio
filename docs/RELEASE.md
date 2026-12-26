@@ -1,106 +1,98 @@
-## Stellio v1.4.7
+## Stellio v1.4.8
 <details>
 <summary><b>🇫🇷 Français</b></summary>
 
-✓ Sécurité : sur Windows et macOS, une nouvelle installation n'est plus accessible que depuis l'ordinateur lui-même ; le réglage « Accès depuis le réseau local » (Paramètres › Démarrage) permet d'ouvrir Stellio à un téléphone ou à un autre appareil (il reste activé pour les installations existantes, et le changement s'applique au redémarrage) ; l'édition serveur (Linux, Raspberry Pi, Docker) n'est pas modifiée et la variable STELLIO_BIND garde la priorité  
-✓ Sécurité : la question secrète affichée à « Mot de passe oublié » ne révèle plus si un compte existe (un identifiant inconnu reçoit une question de remplacement toujours identique) et les demandes sont limitées par adresse IP  
-✓ Sécurité : en-têtes renforcés (form-action, Permissions-Policy) et mode strict facultatif STELLIO_CSP_STRICT=1 qui limite images, connexions et médias à l'application ; dans ce mode, le navigateur ne joint plus directement les adresses http:// externes, dont les imprimantes du réseau local  
-✓ Plugins : une clé de signature compromise peut être révoquée (variable STELLIO_PLUGIN_REVOKED_KEYS ou fichier plugins/revoked_keys.json) ; si toutes les clés de confiance sont révoquées, plus aucun plugin signé n'est accepté ; procédure de rotation documentée dans SECURITY.md et SIGNING.md  
-✓ Mises à jour : la proposition de mise à jour s'affiche dès l'écran d'authentification passé, avant les autres vérifications de démarrage, et la recherche est lancée en arrière-plan au démarrage de Stellio et à la connexion pour ne plus attendre GitHub  
-✓ Plugins : lancer plusieurs installations ou mises à jour de plugin à la suite n'ouvre plus plusieurs fenêtres « Redémarrer Stellio » qui ne répondaient pas ; une nouvelle installation est refusée avec un avertissement tant que la précédente n'est pas terminée, et le redémarrage n'est proposé qu'une fois  
-✓ Réseau (SMB) : l'hôte et le partage saisis avec des antislashs (par exemple « \\NAS » et « \Partage ») sont nettoyés à l'ajout d'une source ; les sources déjà enregistrées avec des séparateurs en double sont réparées au démarrage, avec leurs étiquettes, favoris et historique — le visualiseur 3D et l'envoi au slicer ne répondent plus « Fichier non trouvé » pour ces sources  
-✓ Comptes : quand l'installation compte au moins deux comptes, un clic sur l'icône du compte (en bas du menu) propose « Changer d'utilisateur » ; « Oui » déconnecte et ramène à l'écran d'authentification, « Non » ferme simplement le message ; avec un seul compte, l'icône reste inactive  
+✓ Sécurité : un corps JSON invalide (absent, tronqué, ni objet, ou champ de chemin, de nom ou d'identifiant d'un type impossible) reçoit désormais une réponse 400 claire au lieu d'une erreur 500 sur toute l'API, y compris la connexion et la réinitialisation du mot de passe  
+✓ Bibliothèque sur téléphone (portrait) : deux miniatures par ligne, cartes moins hautes, boutons étoile, étiquettes et suppression bien séparés et infobulle d'état (envoyé au slicer, imprimé, source) qui ne déborde plus  
+✓ Slicer : l'envoi vers Cura lançait CuraEngine (le moteur de tranchage en ligne de commande) au lieu de l'application Cura, ce qui ne montrait rien ; Stellio ouvre maintenant l'interface de Cura (UltiMaker-Cura.exe, Cura.exe…), et les chemins réseau (\\NAS\partage) sont transmis au slicer avec des antislashs sous Windows  
+✓ Slicer : l'envoi est journalisé (commande lancée, processus, code de sortie) dans la console de diagnostic ; un slicer qui se ferme aussitôt avec une erreur est signalé, et si le slicer choisi est introuvable un avertissement indique que le fichier a été ouvert avec l'application par défaut du système au lieu d'afficher un succès trompeur  
+✓ Comptes : un jeton ou cookie Printables contenant des caractères invalides (par exemple « … » ou « → », signe d'une copie tronquée) est désormais signalé clairement au lieu de provoquer une erreur d'encodage  
+✓ Comptes : à la création d'un compte, le champ de réponse à la question secrète est toujours visible (il n'apparaissait qu'après un changement dans la liste, ce qui bloquait le bouton en cas de remplissage automatique) et un message demande de choisir une question si aucune ne l'est  
+✓ Fiabilité : la liste des modules de l'application est complétée (install_sync, slicer_defaults, slicer_project, slicer_schema) et les tests qui en dépendaient sont corrigés  
 </details>
 
 <details>
 <summary><b>🇬🇧 English</b></summary>
 
-✓ Security: on Windows and macOS, a new installation is now reachable only from the computer itself; the “Access from the local network” setting (Settings › Startup) lets a phone or another device open Stellio (it stays on for existing installations, and the change applies at restart); the server edition (Linux, Raspberry Pi, Docker) is unchanged and the STELLIO_BIND variable still takes priority  
-✓ Security: the secret question shown at “Forgot password” no longer reveals whether an account exists (an unknown username gets a replacement question that is always the same) and requests are limited per IP address  
-✓ Security: hardened headers (form-action, Permissions-Policy) and an optional strict mode STELLIO_CSP_STRICT=1 that limits images, connections and media to the app; in that mode the browser no longer reaches external http:// addresses directly, including printers on the local network  
-✓ Plugins: a compromised signing key can be revoked (STELLIO_PLUGIN_REVOKED_KEYS variable or plugins/revoked_keys.json file); if every trusted key is revoked, no signed plugin is accepted any more; rotation procedure documented in SECURITY.md and SIGNING.md  
-✓ Updates: the update prompt now appears right after the sign-in screen, ahead of the other startup checks, and the lookup runs in the background when Stellio starts and when you sign in so it no longer waits for GitHub  
-✓ Plugins: starting several plugin installs or updates in a row no longer opens several unresponsive “Restart Stellio” dialogs; a new install is refused with a warning while the previous one is still running, and the restart is offered only once  
-✓ Network (SMB): the host and share typed with backslashes (for example “\\NAS” and “\Share”) are cleaned when a source is added; sources already saved with doubled separators are repaired at startup, along with their tags, favorites and history — the 3D viewer and send-to-slicer no longer answer “File not found” for these sources  
-✓ Accounts: when the installation has at least two accounts, clicking the account icon (bottom of the menu) offers “Switch user”; “Yes” signs out and returns to the sign-in screen, “No” simply closes the message; with a single account the icon stays inactive  
+✓ Security: an invalid JSON body (missing, truncated, not an object, or a path, name or identifier field of an impossible type) now gets a clear 400 response instead of a 500 error across the whole API, including sign-in and password reset  
+✓ Library on phones (portrait): two thumbnails per row, shorter cards, star, tag and delete buttons clearly separated and the status tooltip (sent to slicer, printed, source) no longer overflows  
+✓ Slicer: sending to Cura launched CuraEngine (the command-line slicing engine) instead of the Cura application, so nothing appeared; Stellio now opens the Cura interface (UltiMaker-Cura.exe, Cura.exe…), and network paths (\\NAS\share) are passed to the slicer with backslashes on Windows  
+✓ Slicer: sending is now logged (command launched, process, exit code) in the diagnostic console; a slicer that closes immediately with an error is reported, and when the chosen slicer cannot be found a warning says the file was opened with the system default application instead of showing a misleading success  
+✓ Accounts: a Printables token or cookie containing invalid characters (for example “…” or “→”, a sign of a truncated copy) is now reported clearly instead of causing an encoding error  
+✓ Accounts: when creating an account, the secret-question answer field is always visible (it only appeared after the list changed, which blocked the button with autofill) and a message asks you to choose a question if none is selected  
+✓ Reliability: the application's module list is completed (install_sync, slicer_defaults, slicer_project, slicer_schema) and the tests that depended on it are fixed  
 </details>
 
 <details>
 <summary><b>🇩🇪 Deutsch</b></summary>
 
-✓ Sicherheit: Unter Windows und macOS ist eine neue Installation nur noch vom Computer selbst erreichbar; die Einstellung „Zugriff aus dem lokalen Netzwerk“ (Einstellungen › Start) erlaubt einem Telefon oder anderen Gerät, Stellio zu öffnen (bei bestehenden Installationen bleibt sie aktiv, die Änderung gilt nach einem Neustart); die Server-Edition (Linux, Raspberry Pi, Docker) bleibt unverändert, und die Variable STELLIO_BIND hat weiterhin Vorrang  
-✓ Sicherheit: Die Sicherheitsfrage bei „Passwort vergessen“ verrät nicht mehr, ob ein Konto existiert (ein unbekannter Benutzername erhält eine stets gleiche Ersatzfrage), und Anfragen werden pro IP-Adresse begrenzt  
-✓ Sicherheit: Verstärkte Header (form-action, Permissions-Policy) und ein optionaler strenger Modus STELLIO_CSP_STRICT=1, der Bilder, Verbindungen und Medien auf die App beschränkt; in diesem Modus erreicht der Browser externe http://-Adressen, auch Drucker im lokalen Netzwerk, nicht mehr direkt  
-✓ Plugins: Ein kompromittierter Signaturschlüssel kann widerrufen werden (Variable STELLIO_PLUGIN_REVOKED_KEYS oder Datei plugins/revoked_keys.json); sind alle vertrauenswürdigen Schlüssel widerrufen, wird kein signiertes Plugin mehr akzeptiert; Rotationsverfahren in SECURITY.md und SIGNING.md dokumentiert  
-✓ Updates: Das Update-Angebot erscheint jetzt direkt nach dem Anmeldebildschirm, vor den übrigen Startprüfungen, und die Suche läuft beim Start von Stellio und bei der Anmeldung im Hintergrund, sodass nicht mehr auf GitHub gewartet wird  
-✓ Plugins: Wenn mehrere Plugin-Installationen oder -Updates hintereinander gestartet werden, öffnen sich keine mehreren nicht reagierenden Dialoge „Stellio neu starten“ mehr; eine neue Installation wird mit einer Warnung abgelehnt, solange die vorherige läuft, und der Neustart wird nur einmal angeboten  
-✓ Netzwerk (SMB): Mit Backslashes eingegebener Host und Freigabename (zum Beispiel „\\NAS“ und „\Freigabe“) werden beim Hinzufügen einer Quelle bereinigt; bereits mit doppelten Trennzeichen gespeicherte Quellen werden beim Start repariert, samt Tags, Favoriten und Verlauf — der 3D-Viewer und „An Slicer senden“ melden für diese Quellen nicht mehr „Datei nicht gefunden“  
-✓ Konten: Hat die Installation mindestens zwei Konten, bietet ein Klick auf das Konto-Symbol (unten im Menü) „Benutzer wechseln“ an; „Ja“ meldet ab und führt zum Anmeldebildschirm, „Nein“ schließt die Meldung nur; bei nur einem Konto bleibt das Symbol inaktiv  
+✓ Sicherheit: Ein ungültiger JSON-Body (fehlend, abgeschnitten, kein Objekt oder ein Pfad-, Namens- oder Kennungsfeld mit unmöglichem Typ) erhält nun in der gesamten API, auch bei Anmeldung und Passwort-Zurücksetzung, eine klare Antwort 400 statt eines Fehlers 500  
+✓ Bibliothek auf dem Smartphone (Hochformat): zwei Miniaturen pro Zeile, niedrigere Karten, Stern-, Tag- und Löschtasten klar getrennt und der Status-Tooltip (an Slicer gesendet, gedruckt, Quelle) läuft nicht mehr über  
+✓ Slicer: Das Senden an Cura startete CuraEngine (die Kommandozeilen-Slicing-Engine) statt der Anwendung Cura, sodass nichts zu sehen war; Stellio öffnet jetzt die Oberfläche von Cura (UltiMaker-Cura.exe, Cura.exe …), und Netzwerkpfade (\\NAS\Freigabe) werden unter Windows mit Backslashes an den Slicer übergeben  
+✓ Slicer: Das Senden wird in der Diagnosekonsole protokolliert (gestarteter Befehl, Prozess, Exit-Code); ein Slicer, der sofort mit einem Fehler endet, wird gemeldet, und wenn der gewählte Slicer nicht gefunden wird, weist eine Warnung darauf hin, dass die Datei mit der Standardanwendung des Systems geöffnet wurde, statt einen irreführenden Erfolg anzuzeigen  
+✓ Konten: Ein Printables-Token oder -Cookie mit ungültigen Zeichen (zum Beispiel „…“ oder „→“, ein Zeichen für eine abgeschnittene Kopie) wird nun klar gemeldet, statt einen Kodierungsfehler auszulösen  
+✓ Konten: Beim Anlegen eines Kontos ist das Antwortfeld der Sicherheitsfrage immer sichtbar (es erschien nur nach einer Änderung der Liste, was die Schaltfläche bei automatischem Ausfüllen blockierte), und eine Meldung fordert zur Auswahl einer Frage auf, wenn keine gewählt ist  
+✓ Zuverlässigkeit: Die Modulliste der Anwendung ist vervollständigt (install_sync, slicer_defaults, slicer_project, slicer_schema), und die davon abhängigen Tests sind korrigiert  
 </details>
 
 <details>
 <summary><b>🇪🇸 Español</b></summary>
 
-✓ Seguridad: en Windows y macOS, una instalación nueva solo es accesible desde el propio ordenador; el ajuste «Acceso desde la red local» (Ajustes › Inicio) permite que un teléfono u otro dispositivo abra Stellio (sigue activado en las instalaciones existentes y el cambio se aplica al reiniciar); la edición servidor (Linux, Raspberry Pi, Docker) no cambia y la variable STELLIO_BIND mantiene la prioridad  
-✓ Seguridad: la pregunta secreta de «Contraseña olvidada» ya no revela si existe una cuenta (un usuario desconocido recibe una pregunta sustitutiva siempre igual) y las solicitudes se limitan por dirección IP  
-✓ Seguridad: cabeceras reforzadas (form-action, Permissions-Policy) y modo estricto opcional STELLIO_CSP_STRICT=1 que limita imágenes, conexiones y medios a la aplicación; en ese modo el navegador ya no alcanza directamente direcciones http:// externas, incluidas las impresoras de la red local  
-✓ Plugins: una clave de firma comprometida puede revocarse (variable STELLIO_PLUGIN_REVOKED_KEYS o archivo plugins/revoked_keys.json); si se revocan todas las claves de confianza, no se acepta ningún plugin firmado; procedimiento de rotación documentado en SECURITY.md y SIGNING.md  
-✓ Actualizaciones: la propuesta de actualización aparece justo después de la pantalla de autenticación, antes de las demás comprobaciones de inicio, y la búsqueda se lanza en segundo plano al arrancar Stellio y al iniciar sesión para no esperar a GitHub  
-✓ Plugins: lanzar varias instalaciones o actualizaciones de plugins seguidas ya no abre varias ventanas « Reiniciar Stellio » que no respondían; una nueva instalación se rechaza con un aviso mientras la anterior no haya terminado, y el reinicio se propone una sola vez  
-✓ Red (SMB): el host y el recurso compartido escritos con barras invertidas (por ejemplo « \\NAS » y « \Recurso ») se limpian al añadir una fuente; las fuentes ya guardadas con separadores duplicados se reparan al arrancar, junto con sus etiquetas, favoritos e historial — el visor 3D y el envío al slicer ya no responden « Archivo no encontrado » para esas fuentes  
-✓ Cuentas: cuando la instalación tiene al menos dos cuentas, al hacer clic en el icono de la cuenta (abajo del menú) se ofrece « Cambiar de usuario »; « Sí » cierra la sesión y vuelve a la pantalla de autenticación, « No » solo cierra el mensaje; con una sola cuenta el icono permanece inactivo  
+✓ Seguridad: un cuerpo JSON no válido (ausente, truncado, que no es un objeto, o con un campo de ruta, nombre o identificador de un tipo imposible) recibe ahora una respuesta 400 clara en lugar de un error 500 en toda la API, incluidos el inicio de sesión y el restablecimiento de la contraseña  
+✓ Biblioteca en el teléfono (vertical): dos miniaturas por fila, tarjetas más bajas, botones de estrella, etiqueta y borrado bien separados y la información de estado (enviado al slicer, impreso, origen) ya no se desborda  
+✓ Slicer: el envío a Cura lanzaba CuraEngine (el motor de laminado en línea de comandos) en lugar de la aplicación Cura, por lo que no se veía nada; Stellio abre ahora la interfaz de Cura (UltiMaker-Cura.exe, Cura.exe…) y las rutas de red (\\NAS\recurso) se pasan al slicer con barras invertidas en Windows  
+✓ Slicer: el envío queda registrado (comando lanzado, proceso, código de salida) en la consola de diagnóstico; se avisa si un slicer se cierra enseguida con un error y, si el slicer elegido no se encuentra, una advertencia indica que el archivo se abrió con la aplicación predeterminada del sistema en lugar de mostrar un éxito engañoso  
+✓ Cuentas: un token o cookie de Printables con caracteres no válidos (por ejemplo «…» o «→», señal de una copia truncada) se indica ahora con claridad en lugar de provocar un error de codificación  
+✓ Cuentas: al crear una cuenta, el campo de respuesta a la pregunta secreta está siempre visible (solo aparecía tras cambiar la lista, lo que bloqueaba el botón con el autocompletado) y un mensaje pide elegir una pregunta si no hay ninguna seleccionada  
+✓ Fiabilidad: se completa la lista de módulos de la aplicación (install_sync, slicer_defaults, slicer_project, slicer_schema) y se corrigen las pruebas que dependían de ella  
 </details>
 
 <details>
 <summary><b>🇵🇹 Português</b></summary>
 
-✓ Segurança: no Windows e no macOS, uma instalação nova só é acessível a partir do próprio computador; a definição «Acesso a partir da rede local» (Definições › Arranque) permite que um telemóvel ou outro dispositivo abra o Stellio (continua ativa nas instalações existentes e a alteração aplica-se ao reiniciar); a edição servidor (Linux, Raspberry Pi, Docker) não muda e a variável STELLIO_BIND mantém a prioridade  
-✓ Segurança: a pergunta secreta de «Esqueci a palavra-passe» deixa de revelar se uma conta existe (um utilizador desconhecido recebe uma pergunta de substituição sempre igual) e os pedidos são limitados por endereço IP  
-✓ Segurança: cabeçalhos reforçados (form-action, Permissions-Policy) e modo estrito opcional STELLIO_CSP_STRICT=1 que limita imagens, ligações e multimédia à aplicação; nesse modo o navegador deixa de alcançar diretamente endereços http:// externos, incluindo impressoras da rede local  
-✓ Plugins: uma chave de assinatura comprometida pode ser revogada (variável STELLIO_PLUGIN_REVOKED_KEYS ou ficheiro plugins/revoked_keys.json); se todas as chaves de confiança forem revogadas, nenhum plugin assinado é aceite; procedimento de rotação documentado em SECURITY.md e SIGNING.md  
-✓ Atualizações: a proposta de atualização aparece logo após o ecrã de autenticação, antes das outras verificações de arranque, e a pesquisa é feita em segundo plano ao iniciar o Stellio e ao iniciar sessão, sem esperar pelo GitHub  
-✓ Plugins: iniciar várias instalações ou atualizações de plugins seguidas já não abre várias janelas « Reiniciar o Stellio » que não respondiam; uma nova instalação é recusada com um aviso enquanto a anterior não terminar, e o reinício é proposto apenas uma vez  
-✓ Rede (SMB): o anfitrião e a partilha introduzidos com barras invertidas (por exemplo « \\NAS » e « \Partilha ») são limpos ao adicionar uma fonte; as fontes já guardadas com separadores duplicados são reparadas ao iniciar, com as etiquetas, favoritos e histórico — o visualizador 3D e o envio para o slicer deixam de responder « Ficheiro não encontrado » para essas fontes  
-✓ Contas: quando a instalação tem pelo menos duas contas, clicar no ícone da conta (em baixo no menu) propõe « Mudar de utilizador »; « Sim » termina a sessão e volta ao ecrã de autenticação, « Não » apenas fecha a mensagem; com uma só conta o ícone fica inativo  
+✓ Segurança: um corpo JSON inválido (ausente, truncado, que não é um objeto, ou com um campo de caminho, nome ou identificador de um tipo impossível) recebe agora uma resposta 400 clara em vez de um erro 500 em toda a API, incluindo o início de sessão e a reposição da palavra-passe  
+✓ Biblioteca no telemóvel (vertical): duas miniaturas por linha, cartões mais baixos, botões de estrela, etiqueta e eliminar bem separados e a dica de estado (enviado ao slicer, impresso, origem) deixa de transbordar  
+✓ Slicer: o envio para o Cura executava o CuraEngine (o motor de fatiamento em linha de comandos) em vez da aplicação Cura, pelo que nada aparecia; o Stellio abre agora a interface do Cura (UltiMaker-Cura.exe, Cura.exe…) e os caminhos de rede (\\NAS\partilha) são passados ao slicer com barras invertidas no Windows  
+✓ Slicer: o envio fica registado (comando executado, processo, código de saída) na consola de diagnóstico; um slicer que fecha logo com um erro é assinalado e, se o slicer escolhido não for encontrado, um aviso indica que o ficheiro foi aberto com a aplicação predefinida do sistema em vez de mostrar um sucesso enganador  
+✓ Contas: um token ou cookie do Printables com carateres inválidos (por exemplo «…» ou «→», sinal de uma cópia truncada) é agora indicado claramente em vez de causar um erro de codificação  
+✓ Contas: ao criar uma conta, o campo de resposta à pergunta secreta está sempre visível (só aparecia após alterar a lista, o que bloqueava o botão com o preenchimento automático) e uma mensagem pede para escolher uma pergunta se nenhuma estiver selecionada  
+✓ Fiabilidade: a lista de módulos da aplicação foi completada (install_sync, slicer_defaults, slicer_project, slicer_schema) e os testes que dependiam dela foram corrigidos  
 </details>
 
 <details>
 <summary><b>🇮🇹 Italiano</b></summary>
 
-✓ Sicurezza: su Windows e macOS, una nuova installazione è raggiungibile solo dal computer stesso; l'impostazione «Accesso dalla rete locale» (Impostazioni › Avvio) consente a un telefono o a un altro dispositivo di aprire Stellio (resta attiva per le installazioni esistenti e la modifica si applica al riavvio); l'edizione server (Linux, Raspberry Pi, Docker) non cambia e la variabile STELLIO_BIND mantiene la priorità  
-✓ Sicurezza: la domanda segreta di «Password dimenticata» non rivela più se un account esiste (un nome utente sconosciuto riceve una domanda sostitutiva sempre uguale) e le richieste sono limitate per indirizzo IP  
-✓ Sicurezza: intestazioni rafforzate (form-action, Permissions-Policy) e modalità rigorosa facoltativa STELLIO_CSP_STRICT=1 che limita immagini, connessioni e contenuti multimediali all'app; in questa modalità il browser non raggiunge più direttamente indirizzi http:// esterni, comprese le stampanti della rete locale  
-✓ Plugin: una chiave di firma compromessa può essere revocata (variabile STELLIO_PLUGIN_REVOKED_KEYS o file plugins/revoked_keys.json); se tutte le chiavi attendibili sono revocate, nessun plugin firmato viene accettato; procedura di rotazione documentata in SECURITY.md e SIGNING.md  
-✓ Aggiornamenti: la proposta di aggiornamento compare subito dopo la schermata di autenticazione, prima degli altri controlli all'avvio, e la ricerca parte in background all'avvio di Stellio e all'accesso, senza attendere GitHub  
-✓ Plugin: avviare più installazioni o aggiornamenti di plugin di seguito non apre più diverse finestre « Riavvia Stellio » che non rispondevano; una nuova installazione viene rifiutata con un avviso finché la precedente non è terminata, e il riavvio viene proposto una sola volta  
-✓ Rete (SMB): host e condivisione inseriti con barre rovesciate (per esempio « \\NAS » e « \Condivisione ») vengono ripuliti all'aggiunta di una sorgente; le sorgenti già salvate con separatori doppi vengono riparate all'avvio, insieme a tag, preferiti e cronologia — il visualizzatore 3D e l'invio allo slicer non rispondono più « File non trovato » per queste sorgenti  
-✓ Account: quando l'installazione ha almeno due account, un clic sull'icona dell'account (in basso nel menu) propone « Cambia utente »; « Sì » disconnette e riporta alla schermata di autenticazione, « No » chiude solo il messaggio; con un solo account l'icona resta inattiva  
+✓ Sicurezza: un corpo JSON non valido (assente, troncato, non un oggetto, o con un campo di percorso, nome o identificativo di tipo impossibile) riceve ora una risposta 400 chiara invece di un errore 500 su tutta l'API, compresi l'accesso e il ripristino della password  
+✓ Libreria su telefono (verticale): due miniature per riga, schede meno alte, pulsanti stella, etichetta ed elimina ben separati e il suggerimento di stato (inviato allo slicer, stampato, origine) non esce più dalla scheda  
+✓ Slicer: l'invio a Cura avviava CuraEngine (il motore di slicing da riga di comando) invece dell'applicazione Cura, quindi non appariva nulla; Stellio ora apre l'interfaccia di Cura (UltiMaker-Cura.exe, Cura.exe…) e i percorsi di rete (\\NAS\condivisione) vengono passati allo slicer con backslash su Windows  
+✓ Slicer: l'invio viene registrato (comando avviato, processo, codice di uscita) nella console di diagnostica; uno slicer che si chiude subito con un errore viene segnalato e, se lo slicer scelto non viene trovato, un avviso indica che il file è stato aperto con l'applicazione predefinita del sistema invece di mostrare un successo ingannevole  
+✓ Account: un token o cookie di Printables con caratteri non validi (ad esempio «…» o «→», segno di una copia troncata) viene ora segnalato chiaramente invece di causare un errore di codifica  
+✓ Account: alla creazione di un account il campo della risposta alla domanda segreta è sempre visibile (compariva solo dopo una modifica dell'elenco, bloccando il pulsante con la compilazione automatica) e un messaggio chiede di scegliere una domanda se non ne è selezionata nessuna  
+✓ Affidabilità: l'elenco dei moduli dell'applicazione è completato (install_sync, slicer_defaults, slicer_project, slicer_schema) e i test che ne dipendevano sono corretti  
 </details>
 
 <details>
 <summary><b>🇨🇳 中文</b></summary>
 
-✓ 安全：在 Windows 和 macOS 上，全新安装默认只能从本机访问；新增设置“允许局域网访问”（设置 › 启动），可让手机或其他设备打开 Stellio（已有安装保持开启，更改在重启后生效）；服务器版（Linux、树莓派、Docker）不变，STELLIO_BIND 变量仍然优先  
-✓ 安全：“忘记密码”中显示的安全问题不再泄露账户是否存在（未知用户名会得到始终相同的替代问题），并按 IP 地址限制请求次数  
-✓ 安全：加强响应头（form-action、Permissions-Policy），并新增可选严格模式 STELLIO_CSP_STRICT=1，将图片、连接和媒体限制在应用自身；该模式下浏览器不再直接访问外部 http:// 地址，包括局域网内的打印机  
-✓ 插件：被泄露的签名密钥可以吊销（环境变量 STELLIO_PLUGIN_REVOKED_KEYS 或文件 plugins/revoked_keys.json）；若所有受信任密钥都被吊销，则不再接受任何已签名插件；密钥轮换流程已写入 SECURITY.md 和 SIGNING.md  
-✓ 更新：通过登录界面后立即提示可用更新，先于其他启动检查；Stellio 启动和登录时在后台查询，不再等待 GitHub  
-✓ 插件：连续启动多个插件安装或更新时，不再弹出多个无响应的“重启 Stellio”窗口；上一个尚未完成时，新的安装会被拒绝并给出警告，重启提示只出现一次  
-✓ 网络 (SMB)：添加来源时，会清理带反斜杠输入的主机和共享名（例如“\\NAS”和“\共享”）；已用重复分隔符保存的来源会在启动时连同其标签、收藏和历史记录一起修复——3D 查看器和发送到切片软件不再对这些来源提示“找不到文件”  
-✓ 账户：当安装中至少有两个账户时，点击账户图标（菜单底部）会提示“切换用户”；选“是”将退出登录并返回登录界面，选“否”仅关闭提示；只有一个账户时该图标不可用  
+✓ 安全：无效的 JSON 请求体（缺失、被截断、不是对象，或路径、名称、标识符字段类型不可能）现在在整个 API（包括登录和重置密码）中返回清晰的 400 响应，而不再是 500 错误  
+✓ 手机竖屏下的资料库：每行两张缩略图、卡片高度更低，星标、标签和删除按钮清晰分开，状态提示（已发送到切片软件、已打印、来源）不再溢出  
+✓ 切片软件：发送到 Cura 时启动的是 CuraEngine（命令行切片引擎）而不是 Cura 应用，因此没有任何显示；现在 Stellio 会打开 Cura 界面（UltiMaker-Cura.exe、Cura.exe 等），并且在 Windows 上网络路径（\\NAS\共享）会以反斜杠形式传给切片软件  
+✓ 切片软件：发送过程现在会记录到诊断控制台（启动的命令、进程、退出代码）；切片软件启动后立即出错退出时会给出提示；找不到所选切片软件时，会提示文件已用系统默认应用打开，而不是显示具有误导性的成功信息  
+✓ 账户：Printables 令牌或 Cookie 含有无效字符（例如“…”或“→”，通常是复制不完整）时，现在会给出明确提示，而不是引发编码错误  
+✓ 账户：创建账户时，密保问题的答案输入框始终可见（以前只有在更改下拉列表后才出现，自动填充时会导致按钮无反应），并且在未选择问题时会提示选择一个问题  
+✓ 可靠性：补全了应用的模块列表（install_sync、slicer_defaults、slicer_project、slicer_schema），并修复了依赖它的测试  
 </details>
 
 <details>
 <summary><b>🇯🇵 日本語</b></summary>
 
-✓ セキュリティ：Windows と macOS では、新規インストールはそのコンピューター自身からのみアクセス可能になりました。設定「ローカルネットワークからのアクセス」（設定 › 起動）で、スマートフォンなど他のデバイスから Stellio を開けます（既存のインストールではオンのままで、変更は再起動後に反映）。サーバー版（Linux、Raspberry Pi、Docker）は変更なしで、STELLIO_BIND 変数が引き続き優先されます  
-✓ セキュリティ：「パスワードを忘れた場合」に表示される秘密の質問から、アカウントの有無が分からなくなりました（存在しないユーザー名には常に同じ代替の質問を返します）。リクエストは IP アドレスごとに制限されます  
-✓ セキュリティ：ヘッダーを強化（form-action、Permissions-Policy）し、画像・接続・メディアをアプリ自身に限定する任意の厳格モード STELLIO_CSP_STRICT=1 を追加しました。このモードでは、ブラウザーはローカルネットワークのプリンターを含む外部の http:// アドレスに直接接続しません  
-✓ プラグイン：漏えいした署名鍵を失効できます（環境変数 STELLIO_PLUGIN_REVOKED_KEYS またはファイル plugins/revoked_keys.json）。信頼する鍵がすべて失効した場合、署名付きプラグインは一切受け付けません。鍵のローテーション手順を SECURITY.md と SIGNING.md に記載しました  
-✓ アップデート：認証画面を通過した直後に、他の起動時チェックより先にアップデートの案内を表示します。検索は Stellio の起動時とログイン時にバックグラウンドで実行され、GitHub を待たなくなりました  
-✓ プラグイン：プラグインのインストールや更新を続けて開始しても、応答しない「Stellio を再起動」ダイアログが複数開かなくなりました。前の処理が完了するまで新しいインストールは警告付きで拒否され、再起動の案内は1回だけ表示されます  
-✓ ネットワーク (SMB)：バックスラッシュ付きで入力したホストと共有名（例：「\\NAS」「\共有」）はソース追加時に整形されます。区切り文字が重複した状態で保存済みのソースは、タグ・お気に入り・履歴とともに起動時に修復され、3D ビューアとスライサー送信で「ファイルが見つかりません」と表示されなくなります  
-✓ アカウント：インストールにアカウントが2つ以上ある場合、アカウントアイコン（メニュー下部）をクリックすると「ユーザーを切り替え」が表示されます。「はい」でログアウトして認証画面に戻り、「いいえ」はメッセージを閉じるだけです。アカウントが1つの場合、アイコンは無効のままです  
+✓ セキュリティ：無効な JSON 本文（欠落、途切れ、オブジェクトでない、またはパス・名前・識別子フィールドの型が不正）に対して、ログインやパスワード再設定を含む API 全体で、500 エラーではなく明確な 400 応答を返すようにしました  
+✓ スマートフォン縦向きのライブラリ：1行2枚のサムネイル、カードの高さを縮小、星・タグ・削除ボタンを明確に分離し、状態ツールチップ（スライサー送信済み、印刷済み、ソース）がはみ出さないようにしました  
+✓ スライサー：Cura への送信時にアプリ本体ではなく CuraEngine（コマンドライン用のスライスエンジン）が起動していたため何も表示されませんでした。Cura 本体（UltiMaker-Cura.exe、Cura.exe など）を開くようになり、Windows ではネットワークパス（\\NAS\共有）をバックスラッシュ形式でスライサーに渡します  
+✓ スライサー：送信時の動作（起動したコマンド、プロセス、終了コード）を診断コンソールに記録します。スライサーがエラーですぐに終了した場合は通知し、選択したスライサーが見つからない場合は、誤解を招く成功表示の代わりに、システム既定のアプリで開いたことを警告します  
+✓ アカウント：Printables のトークンまたは Cookie に無効な文字（例：「…」や「→」。コピーが途中で切れているサイン）が含まれる場合、エンコードエラーではなく明確なメッセージを表示します  
+✓ アカウント：アカウント作成時、秘密の質問の回答欄を常に表示するようにしました（以前は一覧を変更した後にしか表示されず、自動入力時にボタンが反応しませんでした）。質問が未選択の場合は選択を促すメッセージを表示します  
+✓ 信頼性：アプリケーションのモジュール一覧（install_sync、slicer_defaults、slicer_project、slicer_schema）を補完し、それに依存するテストを修正しました  
 </details>
 
 Full changelog / Historique complet : https://github.com/stellio-app/stellio/blob/main/changelog.json

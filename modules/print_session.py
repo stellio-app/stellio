@@ -716,7 +716,7 @@ def _v104_user_printer(pid):
 
 def api_printer_meter_test(pid):
     """Teste une prise (réglages envoyés par le formulaire ; le jeton déjà enregistré est réutilisé s'il est laissé vide)."""
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     old_cfg = {}
     if pid:
         p = _v104_user_printer(pid)

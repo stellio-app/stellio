@@ -106,7 +106,7 @@ def api_drying_get():
     }), 200
 
 def api_drying_add():
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     source_type = (data.get('source_type') or '').strip()
     source_id = str(data.get('source_id') or '').strip()
     kind = (data.get('kind') or 'dried').strip()
@@ -247,7 +247,7 @@ def api_calibrations_list():
     return jsonify({"calibrations": items}), 200
 
 def api_calibrations_save():
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     conn = get_db()
     try:
         vals, err = _clean_calibration(data, conn)
@@ -376,7 +376,7 @@ def api_parts_list():
 def api_parts_create():
     conn = get_db()
     try:
-        vals, err = _clean_part(request.json or {}, conn)
+        vals, err = _clean_part((request.get_json(silent=True) or {}), conn)
         if err:
             return jsonify({"error": err}), 400
         cols = list(vals.keys()) + ['user_id']
@@ -395,7 +395,7 @@ def api_parts_update(part_id):
     try:
         if not conn.execute("SELECT id FROM printer_parts WHERE id=? AND user_id=?", (part_id, session['user_id'])).fetchone():
             return jsonify({"error": "Pièce introuvable"}), 404
-        vals, err = _clean_part(request.json or {}, conn)
+        vals, err = _clean_part((request.get_json(silent=True) or {}), conn)
         if err:
             return jsonify({"error": err}), 400
         cols = list(vals.keys())
@@ -410,7 +410,7 @@ def api_parts_update(part_id):
 
 def api_parts_adjust(part_id):
     try:
-        delta = int((request.json or {}).get('delta'))
+        delta = int(((request.get_json(silent=True) or {})).get('delta'))
     except (TypeError, ValueError):
         return jsonify({"error": "Variation invalide"}), 400
     if delta == 0 or abs(delta) > 1000:

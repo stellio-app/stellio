@@ -4420,5 +4420,6 @@
   "converter.embed_machine": "プリンタープロファイル:自動",
   "converter.embed_filprofile": "フィラメントプロファイル:自動",
   "converter.embed_template": "既存の 3MF の設定:なし",
-  "modal.slicer_template_none": "既存の 3MF の設定:なし"
+  "modal.slicer_template_none": "既存の 3MF の設定:なし",
+  "toast.slicer_not_found": "このコンピューターで {{slicer}} が見つかりません。ファイルはシステムの既定のアプリで開きました。設定 › スライサー でスライサーの場所を指定してください。"
 }

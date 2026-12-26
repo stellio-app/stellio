@@ -4420,5 +4420,6 @@
   "converter.embed_machine": "Printer profile: automatic",
   "converter.embed_filprofile": "Filament profile: automatic",
   "converter.embed_template": "Settings from an existing 3MF: none",
-  "modal.slicer_template_none": "Settings from an existing 3MF: none"
+  "modal.slicer_template_none": "Settings from an existing 3MF: none",
+  "toast.slicer_not_found": "{{slicer}} could not be found on this computer: the file was opened with the default application of your system. Set the slicer location in Settings › Slicer."
 }

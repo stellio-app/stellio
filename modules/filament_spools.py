@@ -29,7 +29,7 @@ trash_record = None
 
 
 def api_assign_filament():
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     file_path = (data.get('path') or '').strip()
     source_type = (data.get('source_type') or '').strip()
     source_id = str(data.get('source_id', '')).strip()
@@ -101,7 +101,7 @@ def api_get_filament_assignment():
 
 
 def api_unassign_filament():
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     file_path = (data.get('path') or '').strip()
     if not file_path:
         return jsonify({"error": "Chemin requis"}), 400
@@ -138,7 +138,7 @@ def api_list_manual_spools():
 
 
 def api_create_manual_spool():
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     name = (data.get('name') or '').strip()
     if not name:
         return jsonify({"error": "Nom requis"}), 400
@@ -171,7 +171,7 @@ def api_create_manual_spool():
 
 
 def api_update_manual_spool(spool_id):
-    data = request.json or {}
+    data = (request.get_json(silent=True) or {})
     fields, params = [], []
     for key, col in (('name', 'name'), ('material', 'material'), ('color_hex', 'color_hex'),
                       ('remaining_g', 'remaining_g'), ('capacity_g', 'capacity_g'),

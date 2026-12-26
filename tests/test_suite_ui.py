@@ -29,6 +29,8 @@ def test_les_routes_appelees_par_le_panneau_existent():
     assert len(urls) >= 20
     for u in urls:
         u = re.sub(r'\$\{[^}]*\}', '1', u).split('?')[0]
+        if u.endswith('/'):
+            u += '1'
         assert any(p.match(u) for p in pats), u
 
 

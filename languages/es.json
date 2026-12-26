@@ -4420,5 +4420,6 @@
   "converter.embed_machine": "Perfil de impresora: automático",
   "converter.embed_filprofile": "Perfil de filamento: automático",
   "converter.embed_template": "Ajustes de un 3MF existente: ninguno",
-  "modal.slicer_template_none": "Ajustes de un 3MF existente: ninguno"
+  "modal.slicer_template_none": "Ajustes de un 3MF existente: ninguno",
+  "toast.slicer_not_found": "No se encontró {{slicer}} en este equipo: el archivo se abrió con la aplicación predeterminada del sistema. Indique la ubicación del slicer en Ajustes › Slicer."
 }

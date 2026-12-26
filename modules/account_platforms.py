@@ -377,6 +377,14 @@ def _printables_introspect(headers, user_type_hint=None):
         tn = t.get('name') or (t.get('ofType') or {}).get('name') or t.get('kind')
         _acct_log(f"   Query.{f['name']}({', '.join(a['name'] for a in f.get('args') or [])}) -> {tn}")
 
+def _token_is_latin1(token):
+    try:
+        token.encode('latin-1')
+        return True
+    except UnicodeEncodeError:
+        return False
+
+
 def _acct_fetch_printables(cred, kind):
     try:
         c = json.loads(cred) if cred else {}
@@ -385,6 +393,9 @@ def _acct_fetch_printables(cred, kind):
     handle, uid = _printables_parse_profile(c.get('handle'))
     token = (c.get('token') or '').strip()
     hdr = dict(PRINTABLES_HEADERS)
+    if token and not _token_is_latin1(token):
+        raise RuntimeError("le jeton ou le cookie Printables contient des caractères invalides (par exemple « … » ou « → ») : "
+                           "il a été tronqué ou mal copié, recopie-le en entier depuis les outils du navigateur")
     if token:
         if '=' in token and ' ' not in token.replace('; ', ''):
             hdr['Cookie'] = _clean_cookie_header(token)
@@ -669,7 +680,7 @@ def api_account_models_list(kind):
 
 def api_account_models_sync():
     uid = session['user_id']
-    wanted = (request.json or {}).get('platform')
+    wanted = ((request.get_json(silent=True) or {})).get('platform')
     plats = [wanted] if wanted in ACCT_MODELS_PLATFORMS else list(ACCT_MODELS_PLATFORMS)
     started = _acct_sync_async(uid, plats, force=True)
     return jsonify({'started': started})
@@ -686,7 +697,7 @@ def api_account_models_debug():
                                      (uid, p)).fetchone()]
     finally:
         conn.close()
-    only = (request.args.get('platform') or (request.json or {}).get('platform') if request.method == 'POST' else request.args.get('platform'))
+    only = (request.args.get('platform') or ((request.get_json(silent=True) or {})).get('platform') if request.method == 'POST' else request.args.get('platform'))
     if only in ACCT_MODELS_PLATFORMS:
         connected = [p for p in connected if p == only]
     _acct_probe_log.clear()
