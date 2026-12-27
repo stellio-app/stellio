@@ -1,98 +1,146 @@
-## Stellio v1.4.8
+## Stellio v1.4.9
 <details>
 <summary><b>🇫🇷 Français</b></summary>
 
-✓ Sécurité : un corps JSON invalide (absent, tronqué, ni objet, ou champ de chemin, de nom ou d'identifiant d'un type impossible) reçoit désormais une réponse 400 claire au lieu d'une erreur 500 sur toute l'API, y compris la connexion et la réinitialisation du mot de passe  
-✓ Bibliothèque sur téléphone (portrait) : deux miniatures par ligne, cartes moins hautes, boutons étoile, étiquettes et suppression bien séparés et infobulle d'état (envoyé au slicer, imprimé, source) qui ne déborde plus  
-✓ Slicer : l'envoi vers Cura lançait CuraEngine (le moteur de tranchage en ligne de commande) au lieu de l'application Cura, ce qui ne montrait rien ; Stellio ouvre maintenant l'interface de Cura (UltiMaker-Cura.exe, Cura.exe…), et les chemins réseau (\\NAS\partage) sont transmis au slicer avec des antislashs sous Windows  
-✓ Slicer : l'envoi est journalisé (commande lancée, processus, code de sortie) dans la console de diagnostic ; un slicer qui se ferme aussitôt avec une erreur est signalé, et si le slicer choisi est introuvable un avertissement indique que le fichier a été ouvert avec l'application par défaut du système au lieu d'afficher un succès trompeur  
-✓ Comptes : un jeton ou cookie Printables contenant des caractères invalides (par exemple « … » ou « → », signe d'une copie tronquée) est désormais signalé clairement au lieu de provoquer une erreur d'encodage  
-✓ Comptes : à la création d'un compte, le champ de réponse à la question secrète est toujours visible (il n'apparaissait qu'après un changement dans la liste, ce qui bloquait le bouton en cas de remplissage automatique) et un message demande de choisir une question si aucune ne l'est  
-✓ Fiabilité : la liste des modules de l'application est complétée (install_sync, slicer_defaults, slicer_project, slicer_schema) et les tests qui en dépendaient sont corrigés  
+✓ Sécurité : le chargement des routes des modules et des plugins n'évalue plus de texte (table de décorateurs explicite).  
+✓ Sécurité : lecture des archives 3MF/AMF plafonnée par entrée (256 Mo, 1 Go pour les G-code) pour éviter la saturation mémoire.  
+✓ Sécurité : la page de connexion ne reçoit plus l'adresse d'accès distant ; /api/network-info ne la renvoie qu'une fois connecté.  
+✓ Sécurité : cookie de session sécurisé détecté aussi derrière un proxy (Forwarded, X-Forwarded-Ssl) ; durée de session réglable avec STELLIO_SESSION_DAYS (1 à 90 jours).  
+✓ Corbeille : le nom de table d'un élément restauré est contrôlé avant toute requête ; test qui bloque l'ajout non relu de SQL construit en texte.  
+✓ Redémarrage de Stellio (après mise à jour d'un plugin) : la relance passe maintenant par un script relais comme la mise à jour de Stellio, avec journal dans le dossier temporaire (stellio_restart_relay.log).  
+✓ Imprimantes Bambu Lab : lecture corrigée des bobines AMS (AMS, AMS HT, AMS 3H de la H3C : unités, humidité, bobine active et bobine externe) ; dimensions H2C, H3C et P3C ajoutées.  
+✓ Envoi au slicer avec réglages : les fichiers par plaque d'un 3MF Bambu/Orca (machine_settings_N, process_settings_N, filament_settings_N) sont retirés quand tu choisis tes propres profils, sinon le slicer gardait l'imprimante d'origine (ex. H3C) à la place de la tienne.  
+✓ Envoi au slicer d'un 3MF Bambu avec un profil de réglages : si le profil est prévu pour une autre imprimante (compatible_printers), l'imprimante de ce profil remplace celle du fichier au lieu de garder la Bambu d'origine.  
+✓ Envoyer au slicer : indicateur de travail (bouton avec roue, curseur d'attente, message « Préparation du fichier… ») ; recherche des profils parents Orca/Bambu améliorée (index des fournisseurs comme « Custom » et profils dont le nom est en fin de fichier).  
+✓ Profils parents Orca/Bambu introuvables : la console affiche maintenant un diagnostic (état des dossiers parcourus, fichiers au nom proche) pour retrouver le profil manquant.  
+✓ Profils système OrcaSlicer récents (archives .opc, ex. « Custom » avec MyKlipper) : leurs profils parents sont maintenant lus, ce qui complète les réglages et l'imprimante envoyés au slicer.  
+✓ Slicers dérivés d'Orca (Snapmaker Orca, Creality Print, Elegoo, Anycubic, Sovol, QIDI, Flashforge Orca…) : dossiers de profils système mieux détectés, y compris les dossiers utilisateur numérotés (user123…).  
 </details>
 
 <details>
 <summary><b>🇬🇧 English</b></summary>
 
-✓ Security: an invalid JSON body (missing, truncated, not an object, or a path, name or identifier field of an impossible type) now gets a clear 400 response instead of a 500 error across the whole API, including sign-in and password reset  
-✓ Library on phones (portrait): two thumbnails per row, shorter cards, star, tag and delete buttons clearly separated and the status tooltip (sent to slicer, printed, source) no longer overflows  
-✓ Slicer: sending to Cura launched CuraEngine (the command-line slicing engine) instead of the Cura application, so nothing appeared; Stellio now opens the Cura interface (UltiMaker-Cura.exe, Cura.exe…), and network paths (\\NAS\share) are passed to the slicer with backslashes on Windows  
-✓ Slicer: sending is now logged (command launched, process, exit code) in the diagnostic console; a slicer that closes immediately with an error is reported, and when the chosen slicer cannot be found a warning says the file was opened with the system default application instead of showing a misleading success  
-✓ Accounts: a Printables token or cookie containing invalid characters (for example “…” or “→”, a sign of a truncated copy) is now reported clearly instead of causing an encoding error  
-✓ Accounts: when creating an account, the secret-question answer field is always visible (it only appeared after the list changed, which blocked the button with autofill) and a message asks you to choose a question if none is selected  
-✓ Reliability: the application's module list is completed (install_sync, slicer_defaults, slicer_project, slicer_schema) and the tests that depended on it are fixed  
+✓ Security: module and plugin routes are no longer registered by evaluating text (explicit decorator table).  
+✓ Security: 3MF/AMF archive reads are capped per entry (256 MB, 1 GB for G-code) to avoid memory exhaustion.  
+✓ Security: the login page no longer receives the remote access address; /api/network-info only returns it once signed in.  
+✓ Security: secure session cookie is also detected behind a proxy (Forwarded, X-Forwarded-Ssl); session length adjustable with STELLIO_SESSION_DAYS (1 to 90 days).  
+✓ Trash: the table name of a restored item is checked before any query; a test now blocks unreviewed additions of text-built SQL.  
+✓ Stellio restart (after a plugin update): relaunch now goes through a relay script like the Stellio update, with a log in the temp folder (stellio_restart_relay.log).  
+✓ Bambu Lab printers: fixed reading of AMS spools (AMS, AMS HT, the H3C's AMS 3H: units, humidity, active spool and external spool); H2C, H3C and P3C bed sizes added.  
+✓ Send to slicer with settings: per-plate files of a Bambu/Orca 3MF (machine_settings_N, process_settings_N, filament_settings_N) are removed when you pick your own profiles; the slicer used to keep the original printer (e.g. H3C) instead of yours.  
+✓ Send a Bambu 3MF to the slicer with a process profile: if the profile targets another printer (compatible_printers), that printer replaces the file's one instead of keeping the original Bambu.  
+✓ Send to slicer: working indicator (spinner button, wait cursor, “Preparing the file…” message); better lookup of Orca/Bambu parent profiles (vendor indexes such as “Custom” and profiles whose name sits late in the file).  
+✓ Missing Orca/Bambu parent profiles: the console now prints a diagnostic (state of the searched folders, similarly named files) to locate the missing profile.  
+✓ Recent OrcaSlicer system profiles (.opc archives, e.g. “Custom” with MyKlipper): their parent profiles are now read, completing the settings and printer sent to the slicer.  
+✓ Orca-based slicers (Snapmaker Orca, Creality Print, Elegoo, Anycubic, Sovol, QIDI, Flashforge Orca…): system profile folders better detected, including numbered user folders (user123…).  
 </details>
 
 <details>
 <summary><b>🇩🇪 Deutsch</b></summary>
 
-✓ Sicherheit: Ein ungültiger JSON-Body (fehlend, abgeschnitten, kein Objekt oder ein Pfad-, Namens- oder Kennungsfeld mit unmöglichem Typ) erhält nun in der gesamten API, auch bei Anmeldung und Passwort-Zurücksetzung, eine klare Antwort 400 statt eines Fehlers 500  
-✓ Bibliothek auf dem Smartphone (Hochformat): zwei Miniaturen pro Zeile, niedrigere Karten, Stern-, Tag- und Löschtasten klar getrennt und der Status-Tooltip (an Slicer gesendet, gedruckt, Quelle) läuft nicht mehr über  
-✓ Slicer: Das Senden an Cura startete CuraEngine (die Kommandozeilen-Slicing-Engine) statt der Anwendung Cura, sodass nichts zu sehen war; Stellio öffnet jetzt die Oberfläche von Cura (UltiMaker-Cura.exe, Cura.exe …), und Netzwerkpfade (\\NAS\Freigabe) werden unter Windows mit Backslashes an den Slicer übergeben  
-✓ Slicer: Das Senden wird in der Diagnosekonsole protokolliert (gestarteter Befehl, Prozess, Exit-Code); ein Slicer, der sofort mit einem Fehler endet, wird gemeldet, und wenn der gewählte Slicer nicht gefunden wird, weist eine Warnung darauf hin, dass die Datei mit der Standardanwendung des Systems geöffnet wurde, statt einen irreführenden Erfolg anzuzeigen  
-✓ Konten: Ein Printables-Token oder -Cookie mit ungültigen Zeichen (zum Beispiel „…“ oder „→“, ein Zeichen für eine abgeschnittene Kopie) wird nun klar gemeldet, statt einen Kodierungsfehler auszulösen  
-✓ Konten: Beim Anlegen eines Kontos ist das Antwortfeld der Sicherheitsfrage immer sichtbar (es erschien nur nach einer Änderung der Liste, was die Schaltfläche bei automatischem Ausfüllen blockierte), und eine Meldung fordert zur Auswahl einer Frage auf, wenn keine gewählt ist  
-✓ Zuverlässigkeit: Die Modulliste der Anwendung ist vervollständigt (install_sync, slicer_defaults, slicer_project, slicer_schema), und die davon abhängigen Tests sind korrigiert  
+✓ Sicherheit: Routen von Modulen und Plugins werden nicht mehr über ausgewerteten Text registriert (explizite Dekorator-Tabelle).  
+✓ Sicherheit: Das Lesen von 3MF/AMF-Archiven ist pro Eintrag begrenzt (256 MB, 1 GB für G-Code), um Speicherüberlauf zu vermeiden.  
+✓ Sicherheit: Die Anmeldeseite erhält die Adresse des Fernzugriffs nicht mehr; /api/network-info liefert sie erst nach der Anmeldung.  
+✓ Sicherheit: Sicheres Sitzungs-Cookie wird auch hinter einem Proxy erkannt (Forwarded, X-Forwarded-Ssl); Sitzungsdauer über STELLIO_SESSION_DAYS einstellbar (1 bis 90 Tage).  
+✓ Papierkorb: Der Tabellenname eines wiederhergestellten Elements wird vor jeder Abfrage geprüft; ein Test blockiert ungeprüfte neue, als Text gebaute SQL-Abfragen.  
+✓ Neustart von Stellio (nach einem Plugin-Update): Der Neustart läuft jetzt wie das Stellio-Update über ein Relais-Skript, mit Protokoll im Temp-Ordner (stellio_restart_relay.log).  
+✓ Bambu-Lab-Drucker: Auslesen der AMS-Spulen korrigiert (AMS, AMS HT, AMS 3H der H3C: Einheiten, Feuchtigkeit, aktive und externe Spule); Druckbettgrößen von H2C, H3C und P3C ergänzt.  
+✓ An Slicer senden mit Einstellungen: Plattenspezifische Dateien eines Bambu/Orca-3MF (machine_settings_N, process_settings_N, filament_settings_N) werden entfernt, wenn du eigene Profile wählst; zuvor behielt der Slicer den ursprünglichen Drucker (z. B. H3C).  
+✓ Bambu-3MF mit Prozessprofil an den Slicer senden: Ist das Profil für einen anderen Drucker vorgesehen (compatible_printers), ersetzt dieser Drucker den der Datei, statt den ursprünglichen Bambu zu behalten.  
+✓ An Slicer senden: Fortschrittsanzeige (Button mit Spinner, Warte-Cursor, Meldung „Datei wird vorbereitet…“); bessere Suche nach Orca/Bambu-Elternprofilen (Hersteller-Indizes wie „Custom“ und Profile mit spät stehendem Namen).  
+✓ Fehlende Orca/Bambu-Elternprofile: Die Konsole zeigt jetzt eine Diagnose (Zustand der durchsuchten Ordner, ähnlich benannte Dateien), um das fehlende Profil zu finden.  
+✓ Neuere OrcaSlicer-Systemprofile (.opc-Archive, z. B. „Custom“ mit MyKlipper): Deren Elternprofile werden jetzt gelesen und vervollständigen Einstellungen und Drucker für den Slicer.  
+✓ Orca-basierte Slicer (Snapmaker Orca, Creality Print, Elegoo, Anycubic, Sovol, QIDI, Flashforge Orca …): Systemprofil-Ordner werden besser erkannt, auch nummerierte Benutzerordner (user123 …).  
 </details>
 
 <details>
 <summary><b>🇪🇸 Español</b></summary>
 
-✓ Seguridad: un cuerpo JSON no válido (ausente, truncado, que no es un objeto, o con un campo de ruta, nombre o identificador de un tipo imposible) recibe ahora una respuesta 400 clara en lugar de un error 500 en toda la API, incluidos el inicio de sesión y el restablecimiento de la contraseña  
-✓ Biblioteca en el teléfono (vertical): dos miniaturas por fila, tarjetas más bajas, botones de estrella, etiqueta y borrado bien separados y la información de estado (enviado al slicer, impreso, origen) ya no se desborda  
-✓ Slicer: el envío a Cura lanzaba CuraEngine (el motor de laminado en línea de comandos) en lugar de la aplicación Cura, por lo que no se veía nada; Stellio abre ahora la interfaz de Cura (UltiMaker-Cura.exe, Cura.exe…) y las rutas de red (\\NAS\recurso) se pasan al slicer con barras invertidas en Windows  
-✓ Slicer: el envío queda registrado (comando lanzado, proceso, código de salida) en la consola de diagnóstico; se avisa si un slicer se cierra enseguida con un error y, si el slicer elegido no se encuentra, una advertencia indica que el archivo se abrió con la aplicación predeterminada del sistema en lugar de mostrar un éxito engañoso  
-✓ Cuentas: un token o cookie de Printables con caracteres no válidos (por ejemplo «…» o «→», señal de una copia truncada) se indica ahora con claridad en lugar de provocar un error de codificación  
-✓ Cuentas: al crear una cuenta, el campo de respuesta a la pregunta secreta está siempre visible (solo aparecía tras cambiar la lista, lo que bloqueaba el botón con el autocompletado) y un mensaje pide elegir una pregunta si no hay ninguna seleccionada  
-✓ Fiabilidad: se completa la lista de módulos de la aplicación (install_sync, slicer_defaults, slicer_project, slicer_schema) y se corrigen las pruebas que dependían de ella  
+✓ Seguridad: las rutas de módulos y plugins ya no se registran evaluando texto (tabla explícita de decoradores).  
+✓ Seguridad: la lectura de archivos 3MF/AMF está limitada por entrada (256 MB, 1 GB para G-code) para evitar saturar la memoria.  
+✓ Seguridad: la página de inicio de sesión ya no recibe la dirección de acceso remoto; /api/network-info solo la devuelve con la sesión iniciada.  
+✓ Seguridad: la cookie de sesión segura también se detecta tras un proxy (Forwarded, X-Forwarded-Ssl); duración de sesión ajustable con STELLIO_SESSION_DAYS (1 a 90 días).  
+✓ Papelera: el nombre de tabla de un elemento restaurado se comprueba antes de cualquier consulta; una prueba bloquea añadir SQL construido con texto sin revisar.  
+✓ Reinicio de Stellio (tras actualizar un plugin): el reinicio pasa ahora por un script de relevo como la actualización de Stellio, con registro en la carpeta temporal (stellio_restart_relay.log).  
+✓ Impresoras Bambu Lab: corregida la lectura de las bobinas AMS (AMS, AMS HT, AMS 3H de la H3C: unidades, humedad, bobina activa y externa); añadidas las dimensiones de H2C, H3C y P3C.  
+✓ Envío al slicer con ajustes: los archivos por placa de un 3MF Bambu/Orca (machine_settings_N, process_settings_N, filament_settings_N) se eliminan al elegir tus perfiles; antes el slicer conservaba la impresora original (p. ej. H3C) en lugar de la tuya.  
+✓ Envío de un 3MF Bambu al slicer con un perfil de proceso: si el perfil es para otra impresora (compatible_printers), esa impresora sustituye a la del archivo en lugar de conservar la Bambu original.  
+✓ Enviar al slicer: indicador de trabajo (botón con rueda, cursor de espera, mensaje «Preparando el archivo…»); mejor búsqueda de perfiles padre Orca/Bambu (índices de fabricante como «Custom» y perfiles con el nombre al final del archivo).  
+✓ Perfiles padre Orca/Bambu no encontrados: la consola muestra ahora un diagnóstico (estado de las carpetas recorridas, archivos de nombre parecido) para localizar el perfil que falta.  
+✓ Perfiles de sistema recientes de OrcaSlicer (archivos .opc, p. ej. «Custom» con MyKlipper): ahora se leen sus perfiles padre, completando los ajustes y la impresora enviados al slicer.  
+✓ Slicers derivados de Orca (Snapmaker Orca, Creality Print, Elegoo, Anycubic, Sovol, QIDI, Flashforge Orca…): mejor detección de las carpetas de perfiles del sistema, incluidas las carpetas de usuario numeradas (user123…).  
 </details>
 
 <details>
 <summary><b>🇵🇹 Português</b></summary>
 
-✓ Segurança: um corpo JSON inválido (ausente, truncado, que não é um objeto, ou com um campo de caminho, nome ou identificador de um tipo impossível) recebe agora uma resposta 400 clara em vez de um erro 500 em toda a API, incluindo o início de sessão e a reposição da palavra-passe  
-✓ Biblioteca no telemóvel (vertical): duas miniaturas por linha, cartões mais baixos, botões de estrela, etiqueta e eliminar bem separados e a dica de estado (enviado ao slicer, impresso, origem) deixa de transbordar  
-✓ Slicer: o envio para o Cura executava o CuraEngine (o motor de fatiamento em linha de comandos) em vez da aplicação Cura, pelo que nada aparecia; o Stellio abre agora a interface do Cura (UltiMaker-Cura.exe, Cura.exe…) e os caminhos de rede (\\NAS\partilha) são passados ao slicer com barras invertidas no Windows  
-✓ Slicer: o envio fica registado (comando executado, processo, código de saída) na consola de diagnóstico; um slicer que fecha logo com um erro é assinalado e, se o slicer escolhido não for encontrado, um aviso indica que o ficheiro foi aberto com a aplicação predefinida do sistema em vez de mostrar um sucesso enganador  
-✓ Contas: um token ou cookie do Printables com carateres inválidos (por exemplo «…» ou «→», sinal de uma cópia truncada) é agora indicado claramente em vez de causar um erro de codificação  
-✓ Contas: ao criar uma conta, o campo de resposta à pergunta secreta está sempre visível (só aparecia após alterar a lista, o que bloqueava o botão com o preenchimento automático) e uma mensagem pede para escolher uma pergunta se nenhuma estiver selecionada  
-✓ Fiabilidade: a lista de módulos da aplicação foi completada (install_sync, slicer_defaults, slicer_project, slicer_schema) e os testes que dependiam dela foram corrigidos  
+✓ Segurança: as rotas de módulos e plugins já não são registadas avaliando texto (tabela explícita de decoradores).  
+✓ Segurança: a leitura de arquivos 3MF/AMF é limitada por entrada (256 MB, 1 GB para G-code) para evitar saturar a memória.  
+✓ Segurança: a página de início de sessão já não recebe o endereço de acesso remoto; /api/network-info só o devolve com a sessão iniciada.  
+✓ Segurança: o cookie de sessão seguro também é detetado atrás de um proxy (Forwarded, X-Forwarded-Ssl); duração da sessão ajustável com STELLIO_SESSION_DAYS (1 a 90 dias).  
+✓ Lixeira: o nome da tabela de um item restaurado é verificado antes de qualquer consulta; um teste bloqueia a adição de SQL construído com texto sem revisão.  
+✓ Reinício do Stellio (após atualizar um plugin): o reinício passa agora por um script de relé como a atualização do Stellio, com registo na pasta temporária (stellio_restart_relay.log).  
+✓ Impressoras Bambu Lab: corrigida a leitura das bobinas AMS (AMS, AMS HT, AMS 3H da H3C: unidades, humidade, bobina ativa e externa); adicionadas as dimensões da H2C, H3C e P3C.  
+✓ Envio ao slicer com definições: os ficheiros por placa de um 3MF Bambu/Orca (machine_settings_N, process_settings_N, filament_settings_N) são removidos ao escolher os teus perfis; antes o slicer mantinha a impressora original (ex. H3C) em vez da tua.  
+✓ Envio de um 3MF Bambu ao slicer com um perfil de processo: se o perfil é para outra impressora (compatible_printers), essa impressora substitui a do ficheiro em vez de manter a Bambu original.  
+✓ Enviar ao slicer: indicador de trabalho (botão com roda, cursor de espera, mensagem «A preparar o ficheiro…»); melhor pesquisa de perfis pai Orca/Bambu (índices de fabricante como «Custom» e perfis com o nome no fim do ficheiro).  
+✓ Perfis pai Orca/Bambu não encontrados: a consola mostra agora um diagnóstico (estado das pastas pesquisadas, ficheiros com nome parecido) para localizar o perfil em falta.  
+✓ Perfis de sistema recentes do OrcaSlicer (arquivos .opc, ex. «Custom» com MyKlipper): os perfis pai são agora lidos, completando as definições e a impressora enviadas ao slicer.  
+✓ Slicers derivados do Orca (Snapmaker Orca, Creality Print, Elegoo, Anycubic, Sovol, QIDI, Flashforge Orca…): melhor deteção das pastas de perfis do sistema, incluindo pastas de utilizador numeradas (user123…).  
 </details>
 
 <details>
 <summary><b>🇮🇹 Italiano</b></summary>
 
-✓ Sicurezza: un corpo JSON non valido (assente, troncato, non un oggetto, o con un campo di percorso, nome o identificativo di tipo impossibile) riceve ora una risposta 400 chiara invece di un errore 500 su tutta l'API, compresi l'accesso e il ripristino della password  
-✓ Libreria su telefono (verticale): due miniature per riga, schede meno alte, pulsanti stella, etichetta ed elimina ben separati e il suggerimento di stato (inviato allo slicer, stampato, origine) non esce più dalla scheda  
-✓ Slicer: l'invio a Cura avviava CuraEngine (il motore di slicing da riga di comando) invece dell'applicazione Cura, quindi non appariva nulla; Stellio ora apre l'interfaccia di Cura (UltiMaker-Cura.exe, Cura.exe…) e i percorsi di rete (\\NAS\condivisione) vengono passati allo slicer con backslash su Windows  
-✓ Slicer: l'invio viene registrato (comando avviato, processo, codice di uscita) nella console di diagnostica; uno slicer che si chiude subito con un errore viene segnalato e, se lo slicer scelto non viene trovato, un avviso indica che il file è stato aperto con l'applicazione predefinita del sistema invece di mostrare un successo ingannevole  
-✓ Account: un token o cookie di Printables con caratteri non validi (ad esempio «…» o «→», segno di una copia troncata) viene ora segnalato chiaramente invece di causare un errore di codifica  
-✓ Account: alla creazione di un account il campo della risposta alla domanda segreta è sempre visibile (compariva solo dopo una modifica dell'elenco, bloccando il pulsante con la compilazione automatica) e un messaggio chiede di scegliere una domanda se non ne è selezionata nessuna  
-✓ Affidabilità: l'elenco dei moduli dell'applicazione è completato (install_sync, slicer_defaults, slicer_project, slicer_schema) e i test che ne dipendevano sono corretti  
+✓ Sicurezza: le route di moduli e plugin non vengono più registrate valutando testo (tabella esplicita di decoratori).  
+✓ Sicurezza: la lettura degli archivi 3MF/AMF è limitata per voce (256 MB, 1 GB per il G-code) per evitare la saturazione della memoria.  
+✓ Sicurezza: la pagina di accesso non riceve più l'indirizzo di accesso remoto; /api/network-info lo restituisce solo dopo l'accesso.  
+✓ Sicurezza: il cookie di sessione sicuro viene rilevato anche dietro un proxy (Forwarded, X-Forwarded-Ssl); durata della sessione regolabile con STELLIO_SESSION_DAYS (da 1 a 90 giorni).  
+✓ Cestino: il nome della tabella di un elemento ripristinato viene verificato prima di ogni query; un test blocca l'aggiunta non rivista di SQL costruito con testo.  
+✓ Riavvio di Stellio (dopo l'aggiornamento di un plugin): il riavvio passa ora da uno script di inoltro come l'aggiornamento di Stellio, con log nella cartella temporanea (stellio_restart_relay.log).  
+✓ Stampanti Bambu Lab: corretta la lettura delle bobine AMS (AMS, AMS HT, AMS 3H della H3C: unità, umidità, bobina attiva ed esterna); aggiunte le dimensioni di H2C, H3C e P3C.  
+✓ Invio allo slicer con impostazioni: i file per piatto di un 3MF Bambu/Orca (machine_settings_N, process_settings_N, filament_settings_N) vengono rimossi quando scegli i tuoi profili; prima lo slicer manteneva la stampante originale (es. H3C) al posto della tua.  
+✓ Invio di un 3MF Bambu allo slicer con un profilo di processo: se il profilo è per un'altra stampante (compatible_printers), quella stampante sostituisce quella del file invece di mantenere la Bambu originale.  
+✓ Invia allo slicer: indicatore di lavoro (pulsante con rotella, cursore di attesa, messaggio «Preparazione del file…»); migliore ricerca dei profili genitore Orca/Bambu (indici dei produttori come «Custom» e profili con il nome a fine file).  
+✓ Profili genitore Orca/Bambu non trovati: la console mostra ora una diagnostica (stato delle cartelle esaminate, file con nome simile) per individuare il profilo mancante.  
+✓ Profili di sistema recenti di OrcaSlicer (archivi .opc, es. «Custom» con MyKlipper): i profili genitore vengono ora letti, completando le impostazioni e la stampante inviate allo slicer.  
+✓ Slicer derivati da Orca (Snapmaker Orca, Creality Print, Elegoo, Anycubic, Sovol, QIDI, Flashforge Orca…): migliore rilevamento delle cartelle dei profili di sistema, comprese le cartelle utente numerate (user123…).  
 </details>
 
 <details>
 <summary><b>🇨🇳 中文</b></summary>
 
-✓ 安全：无效的 JSON 请求体（缺失、被截断、不是对象，或路径、名称、标识符字段类型不可能）现在在整个 API（包括登录和重置密码）中返回清晰的 400 响应，而不再是 500 错误  
-✓ 手机竖屏下的资料库：每行两张缩略图、卡片高度更低，星标、标签和删除按钮清晰分开，状态提示（已发送到切片软件、已打印、来源）不再溢出  
-✓ 切片软件：发送到 Cura 时启动的是 CuraEngine（命令行切片引擎）而不是 Cura 应用，因此没有任何显示；现在 Stellio 会打开 Cura 界面（UltiMaker-Cura.exe、Cura.exe 等），并且在 Windows 上网络路径（\\NAS\共享）会以反斜杠形式传给切片软件  
-✓ 切片软件：发送过程现在会记录到诊断控制台（启动的命令、进程、退出代码）；切片软件启动后立即出错退出时会给出提示；找不到所选切片软件时，会提示文件已用系统默认应用打开，而不是显示具有误导性的成功信息  
-✓ 账户：Printables 令牌或 Cookie 含有无效字符（例如“…”或“→”，通常是复制不完整）时，现在会给出明确提示，而不是引发编码错误  
-✓ 账户：创建账户时，密保问题的答案输入框始终可见（以前只有在更改下拉列表后才出现，自动填充时会导致按钮无反应），并且在未选择问题时会提示选择一个问题  
-✓ 可靠性：补全了应用的模块列表（install_sync、slicer_defaults、slicer_project、slicer_schema），并修复了依赖它的测试  
+✓ 安全：模块和插件的路由不再通过求值文本注册（明确的装饰器表）。  
+✓ 安全：3MF/AMF 压缩包按条目限制读取大小（256 MB，G-code 为 1 GB），避免内存耗尽。  
+✓ 安全：登录页面不再收到远程访问地址；/api/network-info 仅在登录后返回该地址。  
+✓ 安全：在代理（Forwarded、X-Forwarded-Ssl）后也能识别安全会话 Cookie；可通过 STELLIO_SESSION_DAYS 设置会话时长（1 至 90 天）。  
+✓ 回收站：还原项目前会检查表名；新增测试，阻止未经审查新增以文本拼接的 SQL。  
+✓ Stellio 重启（插件更新后）：现在与 Stellio 更新一样通过中继脚本重新启动，并在临时文件夹中记录日志（stellio_restart_relay.log）。  
+✓ Bambu Lab 打印机：修正 AMS 料盘读取（AMS、AMS HT、H3C 的 AMS 3H：单元、湿度、当前料盘和外挂料盘）；新增 H2C、H3C、P3C 的打印尺寸。  
+✓ 带设置发送到切片软件：选择自己的配置时，会移除 Bambu/Orca 3MF 中按盘保存的文件（machine_settings_N、process_settings_N、filament_settings_N）；此前切片软件会沿用原打印机（如 H3C）而非你的打印机。  
+✓ 将 Bambu 3MF 与工艺配置一并发送到切片软件：若该配置针对其他打印机（compatible_printers），则用该打印机替换文件中的打印机，而不是保留原来的 Bambu。  
+✓ 发送到切片软件：增加处理中提示（带转圈的按钮、等待光标、“正在准备文件…”消息）；改进 Orca/Bambu 父配置的查找（如“Custom”的厂商索引，以及名称位于文件末尾的配置）。  
+✓ 找不到 Orca/Bambu 父配置时：控制台现在会输出诊断信息（已搜索文件夹的状态、名称相近的文件），便于定位缺失的配置。  
+✓ 较新的 OrcaSlicer 系统配置（.opc 压缩包，例如带 MyKlipper 的“Custom”）：现在会读取其父配置，使发送到切片软件的设置和打印机完整。  
+✓ 基于 Orca 的切片软件（Snapmaker Orca、Creality Print、Elegoo、Anycubic、Sovol、QIDI、Flashforge Orca 等）：更好地识别系统配置文件夹，包括带编号的用户文件夹（user123…）。  
 </details>
 
 <details>
 <summary><b>🇯🇵 日本語</b></summary>
 
-✓ セキュリティ：無効な JSON 本文（欠落、途切れ、オブジェクトでない、またはパス・名前・識別子フィールドの型が不正）に対して、ログインやパスワード再設定を含む API 全体で、500 エラーではなく明確な 400 応答を返すようにしました  
-✓ スマートフォン縦向きのライブラリ：1行2枚のサムネイル、カードの高さを縮小、星・タグ・削除ボタンを明確に分離し、状態ツールチップ（スライサー送信済み、印刷済み、ソース）がはみ出さないようにしました  
-✓ スライサー：Cura への送信時にアプリ本体ではなく CuraEngine（コマンドライン用のスライスエンジン）が起動していたため何も表示されませんでした。Cura 本体（UltiMaker-Cura.exe、Cura.exe など）を開くようになり、Windows ではネットワークパス（\\NAS\共有）をバックスラッシュ形式でスライサーに渡します  
-✓ スライサー：送信時の動作（起動したコマンド、プロセス、終了コード）を診断コンソールに記録します。スライサーがエラーですぐに終了した場合は通知し、選択したスライサーが見つからない場合は、誤解を招く成功表示の代わりに、システム既定のアプリで開いたことを警告します  
-✓ アカウント：Printables のトークンまたは Cookie に無効な文字（例：「…」や「→」。コピーが途中で切れているサイン）が含まれる場合、エンコードエラーではなく明確なメッセージを表示します  
-✓ アカウント：アカウント作成時、秘密の質問の回答欄を常に表示するようにしました（以前は一覧を変更した後にしか表示されず、自動入力時にボタンが反応しませんでした）。質問が未選択の場合は選択を促すメッセージを表示します  
-✓ 信頼性：アプリケーションのモジュール一覧（install_sync、slicer_defaults、slicer_project、slicer_schema）を補完し、それに依存するテストを修正しました  
+✓ セキュリティ：モジュールとプラグインのルートをテキストの評価で登録しなくなりました（明示的なデコレータ表）。  
+✓ セキュリティ：3MF/AMF アーカイブの読み込みをエントリごとに制限（256 MB、G-code は 1 GB）し、メモリ枯渇を防ぎます。  
+✓ セキュリティ：ログイン画面にリモートアクセスのアドレスを渡さなくなりました。/api/network-info はログイン後のみ返します。  
+✓ セキュリティ：プロキシ（Forwarded、X-Forwarded-Ssl）の背後でもセキュアなセッション Cookie を検出。STELLIO_SESSION_DAYS でセッション期間を設定可能（1〜90 日）。  
+✓ ごみ箱：復元する項目のテーブル名をクエリ前に検証。テキストで組み立てた SQL の未確認の追加をテストで阻止します。  
+✓ Stellio の再起動（プラグイン更新後）：Stellio 本体の更新と同様にリレースクリプト経由で再起動し、一時フォルダーにログ（stellio_restart_relay.log）を残します。  
+✓ Bambu Lab プリンター：AMS スプールの読み取りを修正（AMS、AMS HT、H3C の AMS 3H：ユニット、湿度、使用中スプール、外部スプール）。H2C、H3C、P3C のサイズを追加。  
+✓ 設定付きでスライサーへ送信：自分のプロファイルを選ぶと、Bambu/Orca 3MF のプレート別ファイル（machine_settings_N、process_settings_N、filament_settings_N）を削除します。以前はスライサーが元のプリンター（例：H3C）を使い続けていました。  
+✓ Bambu の 3MF をプロセスプロファイル付きでスライサーへ送信：プロファイルが別のプリンター（compatible_printers）向けなら、元の Bambu ではなくそのプリンターでファイルの設定を置き換えます。  
+✓ スライサーへ送信：処理中の表示（スピナー付きボタン、待機カーソル、「ファイルを準備しています…」メッセージ）を追加。Orca/Bambu の親プロファイル検索を改善（「Custom」などのベンダー索引、名前がファイル末尾にあるプロファイル）。  
+✓ Orca/Bambu の親プロファイルが見つからない場合：コンソールに診断（検索したフォルダーの状態、名前の近いファイル）を表示し、不足しているプロファイルを特定しやすくしました。  
+✓ 最近の OrcaSlicer システムプロファイル（.opc アーカイブ。例：MyKlipper を含む「Custom」）：親プロファイルを読み込み、スライサーへ送る設定とプリンターを補完します。  
+✓ Orca 派生のスライサー（Snapmaker Orca、Creality Print、Elegoo、Anycubic、Sovol、QIDI、Flashforge Orca など）：システムプロファイルのフォルダー検出を改善し、番号付きユーザーフォルダー（user123…）にも対応。  
 </details>
 
 Full changelog / Historique complet : https://github.com/stellio-app/stellio/blob/main/changelog.json

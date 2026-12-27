@@ -202,7 +202,7 @@ def _sosprint_is_repeat(question, asked, threshold=0.55):
 
 
 _SOSPRINT_CLOSED_MODELS = re.compile(
-    r"(?<![a-z0-9])(x1c|x1e|x1 ?carbon|x1|p1s|p2s|h2[dsc]|voron|trident|ratrig|qidi|q1 ?pro|x-?max|x-?plus|x-?smart|core ?one|"
+    r"(?<![a-z0-9])(x1c|x1e|x1 ?carbon|x1|p1s|p2s|h2[dsc]|h3c|p3c|voron|trident|ratrig|qidi|q1 ?pro|x-?max|x-?plus|x-?smart|core ?one|"
     r"k1c|k1 ?max|k1|k2 ?plus|k2|ad5x|adventurer ?5|raise3d|ultimaker|zortrax|centauri|kobra ?s1|snapmaker ?(?:j1|u1|artisan)|"
     r"bambu ?lab ?(?:x1|p1s|h2))(?![a-z0-9])", re.IGNORECASE)
 
@@ -699,6 +699,6 @@ def init(ns, routes=True):
         for rule, methods, fname, decos in _ROUTES:
             view = g[fname]
             for d in reversed(decos):
-                view = eval(d, g)(view)
+                view = g[d](view)
             g['app'].add_url_rule(rule, endpoint=fname, view_func=view, methods=methods)
     return {}

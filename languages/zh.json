@@ -4421,5 +4421,6 @@
   "converter.embed_filprofile": "耗材配置文件：自动",
   "converter.embed_template": "沿用现有 3MF 的设置：无",
   "modal.slicer_template_none": "沿用现有 3MF 的设置：无",
+  "toast.slicer_sending": "正在为切片软件准备文件…",
   "toast.slicer_not_found": "在此电脑上找不到 {{slicer}}：文件已用系统默认应用打开。请在 设置 › 切片软件 中指定切片软件的位置。"
 }

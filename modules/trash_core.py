@@ -61,10 +61,16 @@ def _ensure_trash_table(conn=None):
             conn.close()
 
 def _trash_snapshot(conn, table, where, params=()):
+    table = str(table or '')
+    if not (table.isascii() and table.isidentifier()) or not conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (table,)).fetchone():
+        raise ValueError('Table inconnue ou invalide')
     return [dict(r) for r in conn.execute(f"SELECT * FROM {table} WHERE {where}", params).fetchall()]
 
 def _trash_insert(conn, table, row, keep_id=True):
     """Réinsère une ligne sauvegardée (colonnes inconnues ignorées). Renvoie l'id utilisé."""
+    table = str(table or '')
+    if not (table.isascii() and table.isidentifier()) or not conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (table,)).fetchone():
+        raise ValueError('Table inconnue ou invalide')
     cols = {r[1] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
     data = {k: v for k, v in row.items() if k in cols}
     if not keep_id:
@@ -238,6 +244,6 @@ def init(ns, routes=True):
         for rule, methods, fname, decos in _ROUTES:
             view = g[fname]
             for d in reversed(decos):
-                view = eval(d, g)(view)
+                view = g[d](view)
             g['app'].add_url_rule(rule, endpoint=fname, view_func=view, methods=methods)
     return {}

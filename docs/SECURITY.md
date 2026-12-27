@@ -70,3 +70,11 @@ Open a private report: **Security → Report a vulnerability** on the GitHub rep
 - **Tests (T-01)** : liste `ALL` de `modules/__init__.py` complétée ; tests de miniatures et de STEP rendus indépendants de l'espace disque et de l'environnement.
 - **Hors périmètre Stellio / Out of scope** : l'analyse XML des plugins du catalogue (P-01) se corrige dans leurs dépôts (svg-print 1.0.5).
 
+
+## Ajouts 1.4.9 / Added in 1.4.9
+
+- S-05 : plus aucun `eval` à l'enregistrement des routes (`modules/*.py`, plugins intégrés) ; les décorateurs sont résolus par nom dans l'espace du module hôte. / No more `eval` when registering routes.
+- S-06 : test de base (`tests/test_v149_hardening.py`) qui échoue si un nouveau SQL construit en texte apparaît ; la corbeille valide le nom de table. / Baseline test fails on new text-built SQL; trash validates table names.
+- S-07 : `/api/network-info` reste public (script de pré-connexion de la page) mais ne renvoie l'URL distante qu'une fois connecté. / Remote URL only returned when signed in.
+- S-08 : détection HTTPS derrière proxy (Forwarded, X-Forwarded-Ssl) pour le cookie `Secure` ; `STELLIO_SESSION_DAYS` (1–90, 30 par défaut). / HTTPS detection behind proxies; configurable session length.
+- P-03 : lecture des entrées d'archives 3MF/AMF plafonnée (256 Mo ; 1 Go pour G-code). Les plugins paint-stock et split-color n'ouvrent aucune archive en lecture (écriture seulement). / Archive entry reads capped.

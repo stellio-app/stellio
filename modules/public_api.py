@@ -825,7 +825,7 @@ def init(ns, routes=True):
         for rule, methods, fname, decos in _ROUTES:
             view = g[fname]
             for d in reversed(decos):
-                view = eval(d, g)(view)
+                view = g[d](view)
             g['app'].add_url_rule(rule, endpoint=fname, view_func=view, methods=methods)
         for rule, method, fname, perm, _s, _p, _b in PUBLIC_ROUTES:
             flask_rule = rule.replace('{id}', '<int:%s>' % ('pid' if 'printers' in rule else 'tid'))

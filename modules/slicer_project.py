@@ -6,12 +6,14 @@ temporaire du modèle au format 3MF qui embarque ces réglages (Metadata/project
 Metadata/Slic3r_PE.config pour la famille Prusa). Le fichier d'origine n'est jamais modifié ; la copie vit hors des sources
 de la bibliothèque et est supprimée automatiquement.
 """
+import hashlib
 import io
 import json
 import os
 import re
 import secrets
 import shutil
+import tempfile
 import threading
 import time
 import zipfile
@@ -32,7 +34,28 @@ KEEP_SECONDS = 900
 SWEEP_SECONDS = 7200
 
 
+OPC_SEP = '::'
+
+
+def _opc_split(path):
+    text = str(path)
+    low = text.lower()
+    i = low.find('.opc' + OPC_SEP)
+    if i < 0:
+        return None
+    return text[:i + 4], text[i + 4 + len(OPC_SEP):]
+
+
 def _read_json(path):
+    parts = _opc_split(path)
+    if parts:
+        with zipfile.ZipFile(parts[0]) as z:
+            if z.getinfo(parts[1]).file_size > 4000000:
+                raise ValueError('profil trop volumineux')
+            data = json.loads(z.read(parts[1]).decode('utf-8', 'replace'))
+        if not isinstance(data, dict):
+            raise ValueError('profil JSON inattendu')
+        return data
     with open(path, 'r', encoding='utf-8') as f:
         data = json.load(f)
     if not isinstance(data, dict):
@@ -99,7 +122,8 @@ PROFILE_KIND_DIRS = ('process', 'machine', 'filament', 'print', 'printer')
 
 def default_system_roots():
     """Dossiers de profils système des slicers de la famille Orca/Bambu installés à leur emplacement habituel."""
-    names = ('OrcaSlicer', 'Orca Slicer', 'BambuStudio', 'Bambu Studio', 'SnapmakerOrca', 'Snapmaker_Orca')
+    names = ('OrcaSlicer', 'Orca Slicer', 'BambuStudio', 'Bambu Studio', 'SnapmakerOrca', 'Snapmaker_Orca', 'Snapmaker Orca', 'QIDIStudio', 'QIDI Studio',
+             'ElegooSlicer', 'Elegoo Slicer', 'AnycubicSlicerNext', 'Anycubic Slicer Next', 'SovolSlicer', 'Sovol Slicer', 'Orca-Flashforge', 'OrcaFlashforge', 'Orca Flashforge')
     bases = [os.environ.get(v) for v in ('ProgramFiles', 'ProgramFiles(x86)', 'LOCALAPPDATA')]
     out = []
     for base in bases:
@@ -119,7 +143,7 @@ def _profile_roots(path, extra_roots=None):
     roots = []
     parts = os.path.normpath(path).split(os.sep)
     for i, part in enumerate(parts):
-        if part.lower() == 'user' and i > 0:
+        if re.fullmatch(r'user\d*', part.lower()) and i > 0 and i < len(parts) - 1:
             base = os.sep.join(parts[:i]) or os.sep
             roots += [os.path.join(base, 'system'), os.path.join(base, 'user')]
             break
@@ -138,6 +162,30 @@ _NAME_RE = re.compile(r'"name"\s*:\s*"((?:[^"\\]|\\.)*)"')
 _NAME_INDEX = {}
 
 
+def _index_opc(path, index):
+    """Les profils système récents d'OrcaSlicer sont regroupés dans des archives .opc (ZIP) : indexe leurs profils par nom."""
+    if not zipfile.is_zipfile(path):
+        return 0
+    count = 0
+    try:
+        with zipfile.ZipFile(path) as z:
+            for info in z.infolist():
+                if info.is_dir() or not info.filename.lower().endswith('.json') or info.file_size > 4000000:
+                    continue
+                try:
+                    with z.open(info) as fh:
+                        head = fh.read(2048).decode('utf-8', 'ignore')
+                except (OSError, RuntimeError, zipfile.BadZipFile):
+                    continue
+                m = _NAME_RE.search(head)
+                if m:
+                    index.setdefault(m.group(1).strip().lower(), path + OPC_SEP + info.filename)
+                    count += 1
+    except (OSError, zipfile.BadZipFile):
+        return count
+    return count
+
+
 def _name_index(root):
     """Index nom du profil -> fichier pour un dossier de profils système (le nom est lu en tête de chaque fichier JSON)."""
     try:
@@ -150,6 +198,9 @@ def _name_index(root):
     index = {}
     for cur, dirs, files in os.walk(root):
         for fn in files:
+            if fn.lower().endswith('.opc'):
+                _index_opc(os.path.join(cur, fn), index)
+                continue
             if not fn.lower().endswith('.json'):
                 continue
             full = os.path.join(cur, fn)
@@ -161,24 +212,101 @@ def _name_index(root):
             m = _NAME_RE.search(head)
             if m:
                 index.setdefault(m.group(1).strip().lower(), full)
+            stem = os.path.splitext(fn)[0]
+            vendor_dir = os.path.join(cur, stem)
+            if os.path.isdir(vendor_dir):
+                try:
+                    with open(full, 'r', encoding='utf-8', errors='ignore') as f:
+                        listing = json.loads(f.read(4000000))
+                except (OSError, ValueError):
+                    listing = None
+                if isinstance(listing, dict):
+                    for lk in ('process_list', 'machine_list', 'filament_list'):
+                        for item in listing.get(lk) or []:
+                            if isinstance(item, dict) and item.get('name') and item.get('sub_path'):
+                                target = os.path.join(vendor_dir, *str(item['sub_path']).replace('\\', '/').split('/'))
+                                if os.path.isfile(target):
+                                    index.setdefault(str(item['name']).strip().lower(), target)
+            elif not m:
+                try:
+                    if os.path.getsize(full) <= 2000000:
+                        with open(full, 'r', encoding='utf-8', errors='ignore') as f:
+                            whole = json.loads(f.read())
+                        if isinstance(whole, dict) and isinstance(whole.get('name'), str) and whole['name'].strip():
+                            index.setdefault(whole['name'].strip().lower(), full)
+                except (OSError, ValueError):
+                    pass
     _NAME_INDEX[root] = (stamp, index)
     return index
 
 
+OPC_EXTRACT_MAX = 8 * 1024 * 1024
+
+
+def _opc_extract(archive, member):
+    """Extrait un profil d'une archive .opc (zip des profils système OrcaSlicer récents) dans un cache temporaire et renvoie son chemin."""
+    try:
+        stamp = '%s|%s' % (os.path.abspath(archive), os.stat(archive).st_mtime_ns)
+        folder = os.path.join(tempfile.gettempdir(), 'stellio_opc_cache', hashlib.sha1(stamp.encode('utf-8', 'replace')).hexdigest()[:16])
+        target = os.path.normpath(os.path.join(folder, *member.split('/')))
+        if not target.startswith(os.path.normpath(folder) + os.sep):
+            return None
+        if not os.path.isfile(target):
+            with zipfile.ZipFile(archive) as z:
+                info = z.getinfo(member)
+                if info.file_size > OPC_EXTRACT_MAX:
+                    return None
+                data = z.read(member)
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            with open(target, 'wb') as f:
+                f.write(data)
+        return target
+    except (OSError, KeyError, zipfile.BadZipFile):
+        return None
+
+
+def _find_in_opc(wanted, archives, kind_hint=None):
+    found = []
+    for archive in archives:
+        try:
+            with zipfile.ZipFile(archive) as z:
+                for member in z.namelist():
+                    if member.endswith('/') or member.rsplit('/', 1)[-1].lower() != wanted:
+                        continue
+                    found.append((archive, member))
+        except (OSError, zipfile.BadZipFile):
+            continue
+    if not found:
+        return None
+    if kind_hint:
+        for archive, member in found:
+            parts = member.lower().split('/')
+            if len(parts) > 1 and parts[-2] in kind_hint:
+                return _opc_extract(archive, member)
+    return _opc_extract(*found[0])
+
+
 def _find_profile(name, roots, kind_hint=None):
-    """Retrouve un profil par son nom : d'abord le fichier du même nom (convention des slicers de la famille Orca/Bambu), à défaut le fichier dont le champ « name » correspond."""
+    """Retrouve un profil par son nom : d'abord le fichier du même nom (convention des slicers de la famille Orca/Bambu), puis dans les archives .opc des profils système, à défaut le fichier dont le champ « name » correspond."""
     wanted = name.strip().lower() + '.json'
     best = None
+    archives = []
     for root in roots:
         for cur, dirs, files in os.walk(root):
             for fn in files:
-                if fn.lower() == wanted:
+                low = fn.lower()
+                if low == wanted:
                     full = os.path.join(cur, fn)
                     if kind_hint and os.path.basename(cur).lower() in kind_hint:
                         return full
                     best = best or full
+                elif low.endswith('.opc'):
+                    archives.append(os.path.join(cur, fn))
     if best:
         return best
+    in_archive = _find_in_opc(wanted, archives, kind_hint)
+    if in_archive:
+        return in_archive
     key = name.strip().lower()
     for root in roots:
         found = _name_index(root).get(key)
@@ -219,6 +347,41 @@ def flatten_json(path, roots=None, depth=0, notes=None):
     return _flatten_raw(path, prof, roots, depth, notes)
 
 
+def describe_missing_parent(name, roots):
+    """Diagnostic d'un profil parent introuvable : état de chaque dossier parcouru et fichiers dont le nom ressemble."""
+    words = [w for w in re.split(r'[^a-z0-9]+', str(name).lower()) if len(w) >= 5 and not w.isdigit() and w not in ('standard', 'nozzle')]
+    token = max(words, key=len) if words else str(name).lower()[:8]
+    lines = []
+    similar = []
+    for root in roots or []:
+        total = 0
+        try:
+            top = sorted(os.listdir(root))[:10]
+        except OSError:
+            lines.append("%s : illisible" % root)
+            continue
+        for cur, dirs, files in os.walk(root):
+            for fn in files:
+                if not fn.lower().endswith('.json'):
+                    continue
+                total += 1
+                if token in fn.lower() or token in cur.lower():
+                    if len(similar) < 12:
+                        similar.append(os.path.join(cur, fn))
+        opcs = []
+        for cur, dirs, files in os.walk(root):
+            for fn in files:
+                if fn.lower().endswith('.opc'):
+                    full = os.path.join(cur, fn)
+                    probe = {}
+                    opcs.append("%s=%s/%d" % (fn, 'zip' if zipfile.is_zipfile(full) else 'non-zip', _index_opc(full, probe)))
+        lines.append("%s : %d profils JSON, archives .opc : %s, contenu : %s" % (root, total, ', '.join(opcs[:8]) or 'aucune', ', '.join(top)))
+    out = "diagnostic du profil parent « %s » (mot recherché : %s) — " % (name, token)
+    out += ' | '.join(lines)[:900]
+    out += " — fichiers au nom proche : %s" % (' ; '.join(similar) if similar else 'aucun')
+    return out
+
+
 def _flatten_raw(path, prof, roots, depth, notes=None):
     parent_name = str(prof.get('inherits') or '').strip()
     own = {k: v for k, v in prof.items() if k != 'inherits'}
@@ -232,6 +395,7 @@ def _flatten_raw(path, prof, roots, depth, notes=None):
         if notes is not None:
             where = ' ; '.join(search)[:260] if search else 'aucun dossier de profils trouvé'
             notes.append("profil parent introuvable : « %s » (requis par « %s »), dossiers parcourus : %s" % (parent_name, prof.get('name') or os.path.basename(path), where))
+            notes.append(describe_missing_parent(parent_name, search))
         return own
     try:
         base = _flatten_raw(parent_path, _read_json(parent_path), roots, depth + 1, notes)
@@ -267,8 +431,24 @@ def _broadcast(value, n):
 
 def _machine_fallback(cfg, settings_paths, roots_for):
     """Sans profil imprimante rattaché, reprend l'imprimante citée par « compatible_printers » du profil de réglages."""
-    if any(str(cfg.get(k) or '').strip() for k in ('printer_settings_id',)):
-        return cfg
+    current = str(cfg.get('printer_settings_id') or '').strip()
+    if current:
+        wanted = None
+        for path in settings_paths or []:
+            try:
+                prof = _read_json(path)
+            except (OSError, ValueError):
+                continue
+            if infer_kind(prof, path) == 'machine':
+                return cfg
+            names = prof.get('compatible_printers')
+            if wanted is None and isinstance(names, list) and names:
+                wanted = [str(x).strip() for x in names if str(x).strip()]
+        if not wanted or current in wanted:
+            return cfg
+        base_current = re.sub(r'\(.*\)\s*$', '', current).strip()
+        if base_current in wanted:
+            return cfg
     for path in settings_paths or []:
         try:
             prof = _read_json(path)
@@ -514,6 +694,14 @@ def build_project_3mf(src_path, out_dir, family_kind, settings_paths, filament_p
             base_name = os.path.splitext(os.path.basename(src_path))[0]
             entries.update(bambu_project_entries(bambu_pending[0], bambu_pending[1], base_name, merged))
         entries[JSON_CONFIG] = json.dumps(merged, ensure_ascii=False, indent=4).encode('utf-8')
+        drop = []
+        if settings_paths or base_cfg:
+            drop += ['machine', 'process']
+        if filament_paths or base_cfg:
+            drop.append('filament')
+        for name in list(entries):
+            if drop and re.fullmatch(r'Metadata/(%s)_settings_\d+\.config' % '|'.join(drop), name, re.I):
+                del entries[name]
     else:
         existing = entries.get(INI_CONFIG, b'').decode('utf-8', 'replace')
         pairs = merge_ini_settings(existing, list(settings_paths or []) + list(filament_paths or []))

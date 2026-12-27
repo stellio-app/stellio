@@ -62,9 +62,10 @@ echo  [1] Lancer en mode test
 echo  [2] Lancer en mode test (DEBUG - logs detailles)
 echo  [3] Lancer le dossier "test" (nouvelles fonctionnalites)
 echo  [4] Verifier / installer les dependances
-echo  [5] Quitter
+echo  [5] Nettoyer le dossier "test" (retire les fichiers obsoletes)
+echo  [6] Quitter
 echo.
-set /p "ACTION=Votre choix (1 a 5) : "
+set /p "ACTION=Votre choix (1 a 6) : "
 set "ACTION=%ACTION: =%"
 
 if "%ACTION%"=="1" (
@@ -86,6 +87,10 @@ if "%ACTION%"=="4" (
     goto :ACTION_MENU
 )
 if "%ACTION%"=="5" (
+    call :DO_CLEAN_TEST
+    goto :ACTION_MENU
+)
+if "%ACTION%"=="6" (
     echo.
     echo ============================================
     echo A bientot !
@@ -177,6 +182,45 @@ echo.
 echo ============================================
 echo Toutes les dependances sont installees et fonctionnelles.
 echo ============================================
+exit /b 0
+
+:DO_CLEAN_TEST
+setlocal
+set "TEST_DIR=%ROOT%test"
+set "CLEAN_PY="
+for %%P in ("%~dp0nettoyer_test.py" "%ROOT%nettoyer_test.py" "%ROOT%tools\nettoyer_test.py") do (
+    if not defined CLEAN_PY if exist "%%~P" set "CLEAN_PY=%%~P"
+)
+
+echo.
+echo ============================================
+echo  NETTOYAGE DU DOSSIER "test"
+echo ============================================
+
+if not exist "!TEST_DIR!\main.py" (
+    echo [X] ERREUR : dossier "test" introuvable ou sans main.py.
+    echo Chemin attendu : !TEST_DIR!
+    pause
+    endlocal & exit /b 1
+)
+if not defined CLEAN_PY (
+    echo [X] ERREUR : nettoyer_test.py introuvable.
+    echo Place-le a cote de stellio_manager.bat ou a la racine du projet.
+    pause
+    endlocal & exit /b 1
+)
+
+set "CLEAN_EXE="
+if exist "%ROOT%venv\Scripts\python.exe" set "CLEAN_EXE=%ROOT%venv\Scripts\python.exe"
+if not defined CLEAN_EXE if exist "%ROOT%python\python.exe" set "CLEAN_EXE=%ROOT%python\python.exe"
+if not defined CLEAN_EXE set "CLEAN_EXE=python"
+
+echo [*] Dossier analyse : !TEST_DIR!
+echo.
+"!CLEAN_EXE!" -I "!CLEAN_PY!" "!TEST_DIR!" "%ROOT%test_nettoyage"
+echo.
+pause
+endlocal
 exit /b 0
 
 :DO_LAUNCH_TEST_FOLDER

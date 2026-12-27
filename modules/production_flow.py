@@ -464,7 +464,7 @@ def init(ns, routes=True):
         for rule, methods, fname, decos in _ROUTES:
             view = g[fname]
             for d in reversed(decos):
-                view = eval(d, g)(view)
+                view = g[d](view)
             g['app'].add_url_rule(rule, endpoint=fname, view_func=view, methods=methods)
         try:
             from modules import print_events

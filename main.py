@@ -677,9 +677,9 @@ def _frozen_resolve_dist(dist, deadline, depth=0, seen=None, import_hint=None):
     blob = _frozen_http_bytes(wheel['url'], deadline)
     with zipfile.ZipFile(_io.BytesIO(blob)) as zf:
         meta_name = next((n for n in zf.namelist() if n.endswith('.dist-info/METADATA')), None)
-        metadata_text = zf.read(meta_name).decode('utf-8', 'replace') if meta_name else ''
+        metadata_text = _zip_read_capped(zf, meta_name).decode('utf-8', 'replace') if meta_name else ''
         top_name = next((n for n in zf.namelist() if n.endswith('.dist-info/top_level.txt')), None)
-        tops = [t.strip() for t in zf.read(top_name).decode('utf-8', 'replace').split() if t.strip()] if top_name else []
+        tops = [t.strip() for t in _zip_read_capped(zf, top_name).decode('utf-8', 'replace').split() if t.strip()] if top_name else []
         if not tops:
             tops = sorted({n.split('/')[0] for n in zf.namelist()
                            if '/' in n and not n.split('/')[0].endswith(('.dist-info', '.data', '.libs'))})
@@ -1034,6 +1034,7 @@ except ImportError:
     print("[SECURITE] ⚠️  defusedxml non installé — parsing XML des .3mf non protégé contre XXE. Ajouter 'defusedxml' à requirements.txt")
 import time
 import tempfile
+import ntpath
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError, wait as futures_wait, FIRST_COMPLETED
 import queue
 import itertools
@@ -2242,7 +2243,7 @@ try:
 except Exception as _ug_ex:
     _ug_state = 'none'
     app_logger.warning(f"[UPDATE] Contrôle de démarrage impossible : {_ug_ex}")
-CURRENT_VERSION = "1.4.8"
+CURRENT_VERSION = "1.4.9"
 _SYNC_RESULT = None
 try:
     if not getattr(sys, 'frozen', False) and 'pytest' not in sys.modules:
@@ -3683,6 +3684,64 @@ except ImportError:
     HAS_SHAPELY = False
     app_logger.info("[WARN] shapely non installé (pip install shapely). Nesting en mode rectangle englobant.")
 
+def _bambu_ams_trays(raw_state):
+    """Liste à plat des bobines AMS / AMS HT / AMS 3H (ams.ams[].tray[]) et de la bobine externe (vt_tray)."""
+    ams = raw_state.get('ams') or {}
+    units = []
+    if isinstance(ams, dict):
+        listed = ams.get('ams')
+        if isinstance(listed, list):
+            units = [u for u in listed if isinstance(u, dict)]
+        elif isinstance(ams.get('tray'), list):
+            units = [{'id': '0', 'tray': ams.get('tray')}]
+    tray_now = str((ams.get('tray_now') if isinstance(ams, dict) else '') or '')
+    out = []
+
+    def _entry(tray, tray_id, unit_id, humidity):
+        try:
+            remain_pct = float(tray.get('remain', -1))
+        except (TypeError, ValueError):
+            remain_pct = -1
+        try:
+            raw_w = tray.get('tray_weight', '')
+            tray_weight = float(raw_w) if raw_w not in ('', None) else 1000.0
+        except (TypeError, ValueError):
+            tray_weight = 1000.0
+        return {
+            'id': tray_id,
+            'unit': unit_id,
+            'color': tray.get('tray_color', ''),
+            'material': tray.get('tray_type', ''),
+            'temp': tray.get('nozzle_temp_max', 0),
+            'remain_pct': remain_pct if remain_pct >= 0 else None,
+            'tray_weight': tray_weight,
+            'remaining_g': round(tray_weight * remain_pct / 100, 1) if remain_pct >= 0 else None,
+            'humidity': humidity,
+            'active': tray_id == tray_now,
+        }
+
+    for unit in units:
+        unit_id = str(unit.get('id', '0'))
+        try:
+            unit_num = int(unit_id)
+        except ValueError:
+            unit_num = 0
+        humidity = unit.get('humidity')
+        for tray in unit.get('tray') or []:
+            if not isinstance(tray, dict):
+                continue
+            try:
+                slot = int(tray.get('id', 0))
+            except (TypeError, ValueError):
+                slot = 0
+            tray_id = str(unit_num * 4 + slot) if unit_num < 128 else str(unit_num + slot)
+            out.append(_entry(tray, tray_id, unit_id, humidity))
+    external = raw_state.get('vt_tray')
+    if isinstance(external, dict) and external.get('tray_type'):
+        out.append(_entry(external, '254', 'ext', None))
+    return out
+
+
 def _build_bambu_result_from_state(raw_state, default_result):
     status_map = {
         'printing': 'printing', 'running': 'printing',
@@ -3702,30 +3761,7 @@ def _build_bambu_result_from_state(raw_state, default_result):
     layer_num = raw_state.get('layer_num', 0)
     total_layer = raw_state.get('total_layer_num', 0)
     subtask_name = raw_state.get('subtask_name', '')
-    ams_info = []
-    ams = raw_state.get('ams', {})
-    if ams and isinstance(ams, dict):
-        for tray in ams.get('tray', []):
-            remain_pct = tray.get('remain', -1)
-            try:
-                remain_pct = float(remain_pct)
-            except (TypeError, ValueError):
-                remain_pct = -1
-            tray_weight_raw = tray.get('tray_weight', '')
-            try:
-                tray_weight = float(tray_weight_raw) if tray_weight_raw not in ('', None) else 1000.0
-            except (TypeError, ValueError):
-                tray_weight = 1000.0
-            remaining_g = round(tray_weight * remain_pct / 100, 1) if remain_pct >= 0 else None
-            ams_info.append({
-                'id': tray.get('id', ''),
-                'color': tray.get('tray_color', ''),
-                'material': tray.get('tray_type', ''),
-                'temp': tray.get('nozzle_temp_max', 0),
-                'remain_pct': remain_pct if remain_pct >= 0 else None,
-                'tray_weight': tray_weight,
-                'remaining_g': remaining_g
-            })
+    ams_info = _bambu_ams_trays(raw_state)
     elapsed_min = 0
     total_min = 0
     if mc_percent > 0 and mc_remaining > 0:
@@ -5853,15 +5889,38 @@ else:
     except Exception:
         pass
 
-app.config['PERMANENT_SESSION_LIFETIME'] = datetime.timedelta(days=30)
+def _session_days_from_env(raw):
+    try:
+        return max(1, min(90, int(str(raw).strip())))
+    except (TypeError, ValueError):
+        return 30
+
+
+app.config['PERMANENT_SESSION_LIFETIME'] = datetime.timedelta(days=_session_days_from_env(os.environ.get('STELLIO_SESSION_DAYS', 30)))
 app.config['SESSION_COOKIE_HTTPONLY'] = True
 app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
 app.config['SESSION_COOKIE_SECURE'] = os.environ.get('STELLIO_COOKIE_SECURE', '').strip().lower() in ('1', 'true', 'yes', 'on')
 
 
+_ZIP_ENTRY_MAX_BYTES = 256 * 1024 * 1024
+
+
+def _zip_read_capped(zf, name, limit=None):
+    """Lit une entrée d'archive en refusant celles dont la taille déclarée dépasse le plafond."""
+    cap = int(limit or _ZIP_ENTRY_MAX_BYTES)
+    info = name if isinstance(name, zipfile.ZipInfo) else zf.getinfo(name)
+    if info.file_size > cap:
+        raise ValueError(f"Entrée d'archive trop volumineuse : {info.filename}")
+    return zf.read(name)
+
+
 def _request_is_https():
     try:
-        return request.is_secure or request.headers.get('X-Forwarded-Proto', '').split(',')[0].strip().lower() == 'https'
+        if request.is_secure or request.headers.get('X-Forwarded-Proto', '').split(',')[0].strip().lower() == 'https':
+            return True
+        if request.headers.get('X-Forwarded-Ssl', '').strip().lower() == 'on':
+            return True
+        return bool(re.search(r'(?i)(?:^|[;,\s])proto=https\b', request.headers.get('Forwarded', '')))
     except RuntimeError:
         return False
 
@@ -6330,7 +6389,7 @@ def _amf_to_trimesh(source):
             names = [n for n in zf.namelist() if n.lower().endswith('.amf')]
             if not names:
                 raise ValueError("Archive AMF sans fichier .amf")
-            raw = zf.read(names[0])
+            raw = _zip_read_capped(zf, names[0])
     head = raw[:4096].lower()
     if b'<!doctype' in head or b'<!entity' in head:
         raise ValueError("AMF refusé : déclaration DTD/entité interdite")
@@ -7482,7 +7541,7 @@ def _read_3mf_color_context(zf):
         proj = next((n for n in names if n.lower().endswith('project_settings.config')), None)
         if proj:
             try:
-                data = json.loads(zf.read(proj).decode('utf-8', 'ignore'))
+                data = json.loads(_zip_read_capped(zf, proj).decode('utf-8', 'ignore'))
                 cols = data.get('filament_colour') or data.get('extruder_colour') or []
                 ctx['filament'] = [c for c in (_hex_to_rgb(x) for x in cols)]
             except Exception:
@@ -7490,13 +7549,13 @@ def _read_3mf_color_context(zf):
         if not ctx['filament']:
             pe = next((n for n in names if n.lower().endswith('slic3r_pe.config')), None)
             if pe:
-                txt = zf.read(pe).decode('utf-8', 'ignore')
+                txt = _zip_read_capped(zf, pe).decode('utf-8', 'ignore')
                 m = re.search(r'filament_colour\s*=\s*"?([^"\n]+)"?', txt)
                 if m:
                     ctx['filament'] = [_hex_to_rgb(x) for x in m.group(1).split(';')]
         cfg = next((n for n in names if n.lower().endswith('model_settings.config')), None)
         if cfg:
-            root = _safe_xml_parse(io.BytesIO(zf.read(cfg))).getroot()
+            root = _safe_xml_parse(io.BytesIO(_zip_read_capped(zf, cfg))).getroot()
             for obj in root.iter('object'):
                 oid = obj.get('id')
                 oext = None
@@ -7709,7 +7768,7 @@ def _resolve_3mf_plate_mesh(source, wanted_ids, want_colors=False, max_faces=Non
                         _tree_cache[model_path] = None
                         try:
                             if zf.getinfo(model_path).file_size < 4 * 1024 * 1024:
-                                raw_xml = zf.read(model_path).decode('utf-8', 'replace')
+                                raw_xml = _zip_read_capped(zf, model_path).decode('utf-8', 'replace')
                                 if ' p:' in raw_xml and 'xmlns:p=' not in raw_xml:
                                     raw_xml = raw_xml.replace('<model ', '<model xmlns:p="' + NS_PROD + '" ', 1)
                                     _tree_cache[model_path] = _safe_xml_parse(io.BytesIO(raw_xml.encode('utf-8'))).getroot()
@@ -7757,7 +7816,7 @@ def _resolve_3mf_plate_mesh(source, wanted_ids, want_colors=False, max_faces=Non
                         parsed = None
                         if _raw_cache.get('path') != model_path:
                             _raw_cache.clear()
-                            raw_all = zf.read(model_path)
+                            raw_all = _zip_read_capped(zf, model_path)
                             index = {}
                             for mo in re.finditer(rb'<object id="([^"]*)"', raw_all):
                                 index.setdefault(mo.group(1), mo.start())
@@ -8276,7 +8335,7 @@ def _prusa_mono_filament_rgb(model_path):
             cfg = names.get('metadata/slic3r_pe.config')
             if not cfg:
                 return None
-            txt = z.read(cfg).decode('utf-8', 'ignore')
+            txt = _zip_read_capped(z, cfg).decode('utf-8', 'ignore')
             m = re.search(r'filament_colour\s*=\s*"?([^"\n]+)"?', txt)
             if not m:
                 return None
@@ -8302,7 +8361,7 @@ def _extract_3mf_embedded_preview(model_path):
                 if cand not in names:
                     continue
                 try:
-                    img = Image.open(io.BytesIO(z.read(names[cand])))
+                    img = Image.open(io.BytesIO(_zip_read_capped(z, names[cand])))
                     img.load()
                     img = img.convert('RGBA')
                     alpha = img.getchannel('A')
@@ -8356,7 +8415,7 @@ def _extract_3mf_plate_montage(model_path, max_plates=4):
             tiles = []
             for n in sorted(found)[:max_plates]:
                 try:
-                    img = Image.open(io.BytesIO(z.read(found[n])))
+                    img = Image.open(io.BytesIO(_zip_read_capped(z, found[n])))
                     img.load()
                     img = img.convert('RGBA')
                     vis = img.getchannel('A').point(lambda a: 255 if a > 16 else 0)
@@ -12041,7 +12100,7 @@ def _split_3mf_plate_to_3mf(src_path, plate_key, plates, dest_path):
                 new_name = renamed.get(n, n)
                 if new_name is None:
                     continue
-                content = zin.read(n)
+                content = _zip_read_capped(zin, n, 1024 * 1024 * 1024)
                 low = n.lower()
                 if low.endswith('model_settings.config'):
                     content = _rewrite_3mf_model_settings(content, plate_key, keep_ids, other_ids, renamed)
@@ -16678,7 +16737,7 @@ def _extract_gcode_from_gcode3mf(gcode3mf_path):
                 return None
             plate1 = [n for n in gcode_entries if 'plate_1' in n.lower()]
             target = plate1[0] if plate1 else gcode_entries[0]
-            return zf.read(target).decode('utf-8', errors='ignore')
+            return _zip_read_capped(zf, target, 1024 * 1024 * 1024).decode('utf-8', errors='ignore')
     except Exception as e:
         app_logger.info(f"[PreSlice] Erreur lecture .gcode.3mf: {e}")
         return None
@@ -17330,7 +17389,7 @@ def _load_template_3mf_cfg(template_path, user_id):
             cfg_name = next((n for n in tz.namelist() if n.lower().endswith('project_settings.config')), None)
             if not cfg_name:
                 return None, "le 3MF modèle ne contient aucun réglage"
-            loaded = json.loads(tz.read(cfg_name).decode('utf-8', 'ignore'))
+            loaded = json.loads(_zip_read_capped(tz, cfg_name).decode('utf-8', 'ignore'))
     except Exception:
         return None, "réglages du 3MF modèle illisibles"
     if not isinstance(loaded, dict) or not loaded:
@@ -25063,10 +25122,51 @@ def _desktop_relaunch_command():
     return None
 
 
+def _windows_relaunch_batch(cmd, log_path):
+    exe = cmd[0]
+    workdir = (ntpath.dirname(exe) if '\\' in exe else os.path.dirname(exe)) or os.getcwd()
+    args = subprocess.list2cmdline(cmd[1:])
+    lines = [
+        '@echo off',
+        'chcp 65001 >nul',
+        f'echo [%date% %time%] attente avant relance >> "{log_path}"',
+        'ping -n 6 127.0.0.1 >nul',
+        f'echo [%date% %time%] relance : {exe} >> "{log_path}"',
+        f'start "" /D "{workdir}" "{exe}" {args}'.rstrip(),
+        f'echo [%date% %time%] relance demandee (code %errorlevel%) >> "{log_path}"',
+    ]
+    return '\r\n'.join(lines) + '\r\n'
+
+
+def _spawn_windows_relay(cmd, env):
+    try:
+        tmp = tempfile.gettempdir()
+        batch_path = os.path.join(tmp, 'stellio_restart_relay.bat')
+        vbs_path = os.path.join(tmp, 'stellio_restart_relay.vbs')
+        log_path = os.path.join(tmp, 'stellio_restart_relay.log')
+        with open(batch_path, 'w', encoding='utf-8', newline='') as fh:
+            fh.write(_windows_relaunch_batch(cmd, log_path))
+        with open(vbs_path, 'w', encoding='utf-8') as fh:
+            fh.write('Set WshShell = CreateObject("WScript.Shell")\r\n' f'WshShell.Run "cmd.exe /c ""{batch_path}""", 0, False\r\n')
+        si = subprocess.STARTUPINFO()
+        si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+        si.wShowWindow = 0
+        subprocess.Popen(['wscript.exe', '//B', vbs_path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
+                         startupinfo=si, env=env, close_fds=True,
+                         creationflags=subprocess.CREATE_NO_WINDOW | subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)
+        app_logger.info(f"[APP] Relance planifiée via script relais : {batch_path}")
+        return True
+    except Exception as _ex:
+        app_logger.warning(f"[APP] Script relais de redémarrage impossible : {_ex}")
+        return False
+
+
 def _spawn_delayed_relaunch(cmd):
     cmd = [cmd] if isinstance(cmd, str) else list(cmd)
     env = {k: v for k, v in os.environ.items() if not k.startswith(('_MEI', '_PYI'))}
     try:
+        if os.name == 'nt' and _spawn_windows_relay(cmd, env):
+            return True
         if os.name == 'nt':
             flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0) | getattr(subprocess, 'DETACHED_PROCESS', 0) | getattr(subprocess, 'CREATE_NEW_PROCESS_GROUP', 0)
             line = subprocess.list2cmdline(cmd)
@@ -30358,13 +30458,15 @@ def pwa_manifest():
 
 @app.route('/api/network-info', methods=['GET'])
 def api_network_info():
-    remote = get_remote_state()
-    return jsonify({
+    info = {
         "local_url": f"http://{get_local_ip()}:{_local_port()}",
         "lan_access": IS_SERVER_EDITION or _lan_access_enabled(),
-        "remote_url": remote.get('url'),
-        "remote_ready": remote.get('status') == 'ready',
-    }), 200
+    }
+    if session.get('user_id'):
+        remote = get_remote_state()
+        info["remote_url"] = remote.get('url')
+        info["remote_ready"] = remote.get('status') == 'ready'
+    return jsonify(info), 200
 
 
 @app.route('/api/ping', methods=['GET'])

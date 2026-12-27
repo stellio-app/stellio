@@ -6,7 +6,7 @@ from conftest import load_from_main
 NAMES = ['_acct_models_ensure', '_acct_extract_list', '_acct_ts', '_acct_norm_thingiverse', '_acct_norm_makerworld',
          '_acct_fetch_thingiverse', '_acct_fetch_makerworld', '_mw_get', '_mw_paged', '_MW_HDR', '_acct_sync_store',
          'ACCT_MODELS_MAX_ITEMS', 'ACCT_MODELS_PAGE_SIZE', '_parse_remote_dt', '_acct_redact', '_acct_log', '_acct_json_shape',
-         '_acct_probe', '_acct_probe_log', '_acct_deep_items', '_acct_first', '_acct_norm_generic', '_ACCT_ID_KEYS',
+         '_acct_probe', '_is_latin1', '_token_is_latin1', '_acct_probe_log', '_acct_deep_items', '_acct_first', '_acct_norm_generic', '_ACCT_ID_KEYS',
          '_ACCT_TITLE_KEYS', '_acct_run_candidates', '_acct_cands', '_acct_endpoint_memo', '_acct_fetch_snapmaker',
          '_acct_fetch_nexprint', '_acct_fetch_crealitycloud', '_snapmaker_model_url', '_nexprint_model_url',
          '_crealitycloud_model_url', '_crealitycloud_headers', '_SNAPMAKER_PATHS', '_NEXPRINT_PATHS', '_CREALITY_PATHS',

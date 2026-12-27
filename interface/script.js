@@ -19315,6 +19315,21 @@ function _openInPcSlicer(info) {
 const _SLICER_LABELS = { bambustudio: 'Bambu Studio', orcaslicer: 'OrcaSlicer', snapmakerorca: 'Snapmaker Orca', sovolslicer: 'Sovol Slicer', prusaslicer: 'PrusaSlicer', superslicer: 'SuperSlicer', cura: 'Cura' };
 function _slicerLabel(id) { return _SLICER_LABELS[id] || id || ''; }
 
+function _slicerSendBusy(on) {
+    const btn = document.getElementById('confirm-slicer');
+    if (btn) {
+        if (on) {
+            btn.dataset.label = btn.innerHTML;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> ' + escapeHtml(I18N.t('toast.slicer_sending'));
+        } else if (btn.dataset.label) {
+            btn.innerHTML = btn.dataset.label;
+        }
+        btn.disabled = !!on;
+    }
+    document.body.style.cursor = on ? 'progress' : '';
+    if (on) showToast(I18N.t('toast.slicer_sending'), 'info');
+}
+
 async function _confirmSendToSlicer(force, ignoreStock, ignoreSlicerWarn) {
     if (!currentSlicerFile) return;
     const consumeSpool = !!document.getElementById('slicer-spool-select')?.value
@@ -19342,8 +19357,14 @@ async function _confirmSendToSlicer(force, ignoreStock, ignoreSlicerWarn) {
             body.slicer_profile_id = _lastAiRecommendedProfile.id;
             body.slicer_profile_name = _lastAiRecommendedProfile.name;
         }
-        const res = await fetch(`${API}/api/slicer/send`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-        const data = await res.json();
+        _slicerSendBusy(true);
+        let res, data;
+        try {
+            res = await fetch(`${API}/api/slicer/send`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+            data = await res.json();
+        } finally {
+            _slicerSendBusy(false);
+        }
 
         if (res.status === 409 && data.stock_insufficient) {
             showConfirmModal(_stockConfirmMessage(data.alert), () => _confirmSendToSlicer(force, true, ignoreSlicerWarn));
@@ -20149,7 +20170,7 @@ const PRINTER_COMPATIBILITY = {
     'bambu': {
         status: 'compatible',
         type: 'bambu',
-        brands: ['bambu lab', 'bambu', 'x1', 'x1c', 'x1e', 'x2d', 'p1p', 'p1s', 'p2s', 'a1', 'a1 mini', 'h2d', 'h2s', 'h2c'],
+        brands: ['bambu lab', 'bambu', 'x1', 'x1c', 'x1e', 'x2d', 'p1p', 'p1s', 'p2s', 'a1', 'a1 mini', 'h2d', 'h2s', 'h2c', 'h3c', 'p3c'],
         note: 'printers.note_bambu'
     },
     'creality_k2': {
@@ -28068,7 +28089,7 @@ const PRINTER_BED_SIZES = [
     ['bambu a1 mini', 180, 180, 180], ['a1 mini', 180, 180, 180], ['a1_mini', 180, 180, 180],
     ['a1', 256, 256, 256], ['p1p', 256, 256, 256], ['p1s', 256, 256, 256], ['p2s', 256, 256, 256],
     ['x1e', 256, 256, 256], ['x1c', 256, 256, 256], ['x1', 256, 256, 256],
-    ['h2d', 350, 320, 325], ['h2s', 340, 320, 340],
+    ['h2d', 350, 320, 325], ['h2s', 340, 320, 340], ['h2c', 330, 320, 325], ['h3c', 330, 320, 325], ['p3c', 256, 256, 260],
     ['k1 max', 300, 300, 300], ['k1-max', 300, 300, 300], ['k1c', 220, 220, 250], ['k1 se', 220, 220, 250], ['k1', 220, 220, 250],
     ['k2 plus', 350, 350, 350], ['k2-plus', 350, 350, 350], ['k2 pro', 300, 300, 300],
     ['ender-3 v3 ke', 220, 220, 240], ['ender 3 v3 ke', 220, 220, 240],
