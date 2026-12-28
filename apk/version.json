@@ -1,12 +1,6 @@
 {
-<<<<<<< Updated upstream
-  "versionCode": 149,
-  "versionName": "1.4.9",
-  "sha256": "2bed2caf3c0d815b95100762f71e3db67cb81aa84a32b1fca9e6f9d944a8e43f",
-=======
-  "versionCode": 124,
-  "versionName": "1.2.4",
-  "sha256": "5748c7f83a698c4dd86e869ab8c3614c2238ecec7eabedfbda7b002bbe3c0692",
->>>>>>> Stashed changes
+  "versionCode": 150,
+  "versionName": "1.5.0",
+  "sha256": "2b72f3ac68c7b9733ef294ff3cd98ceca11eeeb80ba8c5d9091a02b500feefee",
   "url": "https://github.com/stellio-app/stellio/raw/main/apk/stellio.apk"
 }
