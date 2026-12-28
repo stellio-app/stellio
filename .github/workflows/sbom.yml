@@ -20,7 +20,7 @@ jobs:
         run: |
           pip install cyclonedx-bom
           cyclonedx-py requirements constraints.txt --of JSON -o stellio-sbom.cdx.json
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: stellio-sbom
           path: stellio-sbom.cdx.json

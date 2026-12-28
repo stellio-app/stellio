@@ -31,7 +31,7 @@ jobs:
         run: python tools/build_wiki.py --check
       - name: Génération du site de documentation
         run: python tools/build_docs.py --out docs-out --base /docs/
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: docs-site
           path: docs-out
