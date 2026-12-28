@@ -2243,7 +2243,7 @@ try:
 except Exception as _ug_ex:
     _ug_state = 'none'
     app_logger.warning(f"[UPDATE] Contrôle de démarrage impossible : {_ug_ex}")
-CURRENT_VERSION = "1.4.9"
+CURRENT_VERSION = "1.5.0"
 _SYNC_RESULT = None
 try:
     if not getattr(sys, 'frozen', False) and 'pytest' not in sys.modules:
@@ -22900,7 +22900,12 @@ def check_for_updates(force=False):
         download_url = None
         update_type = 'full'
 
-        for asset in release_data.get('assets', []):
+        if _is_git_install():
+            download_url = release_data.get('html_url') or f"https://github.com/{GITHUB_REPO}/releases/tag/{release_data.get('tag_name', '')}"
+            update_type = 'git'
+            app_logger.info("[UPDATE] 📦 Installation git détectée : mise à jour par git (sans téléchargement de ZIP)")
+
+        for asset in ([] if download_url else release_data.get('assets', [])):
             if '-patch' in asset['name'] and asset['name'].endswith('.zip'):
                 download_url = asset['browser_download_url']
                 update_type = 'patch'
@@ -22926,12 +22931,14 @@ def check_for_updates(force=False):
             app_logger.info(
                 f"[UPDATE] ⚠️ Aucun asset téléchargeable trouvé (ni patch .zip, ni installeur {full_installer_suffix})"
             )
+            if sys.platform not in ('win32', 'darwin') and os.path.isdir(os.path.join(BASE_DIR, '.git')) and not _git_binary():
+                app_logger.warning("[UPDATE] ⚠️ Installation git détectée mais la commande « git » est introuvable : installez git (sudo apt install git) pour activer la mise à jour par le bouton")
             return None
 
         app_logger.info(f"[UPDATE] ✅ Nouvelle version disponible: {latest_version} (type: {update_type})")
 
         asset_filename = download_url.split("?")[0].rsplit("/", 1)[-1]
-        expected_sha256 = _fetch_expected_sha256(release_data, asset_filename)
+        expected_sha256 = None if update_type == 'git' else _fetch_expected_sha256(release_data, asset_filename)
         if expected_sha256:
             app_logger.info(f"[UPDATE] 🔒 Checksum SHA256 trouvé pour {asset_filename}")
         else:
@@ -22943,6 +22950,7 @@ def check_for_updates(force=False):
 
         return {
             'version': latest_version,
+            'tag': release_data.get('tag_name', ''),
             'current_version': current_version,
             'download_url': download_url,
             'update_type': update_type,
@@ -23087,6 +23095,146 @@ def _unix_guard_check_block(port, log_path, data_dir, db_path, db_backup, from_v
 def _version_from_name(path):
     found = re.search(r'(\d+\.\d+\.\d+)', os.path.basename(str(path or '')))
     return found.group(1) if found else ''
+
+
+_GIT_VERSION_RE = re.compile(r'^v?\d+\.\d+\.\d+$')
+
+
+_GIT_FALLBACK_PATHS = ('/usr/bin/git', '/usr/local/bin/git', '/bin/git', '/opt/homebrew/bin/git', '/snap/bin/git')
+
+
+def _git_binary():
+    """Chemin de git, même quand le service systemd n'a qu'un PATH réduit (ex. celui du venv seul)."""
+    found = shutil.which('git')
+    if found:
+        return found
+    for candidate in _GIT_FALLBACK_PATHS:
+        if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+            return candidate
+    return None
+
+
+def _is_git_install():
+    """Installation Linux/Pi faite par « git clone » (install-pi.sh) : la mise à jour se fait par git, pas par le ZIP Windows."""
+    if sys.platform in ('win32', 'darwin') or getattr(sys, 'frozen', False):
+        return False
+    return os.path.isdir(os.path.join(BASE_DIR, '.git')) and _git_binary() is not None
+
+
+def _git_env():
+    env = dict(os.environ)
+    env['GIT_TERMINAL_PROMPT'] = '0'
+    env['PATH'] = os.pathsep.join([p for p in (env.get('PATH', ''), '/usr/local/bin', '/usr/bin', '/bin') if p])
+    if not env.get('HOME') or not os.access(env['HOME'], os.W_OK):
+        env['HOME'] = tempfile.gettempdir()
+    return env
+
+
+def _git_run(args, timeout=180):
+    return subprocess.run([_git_binary() or 'git', '-c', f'safe.directory={BASE_DIR}', '-C', BASE_DIR] + list(args),
+                          capture_output=True, text=True, timeout=timeout, env=_git_env())
+
+
+def _git_permission_hint(detail=''):
+    """Message clair quand le dépôt n'appartient pas à l'utilisateur qui fait tourner Stellio."""
+    try:
+        me = os.geteuid()
+        owner = os.stat(os.path.join(BASE_DIR, '.git')).st_uid
+    except (AttributeError, OSError):
+        return ''
+    if owner == me and 'ermission denied' not in detail:
+        return ''
+    try:
+        import pwd
+        who = pwd.getpwuid(me).pw_name
+    except (ImportError, KeyError):
+        who = str(me)
+    return f" Le dossier {BASE_DIR} doit appartenir à l'utilisateur « {who} » qui exécute Stellio : sudo chown -R {who}: {BASE_DIR}"
+
+
+def _write_git_update_marker(info):
+    path = os.path.join(_update_private_dir(), f"Stellio-Update-{int(time.time())}.gitupdate")
+    with open(path, 'w', encoding='utf-8') as f:
+        json.dump({'tag': info.get('tag', ''), 'version': info.get('version', '')}, f)
+    return path
+
+
+def _git_self_update(marker_path):
+    """Met à jour une installation git : sauvegarde (base + diff local + commit), fetch, reset sur la version visée,
+    contrôle de syntaxe, dépendances. Revient au commit précédent en cas d'échec. Retourne True si le code a été remplacé."""
+    to_version = ''
+    try:
+        with open(marker_path, encoding='utf-8') as f:
+            marker = json.load(f)
+        tag = str(marker.get('tag') or '')
+        to_version = str(marker.get('version') or '')
+        if not (_GIT_VERSION_RE.match(tag) and _GIT_VERSION_RE.match(to_version)):
+            raise ValueError('version cible illisible')
+        head = _git_run(['rev-parse', 'HEAD'])
+        old_head = head.stdout.strip()
+        if head.returncode != 0 or not old_head:
+            detail = (head.stderr or '').strip()[-200:]
+            raise RuntimeError('dépôt git illisible : ' + detail + _git_permission_hint(detail))
+        backup_dir = os.path.join(_update_guard.backups_root(DATA_DIR), f"{time.strftime('%Y%m%d-%H%M%S')}-{CURRENT_VERSION}-git")
+        os.makedirs(backup_dir, exist_ok=True)
+        db_copy = None
+        try:
+            db_copy = _update_guard.backup_database(DB_PATH, os.path.join(backup_dir, 'db'))
+        except Exception as e:
+            app_logger.warning(f"[UPDATE] Sauvegarde de la base impossible : {e}")
+        local = _git_run(['diff'])
+        with open(os.path.join(backup_dir, 'patchs-locaux.diff'), 'w', encoding='utf-8') as f:
+            f.write(local.stdout)
+        with open(os.path.join(backup_dir, 'retour-arriere.txt'), 'w', encoding='utf-8') as f:
+            f.write(f"git -C {BASE_DIR} reset --hard {old_head}\n")
+        app_logger.info(f"[UPDATE] 💾 Sauvegarde avant mise à jour git : {backup_dir}")
+        fetched = _git_run(['fetch', '--tags', '--force', 'origin', '+refs/heads/main:refs/remotes/origin/main'], 300)
+        if fetched.returncode != 0:
+            detail = (fetched.stderr or '').strip()[-300:]
+            raise RuntimeError('git fetch impossible : ' + detail + _git_permission_hint(detail))
+        target = None
+        for ref in (f'refs/tags/{tag}', 'refs/remotes/origin/main'):
+            shown = _git_run(['show', f'{ref}:main.py'])
+            if shown.returncode == 0 and re.search(r'^CURRENT_VERSION = "' + re.escape(to_version) + '"', shown.stdout, re.M):
+                target = ref
+                break
+        if not target:
+            raise RuntimeError(f'version {to_version} introuvable dans le dépôt (ni étiquette {tag}, ni branche main)')
+        if local.stdout.strip():
+            app_logger.warning("[UPDATE] ⚠️ Modifications locales du code : elles sont remplacées (copie dans patchs-locaux.diff)")
+        reset = _git_run(['reset', '--hard', target])
+        if reset.returncode != 0:
+            _git_run(['reset', '--hard', old_head])
+            detail = (reset.stderr or '').strip()[-300:]
+            raise RuntimeError('git reset impossible : ' + detail + _git_permission_hint(detail))
+        changed = _git_run(['diff', '--name-only', old_head, target]).stdout.split()
+        errors = _update_guard.precheck_python(BASE_DIR, ['main.py'] + [c for c in changed if c.endswith('.py')])
+        if errors:
+            _git_run(['reset', '--hard', old_head])
+            _update_guard.write_failure(DATA_DIR, 'syntax_error', '\n'.join(errors[:10]), CURRENT_VERSION, to_version, True, 'app')
+            app_logger.error("[UPDATE] ⏪ Code invalide dans la mise à jour : version précédente restaurée")
+            return False
+        req = os.path.join(BASE_DIR, 'requirements.txt')
+        if os.path.isfile(req):
+            try:
+                pip = subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', '-r', req], capture_output=True, text=True, timeout=900)
+                app_logger.info("[UPDATE] Dépendances Python : " + ('OK' if pip.returncode == 0 else 'échec partiel (réparé au démarrage)'))
+            except Exception as e:
+                app_logger.warning(f"[UPDATE] Dépendances Python non installées : {e}")
+        try:
+            _update_guard.mark_pending(DATA_DIR, {
+                'from_version': CURRENT_VERSION, 'to_version': to_version, 'backup_dir': backup_dir, 'app_dir': BASE_DIR,
+                'git_head': old_head, 'replaced': [], 'created': [], 'db_backup': db_copy, 'db_path': DB_PATH,
+                'db_note': '', 'created_at': time.time(), 'boots': 0, 'last_boot': 0,
+            })
+        except Exception as e:
+            app_logger.warning(f"[UPDATE] Retour arrière automatique non armé : {e}")
+        app_logger.info(f"[UPDATE] ✅ Code mis à jour par git vers {to_version} ({target})")
+        return True
+    except Exception as e:
+        app_logger.error(f"[UPDATE] ❌ Mise à jour git impossible : {e}")
+        _update_guard.write_failure(DATA_DIR, 'copy_failed', str(e)[:500], CURRENT_VERSION, to_version, True, 'app')
+        return False
 
 
 def install_update(installer_path):
@@ -23365,6 +23513,10 @@ def install_update(installer_path):
                     app_logger.error("[UPDATE] ⏪ Code invalide dans la mise à jour : version précédente restaurée")
                     return False
 
+            elif ext == '.gitupdate':
+                if not _git_self_update(installer_path):
+                    return False
+
             elif ext in ('.exe', '.msi'):
                 app_logger.info("[UPDATE] ⚠️ Asset .exe/.msi ignoré (Linux/Pi attend un patch .zip)")
                 return False
@@ -23577,7 +23729,10 @@ def api_download_update():
         return jsonify({'error': 'Adresse de mise à jour refusée', 'code': 'update_url_refused'}), 400
     expected_sha256 = current_update.get('expected_sha256')
 
-    installer_path = download_update(download_url, expected_sha256=expected_sha256)
+    if current_update.get('update_type') == 'git':
+        installer_path = _write_git_update_marker(current_update)
+    else:
+        installer_path = download_update(download_url, expected_sha256=expected_sha256)
     if installer_path:
         real = os.path.realpath(installer_path)
         with _update_downloads_lock:

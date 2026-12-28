@@ -23138,10 +23138,17 @@ if (installRes.ok) {
 btn.innerHTML = `<i class="fa-solid fa-rotate"></i> ${I18N.t('update.restarting')}`;
 showToast(I18N.t('toast.update_restarting'), 'success');
 watchServerRestartFast();
+} else {
+let installErr = '';
+try { installErr = (await installRes.json()).error || ''; } catch (e) { installErr = ''; }
+showToast(installErr || I18N.t('toast.update_download_error'), 'error');
+btn.disabled = false;
+btn.innerHTML = `<i class="fa-solid fa-download"></i> ${I18N.t('actions.retry')}`;
+document.getElementById('update-progress-container').style.display = 'none';
 }
 }, 1000);
 } else {
-showToast(I18N.t('toast.update_download_error'), 'error');
+showToast(downloadData.error || I18N.t('toast.update_download_error'), 'error');
 btn.disabled = false;
 btn.innerHTML = `<i class="fa-solid fa-download"></i> ${I18N.t('actions.retry')}`;
 document.getElementById('update-progress-container').style.display = 'none';

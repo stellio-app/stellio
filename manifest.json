@@ -1,5 +1,5 @@
 {
- "version": "1.4.9",
+ "version": "1.5.0",
  "algo": "sha256",
  "files": {
   "bundled_plugins/administration/admin_console.py": "69e73dcb2a18ba6eb1153d099a654e2d7be1d1d1d7484e94ed6aa4c9b999458c",
@@ -102,13 +102,13 @@
   "interface/management.js": "54b6cfc984f9d94a575955de5d8a8dc67dfdd7ebda8a15d205ba987405cb9184",
   "interface/paged.js": "d53466b42ea6069fe5881c73efd3c6965c0a9e6de72a8f64a6e046732ffe304a",
   "interface/planning.js": "f9577e3e6999a80d835bc8feea074d48206db82e03f4bff03d9a33ca544a9fba",
-  "interface/script.js": "d37b3e736f3bd84627a564c7ba9230ae7dce43517a350d999c5426692e19e7ff",
+  "interface/script.js": "44841dd28d16172af5fdf9e8ba50da5abc1ec51f15ec2314856a0325ecc277a4",
   "interface/style.css": "4207d37f9942b0e723545e525294da2db357b29dc576d14c5d9a7cb74639276c",
   "interface/suite.js": "6a662e2a6d0ede8ea86498a09966dade43281e0edd8a9094032ea88782981709",
   "interface/sw.js": "00fb333ed1052a99cb304452bb922a54ea9ba48fde6cefc70c70bd85deb559d3",
   "interface/trace.js": "97c9f76e5ae9fe6f654da5cdad924eb8120f44922bd209cffa94c3c1f228bf4b",
   "interface/v113.js": "2b806332bf8239b7d3935129f01a6145d340dc50f4139352fea945b565b63df2",
-  "languages/changelog.json": "9af3e6d229cee63e180574e1cd0842dc54e819bbcbc12a0f11bbe78541bb950b",
+  "languages/changelog.json": "becf135982c76446cd3b421b8be4b8e2d320236275240aa7c02576a779f3dcaf",
   "languages/de.json": "f9bd5b569d387c98c54f61938d5c5abec5ce039e5ed34d1ba6251dd44a6f3971",
   "languages/en.json": "a10929a25e8146c1fca79184937255c56c416cde9c9868fb070db1f41cbbe707",
   "languages/es.json": "4ff37a5a4bf6dd6d089ef86e4d804a79ce4458b4f4c471be8d2b7a99e24ce57c",
@@ -119,7 +119,7 @@
   "languages/pt.json": "cb6f6a057c21342467f9e81366cdf84d5555e5f4cc7ec192955325575ae430f3",
   "languages/useful_links.json": "212bd78c628160654333d5698f1b1253d35d8d27433aa897b9a86c6893cad4be",
   "languages/zh.json": "8d1066df582ff24faddb0aba41280d1582262d36336e28e11341e8df9f8a1946",
-  "main.py": "fffc2bff0a6e49f61fb6a6f423a07642176df4520721cab12175715ab9cc907e",
+  "main.py": "544d857d2a2bf5405e38b2adfaacc22957b9eb94a9c63682683b7fad4c635c4a",
   "modules/__init__.py": "6d9f848d8a6dfa01bdbb41b1aefdf36329d0116d994a9f308a5cac6f4301a1dc",
   "modules/_gcode_diag.py": "01560d426e1e232d6d8f729acca98816159dc871c28fdfb227e9d08cd6aea5a3",
   "modules/_goo.py": "28239f9b2cd353c61cad022abc74136ea9f2299a6381119eaa5bd3d1dd85725e",
@@ -185,6 +185,6 @@
   "modules/trash_routes.py": "b1b4b9efdb837e6c57ba3a81525155a6543d3ce9169e88a8951ee3afca70efe8",
   "modules/workshop_logs.py": "2268aafe6f1b59fc361f189aca139e81e65f235afade8b2ebf6dfb55c3ea0a8e",
   "modules/workshop_watch.py": "a2735494cfbc9c9243ba7d61d1e6f47bee439ef43db385d2aad2bce61b8cac63",
-  "update_guard.py": "1a169646d9b1e294797de4f0d2628fb389c3436c85c4b90900f4261499777813"
+  "update_guard.py": "ecc490cf970e206ee62b1f32234df252880534384f80dcc2bbe578d1b81dc2dc"
  }
 }

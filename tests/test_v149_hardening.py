@@ -3,6 +3,7 @@ import io
 import os
 import re
 import sqlite3
+import sys
 import zipfile
 
 import pytest
@@ -311,3 +312,165 @@ def test_clean_test_folder_moves_stale_files(tmp_path):
     assert not (base / 'modules' / '__pycache__').exists()
     assert (base / 'plugins' / 'mine.json').exists() and good.exists()
     assert list(spare.rglob('old.py'))
+
+
+def _git(cwd, *args):
+    import subprocess
+    return subprocess.run(['git', '-C', str(cwd)] + list(args), capture_output=True, text=True, check=True).stdout
+
+
+def _git_ns(tmp_path, base, data):
+    import logging
+    import subprocess
+    import sys
+    import time
+    import json as _json
+    import conftest
+    import update_guard
+    return conftest.load_from_main(
+        ['_git_self_update', '_git_run', '_write_git_update_marker', '_update_private_dir', '_is_git_install', '_GIT_VERSION_RE',
+         '_GIT_FALLBACK_PATHS', '_git_binary', '_git_env', '_git_permission_hint'],
+        {'BASE_DIR': str(base), 'DATA_DIR': str(data), 'DB_PATH': str(data / 'x.db'), 'CURRENT_VERSION': '1.0.0',
+         'app_logger': logging.getLogger('t'), '_update_guard': update_guard, 're': re, 'os': os, 'time': time,
+         'json': _json, 'subprocess': subprocess, 'sys': sys, 'shutil': __import__('shutil'), 'tempfile': __import__('tempfile')})
+
+
+def _make_git_origin(tmp_path):
+    origin = tmp_path / 'origin'
+    origin.mkdir()
+    _git(origin, 'init', '-q', '-b', 'main')
+    _git(origin, 'config', 'user.email', 't@t')
+    _git(origin, 'config', 'user.name', 't')
+    (origin / 'main.py').write_text('CURRENT_VERSION = "1.0.0"\n', encoding='utf-8')
+    _git(origin, 'add', '.')
+    _git(origin, 'commit', '-qm', 'v1.0.0')
+    base = tmp_path / 'clone'
+    import subprocess
+    subprocess.run(['git', 'clone', '-q', str(origin), str(base)], check=True, capture_output=True)
+    (origin / 'main.py').write_text('CURRENT_VERSION = "1.0.1"\nX = 1\n', encoding='utf-8')
+    _git(origin, 'commit', '-qam', 'v1.0.1')
+    _git(origin, 'tag', 'v1.0.1')
+    return origin, base
+
+
+def test_git_self_update_moves_clone_to_new_version(tmp_path):
+    import json as _json
+    data = tmp_path / 'data'
+    data.mkdir()
+    origin, base = _make_git_origin(tmp_path)
+    (base / 'main.py').write_text('CURRENT_VERSION = "1.0.0"\n# patch local\n', encoding='utf-8')
+    ns = _git_ns(tmp_path, base, data)
+    marker = tmp_path / 'm.gitupdate'
+    marker.write_text(_json.dumps({'tag': 'v1.0.1', 'version': '1.0.1'}), encoding='utf-8')
+    assert ns['_git_self_update'](str(marker)) is True
+    assert 'CURRENT_VERSION = "1.0.1"' in (base / 'main.py').read_text(encoding='utf-8')
+    saved = list(data.rglob('patchs-locaux.diff'))
+    assert saved and 'patch local' in saved[0].read_text(encoding='utf-8')
+    assert list(data.rglob('retour-arriere.txt'))
+
+
+def test_git_self_update_refuses_unknown_version_and_keeps_code(tmp_path):
+    import json as _json
+    data = tmp_path / 'data'
+    data.mkdir()
+    origin, base = _make_git_origin(tmp_path)
+    ns = _git_ns(tmp_path, base, data)
+    marker = tmp_path / 'm.gitupdate'
+    marker.write_text(_json.dumps({'tag': 'v9.9.9', 'version': '9.9.9'}), encoding='utf-8')
+    assert ns['_git_self_update'](str(marker)) is False
+    assert 'CURRENT_VERSION = "1.0.0"' in (base / 'main.py').read_text(encoding='utf-8')
+    marker.write_text(_json.dumps({'tag': '../x', 'version': '1.0.1'}), encoding='utf-8')
+    assert ns['_git_self_update'](str(marker)) is False
+
+
+def test_update_flow_uses_git_marker_and_ui_reports_install_errors():
+    src = open(os.path.join(ROOT, 'main.py'), encoding='utf-8').read()
+    assert "update_type = 'git'" in src and "elif ext == '.gitupdate'" in src
+    js = open(os.path.join(ROOT, 'interface', 'script.js'), encoding='utf-8').read()
+    assert 'installErr' in js
+
+
+def test_git_update_works_with_restricted_path_and_finds_git(tmp_path, monkeypatch):
+    import json as _json
+    import shutil
+    data = tmp_path / 'data'
+    data.mkdir()
+    origin, base = _make_git_origin(tmp_path)
+    ns = _git_ns(tmp_path, base, data)
+    real_git = shutil.which('git')
+    monkeypatch.setattr(shutil, 'which', lambda name, *a, **k: None)
+    monkeypatch.setenv('PATH', '/nonexistent')
+    monkeypatch.delenv('HOME', raising=False)
+    assert ns['_git_binary']() in ns['_GIT_FALLBACK_PATHS'] or real_git not in ns['_GIT_FALLBACK_PATHS']
+    if ns['_git_binary']() is None:
+        pytest.skip('git hors des emplacements habituels')
+    assert ns['_is_git_install']() is (sys.platform not in ('win32', 'darwin'))
+    marker = tmp_path / 'm.gitupdate'
+    marker.write_text(_json.dumps({'tag': 'v1.0.1', 'version': '1.0.1'}), encoding='utf-8')
+    assert ns['_git_self_update'](str(marker)) is True
+    assert 'CURRENT_VERSION = "1.0.1"' in (base / 'main.py').read_text(encoding='utf-8')
+
+
+def test_git_run_trusts_the_stellio_directory(tmp_path):
+    data = tmp_path / 'data'
+    data.mkdir()
+    origin, base = _make_git_origin(tmp_path)
+    ns = _git_ns(tmp_path, base, data)
+    seen = {}
+    real_run = ns['subprocess'].run
+
+    class Spy:
+        @staticmethod
+        def run(cmd, **kw):
+            seen['cmd'] = cmd
+            seen['env'] = kw.get('env')
+            return real_run(cmd, **kw)
+
+    ns['subprocess'] = Spy
+    assert ns['_git_run'](['rev-parse', 'HEAD']).returncode == 0
+    assert 'safe.directory=' + str(base) in seen['cmd']
+    assert seen['env']['GIT_TERMINAL_PROMPT'] == '0' and seen['env'].get('HOME')
+
+
+def test_git_permission_hint_names_owner_and_chown(tmp_path):
+    data = tmp_path / 'data'
+    data.mkdir()
+    origin, base = _make_git_origin(tmp_path)
+    ns = _git_ns(tmp_path, base, data)
+    hint = ns['_git_permission_hint']('error: cannot open .git/FETCH_HEAD: Permission denied')
+    assert 'chown -R' in hint and str(base) in hint
+    assert ns['_git_permission_hint']('autre erreur') == ''
+
+
+def test_git_update_arms_automatic_rollback(tmp_path):
+    import json as _json
+    import update_guard
+    data = tmp_path / 'data'
+    data.mkdir()
+    origin, base = _make_git_origin(tmp_path)
+    ns = _git_ns(tmp_path, base, data)
+    marker = tmp_path / 'm.gitupdate'
+    marker.write_text(_json.dumps({'tag': 'v1.0.1', 'version': '1.0.1'}), encoding='utf-8')
+    assert ns['_git_self_update'](str(marker)) is True
+    pending = update_guard.pending_info(str(data))
+    assert pending and pending['git_head'] and pending['to_version'] == '1.0.1'
+    assert update_guard.rollback(str(data), 'boot_failed', 'ne démarre pas') is True
+    assert 'CURRENT_VERSION = "1.0.0"' in (base / 'main.py').read_text(encoding='utf-8')
+    failure = update_guard.read_failure(str(data))
+    assert failure and failure.get('reason') == 'boot_failed'
+    assert not update_guard.pending_info(str(data))
+
+
+def test_git_update_rolls_back_after_three_failed_boots(tmp_path):
+    import json as _json
+    import update_guard
+    data = tmp_path / 'data'
+    data.mkdir()
+    origin, base = _make_git_origin(tmp_path)
+    ns = _git_ns(tmp_path, base, data)
+    marker = tmp_path / 'm.gitupdate'
+    marker.write_text(_json.dumps({'tag': 'v1.0.1', 'version': '1.0.1'}), encoding='utf-8')
+    assert ns['_git_self_update'](str(marker)) is True
+    states = [update_guard.boot_check(str(data), '1.0.1') for _ in range(update_guard.MAX_BOOTS)]
+    assert states[-1] == 'rolled_back'
+    assert 'CURRENT_VERSION = "1.0.0"' in (base / 'main.py').read_text(encoding='utf-8')

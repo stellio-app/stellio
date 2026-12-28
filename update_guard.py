@@ -11,6 +11,8 @@ import json
 import os
 import shutil
 import sqlite3
+import subprocess
+import tempfile
 import time
 
 BACKUP_DIR_NAME = 'update-backups'
@@ -205,31 +207,57 @@ def dismiss_failure(data_dir):
     return True
 
 
+GIT_FALLBACK_PATHS = ('/usr/bin/git', '/usr/local/bin/git', '/bin/git', '/opt/homebrew/bin/git', '/snap/bin/git')
+
+
+def _git_reset(app_dir, head):
+    """Retour arrière d'une installation git : remet le dépôt sur le commit d'avant la mise à jour."""
+    git = shutil.which('git') or next((c for c in GIT_FALLBACK_PATHS if os.path.isfile(c) and os.access(c, os.X_OK)), None)
+    if not git:
+        return False, 'git introuvable'
+    env = dict(os.environ)
+    env['GIT_TERMINAL_PROMPT'] = '0'
+    if not env.get('HOME') or not os.access(env['HOME'], os.W_OK):
+        env['HOME'] = tempfile.gettempdir()
+    try:
+        res = subprocess.run([git, '-c', f'safe.directory={app_dir}', '-C', app_dir, 'reset', '--hard', head],
+                             capture_output=True, text=True, timeout=120, env=env)
+    except (OSError, subprocess.SubprocessError) as ex:
+        return False, str(ex)
+    return res.returncode == 0, (res.stderr or res.stdout or '').strip()[-300:]
+
+
 def rollback(data_dir, reason, detail=''):
     """Remet les fichiers et la base d'avant la mise à jour. Renvoie True si la restauration est complète."""
     pending = _read_json(pending_path(data_dir))
     backup_dir = pending.get('backup_dir')
     app_dir = pending.get('app_dir')
     from_v, to_v = pending.get('from_version', ''), pending.get('to_version', '')
-    if not backup_dir or not app_dir or not os.path.isdir(os.path.join(backup_dir, 'files')):
+    git_head = pending.get('git_head')
+    if not backup_dir or not app_dir or not (git_head or os.path.isdir(os.path.join(backup_dir, 'files'))):
         write_failure(data_dir, reason, (detail + '\n' if detail else '') + 'Aucune sauvegarde exploitable : retour arrière impossible.', from_v, to_v, False)
         return False
     problems = []
-    files_dir = os.path.join(backup_dir, 'files')
-    for rel in pending.get('replaced', []):
-        try:
-            dest = os.path.join(app_dir, rel)
-            os.makedirs(os.path.dirname(dest), exist_ok=True)
-            shutil.copy2(os.path.join(files_dir, rel), dest)
-        except OSError as ex:
-            problems.append(f'{rel} : {ex}')
-    for rel in pending.get('created', []):
-        try:
-            os.remove(os.path.join(app_dir, rel))
-        except FileNotFoundError:
-            pass
-        except OSError as ex:
-            problems.append(f'{rel} : {ex}')
+    if git_head:
+        done, message = _git_reset(app_dir, git_head)
+        if not done:
+            problems.append(f'git reset : {message}')
+    else:
+        files_dir = os.path.join(backup_dir, 'files')
+        for rel in pending.get('replaced', []):
+            try:
+                dest = os.path.join(app_dir, rel)
+                os.makedirs(os.path.dirname(dest), exist_ok=True)
+                shutil.copy2(os.path.join(files_dir, rel), dest)
+            except OSError as ex:
+                problems.append(f'{rel} : {ex}')
+        for rel in pending.get('created', []):
+            try:
+                os.remove(os.path.join(app_dir, rel))
+            except FileNotFoundError:
+                pass
+            except OSError as ex:
+                problems.append(f'{rel} : {ex}')
     db_copy, db_path = pending.get('db_backup'), pending.get('db_path')
     if db_copy and db_path and os.path.isfile(db_copy):
         try:
