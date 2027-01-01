@@ -8,6 +8,36 @@ import importlib.util
 import warnings
 import math
 
+
+def _wait_for_previous_instance():
+    raw = os.environ.pop('STELLIO_WAIT_PID', '').strip()
+    if not raw.isdigit() or int(raw) == os.getpid():
+        return
+    import time as _t
+    pid = int(raw)
+    try:
+        if sys.platform == 'win32':
+            import ctypes
+            handle = ctypes.windll.kernel32.OpenProcess(0x00100000, False, pid)
+            if handle:
+                ctypes.windll.kernel32.WaitForSingleObject(handle, 40000)
+                ctypes.windll.kernel32.CloseHandle(handle)
+        else:
+            end = _t.time() + 40
+            while _t.time() < end:
+                try:
+                    os.kill(pid, 0)
+                except OSError:
+                    break
+                _t.sleep(0.2)
+    except Exception:
+        pass
+    _t.sleep(1.5)
+
+
+if __name__ in ('__main__', 'stellio_main'):
+    _wait_for_previous_instance()
+
 if '--stellio-thumb-worker' in sys.argv and __name__ in ('__main__', 'stellio_main'):
     def _thumb_worker_entry():
         import runpy
@@ -2243,7 +2273,7 @@ try:
 except Exception as _ug_ex:
     _ug_state = 'none'
     app_logger.warning(f"[UPDATE] Contrôle de démarrage impossible : {_ug_ex}")
-CURRENT_VERSION = "1.5.0"
+CURRENT_VERSION = "1.5.1"
 _SYNC_RESULT = None
 try:
     if not getattr(sys, 'frozen', False) and 'pytest' not in sys.modules:
@@ -10694,6 +10724,10 @@ def api_add_source():
 
     if src_type not in ALLOWED_SOURCE_TYPES:
         return jsonify({"error": f"Type de source '{src_type}' désactivé sur ce serveur. Types autorisés : {', '.join(sorted(ALLOWED_SOURCE_TYPES))}"}), 403
+    if src_type in ('folder', 'file', 'nfs'):
+        refus = _source_root_forbidden(path, user_id)
+        if refus:
+            return jsonify({"error": refus, "code": "source_forbidden"}), 403
 
     conn = get_db()
     if not name:
@@ -10754,6 +10788,10 @@ def api_add_sources_from_drop():
 
             if src_type not in ALLOWED_SOURCE_TYPES:
                 skipped.append({"path": path, "reason": f"type '{src_type}' désactivé sur ce serveur"})
+                continue
+            refus = _source_root_forbidden(path, user_id)
+            if refus:
+                skipped.append({"path": path, "reason": refus})
                 continue
 
             base_name = os.path.basename(path.rstrip('/\\')) or path
@@ -14604,8 +14642,91 @@ def _get_all_source_paths(user_id):
     except Exception:
         return [], []
 
+_SENSITIVE_DIR_NAMES = frozenset({'.ssh', '.gnupg', '.aws', '.kube', '.docker', '.password-store'})
+_SENSITIVE_FILE_EXTS = frozenset({'.key', '.pem', '.p12', '.pfx', '.db', '.sqlite', '.sqlite3', '.iv', '.env', '.keystore', '.jks'})
+_SENSITIVE_FILE_NAMES = frozenset({'id_rsa', 'id_dsa', 'id_ecdsa', 'id_ed25519', 'shadow', 'passwd', 'sudoers', 'authorized_keys', 'known_hosts',
+                                   'flask_secret.key', 'encryption.key', 'encryption.iv', 'stellio.db', 'app_settings.json', 'credentials', '.netrc', '.pgpass'})
+_SENSITIVE_DATA_SUBDIRS = frozenset({'plugins', 'update-backups', 'backups', 'auto_backups', 'debug', 'webview', 'appwin', 'updates', 'logs', 'slicer_tmp', 'tmp_thumbs'})
+_SENSITIVE_SYSTEM_ROOTS = ('/etc', '/proc', '/sys', '/dev', '/root', '/boot', '/run', '/var/lib', '/var/log', '/usr/lib', '/bin', '/sbin', '/lib')
+
+
+def _norm_local(p):
+    try:
+        return os.path.realpath(str(p)).replace('\\', '/').rstrip('/') or '/'
+    except Exception:
+        return ''
+
+
+def _is_under(path, root):
+    if not path or not root:
+        return False
+    if os.name == 'nt' or sys.platform == 'darwin':
+        path, root = path.lower(), root.lower()
+    return path == root or path.startswith(root.rstrip('/') + '/')
+
+
+def _is_sensitive_local_path(path):
+    """Vrai pour le dossier de données de Stellio, les dossiers système et les fichiers de secrets : jamais lisibles via une source."""
+    p = _norm_local(path)
+    if not p:
+        return True
+    d = _norm_local(DATA_DIR)
+    if d and _is_under(p, d):
+        rel = p[len(d):].lstrip('/').lower()
+        if not rel or rel.split('/', 1)[0] in _SENSITIVE_DATA_SUBDIRS or ('/' not in rel and not os.path.isdir(p)):
+            return True
+    low = p.lower()
+    name = low.rsplit('/', 1)[-1]
+    if name in _SENSITIVE_FILE_NAMES or os.path.splitext(name)[1] in _SENSITIVE_FILE_EXTS:
+        return True
+    if any(seg in _SENSITIVE_DIR_NAMES for seg in low.split('/')):
+        return True
+    if os.name != 'nt' and any(_is_under(p, r) for r in _SENSITIVE_SYSTEM_ROOTS):
+        return True
+    return False
+
+
+def _source_root_forbidden(path, user_id=None):
+    """Raison du refus si `path` ne peut pas devenir une source locale, sinon None."""
+    if not isinstance(path, str) or not path.strip() or '\0' in path:
+        return "Chemin invalide"
+    norm = path.replace('\\', '/')
+    if norm.startswith('//'):
+        return None
+    p = _norm_local(path)
+    if not p:
+        return "Chemin invalide"
+    if p == '/' or (os.name == 'nt' and len(p) <= 3 and p[1:2] == ':'):
+        return "La racine du disque ne peut pas être une source : choisissez un dossier précis."
+    if _is_sensitive_local_path(p):
+        return "Ce dossier est protégé (données de Stellio, dossier système ou secrets) : il ne peut pas être une source."
+    d = _norm_local(DATA_DIR)
+    if d and _is_under(d, p):
+        return "Ce dossier contient les données de Stellio : choisissez un sous-dossier qui ne les contient pas."
+    roots = [x.strip() for x in os.environ.get('STELLIO_SOURCE_ROOTS', '').split(',') if x.strip()]
+    if roots and IS_SERVER_EDITION and user_id is not None and not _is_server_owner(user_id):
+        if not any(_is_under(p, _norm_local(r)) for r in roots):
+            return "Les comptes non propriétaires ne peuvent ajouter que des dossiers situés dans STELLIO_SOURCE_ROOTS."
+    return None
+
+
+def _is_server_owner(user_id):
+    try:
+        conn = get_db()
+        try:
+            first = conn.execute("SELECT MIN(id) FROM users WHERE COALESCE(role, 'user') != 'viewer'").fetchone()[0]
+        finally:
+            conn.close()
+        return first is not None and int(first) == int(user_id)
+    except Exception:
+        return False
+
+
 def _is_path_within_sources(file_path, user_id):
     if not file_path or not isinstance(file_path, str) or '\0' in file_path:
+        return False
+    if not file_path.replace('\\', '/').startswith('//') and _is_sensitive_local_path(file_path):
+        app_logger.warning(f"[SECURITY] Rejet '{file_path}' — chemin protégé")
         return False
     if file_path.replace('\\', '/').startswith('//') and '..' in file_path.replace('\\', '/').split('/'):
         app_logger.warning(f"[SECURITY] Rejet '{file_path}' — segment '..' dans un chemin réseau")
@@ -18295,7 +18416,7 @@ def api_create_download_folder():
                             (session['user_id'], folder_path)
                         ).fetchone()
 
-                        if not existing:
+                        if not existing and not _source_root_forbidden(folder_path, session['user_id']):
                             source_name = folder_name
                             counter = 1
                             while conn.execute(
@@ -20237,6 +20358,8 @@ def api_download_file():
 def _ensure_download_folder_registered(path, user_id):
     try:
         normalized = os.path.normpath(path)
+        if _source_root_forbidden(normalized):
+            return
         conn = get_db()
         try:
             rows = conn.execute(
@@ -22795,6 +22918,45 @@ def api_changelog_seen():
         return jsonify({"error": "Une erreur interne est survenue lors du traitement de la requête"}), 500
 
 
+def _update_signature_required():
+    if os.environ.get('STELLIO_UPDATE_ALLOW_UNSIGNED') == '1':
+        return False
+    try:
+        return bool(plugin_security.trusted_keys())
+    except Exception:
+        return True
+
+
+def _fetch_update_signature(release_data, asset_name):
+    """(signature_hex, commit) lue dans l'asset `<asset_name>` d'une release ; ('', '') si absente ou illisible."""
+    try:
+        asset = next((a for a in release_data.get('assets', []) if a.get('name') == asset_name), None)
+        if not asset:
+            return '', ''
+        res = requests.get(asset['browser_download_url'], timeout=10, headers={'User-Agent': f'Stellio-App/{CURRENT_VERSION}'})
+        if not res.ok or len(res.content) > 4096:
+            return '', ''
+        tokens = res.text.split()
+        sig = next((t.lower() for t in tokens if re.fullmatch(r'[0-9a-fA-F]{128}', t)), '')
+        commit = next((t.lower() for t in tokens if re.fullmatch(r'[0-9a-fA-F]{40}', t)), '')
+        return sig, commit
+    except Exception as e:
+        app_logger.info(f"[UPDATE] Lecture signature impossible: {e}")
+        return '', ''
+
+
+def _check_update_signature(name, version, sha256_hex, signature):
+    """(autorisé, code, message). Une signature présente mais fausse est toujours refusée ; l'absence l'est tant qu'une clé de confiance existe."""
+    st = plugin_security.update_signature_status(signature, name, version, sha256_hex)
+    if st['status'] == 'valid':
+        return True, 'update_signed', ''
+    if st['status'] == 'invalid':
+        return False, 'update_signature_invalid', "Signature de la mise à jour invalide : installation refusée."
+    if _update_signature_required():
+        return False, 'update_unsigned', "Mise à jour non signée : installation refusée (STELLIO_UPDATE_ALLOW_UNSIGNED=1 pour l'autoriser à vos risques)."
+    return True, 'update_unsigned_allowed', ''
+
+
 def _fetch_expected_sha256(release_data, target_filename):
     try:
         assets = release_data.get('assets', [])
@@ -22939,6 +23101,10 @@ def check_for_updates(force=False):
 
         asset_filename = download_url.split("?")[0].rsplit("/", 1)[-1]
         expected_sha256 = None if update_type == 'git' else _fetch_expected_sha256(release_data, asset_filename)
+        if update_type == 'git':
+            update_signature, git_commit = _fetch_update_signature(release_data, f"git-{release_data.get('tag_name', '')}.sig")
+        else:
+            update_signature, git_commit = _fetch_update_signature(release_data, f"{asset_filename}.sig")[0], ''
         if expected_sha256:
             app_logger.info(f"[UPDATE] 🔒 Checksum SHA256 trouvé pour {asset_filename}")
         else:
@@ -22958,7 +23124,10 @@ def check_for_updates(force=False):
             'release_notes_all': raw_body,
             'published_at': release_data.get('published_at', ''),
             'release_url': release_data.get('html_url', ''),
-            'expected_sha256': expected_sha256
+            'expected_sha256': expected_sha256,
+            'update_signature': update_signature,
+            'git_commit': git_commit,
+            'asset_filename': asset_filename
         }
 
     except requests.exceptions.SSLError as e:
@@ -23155,7 +23324,8 @@ def _git_permission_hint(detail=''):
 def _write_git_update_marker(info):
     path = os.path.join(_update_private_dir(), f"Stellio-Update-{int(time.time())}.gitupdate")
     with open(path, 'w', encoding='utf-8') as f:
-        json.dump({'tag': info.get('tag', ''), 'version': info.get('version', '')}, f)
+        json.dump({'tag': info.get('tag', ''), 'version': info.get('version', ''),
+                   'signature': info.get('update_signature', ''), 'commit': info.get('git_commit', '')}, f)
     return path
 
 
@@ -23200,6 +23370,14 @@ def _git_self_update(marker_path):
                 break
         if not target:
             raise RuntimeError(f'version {to_version} introuvable dans le dépôt (ni étiquette {tag}, ni branche main)')
+        signed_commit = str(marker.get('commit') or '')
+        if marker.get('signature') or _update_signature_required():
+            resolved = _git_run(['rev-parse', f'{target}^{{commit}}']).stdout.strip().lower()
+            if target != f'refs/tags/{tag}' or not signed_commit or resolved != signed_commit:
+                raise RuntimeError("signature de mise à jour absente ou ne correspondant pas au commit récupéré")
+            ok_sig, code_sig, msg_sig = _check_update_signature(f'git:{tag}', to_version, signed_commit, str(marker.get('signature') or ''))
+            if not ok_sig:
+                raise RuntimeError(msg_sig)
         if local.stdout.strip():
             app_logger.warning("[UPDATE] ⚠️ Modifications locales du code : elles sont remplacées (copie dans patchs-locaux.diff)")
         reset = _git_run(['reset', '--hard', target])
@@ -23729,10 +23907,24 @@ def api_download_update():
         return jsonify({'error': 'Adresse de mise à jour refusée', 'code': 'update_url_refused'}), 400
     expected_sha256 = current_update.get('expected_sha256')
 
+    signature_code = 'update_unsigned_allowed'
     if current_update.get('update_type') == 'git':
+        if _update_signature_required() and not (current_update.get('update_signature') and current_update.get('git_commit')):
+            return jsonify({'error': "Mise à jour non signée : installation refusée.", 'code': 'update_unsigned'}), 403
         installer_path = _write_git_update_marker(current_update)
     else:
         installer_path = download_update(download_url, expected_sha256=expected_sha256)
+        if installer_path:
+            ok_sig, signature_code, msg_sig = _check_update_signature(
+                current_update.get('asset_filename') or os.path.basename(download_url.split('?')[0]),
+                current_update.get('version', ''), _update_file_sha256(installer_path), current_update.get('update_signature', ''))
+            if not ok_sig:
+                app_logger.error(f"[UPDATE] ❌ {msg_sig}")
+                try:
+                    os.remove(installer_path)
+                except OSError:
+                    pass
+                return jsonify({'error': msg_sig, 'code': signature_code}), 403
     if installer_path:
         real = os.path.realpath(installer_path)
         with _update_downloads_lock:
@@ -23740,7 +23932,8 @@ def api_download_update():
         return jsonify({
             'success': True,
             'installer_path': installer_path,
-            'checksum_verified': bool(expected_sha256)
+            'checksum_verified': bool(expected_sha256),
+            'signature_verified': signature_code == 'update_signed'
         }), 200
     else:
         return jsonify({'error': 'Échec du téléchargement (ou vérification d\'intégrité échouée)'}), 500
@@ -25316,6 +25509,25 @@ def _spawn_windows_relay(cmd, env):
         return False
 
 
+def _spawn_direct_relaunch(cmd):
+    if os.name != 'nt' or not getattr(sys, 'frozen', False) or not cmd:
+        return False
+    env = {k: v for k, v in os.environ.items() if not k.startswith(('_MEI', '_PYI'))}
+    env['STELLIO_WAIT_PID'] = str(os.getpid())
+    env['PYINSTALLER_RESET_ENVIRONMENT'] = '1'
+    base = getattr(subprocess, 'DETACHED_PROCESS', 0) | getattr(subprocess, 'CREATE_NEW_PROCESS_GROUP', 0)
+    workdir = (ntpath.dirname(cmd[0]) if '\\' in cmd[0] else os.path.dirname(cmd[0])) or None
+    for extra in (getattr(subprocess, 'CREATE_BREAKAWAY_FROM_JOB', 0), 0):
+        try:
+            subprocess.Popen(list(cmd), cwd=workdir, env=env, close_fds=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL, creationflags=base | extra)
+            app_logger.info(f"[APP] Relance directe planifiée : {cmd[0]} (attend la fin du processus {os.getpid()})")
+            return True
+        except Exception as _ex:
+            app_logger.warning(f"[APP] Relance directe impossible (drapeaux {extra}) : {_ex}")
+    return False
+
+
 def _spawn_delayed_relaunch(cmd):
     cmd = [cmd] if isinstance(cmd, str) else list(cmd)
     env = {k: v for k, v in os.environ.items() if not k.startswith(('_MEI', '_PYI'))}
@@ -25348,14 +25560,22 @@ def api_quit_app():
         return jsonify({"success": False, "manual_restart": True, "message": "Redémarrage automatique impossible : fermez puis relancez Stellio."}), 200
 
     def do_quit():
-        time.sleep(0.5)
-        threading.Timer(12.0, lambda: os._exit(0 if not want_restart else 1)).start()
-        cleaner = threading.Thread(target=_cleanup_before_exit, daemon=True)
-        cleaner.start()
-        cleaner.join(timeout=8)
+        time.sleep(0.3)
+        try:
+            if _app_window is not None:
+                _app_window.hide()
+        except Exception:
+            pass
+        direct = False
         if want_restart:
             app_logger.warning(f"[APP] 🔁 Redémarrage demandé : {relaunch}")
-            if _spawn_delayed_relaunch(relaunch):
+            direct = _spawn_direct_relaunch(relaunch)
+        threading.Timer(9.0, lambda: os._exit(0 if (not want_restart or direct) else 1)).start()
+        cleaner = threading.Thread(target=_cleanup_before_exit, daemon=True)
+        cleaner.start()
+        cleaner.join(timeout=5)
+        if want_restart:
+            if direct or _spawn_delayed_relaunch(relaunch):
                 os._exit(0)
             os._exit(1)
         else:

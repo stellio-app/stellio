@@ -3849,6 +3849,9 @@
   "suite.catalog_updating": "Der Katalog wird aktualisiert…",
   "suite.catalog_updating_hint": "Gerade wurde etwas veröffentlicht: erneute Prüfung in wenigen Sekunden.",
   "suite.update_badge": "Update verfügbar",
+  "suite.update_all": "Alle aktualisieren",
+  "suite.updating_all": "Aktualisierung",
+  "suite.updated_n": "Plugin(s) aktualisiert",
   "suite.catalog_later": "Die Aktualisierung des Katalogs dauert etwas",
   "suite.catalog_later_hint": "Nichts ist defekt. Versuchen Sie es in ein paar Minuten erneut.",
   "suite.catalog_stale_hint": "Zuletzt geprüfte Version wird angezeigt; automatische erneute Abfrage.",
@@ -4422,5 +4425,11 @@
   "converter.embed_template": "Einstellungen aus vorhandener 3MF: keine",
   "modal.slicer_template_none": "Einstellungen aus vorhandener 3MF: keine",
   "toast.slicer_sending": "Datei für den Slicer wird vorbereitet…",
+  "suite.plugin_updated": "Plugin aktualisiert: Neuigkeiten",
+  "suite.plugin_history": "Änderungsverlauf",
+  "suite.close": "Schließen",
+  "suite.plugin_changes": "Neuigkeiten",
+  "suite.plugin_no_changes": "Kein Verlauf für dieses Plugin.",
+  "suite.restart_banner": "Ein Plugin wartet auf einen Neustart von Stellio, um geladen oder aktualisiert zu werden.",
   "toast.slicer_not_found": "{{slicer}} wurde auf diesem Computer nicht gefunden: Die Datei wurde mit der Standardanwendung Ihres Systems geöffnet. Legen Sie den Speicherort des Slicers unter Einstellungen › Slicer fest."
 }

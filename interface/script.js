@@ -23255,14 +23255,12 @@ heads.forEach((h, i) => {
 while ((m = details.exec(body)) !== null) grab(m[1], m[2]);
 if (Object.keys(blocks).length < 2) return '';
 const title = (body.match(/^##[ \t]+(.+)$/m) || [])[1] || '';
-const lang = (I18N && I18N.lang) || 'fr';
-const cur = blocks[lang] ? lang : (blocks.en ? 'en' : Object.keys(blocks)[0]);
 const row = t => `<div style="display: flex; align-items: flex-start; gap: 8px; margin: 6px 0;"><span style="color: var(--cb-ok, #10b981); flex-shrink: 0;">✓</span><span>${escapeHtml(t.replace(/^✓\s*/, ''))}</span></div>`;
 let html = title ? `<div style="font-weight:700; color: var(--accent, #4ea1d3); margin: 0 0 6px 0;">${escapeHtml(title)}</div>` : '';
 LANGS.forEach(([code, label]) => {
     if (!blocks[code]) return;
     const lines = blocks[code].split('\n').map(x => x.trim()).filter(Boolean);
-    html += `<details class="rn-lang" data-lang="${code}"${code === cur ? ' open' : ''} style="margin: 6px 0; border: 1px solid var(--border, #2a2f3a); border-radius: 8px; padding: 6px 12px;"><summary style="cursor: pointer; font-weight: 600; color: var(--accent, #4ea1d3); padding: 4px 0;">${escapeHtml(label)}</summary><div>${lines.map(row).join('')}</div></details>`;
+    html += `<details class="rn-lang" data-lang="${code}" style="margin: 6px 0; border: 1px solid var(--border, #2a2f3a); border-radius: 8px; padding: 6px 12px;"><summary style="cursor: pointer; font-weight: 600; color: var(--accent, #4ea1d3); padding: 4px 0;">${escapeHtml(label)}</summary><div>${lines.map(row).join('')}</div></details>`;
 });
 html += `<div style="margin-top: 10px; font-size: calc(12px * var(--fs, 1)); color: var(--text-muted, #9ca3af);">${escapeHtml(I18N.t('update.full_changelog'))} : <a href="https://github.com/stellio-app/stellio/blob/main/changelog.json" target="_blank" rel="noopener" style="color: var(--accent, #4ea1d3);">changelog.json</a></div>`;
 return html;
@@ -24734,24 +24732,36 @@ startThumbAutoRefresh();
         openModal('modal-delete-file');
     };
 
+    let _deleteBusy = false;
     window.confirmDeleteFile = async function () {
-        if (!_deletePath) return;
+        if (!_deletePath || _deleteBusy) return;
+        _deleteBusy = true;
+        const target = _deletePath;
         try {
             const res  = await fetch(`${API}/api/files/delete`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ file_path: _deletePath })
+                body: JSON.stringify({ file_path: target })
             });
-            const data = await res.json();
+            const data = await res.json().catch(() => ({}));
             if (res.ok) {
                 closeModal('modal-delete-file');
+                _deletePath = null;
+                purgeDeletedFromLibrary([target]);
                 showUndoToast(data.message || I18N.t('toast.file_deleted'), data.batch_id, data.undo_seconds);
+                if (typeof loadFiles === 'function') loadFiles();
+            } else if (res.status === 404) {
+                closeModal('modal-delete-file');
+                _deletePath = null;
+                purgeDeletedFromLibrary([target]);
                 if (typeof loadFiles === 'function') loadFiles();
             } else {
                 showToast(data.error || I18N.t('toast.delete_error'), 'error');
             }
         } catch {
             showToast(I18N.t('toast.connection_error'), 'error');
+        } finally {
+            _deleteBusy = false;
         }
     };
 

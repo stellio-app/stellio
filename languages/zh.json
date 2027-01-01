@@ -3849,6 +3849,9 @@
   "suite.catalog_updating": "目录正在更新…",
   "suite.catalog_updating_hint": "刚刚有新内容发布：几秒后将重新检查。",
   "suite.update_badge": "有可用更新",
+  "suite.update_all": "全部更新",
+  "suite.updating_all": "正在更新",
+  "suite.updated_n": "个插件已更新",
   "suite.catalog_later": "目录更新需要一点时间",
   "suite.catalog_later_hint": "一切正常，请几分钟后重试。",
   "suite.catalog_stale_hint": "显示最近一次已验证的版本；将自动重新读取。",
@@ -4422,5 +4425,11 @@
   "converter.embed_template": "沿用现有 3MF 的设置：无",
   "modal.slicer_template_none": "沿用现有 3MF 的设置：无",
   "toast.slicer_sending": "正在为切片软件准备文件…",
+  "suite.plugin_updated": "插件已更新：新内容",
+  "suite.plugin_history": "更改历史",
+  "suite.close": "关闭",
+  "suite.plugin_changes": "新内容",
+  "suite.plugin_no_changes": "此插件没有历史记录。",
+  "suite.restart_banner": "有插件需要重启 Stellio 才能加载或更新。",
   "toast.slicer_not_found": "在此电脑上找不到 {{slicer}}：文件已用系统默认应用打开。请在 设置 › 切片软件 中指定切片软件的位置。"
 }

@@ -131,7 +131,34 @@ def _preload_dependencies(log) -> None:
 
 
 
+def _wait_for_previous_instance() -> None:
+    raw = os.environ.pop("STELLIO_WAIT_PID", "").strip()
+    if not raw.isdigit() or int(raw) == os.getpid():
+        return
+    pid = int(raw)
+    import time
+    deadline = time.time() + 40
+    try:
+        if sys.platform == "win32":
+            import ctypes
+            handle = ctypes.windll.kernel32.OpenProcess(0x00100000, False, pid)
+            if handle:
+                ctypes.windll.kernel32.WaitForSingleObject(handle, 40000)
+                ctypes.windll.kernel32.CloseHandle(handle)
+        else:
+            while time.time() < deadline:
+                try:
+                    os.kill(pid, 0)
+                except OSError:
+                    break
+                time.sleep(0.2)
+    except Exception:
+        pass
+    time.sleep(1.5)
+
+
 def main() -> int:
+    _wait_for_previous_instance()
     app_dir = _app_dir()
     logger = _setup_bootstrap_logger(app_dir)
     log = (lambda *_a, **_k: None) if "--stellio-thumb-worker" in sys.argv else logger.info

@@ -12,6 +12,8 @@ Une archive `.zip` (2 Mo max, 100 fichiers max) contenant `plugin.json` et un sc
 
 Champ facultatif `homepage` (1.3.8) : adresse **https** d'une page de documentation ; la carte du plugin installé affiche alors un bouton « Docs » (adresse refusée si elle n'est pas en https).
 
+Journal des modifications (1.5.1) : un fichier facultatif `changelog.json` à côté de `plugin.json`, liste de `{"version": "1.0.1", "items": {"fr": ["…"], "en": ["…"]}}` (langues `fr en de es pt it zh ja`, version la plus récente en premier, 256 Ko maximum). À la première ouverture du plugin après sa mise à jour, Stellio affiche une fenêtre avec les entrées plus récentes que la dernière version vue (dans la langue de l'interface, sinon en anglais, sinon en français ; la dernière version vue est mémorisée dans le navigateur) ; le bouton « Nouveautés » d'un plugin installé affiche tout l'historique (`GET /api/plugins/<id>/changelog`, paramètre facultatif `since`).
+
 Le script reçoit l'évènement en JSON sur son entrée standard. Aide : `sdk/python/stellio_sdk.py` (`plugin_event()`, `plugin_config()`, `from_env()`). Exemple prêt à zipper : `sdk/examples/hello-plugin/`.
 
 ## Permissions

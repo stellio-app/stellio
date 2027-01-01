@@ -329,10 +329,12 @@ def _git_ns(tmp_path, base, data):
     import update_guard
     return conftest.load_from_main(
         ['_git_self_update', '_git_run', '_write_git_update_marker', '_update_private_dir', '_is_git_install', '_GIT_VERSION_RE',
-         '_GIT_FALLBACK_PATHS', '_git_binary', '_git_env', '_git_permission_hint'],
+         '_GIT_FALLBACK_PATHS', '_git_binary', '_git_env', '_git_permission_hint', '_update_signature_required', '_check_update_signature'],
         {'BASE_DIR': str(base), 'DATA_DIR': str(data), 'DB_PATH': str(data / 'x.db'), 'CURRENT_VERSION': '1.0.0',
          'app_logger': logging.getLogger('t'), '_update_guard': update_guard, 're': re, 'os': os, 'time': time,
-         'json': _json, 'subprocess': subprocess, 'sys': sys, 'shutil': __import__('shutil'), 'tempfile': __import__('tempfile')})
+         'json': _json, 'subprocess': subprocess, 'sys': sys, 'shutil': __import__('shutil'), 'tempfile': __import__('tempfile'),
+         'plugin_security': __import__('types').SimpleNamespace(
+             trusted_keys=lambda: [], update_signature_status=lambda *a, **k: {'status': 'unsigned', 'key': ''})})
 
 
 def _make_git_origin(tmp_path):
@@ -474,3 +476,64 @@ def test_git_update_rolls_back_after_three_failed_boots(tmp_path):
     states = [update_guard.boot_check(str(data), '1.0.1') for _ in range(update_guard.MAX_BOOTS)]
     assert states[-1] == 'rolled_back'
     assert 'CURRENT_VERSION = "1.0.0"' in (base / 'main.py').read_text(encoding='utf-8')
+
+
+def test_plugin_changelog_reads_only_newer_versions(tmp_path):
+    import json as _json
+    ns = load_from_main_plugins()
+    pdir = tmp_path / 'p'
+    pdir.mkdir()
+    entries = [{'version': '1.2.0', 'items': {'fr': ['c'], 'en': ['c en'], 'xx': ['ignoré']}},
+               {'version': '1.1.0', 'items': {'fr': ['b']}},
+               {'version': '1.0.0', 'items': {'fr': ['a']}},
+               {'version': '1.3.0', 'items': 'pas un dict'}]
+    (pdir / 'changelog.json').write_text(_json.dumps(entries), encoding='utf-8')
+    got = ns.read_changelog(str(pdir), '1.0.0', '1.2.0')
+    assert [e['version'] for e in got] == ['1.2.0', '1.1.0']
+    assert set(got[0]['items']) == {'fr', 'en'}
+    assert ns.read_changelog(str(pdir), '1.2.0') == []
+    assert len(ns.read_changelog(str(pdir))) == 3
+    (pdir / 'changelog.json').write_text('{pas du json', encoding='utf-8')
+    assert ns.read_changelog(str(pdir)) == []
+    assert ns.read_changelog(str(tmp_path / 'absent')) == []
+
+
+def load_from_main_plugins():
+    import importlib
+    return importlib.import_module('modules.plugins')
+
+
+def test_plugin_install_returns_changelog_of_updated_version(tmp_path, monkeypatch):
+    import io
+    import json as _json
+    import zipfile
+    from modules import plugins as pl
+    root = tmp_path / 'plugins'
+    root.mkdir()
+    monkeypatch.setattr(pl, '_root', lambda: str(root))
+    monkeypatch.setattr(pl, '_set_origin', lambda *a, **k: None)
+    import modules.plugin_security as ps
+    monkeypatch.setattr(ps, 'save_record', lambda *a, **k: None)
+
+    def build(ver):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, 'w') as z:
+            z.writestr('plugin.json', _json.dumps({'id': 'demo-plug', 'name': 'Demo', 'version': ver, 'api': 1, 'entry': 'main.py', 'permissions': []}))
+            z.writestr('main.py', 'print(1)\n')
+            z.writestr('changelog.json', _json.dumps([
+                {'version': '1.1.0', 'items': {'fr': ['nouveau']}}, {'version': '1.0.0', 'items': {'fr': ['début']}}]))
+        return buf.getvalue()
+    first = pl.install_bytes(build('1.0.0'), origin='community', accept_risk=True)
+    assert first['action'] == 'installed' and first['changelog'] == []
+    second = pl.install_bytes(build('1.1.0'), origin='community', accept_risk=True)
+    assert second['action'] == 'updated' and [e['version'] for e in second['changelog']] == ['1.1.0']
+
+
+def test_plugin_news_popup_opens_on_first_launch_after_update():
+    import os
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    js = open(os.path.join(root, 'interface', 'suite.js'), encoding='utf-8').read()
+    assert 'async function showPluginNews' in js and 'showPluginNews(p);' in js
+    assert 'pseenBaseline(d.plugins)' in js and 'changelog?since=' in js
+    assert 'await showPluginChangelogs([updateBlock(r)])' not in js
+    assert 'await showPluginChangelogs(shownLogs)' not in js

@@ -133,9 +133,9 @@ def test_markdown_renderer_cases(tmp_path):
 
 
 def test_docs_and_version():
-    assert 'CURRENT_VERSION = "1.5.0"' in _read('main.py')
+    assert 'CURRENT_VERSION = "1.5.1"' in _read('main.py')
     for p in ('changelog.json', 'languages/changelog.json'):
         d = json.load(open(os.path.join(ROOT, p), encoding='utf-8'))
-        assert d[23]['version'] == '1.2.7' and set(d[23]['items']) == set(LANGS) and len({len(v) for v in d[23]['items'].values()}) == 1
-    assert "versionName \'1.5.0\'" in _read('apk-src/app/build.gradle')
+        assert d[24]['version'] == '1.2.7' and set(d[24]['items']) == set(LANGS) and len({len(v) for v in d[24]['items'].values()}) == 1
+    assert "versionName \'1.5.1\'" in _read('apk-src/app/build.gradle')
     assert 'jeton en lecture seule' in _read('docs/api.md').lower() and "SERVER_VERSION = '1.3.1'" in _read('tools/stellio_mcp.py')

@@ -3849,6 +3849,9 @@
   "suite.catalog_updating": "カタログを更新しています…",
   "suite.catalog_updating_hint": "公開直後のため、数秒後に再確認します。",
   "suite.update_badge": "アップデートあり",
+  "suite.update_all": "すべて更新",
+  "suite.updating_all": "更新中",
+  "suite.updated_n": "件のプラグインを更新しました",
   "suite.catalog_later": "カタログの更新に少し時間がかかっています",
   "suite.catalog_later_hint": "問題はありません。数分後にもう一度お試しください。",
   "suite.catalog_stale_hint": "最後に検証した版を表示中。自動で再読み込みします。",
@@ -4422,5 +4425,11 @@
   "converter.embed_template": "既存の 3MF の設定:なし",
   "modal.slicer_template_none": "既存の 3MF の設定:なし",
   "toast.slicer_sending": "スライサー用にファイルを準備しています…",
+  "suite.plugin_updated": "プラグインを更新しました：新機能",
+  "suite.plugin_history": "変更履歴",
+  "suite.close": "閉じる",
+  "suite.plugin_changes": "新機能",
+  "suite.plugin_no_changes": "このプラグインには履歴がありません。",
+  "suite.restart_banner": "プラグインの読み込みまたは更新には Stellio の再起動が必要です。",
   "toast.slicer_not_found": "このコンピューターで {{slicer}} が見つかりません。ファイルはシステムの既定のアプリで開きました。設定 › スライサー でスライサーの場所を指定してください。"
 }

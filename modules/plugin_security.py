@@ -57,6 +57,21 @@ def plugin_message(pid, version, sha256_hex):
     return f"stellio-plugin-v1\n{pid}\n{version}\n{str(sha256_hex).lower()}".encode('utf-8')
 
 
+def update_message(name, version, sha256_hex):
+    return f"stellio-update-v1\n{name}\n{version}\n{str(sha256_hex).lower()}".encode('utf-8')
+
+
+def update_signature_status(signature_hex, name, version, sha256_hex, keys=None):
+    """{'status': 'valid'|'invalid'|'unsigned'|'unverifiable', 'key': empreinte|''} pour une archive ou un commit de mise à jour de Stellio."""
+    keys = trusted_keys() if keys is None else keys
+    if not str(signature_hex or '').strip():
+        return {'status': 'unsigned', 'key': ''}
+    if not keys:
+        return {'status': 'unverifiable', 'key': ''}
+    fp = verify(signature_hex, update_message(name, version, sha256_hex), keys)
+    return {'status': 'valid', 'key': fp} if fp else {'status': 'invalid', 'key': ''}
+
+
 def catalog_message(raw):
     return b"stellio-catalog-v1\n" + bytes(raw)
 

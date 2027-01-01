@@ -3849,6 +3849,9 @@
   "suite.catalog_updating": "Le catalogue se met à jour…",
   "suite.catalog_updating_hint": "Une publication vient d'avoir lieu : nouvelle vérification dans quelques secondes.",
   "suite.update_badge": "Mise à jour disponible",
+  "suite.update_all": "Tout mettre à jour",
+  "suite.updating_all": "Mise à jour",
+  "suite.updated_n": "plugin(s) mis à jour",
   "suite.catalog_later": "La mise à jour du catalogue prend un peu de temps",
   "suite.catalog_later_hint": "Rien n'est cassé. Réessayez dans quelques minutes.",
   "suite.catalog_stale_hint": "Dernière version vérifiée affichée ; nouvelle lecture automatique.",
@@ -4422,5 +4425,11 @@
   "converter.embed_template": "Réglages d'un 3MF existant : aucun",
   "modal.slicer_template_none": "Réglages d'un 3MF existant : aucun",
   "toast.slicer_sending": "Préparation du fichier pour le slicer…",
+  "suite.plugin_updated": "Plugin mis à jour : nouveautés",
+  "suite.plugin_history": "Historique des modifications",
+  "suite.close": "Fermer",
+  "suite.plugin_changes": "Nouveautés",
+  "suite.plugin_no_changes": "Aucun historique pour ce plugin.",
+  "suite.restart_banner": "Un plugin attend un redémarrage de Stellio pour être chargé ou mis à jour.",
   "toast.slicer_not_found": "{{slicer}} est introuvable sur cet ordinateur : le fichier a été ouvert avec l'application par défaut de Windows ou de votre système. Indiquez l'emplacement du slicer dans Paramètres › Slicer."
 }

@@ -579,6 +579,43 @@ REFUSALS = {
 }
 
 
+CHANGELOG_FILE = 'changelog.json'
+CHANGELOG_MAX_BYTES = 256 * 1024
+
+
+def read_changelog(plugin_dir, since=None, upto=None, limit=30):
+    """Journal des modifications d'un plugin (changelog.json : [{"version", "items": {langue: [lignes]}}], plus récent d'abord).
+    Retourne seulement les versions comprises entre `since` (exclue) et `upto` (incluse) ; entrées invalides ignorées."""
+    path = os.path.join(plugin_dir, CHANGELOG_FILE)
+    try:
+        if os.path.islink(path) or os.path.getsize(path) > CHANGELOG_MAX_BYTES:
+            return []
+        with open(path, encoding='utf-8') as fh:
+            raw = json.load(fh)
+    except (OSError, ValueError):
+        return []
+    if not isinstance(raw, list):
+        return []
+    out = []
+    for e in raw:
+        if not isinstance(e, dict) or not isinstance(e.get('items'), dict):
+            continue
+        ver = str(e.get('version') or '')[:20]
+        if not ver or (since and compare_versions(ver, since) <= 0) or (upto and compare_versions(ver, upto) > 0):
+            continue
+        items = {}
+        for lang, lines in e['items'].items():
+            if lang in LANGS and isinstance(lines, list):
+                clean = [str(x).strip()[:500] for x in lines if isinstance(x, str) and x.strip()][:30]
+                if clean:
+                    items[lang] = clean
+        if items:
+            out.append({'version': ver, 'items': items})
+        if len(out) >= limit:
+            break
+    return out
+
+
 def install_bytes(data, allow_downgrade=False, origin='community', signature='', accept_risk=False, accept_key_change=False, accept_unsigned=False):
     """Installe ou met à jour un plugin depuis une archive. Remplacement atomique (l'ancienne version est restaurée si le déplacement échoue).
     Retourne {'manifest', 'action', 'previous_version', 'added_permissions'}. Lève ValueError."""
@@ -634,7 +671,8 @@ def install_bytes(data, allow_downgrade=False, origin='community', signature='',
             plugin_host.save_external_proof(manifest['id'], manifest['version'], signature, data, unsigned=unsigned_host)
         else:
             plugin_host.drop_external_proof(manifest['id'])
-        return {'manifest': manifest, 'action': action, 'previous_version': prev['version'] if prev else None, 'added_permissions': added,
+        changes = read_changelog(dest, prev['version'], manifest['version']) if action == 'updated' else []
+        return {'manifest': manifest, 'action': action, 'previous_version': prev['version'] if prev else None, 'added_permissions': added, 'changelog': changes,
                 'security': {'signature': 'unsigned_accepted' if unsigned_host else sig['status'], 'key': sig['key'], 'audit': audit['level'], 'findings': audit['findings'][:20], 'accepted_risk': bool(audit['blocking'])}}
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -690,7 +728,7 @@ def api_plugins_list():
         for d, m in installed():
             s = st.get(m['id'])
             cfg = json.loads(s['config'] or '{}') if s else {}
-            out.append(dict(m, security=_sec.get(m['id']), description=pick_description(m, request.args.get('lang')), origin=org.get(m['id']) if org.get(m['id']) == 'official' else 'community', enabled=bool(s and s['enabled']), config={k: ('••••' if k == 'token' and v else v) for k, v in cfg.items()}))
+            out.append(dict(m, has_changelog=os.path.isfile(os.path.join(d, CHANGELOG_FILE)), security=_sec.get(m['id']), description=pick_description(m, request.args.get('lang')), origin=org.get(m['id']) if org.get(m['id']) == 'official' else 'community', enabled=bool(s and s['enabled']), config={k: ('••••' if k == 'token' and v else v) for k, v in cfg.items()}))
             if m.get('host'):
                 from modules import plugin_host as _ph
                 en_h = _ph.is_enabled(m['id'])
@@ -729,7 +767,7 @@ def api_plugins_install():
     except ValueError as e:
         return jsonify({'error': str(e)}), 409 if 'plus ancienne' in str(e) else 400
     return jsonify({'ok': True, 'plugin': res['manifest'], 'action': res['action'], 'previous_version': res['previous_version'],
-                    'added_permissions': res['added_permissions'], 'reack_required': res['reack_required'], 'note': res['note'], 'security': res['security'], 'restart_required': _install_needs_restart(res)})
+                    'added_permissions': res['added_permissions'], 'reack_required': res['reack_required'], 'note': res['note'], 'security': res['security'], 'restart_required': _install_needs_restart(res), 'changelog': res.get('changelog') or []})
 
 
 _SIG_RETRY_DELAY = 1.5
@@ -962,7 +1000,7 @@ def api_plugins_catalog_install():
     except (ValueError, TypeError) as e:
         return jsonify({'error': str(e)}), 400
     return jsonify({'ok': True, 'plugin': res['manifest'], 'action': res['action'], 'previous_version': res['previous_version'],
-                    'added_permissions': res['added_permissions'], 'reack_required': res['reack_required'], 'note': res['note'], 'security': res['security'], 'restart_required': _install_needs_restart(res)})
+                    'added_permissions': res['added_permissions'], 'reack_required': res['reack_required'], 'note': res['note'], 'security': res['security'], 'restart_required': _install_needs_restart(res), 'changelog': res.get('changelog') or []})
 
 
 _catalog_cache = {}
@@ -1154,6 +1192,15 @@ def api_plugin_ui(pid):
     return resp
 
 
+def api_plugin_changelog(pid):
+    """Journal des modifications d'un plugin installé (toutes langues ; l'interface choisit la langue)."""
+    d = next((d for d, m in installed() if m['id'] == pid), None)
+    if not d:
+        return jsonify({'error': 'Plugin introuvable.'}), 404
+    since = str(request.args.get('since') or '')[:20] or None
+    return jsonify({'id': pid, 'changelog': read_changelog(d, since)})
+
+
 def api_plugins_log():
     r = _owner_only()
     if r:
@@ -1179,6 +1226,7 @@ _ROUTES = (
     ('/api/plugins/<pid>', ['DELETE'], 'api_plugin_delete', ('login_required', )),
     ('/api/plugins/<pid>/test', ['POST'], 'api_plugin_test', ('login_required', )),
     ('/api/plugins/<pid>/ui', ['GET'], 'api_plugin_ui', ('login_required', )),
+    ('/api/plugins/<pid>/changelog', ['GET'], 'api_plugin_changelog', ('login_required', )),
 )
 
 

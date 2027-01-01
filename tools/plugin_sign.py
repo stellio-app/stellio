@@ -7,6 +7,8 @@
   python tools/plugin_sign.py pub     <fichier_clé_privée>             réaffiche la clé PUBLIQUE d'une clé existante
   python tools/plugin_sign.py batch   <fichier_clé_privée> <dossier>   signe chaque .zip du dossier : écrit <archive>.sig.json (1.2.9)
   <fichier_clé_privée> peut valoir « env » : la clé (hexadécimal) est alors lue dans la variable STELLIO_PLUGIN_KEY (secret CI).
+  python tools/plugin_sign.py update  <fichier_clé_privée> <archive> <version>   écrit <archive>.sig (mise à jour de Stellio, 1.5.1)
+  python tools/plugin_sign.py gitupdate <fichier_clé_privée> <étiquette> <commit> <version>   écrit git-<étiquette>.sig (installations git)
   python tools/plugin_sign.py verify  <clé_publique_hex> <plugin.zip> <signature_hex>   contrôle une signature
 
 La clé publique se renseigne dans `OFFICIAL_PUBLIC_KEYS` (modules/plugin_security.py), ou chez l'utilisateur dans STELLIO_PLUGIN_PUBKEYS
@@ -84,6 +86,19 @@ def main(argv):
         sha = hashlib.sha256(data).hexdigest()
         sig = priv.sign(sec.plugin_message(man['id'], str(man.get('version') or '0'), sha)).hex()
         print(json.dumps({'id': man['id'], 'version': str(man.get('version') or '0'), 'sha256': sha, 'signature': sig}, indent=2))
+    elif cmd == 'update':
+        data = open(argv[3], 'rb').read()
+        version = argv[4]
+        sha = hashlib.sha256(data).hexdigest()
+        sig = priv.sign(sec.update_message(os.path.basename(argv[3]), version, sha)).hex()
+        open(argv[3] + '.sig', 'w').write(sig + '\n')
+        print('Écrit :', argv[3] + '.sig', '(à joindre à la release, à côté de l\'archive)')
+    elif cmd == 'gitupdate':
+        tag, commit, version = argv[3], argv[4].lower(), argv[5]
+        sig = priv.sign(sec.update_message('git:' + tag, version, commit)).hex()
+        out = f'git-{tag}.sig'
+        open(out, 'w').write(commit + ' ' + sig + '\n')
+        print('Écrit :', out, '(à joindre à la release)')
     elif cmd == 'batch':
         folder = argv[3]
         zips = sorted(n for n in os.listdir(folder) if n.lower().endswith('.zip'))

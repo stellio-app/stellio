@@ -49,6 +49,25 @@ function table(rows, cols) {
 const note = (box, msg, bad) => { const p = box.querySelector('.suite-msg') || box.insertAdjacentElement('afterbegin', Object.assign(document.createElement('p'), { className: 'suite-msg settings-hint' })); p.textContent = msg; p.style.whiteSpace = 'pre-line'; p.style.color = bad ? 'var(--danger, #e5484d)' : ''; };
 let plBusy = 0, restartOpen = false;
 const offerRestart = (box, pl) => { if (!(pl && pl.restart_required)) return; note(box, '✓ ' + tr('restart_after_install', 'Plugin installé : redémarrez Stellio pour le charger (ou pour appliquer la mise à jour).')); setTimeout(() => { const b = document.getElementById('su-restart'); if (b && !restartOpen && !plBusy) b.click(); }, 300); };
+const clText = (items) => { const l = String((window.I18N && I18N.lang) || 'fr').slice(0, 2).toLowerCase(); return (items && (items[l] || items.en || items.fr || items[Object.keys(items)[0]])) || []; };
+const showPluginChangelogs = (blocks) => new Promise((resolve) => {
+    const shown = (blocks || []).filter(b => b && b.changelog && b.changelog.length);
+    if (!shown.length) { resolve(); return; }
+    const ov = document.createElement('div');
+    ov.className = 'modal-overlay su-cl-overlay';
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;z-index:100000;backdrop-filter:blur(4px)';
+    const part = (b) => `<section class="su-cl-block"><h4><i class="fa-solid fa-puzzle-piece"></i> ${esc(b.name)}${b.from && b.to ? ` <span class="su-chip">${esc(b.from)} → ${esc(b.to)}</span>` : ''}</h4>` +
+        b.changelog.map(e => `<div class="su-cl-ver"><strong>v${esc(e.version)}</strong>${clText(e.items).map(t => `<div class="su-cl-row"><span class="su-cl-ok">✓</span><span>${esc(t)}</span></div>`).join('')}</div>`).join('') + '</section>';
+    ov.innerHTML = `<div class="su-cl-modal" role="dialog" aria-modal="true"><h3><i class="fa-solid fa-wand-magic-sparkles"></i> ${esc(shown.some(b => b.from) ? tr('plugin_updated', 'Plugin mis à jour : nouveautés') : tr('plugin_history', 'Historique des modifications'))}</h3><div class="su-cl-body">${shown.map(part).join('')}</div><div class="su-actions"><button type="button" class="btn btn-primary btn-sm" id="su-cl-close">${esc(tr('close', 'Fermer'))}</button></div></div>`;
+    const done = () => { ov.remove(); document.removeEventListener('keydown', onKey); resolve(); };
+    const onKey = (ev) => { if (ev.key === 'Escape') done(); };
+    ov.addEventListener('click', (ev) => { if (ev.target === ov) done(); });
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(ov);
+    ov.querySelector('#su-cl-close').addEventListener('click', done);
+    ov.querySelector('#su-cl-close').focus();
+});
+const updateBlock = (r) => ({ name: (r.plugin && r.plugin.name) || '', from: r.previous_version, to: r.plugin && r.plugin.version, changelog: r.action === 'updated' ? (r.changelog || []) : [] });
 const prog = (box, msg) => { const wk = box.querySelector('.su-work-auto span'); if (!wk) return note(box, msg); const m = String(msg || '').trim().replace(/^[a-z_]+\s*/i, ''); wk.textContent = tr('working', 'Calcul en cours…') + (m ? ' ' + m : ''); };
 const field = (id, label, ph, cls) => `<label class="suite-field${cls ? ' ' + cls : ''}"><span>${esc(label)}</span><input type="text" id="${id}" class="settings-select" placeholder="${esc(ph || '')}" autocomplete="off"></label>`;
 const btn = (id, label, cls) => `<button type="button" id="${id}" class="btn ${cls || 'btn-primary'} btn-sm">${esc(label)}</button>`;
@@ -655,7 +674,7 @@ let plSource = null;
 TABS.plugins = { fb: 'Plugins', icon: 'puzzle-piece', async render(box) {
     const lang = (window.I18N && I18N.lang) || 'fr';
     const d = await api('/api/plugins?lang=' + encodeURIComponent(lang));
-    let custom = plSource; if (custom === null) { try { custom = localStorage.getItem('stellio-plugins-source') || ''; } catch (e) { custom = ''; } }
+    let custom = ''; plSource = ''; try { localStorage.removeItem('stellio-plugins-source'); } catch (e) { }
     const perms = (l) => (l && l.length) ? l.map(x => `<span class="su-chip">${esc(x)}</span>`).join('') : `<span class="su-chip su-chip-muted">${esc(tr('no_perms', 'aucune permission'))}</span>`;
     const badge = (official) => official ? `<span class="su-badge su-badge-official" title="${esc(tr('badge_official_tip', 'Hébergé sur le dépôt officiel stellio-plugins'))}"><i class="fa-solid fa-circle-check"></i> ${esc(tr('badge_official', 'Officiel'))}</span>` : `<span class="su-badge su-badge-community" title="${esc(tr('badge_community_tip', 'Hébergé en dehors du dépôt officiel : vérifiez l\'auteur et le code'))}"><i class="fa-solid fa-users"></i> ${esc(tr('badge_community', 'Communautaire'))}</span>`;
     const item = (p, actions, extra) => `<div class="su-plugin" data-pid="${esc(p.id)}"><div class="su-plugin-head"><strong>${esc(p.name)}</strong><span class="su-chip">v${esc(p.version || '?')}</span></div><div class="su-plugin-tags">${badge(p.origin === 'official')}${extra || ''}</div>` +
@@ -673,9 +692,12 @@ TABS.plugins = { fb: 'Plugins', icon: 'puzzle-piece', async render(box) {
     const instHtml = (d) => `<summary><h4><i class="fa-solid fa-puzzle-piece"></i> ${esc(tr('installed_title', 'Plugins installés'))} <span class="su-chip">${d.plugins.length}</span></h4></summary>` +
         (d.plugins.length ? `<div class="su-plugins su-aligned" style="--su-rows:5">${d.plugins.map(p => item(p,
             `<button type="button" class="btn btn-ghost btn-sm" data-pl="${p.enabled ? 'off' : 'on'}" data-id="${esc(p.id)}" data-perms="${esc((p.permissions || []).join(','))}">${esc(p.enabled ? tr('disable', 'Désactiver') : tr('enable', 'Activer'))}</button>` +
-            `<button type="button" class="btn btn-ghost btn-sm" data-pl="test" data-id="${esc(p.id)}">${esc(tr('test', 'Essai'))}</button>${p.origin === 'official' ? pluginDocsBtn(p.id) : (p.homepage ? `<a class="btn btn-ghost btn-sm su-docs-btn" href="${esc(p.homepage)}" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-book"></i> ${esc(tr('docs', 'Docs'))}</a>` : '')}<button type="button" class="btn btn-ghost btn-sm su-danger" data-pl="del" data-id="${esc(p.id)}">${esc(tr('delete', 'Supprimer'))}</button>`,
+            `<button type="button" class="btn btn-ghost btn-sm" data-pl="test" data-id="${esc(p.id)}">${esc(tr('test', 'Essai'))}</button>${p.has_changelog ? `<button type="button" class="btn btn-ghost btn-sm" data-pl="log" data-id="${esc(p.id)}"><i class="fa-solid fa-clock-rotate-left"></i> ${esc(tr('plugin_changes', 'Nouveautés'))}</button>` : ''}${p.origin === 'official' ? pluginDocsBtn(p.id) : (p.homepage ? `<a class="btn btn-ghost btn-sm su-docs-btn" href="${esc(p.homepage)}" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-book"></i> ${esc(tr('docs', 'Docs'))}</a>` : '')}<button type="button" class="btn btn-ghost btn-sm su-danger" data-pl="del" data-id="${esc(p.id)}">${esc(tr('delete', 'Supprimer'))}</button>`,
             `<span class="su-chip ${p.enabled ? 'su-chip-ok' : 'su-chip-muted'}">${esc(p.enabled ? tr('active', 'Actif') : tr('inactive', 'Inactif'))}</span>${p.restart_required ? `<span class="su-chip su-chip-warn">${esc(tr('restart_needed', 'Redémarrage requis'))}</span>` : ''}${p.security ? sigChip(p.security.signature) + auditChip(p.security.audit) : ''}`)).join('')}</div>` : `<p class="settings-hint">${esc(tr('no_plugin', 'Aucun plugin installé.'))}</p>`) +
         ((d.trusted_keys || []).length ? '' : `<p class="settings-hint"><i class="fa-solid fa-circle-info"></i> ${esc(tr('keys_none', "Aucune clé de confiance configurée : les téléchargements ne sont protégés que par l'empreinte SHA-256 du catalogue."))}</p>`);
+    const needsRestart = (d) => (d.builtin || []).some(x => x.restart_required) || (d.plugins || []).some(x => x.restart_required);
+    const restartBtn = (id, need) => `<button type="button" class="btn btn-primary su-restart-btn${need ? ' su-restart-need' : ''}" id="${id}"><i class="fa-solid fa-rotate"></i> ${esc(tr('restart_btn', 'Redémarrer Stellio'))}</button>`;
+    const catRestartHtml = (d) => needsRestart(d) ? `<div class="su-notice su-restart-banner"><i class="fa-solid fa-rotate"></i><span>${esc(tr('restart_banner', 'Un plugin attend un redémarrage de Stellio pour être chargé ou mis à jour.'))}</span>${restartBtn('su-restart-cat', true)}</div>` : '';
     const builtHtml = (d) => { const b = d.builtin || []; return `<summary><h4><i class="fa-solid fa-cubes"></i> ${esc(tr('builtin_title', 'Plugins intégrés'))} <span class="su-chip">${b.filter(x => x.enabled).length}/${b.length}</span></h4></summary>` +
         `<p class="settings-hint">${esc(tr('builtin_hint', 'Livrés avec Stellio, ils ne se chargent que lorsqu\'ils sont activés. Vos réglages sont conservés quand vous désactivez un plugin. Le changement s\'applique au redémarrage de Stellio.'))}</p>` +
         (b.length ? `<div class="su-plugins su-aligned" style="--su-rows:4">${b.map(p => `<div class="su-plugin" data-pid="${esc(p.id)}"><div class="su-plugin-head"><i class="fa-solid ${esc(p.icon || 'fa-puzzle-piece')}"></i><strong>${esc(p.name)}</strong><span class="su-chip">v${esc(p.version)}</span></div><div class="su-plugin-tags">${badge(true)}` +
@@ -683,7 +705,7 @@ TABS.plugins = { fb: 'Plugins', icon: 'puzzle-piece', async render(box) {
             `<p class="settings-hint su-plugin-desc">${esc(p.description || '')}</p>` +
             (p.load_error ? `<p class="settings-hint" style="color:var(--danger,#e5484d)"><i class="fa-solid fa-triangle-exclamation"></i> ${esc(tr('load_error', 'Non chargé'))} : ${esc(p.load_error)}</p>` : '') +
             `<div class="su-actions"><button type="button" class="btn btn-${p.enabled ? 'ghost' : 'secondary'} btn-sm" data-hp="${p.enabled ? 'off' : 'on'}" data-id="${esc(p.id)}">${esc(p.enabled ? tr('disable', 'Désactiver') : tr('enable', 'Activer'))}</button>${pluginDocsBtn(p.id)}</div></div>`).join('')}</div>` : '') +
-        `<div class="su-actions"><button type="button" class="btn btn-${b.some(x => x.restart_required) ? 'primary' : 'ghost'} btn-sm" id="su-restart"><i class="fa-solid fa-rotate"></i> ${esc(tr('restart_btn', 'Redémarrer Stellio'))}</button></div>`; };
+        `<div class="su-actions">${restartBtn('su-restart', needsRestart(d))}</div>`; };
     const op = (id) => (plOpen.has(id) ? ' open' : '');
     const PROP_REPO = 'https://github.com/stellio-app/stellio-plugins';
     const propSection = () => `<details class="su-card su-fold" id="su-plprop"${op('su-plprop')}><summary><h4><i class="fa-solid fa-lightbulb"></i> ${esc(tr('prop_title', 'Proposer un plugin'))}</h4></summary>` +
@@ -716,13 +738,11 @@ TABS.plugins = { fb: 'Plugins', icon: 'puzzle-piece', async render(box) {
     const builtSection = (d) => `<details class="su-card su-fold" id="su-plbuilt"${op('su-plbuilt')}>${builtHtml(d)}</details>`;
     const instSection = (d) => `<details class="su-card su-fold" id="su-plinst"${op('su-plinst')}>${instHtml(d)}</details>`;
     box.innerHTML = (sandboxNotice(d.sandbox) ? `<div class="su-notice"><i class="fa-solid fa-shield-halved"></i><span>${esc(sandboxNotice(d.sandbox))}</span></div>` : '') +
-        `<details class="su-card su-fold" id="su-plcat"${op('su-plcat')}><summary><h4><i class="fa-solid fa-store"></i> ${esc(tr('catalog', 'Catalogue'))} <span id="su-plcn" class="su-chip" hidden></span><span id="su-plupd" class="su-chip su-chip-upd" hidden style="display:none"><i class="fa-solid fa-arrow-up"></i> ${esc(tr('update_badge', 'Mise à jour disponible'))}</span><button type="button" class="btn btn-ghost btn-sm su-refresh" id="su-plref" title="${esc(tr('refresh', 'Actualiser le catalogue'))}" aria-label="${esc(tr('refresh', 'Actualiser le catalogue'))}"><i class="fa-solid fa-rotate"></i> ${esc(tr('refresh_btn', 'Actualiser'))}</button></h4></summary><p class="settings-hint">${esc(tr('store_hint', 'Plugins proposés par la communauté, hébergés sur GitHub. Installer un plugin ne l\'active pas : vous lisez ses permissions d\'abord.'))}</p><div id="su-plstore" class="su-store"><p class="settings-hint su-wait"><i class="fa-solid fa-spinner fa-spin"></i> ${esc(tr('loading', 'Chargement…'))}</p></div>` +
+        `<details class="su-card su-fold" id="su-plcat"${op('su-plcat')}><summary><h4><i class="fa-solid fa-store"></i> ${esc(tr('catalog', 'Catalogue'))} <span id="su-plcn" class="su-chip" hidden></span><span id="su-plupd" class="su-chip su-chip-upd" hidden style="display:none"><i class="fa-solid fa-arrow-up"></i> ${esc(tr('update_badge', 'Mise à jour disponible'))}</span><button type="button" class="btn btn-ghost btn-sm su-refresh" id="su-plref" title="${esc(tr('refresh', 'Actualiser le catalogue'))}" aria-label="${esc(tr('refresh', 'Actualiser le catalogue'))}"><i class="fa-solid fa-rotate"></i> ${esc(tr('refresh_btn', 'Actualiser'))}</button><button type="button" class="btn btn-primary btn-sm su-updall" id="su-plupall" hidden style="display:none"><i class="fa-solid fa-cloud-arrow-down"></i> <span>${esc(tr('update_all', 'Tout mettre à jour'))}</span></button></h4></summary><p class="settings-hint">${esc(tr('store_hint', 'Plugins proposés par la communauté, hébergés sur GitHub. Installer un plugin ne l\'active pas : vous lisez ses permissions d\'abord.'))}</p><div id="su-catrestart">${catRestartHtml(d)}</div><div id="su-plstore" class="su-store"><p class="settings-hint su-wait"><i class="fa-solid fa-spinner fa-spin"></i> ${esc(tr('loading', 'Chargement…'))}</p></div>` +
         `<div class="su-sub"><details class="su-fold su-fold-in" id="su-plzip"${op('su-plzip')}><summary><h4><i class="fa-solid fa-file-zipper"></i> ${esc(tr('install_zip', 'Installer ou mettre à jour depuis un .zip'))}</h4></summary>` +
         `<div class="su-actions"><label class="btn btn-secondary btn-sm suite-file"><i class="fa-solid fa-folder-open"></i> ${esc(tr('choose_file', 'Choisir un fichier'))}<input type="file" id="su-plf" accept=".zip,.json,.sig" multiple hidden></label><span id="su-plfn" class="settings-hint">${esc(tr('no_file', 'Aucun fichier sélectionné'))}</span></div><p class="settings-hint">${esc(tr('sig_hint', "Plugin signé : sélectionnez en même temps le .zip et son fichier .signature.json (créé par signer-plugin.bat)."))}</p>` +
         `<label class="suite-inline"><input type="checkbox" id="su-pldg"> ${esc(tr('allow_downgrade', 'autoriser le retour à une version plus ancienne'))}</label><div class="su-actions">${btn('su-plup', tr('install', 'Installer'))}</div></details>` +
-        `<details class="su-fold su-fold-in" id="su-plsrc"${op('su-plsrc')}><summary><h4><i class="fa-solid fa-link"></i> ${esc(tr('source_title', 'Source du catalogue'))}</h4></summary><p class="settings-hint">${esc(tr('source_hint', 'Par défaut, le catalogue officiel de Stellio. Vous pouvez lire un autre catalogue (adresse https d\'un fichier JSON), par exemple celui de votre équipe.'))}</p>` +
-        field('su-plcu', tr('catalog_url', 'Adresse https du catalogue (JSON)'), 'https://…/catalog.json') +
-        `<div class="su-actions">${btn('su-plcuse', tr('source_use', 'Utiliser cette source'), 'btn-secondary')}${btn('su-plcdef', tr('source_default', 'Catalogue officiel'), 'btn-ghost')}</div></details></div></details>` +
+        `</details></div></details>` +
         builtSection(d) + instSection(d) + propSection() +
         (serverEdition() ? `<div class="su-card su-fold su-linkcard"><a href="/interface/federation.html" target="_blank" rel="noopener"><h4><i class="fa-solid fa-share-nodes"></i> ${esc(tr('federation_title', 'Fédération entre instances'))}</h4><i class="fa-solid fa-arrow-up-right-from-square"></i></a></div>` : '');
     if (!box._plToggle) { box._plToggle = true; box.addEventListener('toggle', (e) => { const el = e.target; if (el && el.tagName === 'DETAILS' && el.id) { if (el.open) plOpen.add(el.id); else plOpen.delete(el.id); } }, true); }
@@ -748,6 +768,8 @@ TABS.plugins = { fb: 'Plugins', icon: 'puzzle-piece', async render(box) {
             if (!$('su-plstore')) return;
             loadStore._soft = 0; clearTimeout(loadStore._t);
             if ($('su-plcn')) { $('su-plcn').hidden = false; $('su-plcn').textContent = c.count; }
+            loadStore._upd = c.plugins.filter(x => x.update_available).map(x => ({ id: x.id, name: x.name || x.id }));
+            if ($('su-plupall') && !plBusy) { const ua = $('su-plupall'); ua.hidden = !loadStore._upd.length; ua.style.display = loadStore._upd.length ? '' : 'none'; ua.querySelector('span').textContent = tr('update_all', 'Tout mettre à jour') + (loadStore._upd.length > 1 ? ' (' + loadStore._upd.length + ')' : ''); }
             if ($('su-plupd')) { const nu = c.plugins.filter(x => x.update_available).length; $('su-plupd').hidden = !nu; $('su-plupd').style.display = nu ? '' : 'none'; $('su-plupd').title = nu ? String(nu) : ''; if (typeof window.setPluginUpdatesBadge === 'function') window.setPluginUpdatesBadge(nu); }
             const gridHtml = c.plugins.length ? `<div class="su-store-grid">${c.plugins.map(card).join('')}</div>` : `<p class="settings-hint">${esc(tr('store_empty', 'Aucun plugin dans ce catalogue pour le moment.'))}</p>`;
             const gridSig = gridHtml.replace(/&t=\d+/g, '');
@@ -777,13 +799,34 @@ TABS.plugins = { fb: 'Plugins', icon: 'puzzle-piece', async render(box) {
             if ($('su-plstore')) $('su-plstore').classList.remove('su-loading');
         }
     };
-    const reloadInstalled = async () => { const nd = await api('/api/plugins?lang=' + encodeURIComponent(lang)); const sec = $('su-plinst'); if (sec) sec.innerHTML = instHtml(nd); const sb = $('su-plbuilt'); if (sb) sb.innerHTML = builtHtml(nd); };
+    const reloadInstalled = async () => { const nd = await api('/api/plugins?lang=' + encodeURIComponent(lang)); const sec = $('su-plinst'); if (sec) sec.innerHTML = instHtml(nd); const sb = $('su-plbuilt'); if (sb) sb.innerHTML = builtHtml(nd); const cr = $('su-catrestart'); if (cr) cr.innerHTML = catRestartHtml(nd); };
     box.onclick = async (e) => {
         if (e.target.closest('#su-pp-go')) { e.preventDefault(); propSubmit(); return; }
+        if (e.target.closest('#su-plupall')) {
+            e.preventDefault();
+            const ub = e.target.closest('#su-plupall'); const todo = (loadStore._upd || []).slice();
+            if (!todo.length) return;
+            if (plBusy || restartOpen) { note(box, tr('plugin_busy', "Une installation ou mise à jour de plugin est en cours : attendez qu'elle soit terminée."), true); return; }
+            plBusy++; ub.disabled = true;
+            const okN = [], koN = []; let needRestart = false;
+            for (let i = 0; i < todo.length; i++) {
+                ub.querySelector('span').textContent = `${tr('updating_all', 'Mise à jour')} ${i + 1}/${todo.length} : ${todo[i].name}`;
+                try {
+                    const r = await installFlow((x) => api('/api/plugins/catalog/install', Object.assign({ id: todo[i].id }, custom ? { url: custom } : {}, x)));
+                    okN.push(todo[i].name); if (r && r.restart_required) needRestart = true;
+                } catch (x) { koN.push(todo[i].name + ' : ' + (x.message || x)); }
+            }
+            ub.disabled = false;
+            try { await reloadInstalled(); await loadStore(); } catch (x) { }
+            refreshPluginNav(); plBusy--;
+            note(box, (okN.length ? '✓ ' + okN.length + ' ' + tr('updated_n', 'plugin(s) mis à jour') + ' : ' + okN.join(', ') : '') + (koN.length ? (okN.length ? '\n' : '') + '✗ ' + koN.join('\n') : ''), !okN.length);
+            if (needRestart) offerRestart(box, { restart_required: true });
+            return;
+        }
         if (e.target.closest('#su-plref')) { e.preventDefault(); await loadStore(true); if (!box.querySelector('.su-soft')) note(box, '✓ ' + tr('refreshed', 'Catalogue actualisé')); return; }
         if (e.target.closest('[data-retry]')) { loadStore._soft = 0; $('su-plstore').innerHTML = '<p class="settings-hint">…</p>'; loadStore(); return; }
-        if (e.target.closest('#su-restart')) {
-            const rb = e.target.closest('#su-restart');
+        if (e.target.closest('#su-restart, #su-restart-cat')) {
+            const rb = e.target.closest('#su-restart, #su-restart-cat');
             if (restartOpen) return;
             if (plBusy) { note(box, tr('plugin_busy', "Une installation ou mise à jour de plugin est en cours : attendez qu'elle soit terminée."), true); return; }
             restartOpen = true;
@@ -814,6 +857,7 @@ TABS.plugins = { fb: 'Plugins', icon: 'puzzle-piece', async render(box) {
             try {
                 if (b.dataset.pl === 'on') { const perms = b.dataset.perms ? b.dataset.perms.split(',') : []; if (!await ask(`${tr('ack_perms', 'Permissions demandées par ce plugin')} : ${perms.join(', ') || '—'}`, { title: tr('ack_title', 'Activer ce plugin ?'), confirmLabel: tr('ack_ok', 'Activer') })) return; await api(`/api/plugins/${id}`, { enabled: true, ack_permissions: perms }, 'PUT'); }
                 else if (b.dataset.pl === 'off') await api(`/api/plugins/${id}`, { enabled: false }, 'PUT');
+                else if (b.dataset.pl === 'log') { const r = await api(`/api/plugins/${id}/changelog`); const pl = (d.plugins || []).find(x => x.id === id) || {}; if (!(r.changelog || []).length) { note(box, tr('plugin_no_changes', 'Aucun historique pour ce plugin.')); return; } await showPluginChangelogs([{ name: pl.name || id, changelog: r.changelog }]); return; }
                 else if (b.dataset.pl === 'test') { const r = await api(`/api/plugins/${id}/test`, {}); note(box, `${r.ok ? '✓' : '✗'} ${r.output || r.error || ''}`.slice(0, 300), !r.ok); return; }
                 else if (b.dataset.pl === 'del') { if (!await ask(tr('confirm_delete', 'Supprimer ce plugin ?'), { danger: true, title: tr('confirm_delete_title', 'Supprimer le plugin') })) return; const row = box.querySelector(`.su-plugin[data-pid="${id}"]`); b.disabled = true; b.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> ' + esc(tr('deleting', 'Suppression…')); if (row) row.classList.add('su-removing'); await api(`/api/plugins/${id}`, undefined, 'DELETE'); await reloadInstalled(); note(box, '✓ ' + tr('deleted', 'Plugin supprimé')); loadStore(); refreshPluginNav(); return; }
                 await reloadInstalled(); refreshPluginNav();
@@ -839,7 +883,7 @@ TABS.plugins = { fb: 'Plugins', icon: 'puzzle-piece', async render(box) {
             if (!sf) return '';
             const raw = (await sf.text()).trim(); try { return String(JSON.parse(raw).signature || ''); } catch (e) { return raw.replace(/\s+/g, ''); }
         };
-        const done = [], failed = []; let needRestart = false, last = null;
+        const done = [], failed = [], shownLogs = []; let needRestart = false, last = null;
         for (const f of zips) {
             const sig = await sigFor(f);
             try {
@@ -850,7 +894,7 @@ TABS.plugins = { fb: 'Plugins', icon: 'puzzle-piece', async render(box) {
                     if (!r.ok) { const e = new Error(jj.error || r.status); e.data = jj; throw e; }
                     return jj;
                 }, { unsigned: true });
-                done.push((j.plugin && j.plugin.name) || f.name); last = j; if (j.restart_required) needRestart = true;
+                done.push((j.plugin && j.plugin.name) || f.name); last = j; if (j.restart_required) needRestart = true; shownLogs.push(updateBlock(j));
             } catch (e) { failed.push(f.name + ' : ' + (e.message || e)); }
         }
         await reloadInstalled(); loadStore(); refreshPluginNav();
@@ -861,8 +905,6 @@ TABS.plugins = { fb: 'Plugins', icon: 'puzzle-piece', async render(box) {
         if (needRestart) offerRestart(box, { restart_required: true });
         } catch (x) { if (plBusy > 0) plBusy--; throw x; }
     });
-    wire(box, 'su-plcuse', async () => { custom = plSource = val('su-plcu'); try { localStorage.setItem('stellio-plugins-source', custom); } catch (e) { } await TABS.plugins.render(box); });
-    wire(box, 'su-plcdef', async () => { plSource = ''; try { localStorage.removeItem('stellio-plugins-source'); } catch (e) { } await TABS.plugins.render(box); });
     loadStore();
     refreshPluginNav();
 } };
@@ -1655,6 +1697,22 @@ document.addEventListener('click', async (e) => {
     BUSY.clear(); BUSY_REQ.clear();
     busyBypass = true; try { b.click(); } finally { busyBypass = false; }
 }, true);
+const PSEEN_KEY = 'stellio-plugin-seen';
+const pseenRead = () => { try { return JSON.parse(localStorage.getItem(PSEEN_KEY) || '{}') || {}; } catch (e) { return {}; } };
+const pseenWrite = (o) => { try { localStorage.setItem(PSEEN_KEY, JSON.stringify(o)); } catch (e) { } };
+const pseenBaseline = (items) => { const o = pseenRead(); let ch = false; (items || []).forEach(p => { if (p && p.id && p.version && !o[p.id]) { o[p.id] = p.version; ch = true; } }); if (ch) pseenWrite(o); };
+async function showPluginNews(p) {
+    const o = pseenRead(); const seen = o[p.id];
+    if (!p.version || seen === p.version) return;
+    o[p.id] = p.version; pseenWrite(o);
+    if (!seen || !p.has_changelog) return;
+    try {
+        const r = await fetch(`${API}/api/plugins/${encodeURIComponent(p.id)}/changelog?since=${encodeURIComponent(seen)}`, { credentials: 'same-origin' });
+        if (!r.ok) return;
+        const j = await r.json();
+        await showPluginChangelogs([{ name: p.name || p.id, from: seen, to: p.version, changelog: j.changelog || [] }]);
+    } catch (e) { }
+}
 async function openPluginView(id) {
     const p = (PV.list || []).find(x => x.id === id); if (!p) return;
     PV.id = id; PV.plugin = p;
@@ -1666,6 +1724,7 @@ async function openPluginView(id) {
         if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || ('HTTP ' + r.status)); }
         const html = await r.text();
         const my = ++PV.loaded;
+        showPluginNews(p);
         fr.onload = () => { if (my === PV.loaded) pvPost({ type: 'stellio.init', theme: pvTheme(), lang: (window.I18N && I18N.lang) || 'fr', open: openArg }); };
         fr.srcdoc = `<!doctype html><meta http-equiv="Content-Security-Policy" content="${PV_CSP}"><script>${PV_CLIENT}<\/script>` + html;
     } catch (e) { fr.hidden = true; msg.hidden = false; msg.textContent = `${tr('pv_error', 'Impossible d\'afficher ce plugin')} : ${e.message || e}`; }
@@ -1683,6 +1742,7 @@ async function refreshPluginNav() {
     if (!box.children.length) box.innerHTML = `<div class="plugin-nav-sub su-wait-s" data-cat="plugins"><i class="fa-solid fa-spinner fa-spin"></i> ${esc(tr('loading', 'Chargement…'))}</div>`;
     let d; try { const r = await fetch(`${API}/api/plugins`, { credentials: 'same-origin' }); if (!r.ok) { if (box.querySelector('.su-wait-s')) box.innerHTML = ''; return; } d = await r.json(); } catch (e) { if (box.querySelector('.su-wait-s')) box.innerHTML = ''; return; }
     const items = (d.plugins || []).filter(p => p.ui);
+    pseenBaseline(d.plugins);
     try { localStorage.setItem(PNAV_KEY, JSON.stringify(items.map(p => ({ id: p.id, name: p.name, enabled: !!p.enabled, ui: { icon: p.ui.icon, title: p.ui.title } })))); } catch (e) { }
     paintPluginNav(items);
 }

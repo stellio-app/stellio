@@ -80,7 +80,7 @@ def test_bouton_redemarrer_sur_la_page_des_plugins():
     import json, os
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     js = open(os.path.join(root, 'interface', 'suite.js'), encoding='utf-8').read()
-    assert 'id="su-restart"' in js and "/api/app/quit" in js and 'restart: true' in js
+    assert "restartBtn('su-restart'" in js and 'id="${id}"' in js and "/api/app/quit" in js and 'restart: true' in js
     for lg in ('fr', 'en', 'de', 'es', 'pt', 'it', 'zh', 'ja'):
         d = json.load(open(os.path.join(root, 'languages', lg + '.json'), encoding='utf-8'))
         assert all(d.get('suite.' + k) for k in ('restart_btn', 'restart_confirm', 'restart_wait')), lg
