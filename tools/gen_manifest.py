@@ -18,9 +18,9 @@ from modules import install_sync  # noqa: E402
 
 TREE_MANIFEST = 'tree-manifest.json'
 TREE_SKIP_DIRS = {'.git', 'apk', 'venv', 'python', '_internal', 'plugins', 'uploads', 'logs', 'node_modules', '__pycache__',
-                  '.pytest_cache', '.ruff_cache', '.mypy_cache', '_tmp_plugins_host_test', '_quarantine', 'test_nettoyage'}
+                  '.pytest_cache', '.ruff_cache', '.mypy_cache', '_tmp_plugins_host_test', '_quarantine', 'test_nettoyage', 'test'}
 TREE_SKIP_DIR_GLOBS = ('stellio-data*',)
-TREE_SKIP_FILE_GLOBS = ('*.pyc', '*.pyo', '*.db', '*.log', '.DS_Store', TREE_MANIFEST)
+TREE_SKIP_FILE_GLOBS = ('*.pyc', '*.pyo', '*.db', '*.log', '.DS_Store', TREE_MANIFEST, 'stellio_manager.bat', 'signer-et-publier.bat', '*.sig')
 
 
 def build_tree(base, version):

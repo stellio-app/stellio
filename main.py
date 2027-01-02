@@ -2273,7 +2273,7 @@ try:
 except Exception as _ug_ex:
     _ug_state = 'none'
     app_logger.warning(f"[UPDATE] Contrôle de démarrage impossible : {_ug_ex}")
-CURRENT_VERSION = "1.5.1"
+CURRENT_VERSION = "1.5.2"
 _SYNC_RESULT = None
 try:
     if not getattr(sys, 'frozen', False) and 'pytest' not in sys.modules:
@@ -10062,27 +10062,60 @@ _login_attempts_lock = threading.Lock()
 LOGIN_MAX_ATTEMPTS = 5
 LOGIN_LOCKOUT_SECONDS = 300
 
+LOGIN_USER_MAX_ATTEMPTS = 30
+
+
+def _trusted_proxy_nets():
+    import ipaddress
+    nets = [ipaddress.ip_network('127.0.0.0/8'), ipaddress.ip_network('::1/128')]
+    for part in (os.environ.get('STELLIO_TRUSTED_PROXIES') or '').split(','):
+        part = part.strip()
+        if part:
+            try:
+                nets.append(ipaddress.ip_network(part, strict=False))
+            except ValueError:
+                pass
+    return nets
+
+
+def _client_ip():
+    import ipaddress
+    remote = (request.remote_addr or 'unknown').replace('::ffff:', '').strip()
+    try:
+        addr = ipaddress.ip_address(remote)
+    except ValueError:
+        return remote
+    if any(addr in n for n in _trusted_proxy_nets()):
+        forwarded = (request.headers.get('CF-Connecting-IP') or (request.headers.get('X-Forwarded-For') or '').split(',')[0]).strip()
+        try:
+            return str(ipaddress.ip_address(forwarded))
+        except ValueError:
+            pass
+    return remote
+
+
+def _rate_keys(bucket, key):
+    k = (key or '').strip().lower()
+    return [(f"{bucket}:{k}|{_client_ip()}", LOGIN_MAX_ATTEMPTS), (f"{bucket}:{k}", LOGIN_USER_MAX_ATTEMPTS)]
+
+
 def _check_rate_limit(bucket, key):
-    full_key = f"{bucket}:{(key or '').strip().lower()}"
     now = time.time()
     with _login_attempts_lock:
-        attempts = [t for t in _login_attempts.get(full_key, []) if now - t < LOGIN_LOCKOUT_SECONDS]
-        if attempts:
-            _login_attempts[full_key] = attempts
-        else:
-            _login_attempts.pop(full_key, None)
-        if len(attempts) >= LOGIN_MAX_ATTEMPTS:
-            wait = int(LOGIN_LOCKOUT_SECONDS - (now - min(attempts)))
-            return False, max(wait, 1)
+        for full_key, limit in _rate_keys(bucket, key):
+            attempts = [t for t in _login_attempts.get(full_key, []) if now - t < LOGIN_LOCKOUT_SECONDS]
+            if attempts:
+                _login_attempts[full_key] = attempts
+            else:
+                _login_attempts.pop(full_key, None)
+            if len(attempts) >= limit:
+                return False, max(int(LOGIN_LOCKOUT_SECONDS - (now - min(attempts))), 1)
     return True, 0
 
 def _record_failed_attempt(bucket, key):
-    full_key = f"{bucket}:{(key or '').strip().lower()}"
     with _login_attempts_lock:
-        _login_attempts.setdefault(full_key, []).append(time.time())
-
-def _client_ip():
-    return (request.remote_addr or 'unknown').strip()
+        for full_key, _limit in _rate_keys(bucket, key):
+            _login_attempts.setdefault(full_key, []).append(time.time())
 
 def _check_ip_rate_limit(bucket):
     full_key = f"{bucket}_ip:{_client_ip()}"
@@ -10102,9 +10135,9 @@ def _record_ip_failure(bucket):
         _login_attempts.setdefault(f"{bucket}_ip:{_client_ip()}", []).append(time.time())
 
 def _clear_attempts(bucket, key):
-    full_key = f"{bucket}:{(key or '').strip().lower()}"
     with _login_attempts_lock:
-        _login_attempts.pop(full_key, None)
+        for full_key, _limit in _rate_keys(bucket, key):
+            _login_attempts.pop(full_key, None)
 
 @app.route('/api/auth/register', methods=['POST'])
 def api_register():
@@ -10433,14 +10466,32 @@ def api_get_security_question():
             "security_question_key": user['security_question_key'],
             "security_question_custom": user['security_question_custom'] or ''
         })
+    decoy_key = _decoy_security_question_key(username)
     return jsonify({
-        "security_question_key": _decoy_security_question_key(username),
-        "security_question_custom": ''
+        "security_question_key": decoy_key,
+        "security_question_custom": _decoy_custom_question(username) if decoy_key == 'custom' else ''
     })
+
+_DECOY_CUSTOM_QUESTIONS = (
+    "Quel était le nom de mon premier animal ?",
+    "Dans quelle rue ai-je grandi ?",
+    "Quel est le surnom que me donnait mon grand-père ?",
+    "Quel était mon premier jeu vidéo ?",
+    "Quelle est ma chanson préférée ?",
+    "Comment s'appelait mon meilleur ami d'enfance ?",
+    "Quel était le modèle de ma première imprimante ?",
+    "Quelle était la marque de mon premier vélo ?",
+)
+
+def _decoy_custom_question(username):
+    import hmac as _hmac
+    digest = _hmac.new(str(app.secret_key).encode('utf-8'), b'custom:' + (username or '').strip().lower().encode('utf-8'),
+                       hashlib.sha256).digest()
+    return _DECOY_CUSTOM_QUESTIONS[digest[0] % len(_DECOY_CUSTOM_QUESTIONS)]
 
 def _decoy_security_question_key(username):
     import hmac as _hmac
-    keys = sorted(SECURITY_QUESTION_KEYS - {'custom'})
+    keys = sorted(SECURITY_QUESTION_KEYS)
     digest = _hmac.new(str(app.secret_key).encode('utf-8'),
                        (username or '').strip().lower().encode('utf-8'), hashlib.sha256).digest()
     return keys[digest[0] % len(keys)]
@@ -10492,7 +10543,7 @@ def api_reset_with_recovery():
 
     valid = (
         user
-        and user['recovery_code_hash'] and user['recovery_code_hash'] == hash_pw(recovery_code)
+        and user['recovery_code_hash'] and secrets.compare_digest(str(user['recovery_code_hash']), hash_pw(recovery_code))
         and user['security_answer_hash'] and verify_answer(answer, user['security_answer_hash'])
     )
     if not valid:
@@ -11121,7 +11172,7 @@ def validate_thingiverse_account():
             return jsonify({"connected": False, "error": "Token API manquant"}), 400
 
         api_token = api_token.strip()
-        app_logger.info(f"[THINGIVERSE] Test du token: {api_token[:10]}...")
+        app_logger.info(f"[THINGIVERSE] Test du token ({len(api_token)} caractères)")
 
         try:
             response = requests.get(
@@ -14531,6 +14582,36 @@ def api_peer_handshake():
     }), 200
 
 
+PEER_RECEIVE_MAX_BYTES = int(os.environ.get('STELLIO_PEER_MAX_BYTES') or 4 * 1024 ** 3)
+PEER_RECEIVE_MAX_SECONDS = 1800
+
+
+def _peer_share_url_error(url):
+    """Message d'erreur si `url` n'est pas un lien /share/<jeton> http(s) vers une adresse non sensible, sinon None."""
+    import ipaddress
+    try:
+        u = urllib.parse.urlparse(str(url or ''))
+        host = u.hostname
+        port = u.port
+    except ValueError:
+        return "Adresse invalide"
+    if u.scheme not in ('http', 'https') or not host or u.username or u.password:
+        return "Adresse invalide : http(s) sans identifiants attendu"
+    if u.query or u.fragment or not re.fullmatch(r'/share/[A-Za-z0-9_\-]{16,64}', u.path or ''):
+        return "Adresse invalide : lien de partage Stellio attendu"
+    try:
+        infos = socket.getaddrinfo(host, port or (443 if u.scheme == 'https' else 80), proto=socket.IPPROTO_TCP)
+    except OSError:
+        return "Adresse injoignable"
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0])
+        if ip.version == 6 and ip.ipv4_mapped:
+            ip = ip.ipv4_mapped
+        if ip.is_link_local or ip.is_unspecified or ip.is_multicast or ip.is_reserved:
+            return "Adresse refusée"
+    return None
+
+
 @app.route('/api/peer/receive-file', methods=['POST'])
 @require_peer_key
 def api_peer_receive_file():
@@ -14539,6 +14620,9 @@ def api_peer_receive_file():
     filename = secure_filename((data.get('filename') or '').strip()) or 'fichier_recu'
     if not share_url:
         return jsonify({"error": "URL manquante"}), 400
+    bad_url = _peer_share_url_error(share_url)
+    if bad_url:
+        return jsonify({"error": bad_url, "code": "peer_url_refused"}), 400
 
     user_id = _get_primary_user_id()
     if not user_id:
@@ -14573,18 +14657,36 @@ def api_peer_receive_file():
         return jsonify({"error": "Cette instance n'a aucun dossier source local accessible en écriture : ajoutes-en un (Paramètres > Sources) ou définis un dossier de réception"}), 400
 
     try:
-        r = requests.get(share_url, timeout=30, stream=True)
+        r = requests.get(share_url, timeout=30, stream=True, allow_redirects=False)
         if not r.ok:
             return jsonify({"error": f"Téléchargement échoué depuis l'instance émettrice (HTTP {r.status_code})"}), 502
+        try:
+            announced = int(r.headers.get('Content-Length') or 0)
+        except ValueError:
+            announced = 0
+        if announced > PEER_RECEIVE_MAX_BYTES:
+            return jsonify({"error": "Fichier trop volumineux", "code": "peer_file_too_large"}), 413
         dest_path = os.path.join(inbox_folder, filename)
         base, ext = os.path.splitext(dest_path)
         counter = 1
         while os.path.exists(dest_path):
             dest_path = f"{base} ({counter}){ext}"
             counter += 1
-        with open(dest_path, 'wb') as out:
-            for chunk in r.iter_content(chunk_size=65536):
-                out.write(chunk)
+        received = 0
+        started = time.time()
+        try:
+            with open(dest_path, 'wb') as out:
+                for chunk in r.iter_content(chunk_size=65536):
+                    received += len(chunk)
+                    if received > PEER_RECEIVE_MAX_BYTES or time.time() - started > PEER_RECEIVE_MAX_SECONDS:
+                        raise ValueError('limite de réception dépassée')
+                    out.write(chunk)
+        except ValueError:
+            try:
+                os.remove(dest_path)
+            except OSError:
+                pass
+            return jsonify({"error": "Fichier trop volumineux ou transfert trop long", "code": "peer_file_too_large"}), 413
         app_logger.info(f"[RemoteInstance] Fichier reçu et enregistré: {dest_path}")
 
         def _scan_after_receive():
@@ -23925,6 +24027,13 @@ def api_download_update():
                 except OSError:
                     pass
                 return jsonify({'error': msg_sig, 'code': signature_code}), 403
+    if installer_path and signature_code != 'update_signed' and current_update.get('update_type') != 'git' and not expected_sha256 \
+            and os.environ.get('STELLIO_UPDATE_ALLOW_UNSIGNED') != '1':
+        try:
+            os.remove(installer_path)
+        except OSError:
+            pass
+        return jsonify({'error': "Mise à jour sans signature ni somme de contrôle : installation refusée.", 'code': 'update_no_checksum'}), 403
     if installer_path:
         real = os.path.realpath(installer_path)
         with _update_downloads_lock:

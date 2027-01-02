@@ -80,3 +80,12 @@ token*.txt
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# --- Artefacts de tests (1.5.2) ---
+/_tmp_plugins_host_test/
+
+# --- Publication et signature : outils du mainteneur, jamais versionnés (1.5.2) ---
+/signer-et-publier.bat
+/tools/stellio_manager.bat
+*.sig
+stellio_plugins.key*

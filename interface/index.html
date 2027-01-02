@@ -3185,6 +3185,16 @@
 						  <label data-i18n="bigprint.margin">Marge sur le plateau (mm)</label><input type="number" id="bp-margin" value="5" min="0" class="settings-input">
 						  <label data-i18n="bigprint.nozzle">Buse (mm)</label><input type="number" id="bp-nozzle" value="0.4" step="0.1" min="0.1" class="settings-input">
 						</div>
+						<div class="bp-muted" data-i18n="bigprint.cuts_title">Emplacement des coupes : chaque coupe traverse tout le modèle sur sa largeur, quel que soit le nombre de pièces. Positions en % de la longueur du modèle sur l'axe.</div>
+						<div class="bp-grid" id="bp-cuts-grid">
+						  <label data-i18n="bigprint.cut_axis_x">Coupes X</label>
+						  <div class="bp-cutrow"><select id="bp-cut_x" class="settings-select"><option value="auto" data-i18n="bigprint.cut_auto">Automatique</option><option value="middle" data-i18n="bigprint.cut_middle">Au milieu (50 %)</option><option value="custom" data-i18n="bigprint.cut_custom">Positions en %</option></select> <input type="text" id="bp-cut_x_pos" value="50" class="settings-input" placeholder="33, 66" hidden></div>
+						  <label data-i18n="bigprint.cut_axis_y">Coupes Y</label>
+						  <div class="bp-cutrow"><select id="bp-cut_y" class="settings-select"><option value="auto" data-i18n="bigprint.cut_auto">Automatique</option><option value="middle" data-i18n="bigprint.cut_middle">Au milieu (50 %)</option><option value="custom" data-i18n="bigprint.cut_custom">Positions en %</option></select> <input type="text" id="bp-cut_y_pos" value="50" class="settings-input" placeholder="33, 66" hidden></div>
+						  <label data-i18n="bigprint.cut_axis_z">Coupes Z</label>
+						  <div class="bp-cutrow"><select id="bp-cut_z" class="settings-select"><option value="auto" data-i18n="bigprint.cut_auto">Automatique</option><option value="middle" data-i18n="bigprint.cut_middle">Au milieu (50 %)</option><option value="custom" data-i18n="bigprint.cut_custom">Positions en %</option></select> <input type="text" id="bp-cut_z_pos" value="50" class="settings-input" placeholder="33, 66" hidden></div>
+						</div>
+						<div class="bp-muted" id="bp-cuts-note" data-i18n="bigprint.cuts_manual_note" hidden>Coupes manuelles : les pièces ne sont pas fusionnées ; vérifiez qu'elles tiennent sur le plateau.</div>
 						<label class="bp-check"><input type="checkbox" id="bp-repair" checked> <span data-i18n="bigprint.repair">Réparer automatiquement les modèles abîmés</span></label>
 						<label class="bp-check"><input type="checkbox" id="bp-merge_small" checked> <span data-i18n="bigprint.merge_small">Fusionner les minuscules fragments avec leurs voisins</span></label>
 						<label class="bp-check"><input type="checkbox" id="bp-even_cuts"> <span data-i18n="bigprint.even_cuts">Coupes régulières (sans optimisation)</span></label>

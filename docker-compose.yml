@@ -1,4 +1,5 @@
 # Stellio avec Docker Compose :   docker compose up -d      puis   http://localhost:5000
+# Pour n'exposer Stellio qu'en local : STELLIO_HOST_BIND=127.0.0.1 docker compose up -d
 # Mise à jour :                   docker compose pull && docker compose up -d   (ou  docker compose build --pull)
 services:
   stellio:
@@ -7,7 +8,7 @@ services:
     container_name: stellio
     restart: unless-stopped
     ports:
-      - "5000:5000"
+      - "${STELLIO_HOST_BIND:-0.0.0.0}:5000:5000"
     environment:
       STELLIO_PORT: "5000"
       TZ: "Europe/Paris"

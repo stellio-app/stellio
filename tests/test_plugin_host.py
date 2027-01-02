@@ -103,7 +103,7 @@ def test_variable_d_environnement_force_l_activation(tmp_path, monkeypatch):
     assert all(ph.features(str(tmp_path)).values())
 
 
-def test_une_archive_ne_peut_pas_declarer_host_ni_prendre_un_identifiant_integre():
+def test_une_archive_ne_peut_pas_declarer_host_ni_prendre_un_identifiant_integre(tmp_path):
     from modules import plugins
     m, err = plugins.validate_manifest({'id': 'pirate', 'name': 'X', 'version': '1.0.0', 'api': 1, 'host': {'modules': ['os']}})
     assert m is None and 'host' in err
@@ -113,7 +113,7 @@ def test_une_archive_ne_peut_pas_declarer_host_ni_prendre_un_identifiant_integre
         z.writestr('plugin.json', json.dumps({'id': 'mqtt', 'name': 'Faux MQTT', 'version': '9.0.0', 'api': 1, 'entry': 'main.py', 'permissions': []}))
         z.writestr('main.py', 'print(1)')
     plugins._MAIN['DATA_DIR'] = None
-    plugins.DATA_DIR = os.path.join(ROOT, '_tmp_plugins_host_test')
+    plugins.DATA_DIR = str(tmp_path / 'plugins_host_test')
     try:
         with pytest.raises(ValueError, match='intégré'):
             plugins.install_bytes(b.getvalue())

@@ -746,7 +746,6 @@ TABS.plugins = { fb: 'Plugins', icon: 'puzzle-piece', async render(box) {
         builtSection(d) + instSection(d) + propSection() +
         (serverEdition() ? `<div class="su-card su-fold su-linkcard"><a href="/interface/federation.html" target="_blank" rel="noopener"><h4><i class="fa-solid fa-share-nodes"></i> ${esc(tr('federation_title', 'Fédération entre instances'))}</h4><i class="fa-solid fa-arrow-up-right-from-square"></i></a></div>` : '');
     if (!box._plToggle) { box._plToggle = true; box.addEventListener('toggle', (e) => { const el = e.target; if (el && el.tagName === 'DETAILS' && el.id) { if (el.open) plOpen.add(el.id); else plOpen.delete(el.id); } }, true); }
-    if ($('su-plcu')) $('su-plcu').value = custom;
     if ($('su-plf')) $('su-plf').onchange = () => { $('su-plfn').textContent = Array.from($('su-plf').files).map(x => x.name).join(' + ') || tr('no_file', 'Aucun fichier sélectionné'); };
     const loadStore = async (refresh) => {
         const host = $('su-plstore'); if (!host) return;
@@ -1542,7 +1541,142 @@ const PV_CLIENT = "(function(){var n=0,w={};var S=window.stellio={theme:{},lang:
     "function th(t){var r=document.documentElement.style;for(var k in t)r.setProperty('--st-'+k,t[k]);}" +
     "window.addEventListener('message',function(e){var d=e.data||{};if(d.type==='stellio.reply'&&w[d.id]){var f=w[d.id];delete w[d.id];if(d.ok)f.ok(d.data);else f.ko(new Error(d.error||('HTTP '+d.status)));}" +
     "else if(d.type==='stellio.openResult'){document.dispatchEvent(new CustomEvent('stellio-open-result',{detail:{id:d.id,ok:!!d.ok}}));}" +
-    "else if(d.type==='stellio.init'){S.theme=d.theme||{};S.lang=d.lang||'fr';S.open=d.open||null;S.ready=true;th(S.theme);document.dispatchEvent(new Event('stellio-ready'));}});})();";
+    "else if(d.type==='stellio.init'){S.pid=d.pid||'';S.theme=d.theme||{};S.lang=d.lang||'fr';S.open=d.open||null;S.ready=true;th(S.theme);document.dispatchEvent(new Event('stellio-ready'));}});})();";
+function pvProjectsClient() {
+    var S = window.stellio;
+    if (!S || S.projects) return;
+    var D = {
+        fr: { h: 'Modèles et historique', nm: 'Nom du modèle', save: 'Enregistrer le modèle', upd: 'Mettre à jour le modèle', sv: 'Modèles enregistrés', hi: 'Historique (fichiers créés)', none: 'Aucun pour le moment.', open: 'Ouvrir', del: 'Supprimer', sure: 'Confirmer ?', clr: 'Vider l’historique', keep: 'Garder', oks: 'Modèle enregistré.', okl: 'Modèle chargé : ', hint: 'Enregistre tous les réglages (et le fichier importé) pour les rouvrir et les modifier plus tard. L’historique garde automatiquement les 30 derniers fichiers créés. Ces modèles ne sont pas dans la bibliothèque.', err: 'Erreur : ' },
+        en: { h: 'Models and history', nm: 'Model name', save: 'Save model', upd: 'Update model', sv: 'Saved models', hi: 'History (created files)', none: 'None yet.', open: 'Open', del: 'Delete', sure: 'Confirm?', clr: 'Clear history', keep: 'Keep', oks: 'Model saved.', okl: 'Model loaded: ', hint: 'Saves all settings (and the imported file) so you can reopen and edit them later. History automatically keeps the last 30 files created. These models are not part of the library.', err: 'Error: ' },
+        de: { h: 'Modelle und Verlauf', nm: 'Modellname', save: 'Modell speichern', upd: 'Modell aktualisieren', sv: 'Gespeicherte Modelle', hi: 'Verlauf (erstellte Dateien)', none: 'Noch keine.', open: 'Öffnen', del: 'Löschen', sure: 'Bestätigen?', clr: 'Verlauf leeren', keep: 'Behalten', oks: 'Modell gespeichert.', okl: 'Modell geladen: ', hint: 'Speichert alle Einstellungen (und die importierte Datei), damit du sie später wieder öffnen und ändern kannst. Der Verlauf behält automatisch die letzten 30 erstellten Dateien. Diese Modelle erscheinen nicht in der Bibliothek.', err: 'Fehler: ' },
+        es: { h: 'Modelos e historial', nm: 'Nombre del modelo', save: 'Guardar modelo', upd: 'Actualizar modelo', sv: 'Modelos guardados', hi: 'Historial (archivos creados)', none: 'Ninguno por ahora.', open: 'Abrir', del: 'Eliminar', sure: '¿Confirmar?', clr: 'Vaciar historial', keep: 'Conservar', oks: 'Modelo guardado.', okl: 'Modelo cargado: ', hint: 'Guarda todos los ajustes (y el archivo importado) para reabrirlos y modificarlos más tarde. El historial conserva automáticamente los últimos 30 archivos creados. Estos modelos no aparecen en la biblioteca.', err: 'Error: ' },
+        it: { h: 'Modelli e cronologia', nm: 'Nome del modello', save: 'Salva modello', upd: 'Aggiorna modello', sv: 'Modelli salvati', hi: 'Cronologia (file creati)', none: 'Nessuno per ora.', open: 'Apri', del: 'Elimina', sure: 'Confermare?', clr: 'Svuota cronologia', keep: 'Conserva', oks: 'Modello salvato.', okl: 'Modello caricato: ', hint: 'Salva tutte le impostazioni (e il file importato) per riaprirli e modificarli in seguito. La cronologia conserva automaticamente gli ultimi 30 file creati. Questi modelli non compaiono nella libreria.', err: 'Errore: ' },
+        pt: { h: 'Modelos e histórico', nm: 'Nome do modelo', save: 'Guardar modelo', upd: 'Atualizar modelo', sv: 'Modelos guardados', hi: 'Histórico (ficheiros criados)', none: 'Nenhum por agora.', open: 'Abrir', del: 'Eliminar', sure: 'Confirmar?', clr: 'Limpar histórico', keep: 'Manter', oks: 'Modelo guardado.', okl: 'Modelo carregado: ', hint: 'Guarda todas as definições (e o ficheiro importado) para as reabrir e alterar mais tarde. O histórico mantém automaticamente os últimos 30 ficheiros criados. Estes modelos não aparecem na biblioteca.', err: 'Erro: ' },
+        zh: { h: '模型与历史记录', nm: '模型名称', save: '保存模型', upd: '更新模型', sv: '已保存的模型', hi: '历史记录(已创建的文件)', none: '暂无。', open: '打开', del: '删除', sure: '确认?', clr: '清空历史记录', keep: '保留', oks: '模型已保存。', okl: '已加载模型:', hint: '保存所有设置(以及导入的文件),以便日后重新打开并修改。历史记录会自动保留最近创建的 30 个文件。这些模型不会出现在库中。', err: '错误:' },
+        ja: { h: 'モデルと履歴', nm: 'モデル名', save: 'モデルを保存', upd: 'モデルを更新', sv: '保存済みモデル', hi: '履歴(作成したファイル)', none: 'まだありません。', open: '開く', del: '削除', sure: '確認?', clr: '履歴を消去', keep: '保存', oks: 'モデルを保存しました。', okl: 'モデルを読み込みました:', hint: 'すべての設定(と読み込んだファイル)を保存し、後で開いて編集できます。履歴には作成した直近 30 ファイルが自動で残ります。これらのモデルはライブラリには表示されません。', err: 'エラー:' }
+    };
+    var CSS = '.pj_l{display:flex;flex-direction:column;gap:6px;max-height:240px;overflow:auto}.pj_r{display:flex;gap:6px;align-items:center;padding:6px;border:1px solid var(--st-border,#444);border-radius:6px}.pj_t{flex:1;min-width:0;display:flex;flex-direction:column}.pj_t b,.pj_t small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pj_t small{opacity:.7;font-size:11px}.pj_r button{padding:4px 10px;font-size:12px}';
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+    function byId(id) { return document.getElementById(id); }
+    function tx(k) { var l = String(S.lang || 'fr').slice(0, 2); return (D[l] || D.en)[k] || D.en[k] || k; }
+    S.projects = {
+        mount: function (CFG) {
+            CFG = CFG || {};
+            var cardId = CFG.card || 'pj_card', curId = '', curName = '', busy = false, dirty = false, data = { saved: [], history: [] }, ready = false, baseline = null, stable = 0;
+            function base() { return '/api/plugin-projects/' + S.pid + '/'; }
+            var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+            function setDirty(v) { v = !!v; if (v !== dirty) { dirty = v; try { parent.postMessage({ type: 'stellio.dirty', v: v }, '*'); } catch (e) { } } }
+            function sig() { try { return JSON.stringify(collect()); } catch (e) { return null; } }
+            function rebase() { baseline = null; stable = 0; setDirty(false); }
+            setInterval(function () {
+                var h = true; try { h = CFG.has ? !!CFG.has() : true; } catch (e) { h = false; }
+                if (!h) { baseline = null; stable = 0; return; }
+                if (baseline === null && ++stable >= 2) baseline = sig();
+            }, 800);
+            function call(u, b) { return S.api(base() + u, 'json', { method: 'POST', body: b }); }
+            function collect() {
+                var o = { dom: {}, x: CFG.extra ? CFG.extra() : {} };
+                document.querySelectorAll('input[id],select[id],textarea[id]').forEach(function (e) {
+                    var id = e.id, ty = (e.type || '').toLowerCase();
+                    if (id.indexOf('t_') === 0 || id.indexOf('pj_') === 0 || (CFG.skip || []).indexOf(id) >= 0 || ['file', 'button', 'submit', 'password'].indexOf(ty) >= 0) return;
+                    o.dom[id] = (ty === 'checkbox' || ty === 'radio') ? e.checked : e.value;
+                });
+                return o;
+            }
+            async function restore(o) {
+                if (CFG.pre) await CFG.pre(o.x || {});
+                for (var id in (o.dom || {})) {
+                    var e = byId(id); if (!e) continue;
+                    var v = o.dom[id], ty = (e.type || '').toLowerCase();
+                    if (ty === 'checkbox' || ty === 'radio') e.checked = !!v; else e.value = v;
+                }
+                if (CFG.apply) CFG.apply(o.x || {});
+                if (CFG.after) CFG.after();
+                rebase();
+            }
+            function fmt(ts) { try { return new Date(ts * 1000).toLocaleString(S.lang || undefined, { dateStyle: 'short', timeStyle: 'short' }); } catch (e) { return ''; } }
+            function status(t, err) { var s = byId('pj_st'); if (s) { s.textContent = t || ''; s.style.color = err ? '#e5484d' : ''; } }
+            async function refresh() { try { data = await S.api(base().slice(0, -1)); } catch (e) { data = { saved: [], history: [] }; } render(); }
+            function rowHtml(m, kind) {
+                return '<div class="pj_r" data-id="' + esc(m.id) + '" data-k="' + kind + '"><div class="pj_t"><b>' + esc(m.name || m.summary) + '</b><small>' + esc(fmt(m.saved_at)) + (m.summary && m.summary !== m.name ? ' · ' + esc(m.summary) : '') + '</small></div>'
+                    + '<button type="button" data-a="open">' + esc(tx('open')) + '</button>' + (kind === 'history' ? '<button type="button" data-a="keep">' + esc(tx('keep')) + '</button>' : '') + '<button type="button" data-a="del">' + esc(tx('del')) + '</button></div>';
+            }
+            function none() { return '<div class="hint" style="opacity:.7;padding:6px">' + esc(tx('none')) + '</div>'; }
+            function render() {
+                var c = byId(cardId); if (!c) return;
+                c.style.display = '';
+                var nm = byId('pj_name') ? byId('pj_name').value : curName;
+                c.innerHTML = '<h2 style="font-size:15px;margin:0 0 4px">' + esc(tx('h')) + '</h2><div class="hint" style="font-size:12px;opacity:.75;margin-bottom:6px">' + esc(tx('hint')) + '</div>'
+                    + '<div class="row" style="align-items:flex-end"><div><label>' + esc(tx('nm')) + '</label><input id="pj_name" maxlength="80"></div><div style="flex:0 0 auto;min-width:0"><button type="button" class="primary" id="pj_save"></button></div></div>'
+                    + '<div id="pj_st" class="hint" style="font-size:12px;min-height:16px;margin-top:4px"></div>'
+                    + '<label>' + esc(tx('sv')) + '</label><div class="pj_l">' + (data.saved.length ? data.saved.map(function (m) { return rowHtml(m, 'saved'); }).join('') : none()) + '</div>'
+                    + '<label style="display:flex;justify-content:space-between;align-items:center">' + esc(tx('hi')) + (data.history.length ? '<button type="button" id="pj_clr" style="padding:2px 8px;font-size:12px">' + esc(tx('clr')) + '</button>' : '') + '</label><div class="pj_l">' + (data.history.length ? data.history.map(function (m) { return rowHtml(m, 'history'); }).join('') : none()) + '</div>';
+                var n = byId('pj_name'); n.value = nm || curName || '';
+                var sb = byId('pj_save');
+                function upd() { sb.textContent = (curId && n.value.trim() === curName) ? tx('upd') : tx('save'); }
+                upd(); n.oninput = upd;
+                sb.onclick = function () { save('saved', n.value.trim() || (CFG.summary ? CFG.summary() : '') || 'Modèle', (curId && n.value.trim() === curName) ? curId : ''); };
+                var clr = byId('pj_clr');
+                if (clr) clr.onclick = async function () {
+                    if (!clr.dataset.arm) { clr.dataset.arm = '1'; clr.textContent = tx('sure'); setTimeout(function () { clr.dataset.arm = ''; clr.textContent = tx('clr'); }, 3000); return; }
+                    try { await call('delete', { kind: 'history', all: true }); refresh(); } catch (e) { status(tx('err') + e.message, 1); }
+                };
+                c.querySelectorAll('.pj_r button').forEach(function (b) {
+                    b.onclick = async function () {
+                        var r = b.closest('.pj_r'), id = r.dataset.id, k = r.dataset.k, a = b.dataset.a;
+                        if (a === 'del') {
+                            if (!b.dataset.arm) { b.dataset.arm = '1'; b.textContent = tx('sure'); setTimeout(function () { b.dataset.arm = ''; b.textContent = tx('del'); }, 3000); return; }
+                            try { await call('delete', { kind: k, id: id }); if (id === curId) curId = ''; refresh(); } catch (e) { status(tx('err') + e.message, 1); }
+                            return;
+                        }
+                        try {
+                            var d = await call('load', { kind: k, id: id });
+                            if (a === 'open') {
+                                await restore(d.state);
+                                if (k === 'saved') { curId = id; curName = d.meta.name; } else { curId = ''; curName = ''; }
+                                render(); status(tx('okl') + (d.meta.name || d.meta.summary));
+                            } else if (a === 'keep') {
+                                var nm2 = d.meta.summary || d.meta.name;
+                                var r2 = await call('save', { kind: 'saved', name: nm2, summary: d.meta.summary, state: d.state });
+                                curId = r2.id; curName = nm2; await refresh(); status(tx('oks'));
+                            }
+                        } catch (e) { status(tx('err') + e.message, 1); }
+                    };
+                });
+            }
+            async function save(kind, name, id) {
+                if (busy) return; busy = true;
+                try {
+                    var r = await call('save', { kind: kind, name: name, id: id, summary: CFG.summary ? CFG.summary() : '', state: collect() });
+                    if (kind === 'saved') { curId = r.id; curName = name; }
+                    rebase(); await refresh(); if (kind === 'saved') status(tx('oks'));
+                } catch (e) { status(tx('err') + e.message, 1); } finally { busy = false; }
+            }
+            function mark(e) {
+                var t = e.target, c = byId(cardId);
+                if (!t || (c && c.contains(t))) return;
+                if (t.id && (t.id.indexOf('t_') === 0 || t.id.indexOf('pj_') === 0)) return;
+                setDirty(true);
+            }
+            ['input', 'change', 'drop', 'pointerup'].forEach(function (ev) { document.addEventListener(ev, function (e) { if (ev === 'pointerup' && !(e.target && e.target.tagName === 'CANVAS')) return; mark(e); }, true); });
+            window.addEventListener('message', function (e) {
+                var m = e.data || {};
+                if (m.type !== 'stellio.collect') return;
+                var o = { type: 'stellio.collected', id: m.id, dirty: dirty, has: true };
+                if (baseline !== null) { var cur = sig(); o.dirty = cur !== null && cur !== baseline; }
+                try {
+                    o.has = CFG.has ? !!CFG.has() : true;
+                    if (dirty && o.has) { o.state = collect(); o.summary = CFG.summary ? CFG.summary() : ''; o.name = curName; o.itemId = curId; }
+                } catch (err) { o.has = false; }
+                parent.postMessage(o, '*');
+            });
+            function start() { if (ready) return; ready = true; if (byId(cardId)) refresh(); }
+            if (S.ready) start(); else document.addEventListener('stellio-ready', start);
+            return { init: function () { }, push: function () { return save('history', CFG.summary ? CFG.summary() : '', ''); }, touch: function () { setDirty(true); }, clean: function () { rebase(); } };
+        }
+    };
+}
+const PV_PROJ = '(' + pvProjectsClient.toString() + ')();';
 const PV = { id: '', plugin: null, loaded: 0, open: null };
 const PV_VARS = { bg: '--bg-primary', panel: '--bg-secondary', card: '--bg-card', hover: '--bg-hover', text: '--text-primary', muted: '--text-secondary', border: '--border', accent: '--accent', success: '--success', warning: '--warning', danger: '--danger' };
 function pvTheme() {
@@ -1556,7 +1690,9 @@ async function pvApi(m) {
     const reply = (o) => pvPost(Object.assign({ type: 'stellio.reply', id: m.id }, o));
     if (!pl || !(pl.permissions || []).includes('api:read')) return reply({ ok: false, error: 'Permission « api:read » absente du plugin.' });
     const post = m.method === 'POST';
-    if (post && !(pl.host && (pl.permissions || []).includes('api:write') && path.startsWith(['', 'api', 'x', pl.id, ''].join('/')) && !path.includes('..') && /^\/api\/x\/[a-z0-9_-]+\/[A-Za-z0-9_\-./]*$/.test(path))) return reply({ ok: false, error: 'Écriture non autorisée pour ce plugin.' });
+    const projOwn = path === '/api/plugin-projects/' + pl.id || ['save', 'load', 'delete'].some(a => path === '/api/plugin-projects/' + pl.id + '/' + a);
+    if (path.startsWith('/api/plugin-projects/') && !projOwn) return reply({ ok: false, error: 'Chemin non autorisé.' });
+    if (post && !(projOwn && (pl.permissions || []).includes('api:write')) && !(pl.host && (pl.permissions || []).includes('api:write') && path.startsWith(['', 'api', 'x', pl.id, ''].join('/')) && !path.includes('..') && /^\/api\/x\/[a-z0-9_-]+\/[A-Za-z0-9_\-./]*$/.test(path))) return reply({ ok: false, error: 'Écriture non autorisée pour ce plugin.' });
     if (!/^\/api\/[A-Za-z0-9_\-./?=&%:,+~@]*$/.test(path) || path.includes('..') || path.includes('//') || PV_DENY.some(d => path === d || path.startsWith(d + '/') || path.startsWith(d + '?'))) return reply({ ok: false, error: 'Chemin non autorisé.' });
     try {
         const r = post ? await fetch(API + path, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(m.body == null ? {} : m.body) })
@@ -1571,7 +1707,80 @@ async function pvApi(m) {
 window.addEventListener('message', (e) => {
     const f = $('pv-frame'); if (!f || e.source !== f.contentWindow) return;
     const m = e.data || {}; if (m.type === 'stellio.api') pvApi(m); else if (m.type === 'stellio.openPlugin') pvOpenPlugin(m);
+    else if (m.type === 'stellio.dirty') PVX.dirty = !!m.v;
+    else if (m.type === 'stellio.collected') { const w = PVX.wait.get(m.id); if (w) w(m); }
 });
+const PVX = { dirty: false, bypass: false, seq: 0, wait: new Map() };
+const PVX_T = {
+    fr: { title: 'Enregistrer votre travail ?', msg: 'Vous avez des modifications non enregistrées dans « {n} ». Voulez-vous les enregistrer pour les rouvrir et les modifier plus tard ?', yes: 'Oui, enregistrer', no: 'Non', stay: 'Rester', nm: 'Nom du modèle', err: 'Enregistrement impossible : ' },
+    en: { title: 'Save your work?', msg: 'You have unsaved changes in “{n}”. Do you want to save them so you can reopen and edit them later?', yes: 'Yes, save', no: 'No', stay: 'Stay', nm: 'Model name', err: 'Could not save: ' },
+    de: { title: 'Arbeit speichern?', msg: 'Es gibt nicht gespeicherte Änderungen in „{n}“. Möchtest du sie speichern, um sie später wieder zu öffnen und zu ändern?', yes: 'Ja, speichern', no: 'Nein', stay: 'Bleiben', nm: 'Modellname', err: 'Speichern nicht möglich: ' },
+    es: { title: '¿Guardar su trabajo?', msg: 'Hay cambios sin guardar en «{n}». ¿Quiere guardarlos para reabrirlos y modificarlos más tarde?', yes: 'Sí, guardar', no: 'No', stay: 'Quedarse', nm: 'Nombre del modelo', err: 'No se pudo guardar: ' },
+    it: { title: 'Salvare il lavoro?', msg: 'Ci sono modifiche non salvate in «{n}». Vuoi salvarle per riaprirle e modificarle in seguito?', yes: 'Sì, salva', no: 'No', stay: 'Resta', nm: 'Nome del modello', err: 'Salvataggio impossibile: ' },
+    pt: { title: 'Guardar o seu trabalho?', msg: 'Há alterações não guardadas em «{n}». Quer guardá-las para as reabrir e alterar mais tarde?', yes: 'Sim, guardar', no: 'Não', stay: 'Ficar', nm: 'Nome do modelo', err: 'Não foi possível guardar: ' },
+    zh: { title: '保存您的工作?', msg: '“{n}”中有未保存的更改。是否保存,以便日后重新打开并修改?', yes: '是,保存', no: '否', stay: '留在此页', nm: '模型名称', err: '无法保存:' },
+    ja: { title: '作業を保存しますか?', msg: '「{n}」に未保存の変更があります。後で開いて編集できるように保存しますか?', yes: 'はい、保存', no: 'いいえ', stay: '留まる', nm: 'モデル名', err: '保存できません:' }
+};
+function pvxT(k) { const l = String((window.I18N && I18N.lang) || 'fr').slice(0, 2); return (PVX_T[l] || PVX_T.en)[k]; }
+function pvPageActive() { const p = $('page-plugin-view'); return !!(p && p.classList.contains('active') && PV.id && !$('pv-frame').hidden); }
+function pvCollect() {
+    return new Promise((resolve) => {
+        const id = ++PVX.seq;
+        const t = setTimeout(() => { PVX.wait.delete(id); resolve(null); }, 2500);
+        PVX.wait.set(id, (m) => { clearTimeout(t); PVX.wait.delete(id); resolve(m); });
+        pvPost({ type: 'stellio.collect', id });
+    });
+}
+function pvxAsk(m, label) {
+    return new Promise((resolve) => {
+        const ov = document.createElement('div');
+        ov.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.75);display:flex;align-items:center;justify-content:center;z-index:100002;backdrop-filter:blur(4px)';
+        const box = document.createElement('div');
+        box.style.cssText = 'background:var(--bg-secondary);color:var(--text-primary);padding:26px;border-radius:14px;max-width:460px;width:90%;box-shadow:0 12px 35px rgba(0,0,0,0.6);border:1px solid var(--border)';
+        const h = document.createElement('h3'); h.style.cssText = 'margin:0 0 10px 0;font-size:calc(19px * var(--fs, 1));font-weight:600'; h.textContent = pvxT('title');
+        const p = document.createElement('p'); p.style.cssText = 'color:var(--text-muted);margin:0 0 14px 0;line-height:1.5;font-size:calc(14px * var(--fs, 1))'; p.textContent = pvxT('msg').replace('{n}', label);
+        const lb = document.createElement('label'); lb.style.cssText = 'display:block;font-size:12px;margin-bottom:4px'; lb.textContent = pvxT('nm');
+        const inp = document.createElement('input'); inp.type = 'text'; inp.maxLength = 80; inp.value = (m.name || m.summary || label).slice(0, 80);
+        inp.style.cssText = 'width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid var(--border);background:var(--bg-primary);color:var(--text-primary);margin-bottom:8px';
+        const er = document.createElement('div'); er.style.cssText = 'min-height:16px;font-size:12px;color:var(--danger);margin-bottom:10px';
+        const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap';
+        const mk = (txt, cls) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ' + cls; b.textContent = txt; row.appendChild(b); return b; };
+        const bStay = mk(pvxT('stay'), 'btn-ghost'), bNo = mk(pvxT('no'), 'btn-ghost'), bYes = mk(pvxT('yes'), 'btn-primary');
+        box.append(h, p, lb, inp, er, row); ov.appendChild(box); document.body.appendChild(ov);
+        const done = (v) => { document.removeEventListener('keydown', onKey, true); ov.remove(); resolve(v); };
+        const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); done('stay'); } else if (e.key === 'Enter' && e.target === inp) { bYes.click(); } };
+        document.addEventListener('keydown', onKey, true);
+        bStay.onclick = () => done('stay'); bNo.onclick = () => done('no');
+        bYes.onclick = async () => {
+            bYes.disabled = true; er.textContent = '';
+            try {
+                const name = inp.value.trim() || m.summary || label;
+                const r = await fetch(`${API}/api/plugin-projects/${encodeURIComponent(PV.id)}/save`, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ kind: 'saved', name, summary: m.summary || '', state: m.state, id: (m.itemId && name === m.name) ? m.itemId : '' }) });
+                if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || ('HTTP ' + r.status)); }
+                done('yes');
+            } catch (e) { er.textContent = pvxT('err') + (e.message || e); bYes.disabled = false; }
+        };
+        inp.focus(); inp.select();
+    });
+}
+async function pvLeaveGuard() {
+    const m = await pvCollect();
+    if (!m || !m.dirty || !m.has || !m.state) { PVX.dirty = false; return true; }
+    const label = (PV.plugin && ((PV.plugin.ui && PV.plugin.ui.title) || PV.plugin.name)) || PV.id;
+    const r = await pvxAsk(m, label);
+    if (r === 'stay') return false;
+    PVX.dirty = false;
+    return true;
+}
+document.addEventListener('click', async (e) => {
+    const b = e.target.closest && e.target.closest('.nav-btn');
+    if (!b || PVX.bypass || !PVX.dirty || !pvPageActive()) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    if (!(await pvLeaveGuard())) return;
+    PVX.bypass = true; try { b.click(); } finally { PVX.bypass = false; }
+}, true);
+window.addEventListener('beforeunload', (e) => { if (PVX.dirty && pvPageActive()) { e.preventDefault(); e.returnValue = ''; } });
 
 async function pvOpenPlugin(m) {
     const id = String(m.id || ''), o = m.open;
@@ -1725,8 +1934,9 @@ async function openPluginView(id) {
         const html = await r.text();
         const my = ++PV.loaded;
         showPluginNews(p);
-        fr.onload = () => { if (my === PV.loaded) pvPost({ type: 'stellio.init', theme: pvTheme(), lang: (window.I18N && I18N.lang) || 'fr', open: openArg }); };
-        fr.srcdoc = `<!doctype html><meta http-equiv="Content-Security-Policy" content="${PV_CSP}"><script>${PV_CLIENT}<\/script>` + html;
+        fr.onload = () => { if (my === PV.loaded) pvPost({ type: 'stellio.init', pid: id, theme: pvTheme(), lang: (window.I18N && I18N.lang) || 'fr', open: openArg }); };
+        PVX.dirty = false;
+        fr.srcdoc = `<!doctype html><meta http-equiv="Content-Security-Policy" content="${PV_CSP}"><script>${PV_CLIENT}<\/script><script>${PV_PROJ}<\/script>` + html;
     } catch (e) { fr.hidden = true; msg.hidden = false; msg.textContent = `${tr('pv_error', 'Impossible d\'afficher ce plugin')} : ${e.message || e}`; }
 }
 const PNAV_KEY = 'stellio-plugin-nav';

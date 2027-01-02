@@ -12,7 +12,8 @@ const T = (k, fb, p) => tr('bigprint.' + k, fb, p);
 const esc = (v) => (typeof escapeHtml === 'function' ? escapeHtml(String(v)) : String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
 
 const FIELDS = ['size_mode', 'size_value', 'size_unit', 'printer', 'purpose', 'hollow', 'wall', 'material', 'price',
-    'dowel_d', 'dowel_depth', 'clearance', 'smooth_angle', 'smooth_edge', 'up', 'margin', 'nozzle'];
+    'dowel_d', 'dowel_depth', 'clearance', 'smooth_angle', 'smooth_edge', 'up', 'margin', 'nozzle',
+    'cut_x', 'cut_y', 'cut_z', 'cut_x_pos', 'cut_y_pos', 'cut_z_pos'];
 const CHECKS = ['dowels', 'labels', 'smooth', 'repair', 'merge_small', 'even_cuts'];
 const MODEL_EXT = ['.stl', '.3mf', '.obj', '.ply'];
 
@@ -165,6 +166,8 @@ function updateDerived() {
     $('bp-custom-bed').hidden = $('bp-printer').value !== 'custom';
     $('bp-dowel-opts').hidden = !$('bp-dowels').checked;
     $('bp-smooth-opts').hidden = !$('bp-smooth').checked;
+    ['x', 'y', 'z'].forEach(a => { $('bp-cut_' + a + '_pos').hidden = $('bp-cut_' + a).value !== 'custom'; });
+    $('bp-cuts-note').hidden = ['x', 'y', 'z'].every(a => $('bp-cut_' + a).value === 'auto');
     const pr = cfg && cfg.presets[$('bp-purpose').value];
     $('bp-purpose-hint').textContent = pr ? (pr.describe + '. ' + pr.why) : '';
     const note = $('bp-size-note');
@@ -186,7 +189,12 @@ function updateDerived() {
             if (k) {
                 const fin = oe.map(x => Math.round(x * k));
                 const bed = bedSize();
-                const grid = [0, 1, 2].map(i => Math.max(1, Math.ceil(fin[i] / Math.max(1, bed[i] - 2 * (+$('bp-margin').value || 0)))));
+                const grid = [0, 1, 2].map(i => {
+                    const kind = $('bp-cut_' + 'xyz'[i]).value;
+                    if (kind === 'middle') return 2;
+                    if (kind === 'custom') return new Set($('bp-cut_' + 'xyz'[i] + '_pos').value.split(/[\s,;]+/).filter(t => parseFloat(t) > 0 && parseFloat(t) < 100)).size + 1;
+                    return Math.max(1, Math.ceil(fin[i] / Math.max(1, bed[i] - 2 * (+$('bp-margin').value || 0))));
+                });
                 note.textContent = T('size_result', '{w} × {d} × {h} mm — environ {n} pièces ({a}×{b}×{c})', {
                     w: fin[0], d: fin[1], h: fin[2], n: grid[0] * grid[1] * grid[2], a: grid[0], b: grid[1], c: grid[2],
                 });

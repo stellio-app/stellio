@@ -18699,8 +18699,8 @@ document.getElementById('test-smb-btn')?.addEventListener('click', async () => {
     try {
         const res = await fetch(`${API}/api/test-connection`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'smb', host, share, username, password }), signal: controller.signal });
         const data = await res.json();
-        if (res.ok) { resultDiv.innerHTML = `<span style="color: var(--success)"><i class="fa-solid fa-check-circle"></i> ${data.message}</span>`; if (addSmbBtn) addSmbBtn.disabled = false; }
-        else { resultDiv.innerHTML = `<span style="color: var(--danger)"><i class="fa-solid fa-times-circle"></i> ${data.error}</span>`; if (addSmbBtn) addSmbBtn.disabled = true; }
+        if (res.ok) { resultDiv.innerHTML = `<span style="color: var(--success)"><i class="fa-solid fa-check-circle"></i> ${escapeHtml(String(data.message || ''))}</span>`; if (addSmbBtn) addSmbBtn.disabled = false; }
+        else { resultDiv.innerHTML = `<span style="color: var(--danger)"><i class="fa-solid fa-times-circle"></i> ${escapeHtml(String(data.error || ''))}</span>`; if (addSmbBtn) addSmbBtn.disabled = true; }
     } catch (err) {
         const msg = err.name === 'AbortError' ? I18N.t('toast.timeout_unreachable') : I18N.t('toast.connection_error');
         resultDiv.innerHTML = `<span style="color: var(--danger)"><i class="fa-solid fa-times-circle"></i> ${msg}</span>`;

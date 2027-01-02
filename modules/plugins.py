@@ -32,6 +32,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 import zipfile
 
 _REQUIRED = (
@@ -1214,6 +1215,137 @@ def api_plugins_log():
         conn.close()
 
 
+PROJ_HISTORY_MAX = 30
+PROJ_MAX_BYTES = 40 * 1024 * 1024
+_PROJ_PLUGIN_RE = re.compile(r'[a-z0-9][a-z0-9_-]{0,63}')
+_PROJ_ID_RE = re.compile(r'[0-9a-f]{12}')
+
+
+def _proj_dir(pid, kind):
+    d = os.path.join(str(DATA_DIR), 'plugin-projects', pid, str(session.get('user_id') or 0), kind)
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def _proj_kind(v):
+    return 'history' if v == 'history' else 'saved'
+
+
+def _proj_write(path, obj):
+    tmp = path + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as fh:
+        json.dump(obj, fh, ensure_ascii=False, separators=(',', ':'))
+    os.replace(tmp, path)
+
+
+def _proj_meta_list(pid, kind):
+    d = _proj_dir(pid, kind)
+    out = []
+    for fn in os.listdir(d):
+        if not fn.endswith('.meta.json'):
+            continue
+        try:
+            with open(os.path.join(d, fn), encoding='utf-8') as fh:
+                out.append(json.load(fh))
+        except Exception:
+            continue
+    out.sort(key=lambda m: m.get('saved_at', 0), reverse=True)
+    return out
+
+
+def _proj_remove(pid, kind, item):
+    d = _proj_dir(pid, kind)
+    for suffix in ('.json', '.meta.json'):
+        try:
+            os.remove(os.path.join(d, item + suffix))
+        except OSError:
+            pass
+
+
+def _proj_guard(pid):
+    r = _owner_only()
+    if r:
+        return r
+    if not _PROJ_PLUGIN_RE.fullmatch(str(pid or '')):
+        return jsonify({'error': 'Plugin invalide.'}), 400
+    return None
+
+
+def api_plugin_projects(pid):
+    """Modèles enregistrés et historique d'un plugin (par utilisateur, hors bibliothèque : DATA_DIR/plugin-projects)."""
+    r = _proj_guard(pid)
+    if r:
+        return r
+    return jsonify({'saved': _proj_meta_list(pid, 'saved'), 'history': _proj_meta_list(pid, 'history')})
+
+
+def api_plugin_project_save(pid):
+    r = _proj_guard(pid)
+    if r:
+        return r
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'error': 'Requête invalide'}), 400
+    kind = _proj_kind(data.get('kind'))
+    state = data.get('state')
+    if not isinstance(state, dict):
+        return jsonify({'error': 'État invalide'}), 400
+    raw = json.dumps(state, ensure_ascii=False, separators=(',', ':'))
+    if len(raw) > PROJ_MAX_BYTES:
+        return jsonify({'error': 'Modèle trop volumineux'}), 413
+    name = str(data.get('name') or '').strip()[:80]
+    summary = str(data.get('summary') or '').strip()[:140]
+    item = str(data.get('id') or '')
+    d = _proj_dir(pid, kind)
+    if not (_PROJ_ID_RE.fullmatch(item) and os.path.exists(os.path.join(d, item + '.json'))):
+        item = uuid.uuid4().hex[:12]
+    meta = {'id': item, 'kind': kind, 'name': name or summary or item, 'summary': summary, 'saved_at': int(time.time()), 'size': len(raw)}
+    _proj_write(os.path.join(d, item + '.json'), {'meta': meta, 'state': state})
+    _proj_write(os.path.join(d, item + '.meta.json'), meta)
+    if kind == 'history':
+        for m in _proj_meta_list(pid, 'history')[PROJ_HISTORY_MAX:]:
+            _proj_remove(pid, 'history', m['id'])
+    return jsonify({'ok': True, 'id': item, 'meta': meta})
+
+
+def api_plugin_project_load(pid):
+    r = _proj_guard(pid)
+    if r:
+        return r
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'error': 'Requête invalide'}), 400
+    kind = _proj_kind(data.get('kind'))
+    item = str(data.get('id') or '')
+    if not _PROJ_ID_RE.fullmatch(item):
+        return jsonify({'error': 'Identifiant invalide'}), 400
+    path = os.path.join(_proj_dir(pid, kind), item + '.json')
+    if not os.path.exists(path):
+        return jsonify({'error': 'Modèle introuvable'}), 404
+    with open(path, encoding='utf-8') as fh:
+        obj = json.load(fh)
+    return jsonify({'ok': True, 'meta': obj.get('meta'), 'state': obj.get('state')})
+
+
+def api_plugin_project_delete(pid):
+    r = _proj_guard(pid)
+    if r:
+        return r
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'error': 'Requête invalide'}), 400
+    kind = _proj_kind(data.get('kind'))
+    if data.get('all') and kind == 'history':
+        for m in _proj_meta_list(pid, 'history'):
+            _proj_remove(pid, 'history', m['id'])
+        return jsonify({'ok': True})
+    item = str(data.get('id') or '')
+    if not _PROJ_ID_RE.fullmatch(item):
+        return jsonify({'error': 'Identifiant invalide'}), 400
+    _proj_remove(pid, kind, item)
+    return jsonify({'ok': True})
+
+
 _ROUTES = (
     ('/api/plugins', ['GET'], 'api_plugins_list', ('login_required', )),
     ('/api/plugins/features', ['GET'], 'api_plugins_features', ('login_required', )),
@@ -1227,6 +1359,10 @@ _ROUTES = (
     ('/api/plugins/<pid>/test', ['POST'], 'api_plugin_test', ('login_required', )),
     ('/api/plugins/<pid>/ui', ['GET'], 'api_plugin_ui', ('login_required', )),
     ('/api/plugins/<pid>/changelog', ['GET'], 'api_plugin_changelog', ('login_required', )),
+    ('/api/plugin-projects/<pid>', ['GET'], 'api_plugin_projects', ('login_required', )),
+    ('/api/plugin-projects/<pid>/save', ['POST'], 'api_plugin_project_save', ('login_required', )),
+    ('/api/plugin-projects/<pid>/load', ['POST'], 'api_plugin_project_load', ('login_required', )),
+    ('/api/plugin-projects/<pid>/delete', ['POST'], 'api_plugin_project_delete', ('login_required', )),
 )
 
 

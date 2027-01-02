@@ -182,10 +182,6 @@ def test_onglets_sessions_et_plugins_et_archives(page):
     page.click('#plugins-root [data-cat="meteo"]'); page.wait_for_timeout(100)
     assert any(c['url'] == '/api/plugins/catalog/install' and c['body'] == {'id': 'meteo'} for c in page.evaluate("window.__calls"))
     page.evaluate("document.querySelectorAll('#plugins-root details.su-fold').forEach(d => d.open = true)")
-    page.fill('#su-plcu', 'https://x.org/c.json'); page.click('#su-plcuse'); page.wait_for_timeout(200)
-    page.click('#plugins-root [data-cat="meteo"]'); page.wait_for_timeout(100)
-    assert any(c['url'] == '/api/plugins/catalog/install' and c['body'] == {'id': 'meteo', 'url': 'https://x.org/c.json'} for c in page.evaluate("window.__calls"))
-    page.click('#su-plcdef'); page.wait_for_timeout(200); assert page.input_value('#su-plcu') == ''
     page.evaluate("document.getElementById('plugins-root').remove()")
     page.evaluate("document.getElementById('suite-root').innerHTML = ''; window.StellioSuite.open('gcode')")
     page.wait_for_selector('#su-gid'); assert page.locator('#su-body .su-card').count() == 1 and page.evaluate("document.getElementById('su-gf').hidden") is True

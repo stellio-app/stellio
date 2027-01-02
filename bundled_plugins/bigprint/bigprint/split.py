@@ -4,7 +4,7 @@ Cuts are axis-aligned planes forming a (possibly uneven) grid. For each axis we
 use the minimum number of cuts that keeps every cell within the bed size, then
 slide the cuts with dynamic programming to minimise the total cut area —
 which puts seams at narrow points (necks, wrists, gaps) and keeps glue joints
-small and inconspicuous.
+small and inconspicuous. Cuts are kept symmetric about the model's central axis.
 """
 
 from __future__ import annotations
@@ -100,30 +100,40 @@ def _area_profile(m: Manifold, axis: int, positions: np.ndarray) -> np.ndarray:
     return np.array([framed.slice(float(p)).area() for p in positions])
 
 
-def _optimise_axis(
-    m: Manifold, axis: int, lo: float, hi: float, max_cell: float, optimise: bool
-) -> list[float]:
+def _even_cuts(lo: float, hi: float, n_cuts: int) -> list[float]:
     extent = hi - lo
-    n_cuts = max(0, math.ceil(extent / max_cell - 1e-9) - 1)
-    if n_cuts == 0:
-        return []
-    even = [lo + extent * (i + 1) / (n_cuts + 1) for i in range(n_cuts)]
-    if not optimise:
-        return even
+    return [lo + extent * (i + 1) / (n_cuts + 1) for i in range(n_cuts)]
 
-    step = max(1.0, extent / 600)
-    cand = np.arange(lo + step, hi - step / 2, step)
-    cost = _area_profile(m, axis, cand)
+
+def _symmetric_cuts(m: Manifold, axis: int, lo: float, hi: float, max_cell: float, n_cuts: int) -> list[float]:
+    """Coupes symétriques par rapport à l'axe central du modèle.
+
+    Nombre de pièces pair : une coupe passe par le centre. Nombre impair : la pièce
+    du milieu est centrée sur l'axe. Les coupes du côté gauche sont optimisées
+    (aire de section la plus petite, cumulée avec leur symétrique) puis recopiées à droite.
+    """
+    extent = hi - lo
+    mid = (lo + hi) / 2
+    half = n_cuts // 2
+    odd = n_cuts % 2 == 1
+    if half == 0:
+        return [mid]
     spacing = extent / (n_cuts + 1)
     min_cell = min(0.25 * max_cell, 0.9 * spacing)
+    step = max(1.0, extent / 600)
+    cand = np.arange(lo + step, mid - step / 2, step)
+    if len(cand) == 0:
+        return _even_cuts(lo, hi, n_cuts)
+    cost = _area_profile(m, axis, cand) + _area_profile(m, axis, 2 * mid - cand)
+    end_lo, end_hi = (min_cell, max_cell) if odd else (min_cell / 2, max_cell / 2)
 
     inf = float("inf")
-    f = np.full((n_cuts, len(cand)), inf)
-    back = np.full((n_cuts, len(cand)), -1, dtype=int)
+    f = np.full((half, len(cand)), inf)
+    back = np.full((half, len(cand)), -1, dtype=int)
     for j, c in enumerate(cand):
         if min_cell <= c - lo <= max_cell:
             f[0, j] = cost[j]
-    for i in range(1, n_cuts):
+    for i in range(1, half):
         for j, c in enumerate(cand):
             d = c - cand
             ok = (d >= min_cell) & (d <= max_cell) & np.isfinite(f[i - 1])
@@ -131,16 +141,29 @@ def _optimise_axis(
                 k = int(np.argmin(np.where(ok, f[i - 1], inf)))
                 f[i, j] = f[i - 1, k] + cost[j]
                 back[i, j] = k
-    tail = (hi - cand >= min_cell) & (hi - cand <= max_cell)
+    tail = (mid - cand >= end_lo) & (mid - cand <= end_hi)
     last = np.where(tail, f[-1], inf)
     if not np.isfinite(last).any():
-        return even
+        return _even_cuts(lo, hi, n_cuts)
     j = int(np.argmin(last))
-    out = []
-    for i in range(n_cuts - 1, -1, -1):
-        out.append(float(cand[j]))
+    left = []
+    for i in range(half - 1, -1, -1):
+        left.append(float(cand[j]))
         j = back[i, j]
-    return sorted(out)
+    left.sort()
+    return left + ([mid] if odd else []) + [2 * mid - c for c in reversed(left)]
+
+
+def _optimise_axis(
+    m: Manifold, axis: int, lo: float, hi: float, max_cell: float, optimise: bool
+) -> list[float]:
+    extent = hi - lo
+    n_cuts = max(0, math.ceil(extent / max_cell - 1e-9) - 1)
+    if n_cuts == 0:
+        return []
+    if not optimise:
+        return _even_cuts(lo, hi, n_cuts)
+    return _symmetric_cuts(m, axis, lo, hi, max_cell, n_cuts)
 
 
 def plan_cuts(

@@ -6,7 +6,6 @@ temporaire du modèle au format 3MF qui embarque ces réglages (Metadata/project
 Metadata/Slic3r_PE.config pour la famille Prusa). Le fichier d'origine n'est jamais modifié ; la copie vit hors des sources
 de la bibliothèque et est supprimée automatiquement.
 """
-import hashlib
 import io
 import json
 import os
@@ -17,6 +16,8 @@ import tempfile
 import threading
 import time
 import zipfile
+
+from modules._hashing import sha1 as _hl_sha1
 
 try:
     from modules.slicer_schema import LIST_KEYS
@@ -247,7 +248,7 @@ def _opc_extract(archive, member):
     """Extrait un profil d'une archive .opc (zip des profils système OrcaSlicer récents) dans un cache temporaire et renvoie son chemin."""
     try:
         stamp = '%s|%s' % (os.path.abspath(archive), os.stat(archive).st_mtime_ns)
-        folder = os.path.join(tempfile.gettempdir(), 'stellio_opc_cache', hashlib.sha1(stamp.encode('utf-8', 'replace')).hexdigest()[:16])
+        folder = os.path.join(tempfile.gettempdir(), 'stellio_opc_cache', _hl_sha1(stamp.encode('utf-8', 'replace')).hexdigest()[:16])
         target = os.path.normpath(os.path.join(folder, *member.split('/')))
         if not target.startswith(os.path.normpath(folder) + os.sep):
             return None

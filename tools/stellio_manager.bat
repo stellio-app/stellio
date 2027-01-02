@@ -63,9 +63,13 @@ echo  [2] Lancer en mode test (DEBUG - logs detailles)
 echo  [3] Lancer le dossier "test" (nouvelles fonctionnalites)
 echo  [4] Verifier / installer les dependances
 echo  [5] Nettoyer le dossier "test" (retire les fichiers obsoletes)
-echo  [6] Quitter
+echo  [6] Publier la release : commit + push sur stellio-app/stellio + signature
+echo  [7] Signer une release deja construite (sans nouveau push)
+echo  [8] Plugins : signer tous les plugins (nouveaux plugins)
+echo  [9] Plugins : signer + publier sur GitHub (releases, catalogue)
+echo  [10] Quitter
 echo.
-set /p "ACTION=Votre choix (1 a 6) : "
+set /p "ACTION=Votre choix (1 a 10) : "
 set "ACTION=%ACTION: =%"
 
 if "%ACTION%"=="1" (
@@ -91,6 +95,22 @@ if "%ACTION%"=="5" (
     goto :ACTION_MENU
 )
 if "%ACTION%"=="6" (
+    call :DO_PUBLISH full
+    goto :ACTION_MENU
+)
+if "%ACTION%"=="7" (
+    call :DO_PUBLISH sign
+    goto :ACTION_MENU
+)
+if "%ACTION%"=="8" (
+    call :DO_PLUGINS sign
+    goto :ACTION_MENU
+)
+if "%ACTION%"=="9" (
+    call :DO_PLUGINS publish
+    goto :ACTION_MENU
+)
+if "%ACTION%"=="10" (
     echo.
     echo ============================================
     echo A bientot !
@@ -182,6 +202,175 @@ echo.
 echo ============================================
 echo Toutes les dependances sont installees et fonctionnelles.
 echo ============================================
+exit /b 0
+
+:DO_PUBLISH
+setlocal EnableDelayedExpansion
+set "PUB_MODE=%~1"
+set "REPO=stellio-app/stellio"
+echo.
+echo ============================================
+if "!PUB_MODE!"=="sign" (echo  SIGNATURE DE LA RELEASE) else (echo  PUBLICATION + SIGNATURE DE LA RELEASE)
+echo  Depot : !REPO!
+echo ============================================
+
+if not defined STELLIO_KEY set "STELLIO_KEY=%USERPROFILE%\stellio_plugins.key"
+if not exist "!STELLIO_KEY!" if exist "!ROOT!..\nouveaux plugins\stellio_plugins.key" set "STELLIO_KEY=!ROOT!..\nouveaux plugins\stellio_plugins.key"
+if not exist "!STELLIO_KEY!" if exist "!ROOT!..\stellio_plugins.key" set "STELLIO_KEY=!ROOT!..\stellio_plugins.key"
+if not exist "!STELLIO_KEY!" (
+    echo [X] Cle de signature introuvable : !STELLIO_KEY!
+    echo     Definissez STELLIO_KEY=chemin\vers\stellio_plugins.key puis relancez.
+    echo     La cle privee ne doit JAMAIS etre dans le depot.
+    goto :PUB_FAIL
+)
+where gh >nul 2>nul || (echo [X] GitHub CLI introuvable : installez-le puis lancez "gh auth login". & goto :PUB_FAIL)
+where git >nul 2>nul || (echo [X] git introuvable. & goto :PUB_FAIL)
+set "PY=python"
+where python >nul 2>nul || set "PY=py -3"
+!PY! -c "import cryptography" >nul 2>nul || (echo [X] Installez le paquet Python : pip install cryptography & goto :PUB_FAIL)
+if not exist "!ROOT!tools\plugin_sign.py" (echo [X] tools\plugin_sign.py introuvable. & goto :PUB_FAIL)
+
+set "TAG=v!VERSION!"
+echo.
+echo Version : !VERSION!   Tag : !TAG!
+set "PUB_MSG="
+if "!PUB_MODE!"=="full" (
+    set /p "PUB_MSG=Message de commit (Entree = V !VERSION!) : "
+    if "!PUB_MSG!"=="" set "PUB_MSG=V !VERSION!"
+)
+set "PUB_OK="
+set /p "PUB_OK=Continuer ? (o/N) : "
+if /i not "!PUB_OK!"=="o" (echo Annule. & goto :PUB_END)
+
+if "!PUB_MODE!"=="sign" goto :PUB_SIGN
+git ls-remote --tags origin !TAG! | findstr /c:"!TAG!" >nul && (
+    echo Le tag !TAG! existe deja : pas de nouveau build, on passe a la signature.
+    goto :PUB_SIGN
+)
+
+git fetch origin main || goto :PUB_FAIL
+git checkout origin/main -- apk
+git add .
+git commit -m "!PUB_MSG!"
+git pull --rebase --autostash origin main || goto :PUB_FAIL
+git push origin main || goto :PUB_FAIL
+
+echo.
+echo Attente du demarrage du workflow de release...
+timeout /t 25 /nobreak >nul
+set "RUNID="
+for /f %%i in ('gh run list --repo !REPO! --workflow build-and-sign.yml --branch main --limit 1 --json databaseId --jq ".[0].databaseId"') do set "RUNID=%%i"
+if not defined RUNID (echo [X] Workflow introuvable : lancez-le a la main sur GitHub puis utilisez l'option 7. & goto :PUB_FAIL)
+echo Workflow !RUNID! en cours (20 a 40 minutes environ)...
+gh run watch !RUNID! --repo !REPO! --exit-status || (echo [X] Le build a echoue : rien n'est signe. & goto :PUB_FAIL)
+
+:PUB_SIGN
+set "WORK=%TEMP%\stellio-signature-!VERSION!"
+if exist "!WORK!" rmdir /s /q "!WORK!"
+mkdir "!WORK!" || goto :PUB_FAIL
+echo.
+echo Telechargement des fichiers de la release !TAG!...
+gh release download !TAG! --repo !REPO! --dir "!WORK!" --clobber || (echo [X] Release !TAG! introuvable ou incomplete. & goto :PUB_FAIL)
+
+set "COUNT=0"
+for %%f in ("!WORK!\*") do (
+    set "EXT=%%~xf"
+    set "SKIP=1"
+    if /i "!EXT!"==".zip" set "SKIP=0"
+    if /i "!EXT!"==".exe" set "SKIP=0"
+    if /i "!EXT!"==".msi" set "SKIP=0"
+    if /i "!EXT!"==".dmg" set "SKIP=0"
+    if /i "!EXT!"==".appimage" set "SKIP=0"
+    if /i "!EXT!"==".gz" set "SKIP=0"
+    if "!SKIP!"=="0" (
+        echo Signature de %%~nxf
+        !PY! "!ROOT!tools\plugin_sign.py" update "!STELLIO_KEY!" "%%f" !VERSION! || goto :PUB_FAIL
+        set /a COUNT+=1
+    )
+)
+if "!COUNT!"=="0" (echo [X] Aucun fichier a signer dans la release. & goto :PUB_FAIL)
+
+git fetch origin tag !TAG! --force >nul 2>nul
+set "COMMIT="
+for /f %%c in ('git rev-list -n 1 !TAG!') do set "COMMIT=%%c"
+if defined COMMIT (
+    pushd "!WORK!"
+    !PY! "!ROOT!tools\plugin_sign.py" gitupdate "!STELLIO_KEY!" !TAG! !COMMIT! !VERSION!
+    set "GITSIG=!ERRORLEVEL!"
+    popd
+    if not "!GITSIG!"=="0" (echo [X] Echec de signature du tag. & goto :PUB_FAIL)
+) else (
+    echo [!] Tag !TAG! introuvable en local : signature git ignoree.
+)
+
+echo.
+echo Envoi des signatures sur la release...
+gh release upload !TAG! "!WORK!\*.sig" --repo !REPO! --clobber || (echo [X] Envoi des signatures echoue. & goto :PUB_FAIL)
+echo.
+echo [OK] !COUNT! fichier(s) signe(s) pour !TAG!.
+echo      Dossier temporaire : !WORK!
+goto :PUB_END
+
+:PUB_FAIL
+echo.
+echo [X] Operation interrompue.
+
+:PUB_END
+echo.
+pause
+endlocal
+exit /b 0
+
+:DO_PLUGINS
+setlocal EnableDelayedExpansion
+set "PL_MODE=%~1"
+set "PL_DIR="
+if defined STELLIO_PLUGINS_DIR if exist "!STELLIO_PLUGINS_DIR!\outils\signer-tous-les-plugins.bat" set "PL_DIR=!STELLIO_PLUGINS_DIR!"
+if not defined PL_DIR (
+    for %%P in ("!ROOT!..\nouveaux plugins" "!ROOT!..\stellio-plugins" "!ROOT!nouveaux plugins") do (
+        if not defined PL_DIR if exist "%%~fP\outils\signer-tous-les-plugins.bat" set "PL_DIR=%%~fP"
+    )
+)
+if not defined PL_DIR (
+    echo.
+    echo [!] outils\signer-tous-les-plugins.bat introuvable a cote du projet.
+    echo     Astuce : definissez STELLIO_PLUGINS_DIR pour ne plus avoir a le saisir.
+    set /p "PL_DIR=Dossier des plugins, celui qui contient outils\signer-tous-les-plugins.bat : "
+    if defined PL_DIR set "PL_DIR=!PL_DIR:"=!"
+)
+if not defined PL_DIR (echo Annule. & goto :PL_END)
+if not exist "!PL_DIR!\outils\signer-tous-les-plugins.bat" (
+    echo [X] outils\signer-tous-les-plugins.bat introuvable dans : !PL_DIR!
+    goto :PL_END
+)
+if not exist "!PL_DIR!\plugins" (
+    echo [X] Dossier "plugins" introuvable dans : !PL_DIR!
+    goto :PL_END
+)
+echo.
+echo ============================================
+if "!PL_MODE!"=="publish" (echo  PLUGINS : SIGNATURE + PUBLICATION) else (echo  PLUGINS : SIGNATURE)
+echo  Dossier : !PL_DIR!
+echo  Depot   : stellio-app/stellio-plugins
+echo ============================================
+echo  Rappel : publiez d'abord le coeur Stellio (option 6) si les plugins
+echo  necessitent la nouvelle version.
+echo  Rappel : la cle stellio_plugins.key ne doit jamais etre dans un depot.
+echo.
+set "PL_OK="
+set /p "PL_OK=Continuer ? (o/N) : "
+if /i not "!PL_OK!"=="o" (echo Annule. & goto :PL_END)
+pushd "!PL_DIR!"
+if "!PL_MODE!"=="publish" (
+    call "!PL_DIR!\outils\signer-tous-les-plugins.bat" /publier
+) else (
+    call "!PL_DIR!\outils\signer-tous-les-plugins.bat"
+)
+popd
+:PL_END
+echo.
+pause
+endlocal
 exit /b 0
 
 :DO_CLEAN_TEST

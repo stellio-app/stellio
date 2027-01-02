@@ -38,6 +38,7 @@ class Options:
     smooth_edge: float = 5.0
     optimise_cuts: bool = True
     manual_cuts: dict[int, list[float]] | None = None
+    cut_fractions: dict[int, list[float]] | None = None
     dowels: bool = True
     dowel: DowelSpec = field(default_factory=DowelSpec)
     labels: bool = True
@@ -128,7 +129,13 @@ def run(path: str, opt: Options, log=print, progress: Callable[[float, str], Non
         log(f"Smoothed: {before} -> {model.num_tri()} triangles (edges sharper than {opt.smooth_angle:g} deg kept)")
 
     tick(0.10, "Planning cuts")
-    plan = plan_cuts(model, opt.bed, margin=opt.margin, optimise=opt.optimise_cuts, manual=opt.manual_cuts)
+    manual = dict(opt.manual_cuts or {})
+    if opt.cut_fractions:
+        box = model.bounding_box()
+        for axis, fracs in opt.cut_fractions.items():
+            lo, hi = box[axis], box[axis + 3]
+            manual[axis] = [lo + f * (hi - lo) for f in fracs]
+    plan = plan_cuts(model, opt.bed, margin=opt.margin, optimise=opt.optimise_cuts, manual=manual or None)
     log(f"Cuts: {plan.describe()}")
     cells = cut_cells(model, plan)
 
@@ -165,7 +172,7 @@ def run(path: str, opt: Options, log=print, progress: Callable[[float, str], Non
     piece_solid = {id(p): solid_volume[p.cell] * p.solid.volume() / cell_printed[p.cell] for p in pieces}
     before = {id(p): p.solid.volume() for p in pieces}
 
-    if opt.merge_small:
+    if opt.merge_small and not manual:
         merges = merge_small_pieces(pieces, plan, opt.bed, opt.margin)
         if merges:
             log(f"Merged {merges} small fragment(s) into neighbours")

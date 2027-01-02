@@ -175,3 +175,46 @@ def test_destination_a_cote_du_fichier_source(tmp_path):
         assert f == os.path.join(str(tmp_path / 'modeles'), 'BigPrint', 'boule_bigprint') and os.path.isdir(f)
         g = mod._beside_dir(os.path.join(f, 'pieces'), 'autre_bigprint')
         assert g == os.path.join(str(tmp_path / 'modeles'), 'BigPrint', 'autre_bigprint')
+
+
+def test_coupes_manuelles_au_milieu_et_positions_en_pourcent(tmp_path):
+    bp_dir = os.path.join(ROOT, 'bundled_plugins', 'bigprint')
+    if bp_dir not in sys.path:
+        sys.path.insert(0, bp_dir)
+    from bigprint import gui, pipeline
+    base = _settings('m', hollow='off')
+    opt, _ = gui.options_from_settings(dict(base, cut_x='middle'))
+    assert opt.cut_fractions == {0: [0.5]}
+    opt, _ = gui.options_from_settings(dict(base, cut_z='custom', cut_z_pos='75, 25 ; 25'))
+    assert opt.cut_fractions == {2: [0.25, 0.75]}
+    assert gui.options_from_settings(base)[0].cut_fractions is None
+    for bad in ('', 'abc', '0', '100', '120'):
+        with pytest.raises(gui.SettingsError):
+            gui.options_from_settings(dict(base, cut_y='custom', cut_y_pos=bad))
+    with pytest.raises(gui.SettingsError):
+        gui.options_from_settings(dict(base, cut_y='nimporte'))
+    mesh = tmp_path / 'ovoide.stl'
+    m = trimesh.creation.icosphere(subdivisions=2, radius=50)
+    m.apply_scale([1.0, 1.0, 1.4])
+    m.export(str(mesh))
+    opt, _ = gui.options_from_settings(dict(base, size_value='0.2', bed=['400', '400', '400'], cut_x='middle', dowels=False, labels=False))
+    res = pipeline.run(str(mesh), opt, log=lambda *_: None)
+    assert list(res.plan.cuts[0]) and abs(res.plan.cuts[0][0]) < 0.5 and len(res.pieces) == 2
+
+
+def test_coupes_symetriques_autour_de_l_axe_central(tmp_path):
+    bp_dir = os.path.join(ROOT, 'bundled_plugins', 'bigprint')
+    if bp_dir not in sys.path:
+        sys.path.insert(0, bp_dir)
+    from bigprint.split import _optimise_axis
+    from manifold3d import Manifold
+    box = Manifold.cube([100.0, 100.0, 1000.0], True)
+    for max_cell in (700.0, 400.0, 300.0, 245.0, 190.0, 160.0):
+        cuts = _optimise_axis(box, 2, -500.0, 500.0, max_cell, True)
+        assert all(abs(a + b) < 1e-6 for a, b in zip(cuts, reversed(cuts)))
+        if len(cuts) % 2 == 1:
+            assert abs(cuts[len(cuts) // 2]) < 1e-6
+        else:
+            assert all(abs(c) > 1e-6 for c in cuts)
+        widths = [b - a for a, b in zip([-500.0] + cuts, cuts + [500.0])]
+        assert max(widths) <= max_cell + 1e-6

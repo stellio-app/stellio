@@ -65,6 +65,25 @@ def _num(d: dict, key: str, lo: float | None = None, hi: float | None = None) ->
     return v
 
 
+def _percent_list(raw, axis_name: str) -> list[float]:
+    """Positions de coupe saisies en pourcentage de la longueur du modèle (ex. « 33, 66 »)."""
+    out: list[float] = []
+    for tok in str(raw or "").replace(";", ",").replace(" ", ",").split(","):
+        tok = tok.strip().rstrip("%").replace(",", ".")
+        if not tok:
+            continue
+        try:
+            v = float(tok)
+        except ValueError:
+            raise SettingsError(f"cut {axis_name} positions must be numbers")
+        if not 0 < v < 100:
+            raise SettingsError(f"cut {axis_name} positions must be between 0 and 100 %")
+        out.append(round(v / 100.0, 6))
+    if not out:
+        raise SettingsError(f"cut {axis_name}: enter at least one position")
+    return sorted(set(out))
+
+
 def options_from_settings(s: dict) -> tuple[Options, float | None]:
     """Validate the page's settings JSON. Returns (Options, price per kg)."""
     mode = s.get("size_mode", "height")
@@ -100,6 +119,18 @@ def options_from_settings(s: dict) -> tuple[Options, float | None]:
     if s.get("up", "z") not in ("z", "y", "-y", "x", "-z"):
         raise SettingsError("Unknown up axis")
 
+    fractions: dict[int, list[float]] = {}
+    for axis, name in enumerate("xyz"):
+        kind = s.get(f"cut_{name}", "auto")
+        if kind == "auto":
+            continue
+        if kind == "middle":
+            fractions[axis] = [0.5]
+        elif kind == "custom":
+            fractions[axis] = _percent_list(s.get(f"cut_{name}_pos"), name)
+        else:
+            raise SettingsError("Unknown cut mode")
+
     price = s.get("price")
     price = _num(s, "price", 0, 10000) if price not in (None, "") else None
     opt = Options(
@@ -111,6 +142,7 @@ def options_from_settings(s: dict) -> tuple[Options, float | None]:
         smooth_angle=_num(s, "smooth_angle", 1, 180),
         smooth_edge=_num(s, "smooth_edge", 0.5, 100),
         optimise_cuts=not s.get("even_cuts"),
+        cut_fractions=fractions or None,
         dowels=bool(s.get("dowels", True)),
         dowel=DowelSpec(
             diameter=_num(s, "dowel_d", 1, 50),
